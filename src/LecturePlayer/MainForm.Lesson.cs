@@ -115,7 +115,7 @@ internal partial class MainForm
         if (SmokeLessonChoice is { } sc) (name, classId, size, bg) = sc;
         else
         {
-            using var kit = new FormKit("📘 شرح حصة جديدة", 560);
+            using var kit = new FormKit("شرح حصة جديدة", 560);
             kit.Header("الحصة");
             var nameBox = kit.Row("اسم الحصة", FormKit.Style(new TextBox { Text = name, RightToLeft = RightToLeft.Yes }));
             ComboBox? clsBox = null;
@@ -147,7 +147,7 @@ internal partial class MainForm
             kit.Header("أضف الآن (اختياري)");
             var book = kit.Full(new ToggleSwitch { Text = "📚 كتاب أو ملف PDF للشرح (نسخة كاملة منه تدخل الحصة)" }, 30);
             var pres = kit.Full(new ToggleSwitch { Text = "📽 عرض تقديمي PowerPoint" }, 30);
-            kit.Note("وأثناء الحصة تضيف من قائمة «شرح حصة» ← «➕ أضف إلى الحصة»: كتبًا وعروضًا وسبورات وفيديوهات وروابط يوتيوب وتسجيل الشاشة. وكل ملف تفتحه يدخل الحصة تلقائيًا.");
+            kit.Note("وأثناء الحصة يدخلها تلقائيًا كل ملف تفتحه، وتضيف إليها كتبًا وعروضًا وسبورات وفيديوهات وروابط يوتيوب وتسجيل الشاشة من أمر «أضف إلى الحصة» في قائمة «شرح حصة».");
             kit.Buttons("📘  ابدأ الحصة");
             if (SmokeShowDialog(kit, "lesson-new")) return;
             if (kit.Show(this) != DialogResult.OK) return;
@@ -409,7 +409,7 @@ internal partial class MainForm
                 string detail = b.Id == s.BoardId ? "سبورة الحصة"
                     : b.Id == s.NotebookId ? "دفتر الحصة" + (s.NotebookSection != null ? " (مقطع الحصة)" : "")
                     : b.IsPresentation ? "عرض تقديمي" : b.IsNotebook ? "دفتر" : b.IsBoard ? "سبورة"
-                    : $"كتاب ({b.PageCount} صفحة) — يدخل الحصة كاملًا";
+                    : (b.PageCount > 0 ? $"كتاب ({b.PageCount} صفحة)" : "كتاب") + " — يدخل الحصة كاملًا";
                 if (t.Page is int p and > 1 && !b.IsBoard) detail += $" · وصلت {(b.IsPresentation ? "الشريحة" : "ص")} {p}";
                 list.Add(new LessonEntry(glyph, b.Title, detail, t, b, null, null));
             }
@@ -476,12 +476,16 @@ internal partial class MainForm
         using var kit = new FormKit($"📋 محتويات الحصة — {s.Name}", 640);
         var lv = kit.Full(new ListView
         {
-            View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false,
+            View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.None, MultiSelect = false,
             RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = new Font("Segoe UI", 10f)
         }, 330);
         lv.Columns.Add("", 34);
-        lv.Columns.Add("العنصر", 300);
-        lv.Columns.Add("", 230);
+        lv.Columns.Add("", 280);
+        lv.Columns.Add("", 210);
+        // العمود الأخير يملأ الباقي (من غير شريط تمرير أفقي)
+        void FitColumns() => lv.Columns[2].Width = Math.Max(120, lv.ClientSize.Width - lv.Columns[0].Width - lv.Columns[1].Width - SystemInformation.VerticalScrollBarWidth - 2);
+        lv.Resize += (_, _) => FitColumns();
+        FitColumns();
         List<LessonEntry> entries = new();
         void Fill()
         {
@@ -508,7 +512,7 @@ internal partial class MainForm
                 if (SmokeAskText == null && !Dialogs.Confirm(kit.Form, $"إزالة «{e.Title}» من الحصة؟\nلا يُحذف أي ملف — يبقى في مكتبتك.")) return;
                 RemoveLessonEntry(s, e); Fill(); Count();
             }),
-            ("➕  أضف…", () => addMenu.Show(Cursor.Position)));
+            ("➕  أضف إلى الحصة", () => addMenu.Show(Cursor.Position)));
         if (SmokeShowDialog(kit, "lesson-contents")) return;
         kit.Show(this);
     }

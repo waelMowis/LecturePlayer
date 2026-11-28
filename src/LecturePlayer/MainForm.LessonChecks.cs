@@ -83,7 +83,7 @@ internal sealed partial class MainForm
 
             // الحصة تُحفظ وتُقرأ بحقولها
             var back = JsonSerializer.Deserialize<StudySession>(JsonSerializer.Serialize(s1))!;
-            Check(back.Lesson && back.Items?.Count == 2 && back.BoardId == s1.BoardId && back.NotebookSection == s1.NotebookSection && back.GroupId == s1.GroupId, "lesson fields persist");
+            Check(back.Lesson && back.Items?.Count == s1.Items!.Count && back.Items.Count == 3 && back.BoardId == s1.BoardId && back.NotebookSection == s1.NotebookSection && back.GroupId == s1.GroupId, "lesson fields persist");
 
             // ---------- الحصة الثانية والدفتر مفتوح: مقطع جديد في نفس الدفتر (من جوّه القارئ) ----------
             OpenBook(nb!);
