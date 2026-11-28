@@ -51,7 +51,7 @@ internal sealed partial class MainForm
     private bool EnsureLibrary()
     {
         if (HasLibrary) return true;
-        ShowLibraryChooser("لإضافة دورات تحتاج إلى مكتبة تُحفظ فيها. افتح مكتبة من مكتباتك، أو أنشئ مكتبة جديدة:");
+        ShowLibraryChooser("دوراتك وكتبك وسبوراتك وحصصك تُحفظ في مكتبة. افتح مكتبة من مكتباتك، أو أنشئ مكتبة جديدة:");
         return HasLibrary;
     }
 
@@ -182,6 +182,27 @@ internal sealed partial class MainForm
         // فتح مكتبة بعدها
         string dir = Path.Combine(Path.GetTempPath(), "masar-smoke-nolib");
         Directory.CreateDirectory(dir);
+
+        // الحصص من غير أي مكتبة سابقة: «مكتبتي» تتعمل وتتفتح لوحدها (وبمكتبات سابقة: شاشة الاختيار)
+        var recentKeep = _settings.RecentFiles.ToList();
+        string mine = Path.Combine(dir, "مكتبتي" + Storage.LibraryExtension);
+        try
+        {
+            _settings.RecentFiles.Clear();
+            SmokeDefaultLibraryPath = mine;
+            Check(EnsureLibraryForLesson("فحص") && HasLibrary && string.Equals(_libraryPath, mine, StringComparison.OrdinalIgnoreCase) && _library.Name == "مكتبتي" && File.Exists(mine),
+                "default library «مكتبتي» for lessons: " + _libraryPath);
+            StartWithoutLibrary();
+            Check(!HasLibrary, "back to no library");
+            ChooserAutoCancelForSmoke = true;   // صارت لها مكتبة سابقة ← الاختيار (يتلغي هنا) ولا تُنشأ أخرى
+            try { Check(!EnsureLibraryForLesson("فحص") && !HasLibrary, "with a previous library the chooser is shown"); } finally { ChooserAutoCancelForSmoke = false; }
+        }
+        finally
+        {
+            SmokeDefaultLibraryPath = null;
+            _settings.RecentFiles.Clear();
+            _settings.RecentFiles.AddRange(recentKeep);
+        }
         string libPath = Path.Combine(dir, "Study.lpl");
         Storage.SaveLibrary(libPath, new CourseLibrary { Name = "Study", Courses = { new Course { Name = "C" } } });
         SwitchLibrary(libPath);

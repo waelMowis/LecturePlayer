@@ -51,7 +51,7 @@ internal sealed partial class MainForm
         void Study() { Head("المذاكرة"); m.Items.AddRange(StudyToolItems().ToArray()); m.Items.Add(new ToolStripSeparator()); }
         if (_settings.Role == "student") { Study(); Teaching(); } else { Teaching(); Study(); }
         Head(SessionWord == "حصة" ? "الحصص" : "الجلسات");
-        m.Items.AddRange(SessionMenuItems().ToArray());
+        m.Items.Add(SubMenu("📚  الحصص والجلسات", LessonsMenuItems().ToArray()));   // نفس قائمة «الحصص»
         m.Items.Add(new ToolStripSeparator());
         Head("الإنترنت");
         m.Items.AddRange(NetToolItems().ToArray());

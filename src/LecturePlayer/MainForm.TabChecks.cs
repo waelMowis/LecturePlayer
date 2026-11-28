@@ -46,6 +46,10 @@ internal sealed partial class MainForm
         course.Groups.Add(group);
         Shelf? shelf = null;
         var sessionsBefore = _library.Sessions.ToList();
+        var booksBefore = _library.Books.ToList();
+        var shelvesBefore = _library.Shelves.ToList();
+        var coursesBefore = _library.Courses.ToList();
+        T WaitT<T>(Task<T> t) { Until(() => t.IsCompleted, 30_000); if (!t.IsCompleted) throw new Exception("tabs: timed out"); return t.Result; }
         var classesBefore = _library.Classes.ToList();
         try
         {
@@ -161,7 +165,7 @@ internal sealed partial class MainForm
             heads = LastToolsMenu!.Items.OfType<ToolStripLabel>().Select(x => x.Text).ToList();
             LastToolsMenu.Close();
             Check(heads.IndexOf("الشرح") < heads.IndexOf("المذاكرة") && heads.Contains("الحصص"), "teacher tools menu: teaching first");
-            var tmenu = TeacherMenuItems();
+            var tmenu = LessonsMenuItems();
             Check(tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text.Contains("المجموعات والجدول")) && tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text.Contains("أستخدم البرنامج"))
                   && tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text.Contains("الحصص المحفوظة")), "teacher menu: classes table + saved lessons + role switch");
             ShowClassesActivityMenu(_activityClasses);
@@ -209,8 +213,9 @@ internal sealed partial class MainForm
             var cls = NewClassDialog("الصف الأول — أ")!;
             cls.Schedule.Add(new ClassSlot { Day = (int)DateTime.Now.DayOfWeek, Start = "00:00", Minutes = 1439 });
             Check(TodaysClasses().Any(x => x.Class == cls), "today's classes");
-            var lesson1 = StartClass(cls)!;
-            Check(ActiveSession == lesson1 && lesson1.ClassId == cls.Id && cls.CurrentSessionId == lesson1.Id && _tabs.Count == 0, "class session started");
+            var lesson1 = WaitT(StartClassAsync(cls))!;
+            Check(ActiveSession == lesson1 && lesson1.Lesson && lesson1.ClassId == cls.Id && cls.CurrentSessionId == lesson1.Id && _tabs.Count == 2 && lesson1.BoardId != null && lesson1.NotebookId == cls.NotebookId,
+                "class session started = «شرح حصة» of the class (board + class notebook)");
             Check(_tabStrip.ActionText.Contains("إنهاء الحصة") && _tabStrip.SessionText.Contains("👥") && (_tabStrip.SessionText.Contains("متبقٍ") || DateTime.Now.TimeOfDay > new TimeSpan(23, 58, 0)), "lesson strip: name, time left, «إنهاء الحصة»: " + _tabStrip.SessionText);
             OpenBook(classBook);
             Check(Until(() => ReaderShown && _currentBook == classBook && _reader!.Info != null, 20_000), "class book opens");
@@ -218,14 +223,16 @@ internal sealed partial class MainForm
             Check(Until(() => classBook.LastPage == 7, 10_000), "class book page 7");
             lesson1.Plan = "المتغيرات"; lesson1.Homework = "حل تمارين الصفحة 7";
             EndSession(markDone: true);
-            Check(lesson1.Done && lesson1.Tabs.Count == 1 && lesson1.Tabs[0].Page == 7 && _tabStrip.ActionText == "", "lesson ends with its place");
+            Check(lesson1.Done && lesson1.Tabs.Count == 3 && lesson1.Tabs.First(t => t.Ref == classBook.Id).Page == 7 && _tabStrip.ActionText == "", "lesson ends with its place");
             CloseAllTabs();
             // مجموعة أخرى قرأت الكتاب نفسه إلى صفحة 3 (الموضع العام يتغيّر)
             OpenBook(classBook, 3);
             Check(Until(() => ReaderShown && classBook.LastPage == 3, 20_000), "global place moved to 3");
             CloseAllTabs();
-            var lesson2 = StartClass(cls)!;
-            Check(lesson2 != lesson1 && lesson2.Name.EndsWith("2") && lesson2.Tabs.Count == 1 && cls.CurrentSessionId == lesson2.Id && lesson2.StartTabs?[0].Page == 7, "next lesson continues the class files");
+            var lesson2 = WaitT(StartClassAsync(cls))!;
+            Check(lesson2 != lesson1 && lesson2.Name.EndsWith("2") && lesson2.Tabs.Count == 3 && lesson2.Tabs[0].Ref == classBook.Id && lesson2.BoardId != lesson1.BoardId
+                  && lesson2.NotebookId == lesson1.NotebookId && lesson2.NotebookSection != lesson1.NotebookSection && cls.CurrentSessionId == lesson2.Id && lesson2.StartTabs?.Count == 1 && lesson2.StartTabs[0].Page == 7,
+                "next lesson continues the class book (not the old board), new board + new notebook section");
             Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 7, 20_000), $"class continues from its own page (7), not the global one ({classBook.LastPage})");
             GoHome();
             Check(Until(() => _welcome.Visible, 5000), "home");
@@ -239,15 +246,15 @@ internal sealed partial class MainForm
             _ = _reader!.GoToAsync(9);
             Check(Until(() => classBook.LastPage == 9, 10_000), "lesson 2 reaches page 9");
             EndLesson(lesson2, "  تمارين الصفحة 9  ");
-            Check(lesson2.Done && lesson2.Homework == "تمارين الصفحة 9" && lesson2.Tabs[0].Page == 9 && _sessionId == null && _tabs.Count == 1, "end lesson: homework + place, tabs stay open");
+            Check(lesson2.Done && lesson2.Homework == "تمارين الصفحة 9" && lesson2.Tabs[0].Page == 9 && _sessionId == null && _tabs.Count == 3, "end lesson: homework + place, tabs stay open");
 
             // فصل آخر يأخذ الدرس نفسه لأول مرة: يبدأ من حيث بدأت الحصة السابقة (7)، لا من حيث انتهت (9)
             var clsB = NewClassDialog("الصف الأول — ب")!;
-            var lessonB = StartClass(clsB)!;
-            Check(lessonB.ClassId == clsB.Id && lessonB.Tabs.Count == 1 && lessonB.Tabs[0].Page == 7, $"first lesson of another class starts where the lesson started (7): {lessonB.Tabs.FirstOrDefault()?.Page}");
+            var lessonB = WaitT(StartClassAsync(clsB))!;
+            Check(lessonB.ClassId == clsB.Id && lessonB.Tabs.Count == 3 && lessonB.Tabs[0].Page == 7 && lessonB.NotebookId != lesson2.NotebookId, $"first lesson of another class starts where the lesson started (7): {lessonB.Tabs.FirstOrDefault()?.Page}");
             Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 7, 20_000), "class B opens at page 7");
             // الانتقال لفصل آخر ينهي الحصة المفتوحة ويحفظ موضعها
-            var lesson3 = StartClass(cls)!;
+            var lesson3 = WaitT(StartClassAsync(cls))!;
             Check(lessonB.Done && lesson3.ClassId == cls.Id && lesson3.Tabs[0].Page == 9 && ActiveSession == lesson3, "switching class ends the open lesson; class A continues from 9");
             Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 9, 20_000), "class A opens at page 9");
             SmokeDialogShots = true;
@@ -265,6 +272,12 @@ internal sealed partial class MainForm
             CloseAllTabs();
             _sessionId = null;
             _library.Sessions.RemoveAll(s => !sessionsBefore.Contains(s));
+            foreach (var x in _library.Books.Where(x => !booksBefore.Contains(x) && x.IsBoard).ToList())
+            {
+                try { File.Delete(x.LocalPath); File.Delete(InkStore.FileFor(_libraryPath, x.Id)); } catch { }
+                _library.Books.Remove(x);
+            }
+            _library.Courses.RemoveAll(c => !coursesBefore.Contains(c) && c != course);
             _library.Classes.RemoveAll(c => !classesBefore.Contains(c));
             _library.Courses.Remove(course);
             if (shelf != null)
@@ -272,6 +285,7 @@ internal sealed partial class MainForm
                 _library.Books.RemoveAll(x => x.ShelfId == shelf.Id);
                 _library.Shelves.Remove(shelf);
             }
+            _library.Shelves.RemoveAll(x => !shelvesBefore.Contains(x) && !_library.Books.Any(b => b.ShelfId == x.Id));
             foreach (var t in keepTabs) _tabs.Add(t);
             _sessionId = keepSession;
             TabsChanged();

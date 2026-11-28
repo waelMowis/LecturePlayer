@@ -37,7 +37,7 @@ internal partial class MainForm
 
     internal void OpenLessonFileDialog()
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureLibraryForLesson("الحصة تنزل في مكتبة على جهازك.")) return;
         string? zip = SmokeOpenPath;
         if (zip == null)
         {
@@ -51,7 +51,7 @@ internal partial class MainForm
     /// <summary>يعرض ما في الحصة، ثم ينزّلها ويفتحها. يرجّع الحصة (أو null لو اتلغت أو فشلت).</summary>
     internal async Task<StudySession?> OpenLessonFileAsync(string zip)
     {
-        if (!EnsureLibrary()) return null;
+        if (!EnsureLibraryForLesson("الحصة تنزل في مكتبة على جهازك.")) return null;
         var m = PeekSessionManifest(zip);
         if (m == null)
         {

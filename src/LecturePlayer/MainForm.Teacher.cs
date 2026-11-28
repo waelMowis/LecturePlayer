@@ -57,59 +57,10 @@ internal partial class MainForm
     private ContextMenuStrip NewClassesMenu()
     {
         var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
-        m.Items.AddRange(TeacherMenuItems().ToArray());
+        m.Items.AddRange(LessonsMenuItems().ToArray());   // نفس قائمة «الحصص»
         m.Closed += (_, _) => BeginInvoke(m.Dispose);
         LastClassesMenu = m;
         return m;
-    }
-
-    /// <summary>عناصر قائمة الحصص: الحصة الجارية، وحصص اليوم، والمجموعات الأخرى، والجدول.</summary>
-    internal List<ToolStripItem> TeacherMenuItems()
-    {
-        var items = new List<ToolStripItem>();
-        if (!HasLibrary)
-        {
-            items.Add(new ToolStripLabel("المجموعات والحصص محفوظة داخل المكتبة") { ForeColor = Theme.Muted });
-            items.Add(Item("📂  افتح مكتبتك لتظهر حصصك…", () => EnsureLibrary()));
-            items.Add(new ToolStripSeparator());
-            items.Add(RoleMenu());
-            return items;
-        }
-        var now = DateTime.Now;
-        if (ActiveSession is { Lesson: true } open) items.AddRange(LessonLiveItems(open));
-        else if (ActiveSession is { ClassId: not null } live)
-        {
-            items.Add(new ToolStripLabel($"الآن: {live.Name}{LessonRemainingText(live)}") { ForeColor = Theme.Success });
-            items.Add(Item("⏹  إنهاء الحصة (الواجب والتصدير)…", () => EndLessonDialog(live)));
-            items.Add(Item("📝  الخطة والواجب…", () => SessionNotesDialog(live)));
-            items.Add(Item("📤  تصدير الحصة للطلاب…", () => ExportSessionDialog(live)));
-            items.Add(new ToolStripSeparator());
-        }
-        var today = TodaysClasses(now);
-        items.Add(new ToolStripLabel(today.Count > 0 ? $"حصص اليوم — {DayNames[(int)now.DayOfWeek]}" : "لا حصص في جدول اليوم") { ForeColor = Theme.Muted });
-        foreach (var (c, slot) in today)
-        {
-            var cls = c;
-            var (status, _) = ClassStatus(c, slot, now);
-            items.Add(Item($"▶  {slot.Start}  {c.Name}  ·  {status}", () => StartClass(cls)));
-        }
-        var others = _library.Classes.Where(c => today.All(t => t.Class != c)).ToList();
-        if (others.Count > 0)
-        {
-            var sub = SubMenu(today.Count > 0 ? "▶  حصة لمجموعة أخرى" : "▶  ابدأ حصة مجموعة");
-            foreach (var c in others) { var cls = c; sub.DropDownItems.Add(Item($"{c.Name}  ·  {ScheduleText(c)}", () => StartClass(cls))); }
-            items.Add(sub);
-        }
-        items.Add(new ToolStripSeparator());
-        items.Add(Item("📅  المجموعات والجدول (كل المجموعات في جدول واحد)…", () => ClassesManagerDialog()));
-        items.Add(Item("➕  مجموعة جديدة…", () => NewClassDialog()));
-        if (_library.Classes.Count > 0) items.Add(ClassesMenu());
-        items.Add(new ToolStripSeparator());
-        var sessions = SubMenu("📚  الحصص المحفوظة والجلسات");
-        sessions.DropDownItems.AddRange(SessionMenuItems(teacherItems: false).ToArray());
-        items.Add(sessions);
-        items.Add(RoleMenu());
-        return items;
     }
 
     // =====================================================================
@@ -174,7 +125,7 @@ internal partial class MainForm
     {
         var prev = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
         int n = _library.Sessions.Count(s => s.ClassId == c.Id) + 1;
-        var tabs = prev != null ? prev.Tabs.Select(t => t.Copy()).ToList() : FirstLessonTabs();
+        var tabs = prev != null ? CarryTabs(prev.Tabs, prev) : FirstLessonTabs();
         var next = new StudySession
         {
             Name = $"{c.Name} — حصة {n}",
@@ -196,11 +147,12 @@ internal partial class MainForm
     private List<WorkTab> FirstLessonTabs()
     {
         if (_activeTab >= 0) CaptureTab(_activeTab);
-        var open = SessionTabs();
+        var open = CarryTabs(SessionTabs(), ActiveSession);   // من غير السبورات والدفاتر (لكل حصة سبورتها)
         if (open.Count == 0) return open;
         var last = _library.Sessions.Where(s => s.ClassId != null && s.Done && s.StartTabs is { Count: > 0 })
             .OrderByDescending(s => s.UpdatedUtc).FirstOrDefault();
-        bool sameFiles = last != null && last.Tabs.Count == open.Count && open.All(o => last.Tabs.Any(t => t.Same(o)));
+        var lastFiles = last != null ? CarryTabs(last.Tabs, last) : new();
+        bool sameFiles = last != null && lastFiles.Count == open.Count && open.All(o => lastFiles.Any(t => t.Same(o)));
         return sameFiles ? last!.StartTabs!.Select(t => t.Copy()).ToList() : open;
     }
 

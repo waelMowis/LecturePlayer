@@ -45,50 +45,10 @@ internal partial class MainForm
     {
         var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
         // المعلم: زر «👥 الحصة» = حصص اليوم والمجموعات (والجلسات المحفوظة داخلها)
-        m.Items.AddRange((IsTeacher ? TeacherMenuItems() : SessionMenuItems()).ToArray());
+        m.Items.AddRange(LessonsMenuItems().ToArray());   // نفس قائمة «الحصص»
         m.Closed += (_, _) => BeginInvoke(m.Dispose);
         m.Show(screen);
         LastSessionMenu = m;
-    }
-
-    /// <summary>عناصر قائمة الجلسة (زر الجلسة، و«الأدوات ← الجلسات»).</summary>
-    private List<ToolStripItem> SessionMenuItems(bool teacherItems = true)
-    {
-        var items = new List<ToolStripItem>();
-        if (!HasLibrary) { items.Add(new ToolStripMenuItem("افتح مكتبة أولًا") { Enabled = false }); return items; }
-        string w = SessionWord;
-        var s = ActiveSession;
-        if (s is { Lesson: true }) items.AddRange(LessonLiveItems(s));
-        else if (s != null)
-        {
-            items.Add(new ToolStripLabel($"{w} مفتوحة: {s.Name}") { ForeColor = Theme.Muted });
-            items.Add(Item($"📝  الخطة والواجب…", () => SessionNotesDialog(s)));
-            items.Add(Item($"📤  تصدير ال{w} (PDF للطالب، وحزمة «مسار»، والتسجيل بالفصول)…", () => ExportSessionDialog(s)));
-            items.Add(Item("✏  إعادة التسمية…", () => RenameSession(s)));
-            items.Add(Item(s.ClassId != null ? "⏹  إنهاء الحصة (الواجب والتصدير، والقادمة تبدأ من هنا)…" : $"⏹  إغلاق ال{w} (تبقى التبويبات مفتوحة)",
-                () => { if (s.ClassId != null) EndLessonDialog(s); else EndSession(markDone: false); }));
-            items.Add(new ToolStripSeparator());
-        }
-        items.Add(Item($"➕  {w} جديدة من التبويبات المفتوحة…", () => NewSessionDialog(fromTabs: true)));
-        items.Add(Item($"➕  {w} جديدة فارغة…", () => NewSessionDialog(fromTabs: false)));
-
-        var recent = _library.Sessions.Where(x => x.Id != _sessionId).OrderByDescending(x => x.LastOpenedUtc).Take(15).ToList();
-        var open = SubMenu($"📂  افتح {w}");
-        foreach (var x in recent)
-        {
-            var target = x;
-            string cls = x.ClassId != null && _library.Classes.FirstOrDefault(c => c.Id == x.ClassId) is { } cg ? $"  ·  {cg.Name}" : "";
-            open.DropDownItems.Add(Item($"{(x.Done ? "✓ " : "")}{x.Name}{cls}  ·  {x.Tabs.Count} تبويب", () => OpenSession(target)));
-        }
-        if (recent.Count == 0) open.DropDownItems.Add(new ToolStripMenuItem("لا توجد بعد") { Enabled = false });
-        items.Add(open);
-        if (s != null) items.Add(Item($"🗑  احذف ال{w}…", () => DeleteSession(s)));
-
-        if (!teacherItems) return items;
-        items.Add(new ToolStripSeparator());
-        if (IsTeacher) items.Add(ClassesMenu());
-        items.Add(RoleMenu());
-        return items;
     }
 
     // ---------------- إنشاء وفتح وإغلاق ----------------
@@ -118,7 +78,8 @@ internal partial class MainForm
     }
 
     /// <summary>يفتح جلسة: تبويباتها بدل المفتوحة الآن، ويفتح أولها من موضعه في الجلسة.</summary>
-    internal void OpenSession(StudySession s)
+    /// <param name="activate">رقم التبويب اللي يتفتح (null = أول ملف).</param>
+    internal void OpenSession(StudySession s, int? activate = null)
     {
         if (_activeTab >= 0) CaptureTab(_activeTab);
         MirrorSession();
@@ -139,7 +100,7 @@ internal partial class MainForm
         TabsChanged();
         RefreshHome();
         // الجلسة تُفتح على أول ملف (لا على بث مباشر)
-        if (_tabs.Count > 0) ActivateTab(Math.Max(0, _tabs.FindIndex(x => x.Kind != WorkTab.LiveKind)));
+        if (_tabs.Count > 0) ActivateTab(activate is int a && a >= 0 && a < _tabs.Count ? a : Math.Max(0, _tabs.FindIndex(x => x.Kind != WorkTab.LiveKind)));
         else ShowStatus($"📚 «{s.Name}»: افتح ملفاتها (كتاب، عرض، سبورة، فيديو) وستُحفظ فيها", 6);
         if (!string.IsNullOrWhiteSpace(s.Plan) || !string.IsNullOrWhiteSpace(s.Homework))
             ShowBanner($"📚 {s.Name}" + (string.IsNullOrWhiteSpace(s.Plan) ? "" : "  ·  الخطة: " + FirstLine(s.Plan)) +
@@ -211,12 +172,12 @@ internal partial class MainForm
 
     private ToolStripMenuItem ClassesMenu()
     {
-        var menu = SubMenu("👥  المجموعات والجدول");
+        var menu = SubMenu("👥  مجموعاتك");
         foreach (var c in _library.Classes)
         {
             var cls = c;
             var sub = SubMenu($"{c.Name}  ·  {ScheduleText(c)}");
-            sub.DropDownItems.Add(Item("▶  ابدأ الحصة (من حيث توقفتم)", () => StartClass(cls)));
+            sub.DropDownItems.Add(Item("▶  ابدأ الحصة (شرح حصة تكمل من حيث توقفتم)", () => StartClass(cls)));
             sub.DropDownItems.Add(Item("📅  الجدول…", () => ClassScheduleDialog(cls)));
             sub.DropDownItems.Add(Item("✏  إعادة التسمية…", () => RenameClass(cls)));
             sub.DropDownItems.Add(new ToolStripSeparator());
@@ -308,36 +269,6 @@ internal partial class MainForm
         c.UpdatedUtc = DateTime.UtcNow;
         MarkDirty();
         RefreshHome();
-    }
-
-    /// <summary>
-    /// ابدأ حصة المجموعة: إن كانت حصتها الحالية لم تنتهِ تُفتح، وإلا تُنشأ حصة جديدة بنفس ملفات السابقة
-    /// ومن مواضعها — فكل مجموعة تكمل من حيث توقفت هي.
-    /// </summary>
-    internal StudySession? StartClass(ClassGroup c)
-    {
-        if (!EnsureLibrary()) return null;
-        // حصة مجموعة أخرى مفتوحة؟ تُنهى أولًا (موضعها يُحفظ لها) — فالمعلم ينتقل من فصل لفصل بضغطة
-        if (ActiveSession is { ClassId: not null } other && other.ClassId != c.Id)
-        {
-            EndSession(markDone: true);
-            ShowStatus($"✓ انتهت «{other.Name}» وحُفظ موضعها", 5);
-        }
-        var cur = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
-        if (cur is { Done: false })
-        {
-            // حصة حُضّرت مسبقًا بلا ملفات، والمعلم فتح ملفاته قبل «ابدأ»: تأخذها
-            if (cur.Tabs.Count == 0 && _tabs.Count > 0 && cur.Id != _sessionId)
-            {
-                cur.Tabs = FirstLessonTabs();
-                cur.StartTabs = cur.Tabs.Select(t => t.Copy()).ToList();
-            }
-            if (cur.Id != _sessionId) OpenSession(cur);
-            return cur;
-        }
-        var next = CreateNextLesson(c);
-        OpenSession(next);
-        return next;
     }
 
     /// <summary>حصص اليوم (بالترتيب) من جداول المجموعات.</summary>

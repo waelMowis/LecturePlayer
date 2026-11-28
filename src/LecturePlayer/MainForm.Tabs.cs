@@ -178,7 +178,7 @@ internal partial class MainForm
         var s = ActiveSession;
         _tabStrip.SessionActive = s != null;
         bool lesson = s?.ClassId != null || s is { Lesson: true, ImportedFrom: null };
-        _tabStrip.SessionText = s != null ? (lesson || s.Lesson ? $"{(s.Lesson ? "📘" : "👥")}  {s.Name}{LessonRemainingText(s)}  ▾" : $"📚  {s.Name}  ▾")
+        _tabStrip.SessionText = s != null ? (lesson || s.Lesson ? $"{(s.ClassId != null ? "👥" : "📘")}  {s.Name}{LessonRemainingText(s)}  ▾" : $"📚  {s.Name}  ▾")
             : IsTeacher ? "👥  الحصة  ▾" : $"📚  {SessionWord}  ▾";
         _tabStrip.SessionTip = IsTeacher ? "الحصة: ابدأ حصة إحدى مجموعاتك (تكمل من حيث توقفت)، أو الخطة والواجب والتصدير"
             : "الجلسة: احفظ التبويبات المفتوحة باسم وارجع إليها لاحقًا";

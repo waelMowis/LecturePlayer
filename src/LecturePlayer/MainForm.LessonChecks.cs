@@ -19,10 +19,24 @@ internal sealed partial class MainForm
             c.OfType<ToolStripMenuItem>().SelectMany(i => new[] { i }.Concat(All(i.DropDownItems)));
 
         // ---------- القائمة والزرار ----------
-        Check(_lessonQuick.Text!.Contains("حصة") && _lessonQuick.Available, "quick lesson button: " + _lessonQuick.Text);
+        string? roleBefore = _settings.Role;
+        _settings.Role = "teacher";
+        ApplyLessonQuick();
+        Check(_lessonQuick.Text!.Contains("شرح حصة") && _lessonQuick.Available, "quick lesson button: " + _lessonQuick.Text);
+        var heads = _lessonMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text ?? "").ToList();
+        Check(heads.Contains("حصة جديدة") && heads.Contains("حصصي") && heads.Contains("حصة من ملف") && heads.Contains("المجموعات"), "«الحصص» groups (teacher): " + string.Join(" | ", heads));
         var keys = All(_lessonMenu.DropDownItems).Select(i => i.ShortcutKeys).ToList();
         Check(keys.Contains(Keys.Control | Keys.Alt | Keys.L) && keys.Contains(Keys.Control | Keys.Alt | Keys.O), "lesson shortcuts");
-        if (!HasLibrary || !ReaderPane.Available) { Console.WriteLine("SMOKE lesson: menus ok, reader/library not available — skipped"); return; }
+        _settings.Role = "student";
+        ApplyLessonQuick();
+        var sheads = _lessonMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text ?? "").ToList();
+        Check(_lessonQuick.Text!.Contains("افتح حصة") && sheads.Contains("من المعلم") && sheads.IndexOf("من المعلم") < sheads.IndexOf("جلساتي وحصصي") && !sheads.Contains("حصة جديدة") && !sheads.Contains("المجموعات")
+              && All(_lessonMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.O)), "«الحصص» for the student: " + string.Join(" | ", sheads));
+        _settings.Role = "teacher";
+        ApplyLessonQuick();
+        if (!HasLibrary || !ReaderPane.Available) { _settings.Role = roleBefore; ApplyLessonQuick(); Console.WriteLine("SMOKE lesson: menus ok, reader/library not available — skipped"); return; }
+        CloseAllTabs();
+        _sessionId = null;
 
         SmokeDialogShots = true;
         try { NewLessonDialog(); } finally { SmokeDialogShots = false; }
@@ -52,7 +66,7 @@ internal sealed partial class MainForm
             Check(nb != null && nb.IsNotebook && cls.NotebookId == nb.Id && _library.ShelfOf(nb)?.Kind == NotebooksShelfKind && nb.Title == "دفتر — مجموعة الفحص", "class notebook: " + nb?.Title);
             Check(s1.Items is { Count: 2 } && s1.Tabs.Count == 2, "board + notebook items");
             Check(Until(() => ReaderShown && _currentBook == board, 20_000), "lesson opens on its board");
-            Check(_tabStrip.SessionText.Contains("📘") && _tabStrip.ActionText.Contains("إنهاء"), "tab strip shows the lesson: " + _tabStrip.SessionText);
+            Check(_tabStrip.SessionText.Contains("👥") && _tabStrip.SessionText.Contains("حصة الفحص 1") && _tabStrip.ActionText.Contains("إنهاء"), "tab strip shows the class lesson: " + _tabStrip.SessionText);
 
             // ---------- محتويات ثابتة: كتاب يُفتح ثم يُغلق تبويبه ويبقى ----------
             Check(AddFilesToLesson(s1, new[] { pdf, mp4 }, openFirst: true) == 2, "book + video added");
@@ -181,6 +195,8 @@ internal sealed partial class MainForm
             SmokeExportFolder = null;
             SmokeLessonRoot = null;
             SmokeLessonUpdate = null;
+            _settings.Role = roleBefore;
+            ApplyLessonQuick();
             if (_sessionId != null) EndSession(markDone: false);
             if (ReaderShown) CloseReader(showHome: true);
             foreach (var s in made) { _library.Sessions.Remove(s); }

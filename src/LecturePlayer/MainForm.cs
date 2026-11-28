@@ -955,25 +955,17 @@ internal sealed partial class MainForm : Form
         // ---------------- الأدوات: الشرح فوق، وبعدها المذاكرة والذكاء والإنترنت (كانت 3 قوايم منفصلة) ----------------
         var smart = BuildSmartMenu(); smart.Text = "الذكاء الاصطناعي";
         var online = BuildOnlineMenu(); online.Text = "الإنترنت والمنصات";
+        // أدوات الشرح (العرض والأقلام والتسجيل ومعمل الكود) في قائمة «السبورة»، والحصص والجلسات في قائمة «الحصص»
         var tools = SubMenu("الأدوات",
             Item("🔎  ابحث عن أمر…", ShowCommandPalette, display: "Ctrl+Shift+Space"),
             new ToolStripSeparator());
-        foreach (var it in TeachingToolItems()) if (!it.Text!.Contains("سبورة")) tools.DropDownItems.Add(it);   // السبورة لها قائمتها
-        // معمل الكود هنا بالاختصار الحقيقي (Ctrl+L)
-        var lab = tools.DropDownItems.OfType<ToolStripMenuItem>().Last();
-        lab.ShortcutKeyDisplayString = null; lab.ShortcutKeys = Keys.Control | Keys.L;
-        tools.DropDownItems.Add(new ToolStripSeparator());
-        var sessions = SubMenu("📚  الجلسات والحصص");
-        sessions.DropDownOpening += (_, _) => { sessions.DropDownItems.Clear(); sessions.DropDownItems.AddRange(SessionMenuItems().ToArray()); };
-        sessions.DropDownItems.AddRange(SessionMenuItems().ToArray());
-        tools.DropDownItems.Add(sessions);
         tools.DropDownItems.Add(study);
         tools.DropDownItems.Add(smart);
         tools.DropDownItems.Add(online);
 
-        // ملف · تحرير · المكتبة · السبورة · شرح حصة · التشغيل · عرض · الأدوات · مساعدة — وبعدها زرارا «سبورة» و«شرح حصة» السريعان
+        // ملف · تحرير · المكتبة · السبورة · الحصص · التشغيل · عرض · الأدوات · مساعدة — وبعدها زرارا «سبورة» و«شرح حصة» السريعان
         _boardMenu = BuildBoardMenu();
-        _boardQuick = new ToolStripMenuItem("🧑‍🏫  سبورة") { ForeColor = Theme.Text, ToolTipText = "افتح آخر سبورة (أو سبورة جديدة إن لم توجد) — وكل أوامر السبورات والدفاتر في قائمة «السبورة»", Margin = new Padding(14, 0, 0, 0) };
+        _boardQuick = new ToolStripMenuItem("🧑‍🏫  سبورة") { ForeColor = Theme.Text, ToolTipText = "افتح آخر سبورة (أو سبورة جديدة إن لم توجد) — وكل أوامر السبورات والدفاتر وأدوات الشرح في قائمة «السبورة»", Margin = new Padding(14, 0, 0, 0) };
         _boardQuick.Click += (_, _) => OpenLastBoardOrNew();
         // «شرح حصة» بعد «السبورة»، وزرارها السريع بعد زرار السبورة
         _lessonMenu = BuildLessonMenu();

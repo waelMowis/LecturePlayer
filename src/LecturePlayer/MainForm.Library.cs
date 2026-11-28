@@ -1841,13 +1841,13 @@ internal sealed partial class MainForm
             SwitchLibrary(libFile);
             return;
         }
-        if (!EnsureLibrary()) return;
-        // ملف حصة من «مسار» (ZIP) ← «📂 افتح حصة»
+        // ملف حصة من «مسار» (ZIP) ← «📂 افتح حصة» (ولو مفيش مكتبة تتعمل «مكتبتي»)
         if (e.Data?.GetData(DataFormats.FileDrop) is string[] zips && zips.FirstOrDefault(IsLessonZip) is { } lessonZip)
         {
             _ = OpenLessonFileAsync(lessonZip);
             return;
         }
+        if (!EnsureLibrary()) return;
         if (e.Data?.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0)
         {
             var urls = TryGetDroppedUrls(e.Data);

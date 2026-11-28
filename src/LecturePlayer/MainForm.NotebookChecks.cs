@@ -19,7 +19,7 @@ internal partial class MainForm
 
         // ---------- القوائم ----------
         var top = _menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
-        Check(top.Take(9).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "شرح حصة", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
+        Check(top.Take(9).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
         Check(_boardQuick.Text!.Contains("سبورة") && _menu.Items.IndexOf(_boardQuick) == _menu.Items.Count - 2 && _menu.Items.IndexOf(_lessonQuick) == _menu.Items.Count - 1,
             "quick board and lesson buttons after the menus");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
@@ -33,7 +33,14 @@ internal partial class MainForm
         var bm = All(_boardMenu.DropDownItems).Select(i => i.Text ?? "").ToList();
         Check(bm.Any(t => t.Contains("سبورة جديدة")) && bm.Any(t => t.Contains("دفتر جديد")) && bm.Any(t => t.Contains("سبوراتي")) && bm.Any(t => t.Contains("دفاتري")) && bm.Any(t => t.Contains("آخر السبورات")),
             "board menu items: " + string.Join(" | ", bm));
-        Check(All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.B)) && All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.N)), "board/notebook shortcuts");
+        Check(All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.B)) && All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.N))
+              && All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.L)), "board/notebook/code-lab shortcuts");
+        var heads = _boardMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text).ToList();
+        Check(heads.SequenceEqual(new[] { "السبورات", "الدفاتر", "أدوات الشرح" }) && bm.Any(t => t.Contains("PowerPoint")) && bm.Any(t => t.Contains("سجّل شرح") || t.Contains("أوقف التسجيل")) && bm.Any(t => t.Contains("معمل الكود")),
+            "board menu groups: " + string.Join(" | ", heads));
+        var toolsTop = _menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "الأدوات");
+        Check(!All(toolsTop.DropDownItems).Any(i => (i.Text ?? "").Contains("PowerPoint") || (i.Text ?? "").Contains("معمل الكود") || (i.Text ?? "").Contains("الجلسات والحصص")),
+            "teaching tools and lessons are not repeated in «الأدوات»");
         SaveSmokeShot(this, "menu-board");
         _boardMenu.HideDropDown();
         if (!ReaderPane.Available || !HasLibrary) { Console.WriteLine("SMOKE notebook: menus ok, reader not available — skipped"); return; }

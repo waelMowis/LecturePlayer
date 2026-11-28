@@ -116,23 +116,8 @@ internal partial class MainForm
     {
         if (!EnsureLibrary()) return;
         var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
-        void Add(string text, Action a) { var i = new ToolStripMenuItem(text) { ForeColor = Theme.Text }; i.Click += (_, _) => a(); m.Items.Add(i); }
-        var g = SelectedGroup();
-        Add("➕  سبورة جديدة…", () => NewBoardDialog());
-        if (g != null) Add($"➕  سبورة للمحاضرة «{(g.Name.Length > 30 ? g.Name[..30] + "…" : g.Name)}»…", () => OpenLectureBoard(g));
-        var recent = _library.Books.Where(b => b.IsBoard && !b.IsNotebook).OrderByDescending(b => b.LastOpenedUtc ?? b.AddedUtc).Take(8).ToList();
-        if (recent.Count > 0)
-        {
-            m.Items.Add(new ToolStripSeparator());
-            foreach (var b in recent) { var bb = b; Add("🧑‍🏫  " + (b.Title.Length > 40 ? b.Title[..40] + "…" : b.Title), () => OpenBook(bb)); }
-        }
-        m.Items.Add(new ToolStripSeparator());
-        Add("📂  كل السبورات (رف «سبوراتي»)", ShowBoardsShelf);
-        m.Items.Add(new ToolStripSeparator());
-        Add("➕  دفتر جديد…", () => NewNotebookDialog());
-        Add("📓  كل الدفاتر (رف «دفاتري»)", ShowNotebooksShelf);
-        Add("📽  افتح عرض PowerPoint…", () => AddPresentationsDialog(null));
-        Add("🖊  أقلام على الشاشة (Ctrl+Shift+F8)", ToggleScreenInk);
+        m.Items.AddRange(BoardMenuItems().ToArray());   // نفس قائمة «السبورة»
+        m.Closed += (_, _) => BeginInvoke(m.Dispose);
         m.Show(anchor, new Point(-4, 0), ToolStripDropDownDirection.Left);   // جنب الزرار ناحية الشاشة (الشريط على اليمين)
         LastBoardMenu = m;
     }
