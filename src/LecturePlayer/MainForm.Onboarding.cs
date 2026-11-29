@@ -217,6 +217,12 @@ internal sealed partial class MainForm
         RunReliabilityChecks();
         RunStressAndPlaybackChecks();
         Console.WriteLine("SMOKE perf summary (max per step): " + Data.Perf.Summary());
+        // حدود الإنتاج لكل خطوة تعمل على الواجهة (على أكبر مكتبة في الفحص: 5000 فيديو)
+        foreach (var (step, limit) in new[] { ("open library", 3000L), ("build courses tree", 1500L), ("save library", 1000L), ("home", 1000L), ("open session", 1500L), ("lessons view", 1000L), ("build books tree", 1000L) })
+        {
+            long ms; lock (Data.Perf.Last) ms = Data.Perf.Max.GetValueOrDefault(step, -1);
+            if (ms > limit) throw new Exception($"perf: «{step}» took {ms} ms (limit {limit})");
+        }
         Console.WriteLine($"SMOKE ui freezes: {Data.Perf.Freezes}, longest {Data.Perf.LongestFreezeMs} ms at «{Data.Perf.LongestFreezeAt}»");
         RunClipAuditVerdict();
 
@@ -410,9 +416,10 @@ internal sealed partial class MainForm
         SaveLibrary();
         long saveMs = sw.ElapsedMilliseconds;
         Console.WriteLine($"SMOKE perf: load+tree {loadMs} ms, search {searchMs} ms, save {saveMs} ms (5001 videos)");
-        if (loadMs > 15000) throw new Exception($"perf: loading a 5000-video library took {loadMs} ms");
-        if (searchMs > 5000) throw new Exception($"perf: search took {searchMs} ms");
-        if (saveMs > 5000) throw new Exception($"perf: save took {saveMs} ms");
+        // حدود الإنتاج (أجهزة الفحص أبطأ من أجهزة المستخدمين عادة): أي تراجع في الأداء يُفشل الفحص
+        if (loadMs > 3000) throw new Exception($"perf: loading a 5000-video library took {loadMs} ms (limit 3000)");
+        if (searchMs > 1000) throw new Exception($"perf: search took {searchMs} ms (limit 1000)");
+        if (saveMs > 1000) throw new Exception($"perf: save took {saveMs} ms (limit 1000)");
         void PumpFor(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
         MeasureResources("idle, 5000-video library, 0-5s", 5000, PumpFor);
         MeasureResources("idle, 5000-video library, 5-10s", 5000, PumpFor);
