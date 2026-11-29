@@ -236,14 +236,15 @@ internal partial class MainForm
             window.__m3r=null;(async()=>{try{const S=masar.sciTest().Sci,I=masar.inkTest().Ink,key=S.board.curPage().id;
             await S.apps.mol3d({});await new Promise(r=>setTimeout(r,800));
             const n=document.querySelectorAll('.m3-list button').length;document.querySelector('.m3-list button[data-name="جلوكوز"]').click();await new Promise(r=>setTimeout(r,800));
-            document.querySelector('.sci-win .sci-win-act .pri').click();await new Promise(r=>setTimeout(r,2500));
-            const it=I.doc.items(key).filter(i=>i.sci&&i.sci.app==='mol3d').at(-1);window.__sci.ids.push(it.id);
+            document.querySelector('.sci-win .sci-win-act .pri').click();
+            const last=async app=>{for(let k=0;k<60;k++){const x=I.doc.items(key).filter(i=>i.sci&&i.sci.app===app).at(-1);if(x)return x;await new Promise(r=>setTimeout(r,250));}return undefined;};
+            const it=await last('mol3d');await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(it.id);
             await S.apps.motion({});await new Promise(r=>setTimeout(r,300));for(const b of [...document.querySelectorAll('.mo-bar button')].slice(0,5))b.click();await new Promise(r=>setTimeout(r,1500));
-            const bodies=window.__motion.engine.world.bodies.length;document.querySelector('.sci-win .sci-win-act .pri').click();await new Promise(r=>setTimeout(r,2000));
-            const mo=I.doc.items(key).filter(i=>i.sci&&i.sci.app==='motion').at(-1);window.__sci.ids.push(mo.id);
+            const bodies=window.__motion.engine.world.bodies.length;document.querySelector('.sci-win .sci-win-act .pri').click();
+            const mo=await last('motion');await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(mo.id);
             window.__m3r=[n,it.sci.name,!it.sci.__img,it.img.startsWith('data:image/jpeg'),it.img.length>8000,bodies>=8,mo.img.length>3000].join(',')}catch(e){window.__m3r='err '+(e&&e.message||e)}})();'ok'
             """);
-        Check(Until(() => Js("String(window.__m3r)") != "null", 30_000), "3D + motion");
+        Check(Until(() => Js("String(window.__m3r)") != "null", 60_000), "3D + motion");
         Check(Js("String(window.__m3r)") == "52,جلوكوز,true,true,true,true,true", "3D + motion: " + Js("String(window.__m3r)"));
 
         // محرر الجزيئات (Ketcher): بيتنزل من حزم «مسار» أول مرة
