@@ -687,7 +687,7 @@ function onKeyDown(e) {
   }
   // اختصارات البرنامج (F11، F6، Esc، Ctrl+…، Alt+…) بتتنفذ في «مسار»
   const fn = /^F\d{1,2}$/.test(k);
-  const forward = fn || k === "Escape" || e.altKey || (ctrl && !inText && !["c", "C", "a", "A"].includes(k)) || (ctrl && inText && !["c", "C", "a", "A", "v", "V", "x", "X", "z", "Z"].includes(k));
+  const forward = fn || k === "Escape" || e.altKey || (ctrl && !inText && !["c", "C", "a", "A"].includes(k)) || (ctrl && inText && !["c", "C", "a", "A", "v", "V", "x", "X", "z", "Z", "y", "Y"].includes(k));
   if (forward && !["Control", "Shift", "Alt", "Meta"].includes(k)) {
     e.preventDefault();
     post({ t: "key", k: e.keyCode, c: ctrl, s: e.shiftKey, a: e.altKey });
