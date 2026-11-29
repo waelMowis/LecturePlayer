@@ -163,35 +163,52 @@ internal sealed partial class MainForm
                 Check((int?)mj["v"] == LessonManifestVersion && (string?)mj["kind"] == "lesson" && (string?)mj["lessonId"] == s1.Id && (mj["videos"] as JsonArray)?.Count == 2, "manifest v2");
             }
 
-            // ---------- الطالب: «📂 افتح حصة» ----------
+            // ---------- الطالب: «📂 افتح حصة» — في مكتبة خاصة بها، وعند إغلاقها تعود مكتبتك ----------
+            string mainLib = _libraryPath;
+            int mainSessions = _library.Sessions.Count, mainBooks = _library.Books.Count;
             SmokeLessonRoot = Path.Combine(dir, "recv");
             SmokeDialogShots = true;
             try { Wait(OpenLessonFileAsync(ex.Zip!), 30_000); } finally { SmokeDialogShots = false; }
+            Check(_libraryPath == mainLib, "the open dialog alone changes nothing");
             SmokeLessonUpdate = false;
             LastImportedSession = null;
             var got = Wait(OpenLessonFileAsync(ex.Zip!), 60_000);
             Check(got != null && got == LastImportedSession && got.Lesson && got.ImportedFrom != null && got.LessonId == s1.Id && got.Name == s1.Name && got.Homework == s1.Homework, "lesson received");
             made.Add(got!);
+            Check(IsLessonLibrary && _library.LessonOf == s1.Id && _libraryPath.StartsWith(SmokeLessonRoot) && Path.GetFileName(_libraryPath) == s1.Name + Storage.LibraryExtension
+                  && File.Exists(_libraryPath) && _library.Name == s1.Name && _library.Sessions.Count == 1 && _library.Classes.Count == 0, "opened in its own library: " + _libraryPath);
             var gotBooks = (got!.Items ?? new()).Select(t => _library.Books.FirstOrDefault(b => b.Id == t.Ref)).OfType<Book>().ToList();
-            books.AddRange(gotBooks);
-            Check(gotBooks.Count == 3 && gotBooks.All(b => File.Exists(b.LocalPath) && b.LocalPath.StartsWith(SmokeLessonRoot)), "received books (full copies)");
+            Check(gotBooks.Count == 3 && _library.Books.Count == 3 && gotBooks.All(b => File.Exists(b.LocalPath) && b.LocalPath.StartsWith(SmokeLessonRoot)), "received books (full copies) only");
             var gb = gotBooks.FirstOrDefault(b => b.Id == got.BoardId);
             var gn = gotBooks.FirstOrDefault(b => b.Id == got.NotebookId);
             Check(gb != null && gb.IsBoard && gn != null && gn.IsNotebook && got.NotebookSection == s1.NotebookSection && gn.PageCount == 1, "received board + notebook section");
-            Check(_library.ShelfOf(gb!) is { } rsh && _library.Shelves.FirstOrDefault(x => x.Id == rsh.ParentId)?.Kind == LessonsShelfKind, "received shelf inside «حصصي»");
-            Check(InkStore.PagesWithInk(InkStore.Load(InkStore.FileFor(_libraryPath, gotBooks.First(b => !b.IsBoard).Id))).SequenceEqual(new[] { 2 }) && InkStore.Count(InkStore.Load(InkStore.FileFor(_libraryPath, gb!.Id))) == 1, "received ink");
+            Check(_library.ShelfOf(gb!) is { ParentId: null } rsh && rsh.Name == s1.Name && gotBooks.All(b => _library.ShelfOf(b) == rsh) && _library.Shelves.Count == 1, "one shelf named after the lesson");
+            Check(InkStore.PagesWithInk(InkStore.Load(InkStore.FileFor(_libraryPath, gotBooks.First(b => !b.IsBoard && !b.IsNotebook).Id))).SequenceEqual(new[] { 2 }) && InkStore.Count(InkStore.Load(InkStore.FileFor(_libraryPath, gb!.Id))) == 1, "received ink");
             var glg = LessonGroup(got, false);
             Check(glg != null && glg.Videos.Count == 2 && glg.Videos.Any(v => v.Path == link.Path) && glg.Videos.Any(v => !v.IsOnline && File.Exists(v.Path) && v.Path.StartsWith(SmokeLessonRoot)), "received video + link");
             Check(ActiveSession == got && Until(() => ReaderShown && _currentBook == gb, 20_000), "received lesson opens on its board");
-            Check(_tabStrip.SessionText.Contains("📘") && _tabStrip.ActionText.Length == 0, "student: lesson without «end lesson»");
-            // مرة ثانية: «حدّث الموجودة»
+            Check(_tabStrip.SessionText.Contains("📘") && _tabStrip.ActionText.Contains("إغلاق الحصة"), "student: «⏹ إغلاق الحصة»: " + _tabStrip.ActionText);
+            Check(_lessonsMode && _lessonsTree.Nodes.Count == 1 && _lessonsTree.Nodes[0].Nodes.Count == 1 && _lessonsTree.Nodes[0].Nodes[0].Nodes.Count == 5, "lessons view shows the received lesson with its 5 items");
+            Check(ReceivedLessons().FirstOrDefault()?.Path == _libraryPath, "remembered in «حصص فتحتها»");
+            Check(!EnsureLibraryForLesson("فحص"), "no new lesson inside a received lesson's library");
+            Until(() => false, 300);
+            SaveSmokeShot(this, "lesson-received");
+            Task Run(Func<Task> f) { var t = f(); Check(Until(() => t.IsCompleted, 30_000), "timed out"); if (t.IsFaulted) throw t.Exception!.GetBaseException(); return t; }
+            Run(CloseReceivedLessonAsync);
+            Check(!IsLessonLibrary && _libraryPath == mainLib && _library.Sessions.Count == mainSessions && _library.Books.Count == mainBooks && _tabs.Count == 0 && !ReaderShown && ActiveSession == null,
+                "closing the lesson returns to your library, clean");
+            // إعادة الفتح من «حصص فتحتها» من غير الملف المضغوط
+            var entry = ReceivedLessons().First(x => x.LessonId == s1.Id);
+            var reopened = Wait(OpenReceivedLessonAsync(entry), 30_000);
+            Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
+            // الملف نفسه مرة ثانية: «حدّث» يحل محلها في القائمة، ومجلد القديمة يبقى
             SmokeLessonUpdate = true;
             var again = Wait(OpenLessonFileAsync(ex.Zip!), 60_000);
-            Check(again != null && again != got && !_library.Sessions.Contains(got) && _library.Sessions.Count(x => x.LessonId == s1.Id) == 1 && gotBooks.All(b => !_library.Books.Contains(b)), "update replaces the old copy");
-            made.Add(again!);
-            books.AddRange((again!.Items ?? new()).Select(t => _library.Books.FirstOrDefault(b => b.Id == t.Ref)).OfType<Book>());
+            Check(again != null && IsLessonLibrary && _libraryPath != entry.Path && ReceivedLessons(40).Count(x => x.LessonId == s1.Id) == 1 && File.Exists(entry.Path), "update replaces it in the list (old folder kept)");
             SmokeLessonUpdate = null;
-            SaveSmokeShot(this, "lesson-received");
+            Run(CloseReceivedLessonAsync);
+            Check(!IsLessonLibrary && _libraryPath == mainLib, "back to your library (not the first lesson)");
+            ShowShelf(false);
             Console.WriteLine("SMOKE lesson export/open: ok");
 
             // ---------- حصة بلا مجموعة والدفتر مقفول: دفتر جديد للحصة ----------
@@ -228,8 +245,13 @@ internal sealed partial class MainForm
             SmokeLessonUpdate = null;
             if (_sessionId != null) EndSession(markDone: false);
             if (ReaderShown) CloseReader(showHome: true);
-            foreach (var s in made) { _library.Sessions.Remove(s); }
-            foreach (var b in books.Distinct())
+            // المكتبة قد تكون أُعيد تحميلها (بعد مكتبة الحصة): الحذف بالأرقام لا بالكائنات
+            if (IsLessonLibrary) { var back = CloseReceivedLessonAsync(); Until(() => back.IsCompleted, 30_000); }
+            _settings.ReceivedLessons.RemoveAll(x => x.Path.StartsWith(dir, StringComparison.OrdinalIgnoreCase));
+            var madeIds = made.Select(x => x.Id).ToHashSet();
+            _library.Sessions.RemoveAll(x => madeIds.Contains(x.Id));
+            var bookIds = books.Select(b => b.Id).ToHashSet();
+            foreach (var b in _library.Books.Where(x => bookIds.Contains(x.Id)).ToList())
             {
                 if (b.IsBoard) try { File.Delete(b.LocalPath); } catch { }
                 try { File.Delete(InkStore.FileFor(_libraryPath, b.Id)); } catch { }
@@ -240,7 +262,7 @@ internal sealed partial class MainForm
             // رفوف الحصص والمجموعات الفارغة (متداخلة: نكرر حتى لا يبقى شيء)
             bool UnderLessons(Shelf sh) { for (var p = _library.Shelves.FirstOrDefault(x => x.Id == sh.ParentId); p != null; p = _library.Shelves.FirstOrDefault(x => x.Id == p.ParentId)) if (p.Kind == LessonsShelfKind) return true; return false; }
             while (_library.Shelves.RemoveAll(sh => sh.Kind == null && UnderLessons(sh) && !_library.Books.Any(x => x.ShelfId == sh.Id) && !_library.Shelves.Any(c => c.ParentId == sh.Id)) > 0) { }
-            _library.Classes.Remove(cls);
+            _library.Classes.RemoveAll(c => c.Id == cls.Id);
             if (!hadLessons) _library.Shelves.RemoveAll(s => s.Kind == LessonsShelfKind && !_library.Books.Any(x => x.ShelfId == s.Id));
             if (!hadNotebooks) _library.Shelves.RemoveAll(s => s.Kind == NotebooksShelfKind && !_library.Books.Any(x => x.ShelfId == s.Id));
             _tabs.Clear(); _activeTab = -1; TabsChanged();

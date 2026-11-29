@@ -84,13 +84,14 @@ internal partial class MainForm
     }
 
     /// <summary>بيفك الرف في «Documents\مسار\رفوف متشاركة\اسمه» ويضيفه للمكتبة.</summary>
-    internal async Task<ShelfShare.ImportResult?> ReceiveSharedShelfAsync(string zip, Shelf? parent, string? destRoot = null, bool openSession = false)
+    /// <param name="exactFolder">destRoot هو مجلد الفك نفسه (مجلد الحصة الذي فيه مكتبتها) لا مجلدًا يُنشأ داخله مجلد باسم الرف.</param>
+    internal async Task<ShelfShare.ImportResult?> ReceiveSharedShelfAsync(string zip, Shelf? parent, string? destRoot = null, bool openSession = false, bool exactFolder = false)
     {
         string name = ShelfShare.PeekName(zip) ?? Path.GetFileNameWithoutExtension(zip);
         string safe = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
         string root = destRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", "رفوف متشاركة");
-        string dest = Path.Combine(root, safe.Length > 0 ? safe : "رف");
-        for (int i = 2; Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any(); i++) dest = Path.Combine(root, $"{safe} ({i})");
+        string dest = exactFolder && destRoot != null ? destRoot : Path.Combine(root, safe.Length > 0 ? safe : "رف");
+        if (!exactFolder) for (int i = 2; Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any(); i++) dest = Path.Combine(root, $"{safe} ({i})");
         string lib = _libraryPath;
         try
         {

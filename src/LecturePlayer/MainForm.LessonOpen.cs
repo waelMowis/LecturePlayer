@@ -7,10 +7,10 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// «📂 افتح حصة» للطالب: يختار ملف الحصة المضغوط (من الشريط أو القائمة أو الرئيسية، أو يسحبه على البرنامج)،
-/// فيرى ما فيها، ثم تنزل محتوياتها: الكتب والسبورات والدفتر والعروض في رف باسمها داخل «حصصي»،
-/// والفيديوهات والروابط والتسجيلات في محاضرة باسمها في دورة «حصصي» — وتتفتح الحصة.
-/// ملف الحصة نفسه مرة ثانية (تحديث من المعلم): تحديث الموجودة أو نسخة جديدة. والحزم القديمة (جلسة v1) تُفتح كما هي.
+/// «📂 افتح حصة»: يختار ملف الحصة المضغوط (من الشريط أو القائمة أو الرئيسية، أو يسحبه على البرنامج)، فيرى ما فيها،
+/// ثم تُفتح في مكتبة خاصة بها (لا في مكتبتك): رف واحد باسمها فيه الكتب والسبورات والدفتر والعروض، ومحاضرة فيها الفيديوهات
+/// والروابط والتسجيلات — انظر <see cref="MainForm.EnterLessonLibraryAsync"/>.
+/// ملف الحصة نفسه مرة ثانية (تحديث من المعلم): تحديث في «حصص فتحتها» أو نسخة جديدة. والحزم القديمة (جلسة v1) تُفتح بالطريقة نفسها.
 /// </summary>
 internal partial class MainForm
 {
@@ -37,7 +37,6 @@ internal partial class MainForm
 
     internal void OpenLessonFileDialog()
     {
-        if (!EnsureLibraryForLesson("الحصة تنزل في مكتبة على جهازك.")) return;
         string? zip = SmokeOpenPath;
         if (zip == null)
         {
@@ -48,21 +47,25 @@ internal partial class MainForm
         _ = OpenLessonFileAsync(zip);
     }
 
-    /// <summary>يعرض ما في الحصة، ثم ينزّلها ويفتحها. يرجّع الحصة (أو null لو اتلغت أو فشلت).</summary>
+    /// <summary>يعرض ما في الحصة، ثم يفتحها في مكتبة خاصة بها. يرجّع الحصة (أو null لو اتلغت أو فشلت).</summary>
     internal async Task<StudySession?> OpenLessonFileAsync(string zip)
     {
-        if (!EnsureLibraryForLesson("الحصة تنزل في مكتبة على جهازك.")) return null;
         var m = PeekSessionManifest(zip);
         if (m == null)
         {
-            // رف متشارك عادي (من غير حصة)
-            if (ShelfShare.PeekName(zip) != null) { await ReceiveSharedShelfAsync(zip, null); return null; }
-            Dialogs.Error(this, "هذا الملف ليس حصة من «مسار».\nاطلب من معلمك ملف «… — مسار.zip» الذي يصدّره من «📤 تصدير الحصة».");
+            // رف متشارك عادي (من غير حصة): يدخل مكتبتك
+            if (ShelfShare.PeekName(zip) != null)
+            {
+                if (!EnsureLibraryForLesson("الرف المشترك يُضاف إلى مكتبة على جهازك.")) return null;
+                await ReceiveSharedShelfAsync(zip, null);
+                return null;
+            }
+            Dialogs.Error(this, "هذا الملف ليس حصة من «مسار».\nاطلب من معلمك ملف «… — مسار.zip» الذي يحفظه عند «إنهاء الحصة».");
             return null;
         }
         string name = (string?)m["name"] ?? Path.GetFileNameWithoutExtension(zip);
         string? lessonId = (string?)m["lessonId"];
-        var existing = lessonId == null ? null : _library.Sessions.Where(s => s.LessonId == lessonId && s.ImportedFrom != null).OrderByDescending(s => s.CreatedUtc).FirstOrDefault();
+        var existing = lessonId == null ? null : ReceivedLessons(40).FirstOrDefault(x => x.LessonId == lessonId);
         bool update = SmokeLessonUpdate ?? false;
         if (SmokeLessonUpdate == null)
         {
@@ -82,52 +85,48 @@ internal partial class MainForm
             ComboBox? choice = null;
             if (existing != null)
             {
-                kit.Header("الحصة موجودة عندك");
+                kit.Header("فتحت هذه الحصة من قبل");
                 choice = kit.Row("افتحها", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
-                choice.Items.AddRange(new object[] { "حدّث الموجودة (تحل النسخة الجديدة محلها)", "نسخة جديدة بجانبها" });
+                choice.Items.AddRange(new object[] { "حدّث (تحل النسخة الجديدة محل القديمة في «حصص فتحتها»)", "نسخة جديدة بجانبها" });
                 choice.SelectedIndex = 0;
-                kit.Note("التحديث يزيل النسخة القديمة من المكتبة فقط — ملفاتها وشرحك عليها تبقى في مجلدها.");
+                kit.Note("النسخة القديمة وشرحك عليها يبقيان في مجلدها على جهازك.");
             }
-            kit.Note("تنزل الكتب والسبورات والدفتر في رف باسم الحصة داخل «حصصي»، والفيديوهات والروابط في دورة «حصصي».");
+            kit.Note("تُفتح الحصة في مكتبة خاصة بها: لا يدخل شيء منها مكتبتك" + (HasLibrary && !IsLessonLibrary ? $" «{_library.Name}»، وتعود إليها عند «إغلاق الحصة»." : "، ويعود البرنامج كما كان عند «إغلاق الحصة»."), 40);
             kit.Buttons("📂  افتح الحصة");
             if (SmokeShowDialog(kit, "lesson-open")) return null;
             if (kit.Show(this) != DialogResult.OK) return null;
             update = choice?.SelectedIndex == 0;
         }
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox);
-        var r = await ReceiveSharedShelfAsync(zip, (string?)m["kind"] == "lesson" ? LessonsShelf() : null, SmokeLessonRoot ?? root, openSession: true);
+        // مكان الحصة: مجلد باسمها (جديد وفارغ) فيه مكتبتها وملفاتها
+        string root = SmokeLessonRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox);
+        string safe = SafeFileName(name, "حصة");
+        if (string.Equals(safe + Storage.LibraryExtension, ShelfShare.LibName, StringComparison.OrdinalIgnoreCase)) safe += " (حصة)";
+        string dest = Path.Combine(root, safe);
+        for (int i = 2; Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any(); i++) dest = Path.Combine(root, $"{safe} ({i})");
+        string lib = Path.Combine(dest, safe + Storage.LibraryExtension);
+        try
+        {
+            Directory.CreateDirectory(dest);
+            Storage.SaveLibrary(lib, new CourseLibrary { Name = name, LessonOf = lessonId ?? "lesson" });
+        }
+        catch (Exception ex) { Dialogs.Error(this, "تعذّر تجهيز مكان الحصة:\n" + dest + "\n\n" + ex.Message); return null; }
+        await EnterLessonLibraryAsync(lib);
+        var r = await ReceiveSharedShelfAsync(zip, null, dest, openSession: true, exactFolder: true);
         var s = r != null ? LastImportedSession : null;
-        if (s != null && update && existing != null && existing != s) RemoveImportedLesson(existing);
+        if (s == null || !_library.Sessions.Contains(s))
+        {
+            await CloseReceivedLessonAsync();
+            return null;
+        }
+        SaveLibrary();
+        RememberReceivedLesson(s, lib, update ? existing : null);
+        if (_split.Panel2Collapsed) ToggleSidePanel();
+        ShowLessonsView();
         return s;
     }
 
     /// <summary>للفحص: مكان فك الحصص بدل «المستندات».</summary>
     internal string? SmokeLessonRoot;
-
-    /// <summary>يشيل نسخة مستلَمة قديمة من المكتبة (الحصة ورفها وكتبها ومحاضرتها) — الملفات تبقى على الجهاز.</summary>
-    private void RemoveImportedLesson(StudySession old)
-    {
-        if (_sessionId == old.Id) EndSession(markDone: false);
-        var bookIds = (old.Items ?? old.Tabs).Where(t => t.Kind == WorkTab.BookKind).Select(t => t.Ref).ToHashSet();
-        var books = _library.Books.Where(b => bookIds.Contains(b.Id)).ToList();
-        var shelves = books.Select(b => _library.ShelfOf(b)).OfType<Shelf>().Distinct()
-            .Where(sh => sh.Kind == null && _library.Books.Where(b => b.ShelfId == sh.Id).All(b => bookIds.Contains(b.Id))).ToList();
-        foreach (var b in books) { _library.Books.Remove(b); _deletedKeys.Add(LibrarySync.BookKey(b)); }
-        foreach (var sh in shelves) { _library.Shelves.Remove(sh); _deletedKeys.Add(LibrarySync.ShelfKey(sh)); }
-        if (LessonGroup(old, create: false) is { } g && _library.FindCourseOf(g) is { } c)
-        {
-            c.Groups.Remove(g);
-            _deletedKeys.Add(LibrarySync.GroupKey(g));
-            if (c.Groups.Count == 0) { _library.Courses.Remove(c); _deletedKeys.Add(LibrarySync.CourseKey(c)); }
-        }
-        _tabs.RemoveAll(t => t.Kind == WorkTab.BookKind && bookIds.Contains(t.Ref));
-        _library.Sessions.Remove(old);
-        _deletedKeys.Add(LibrarySync.SessionKey(old));
-        MarkDirty();
-        RebuildShelf();
-        RebuildTree();
-        TabsChanged();
-    }
 
     /// <summary>
     /// بعد فك الحزمة: الحصة (v2) بمحتوياتها وسبورتها ودفترها وفيديوهاتها وروابطها، أو الجلسة القديمة (v1) بتبويبات كتبها.

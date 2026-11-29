@@ -30,7 +30,12 @@ internal partial class MainForm
         _tabStrip.TabClosed += i => CloseTab(i);
         _tabStrip.TabMenu += ShowTabMenu;
         _tabStrip.SessionClicked += p => ShowSessionMenu(p);
-        _tabStrip.ActionClicked += () => { if (ActiveSession is { } s) EndLessonDialog(s); };
+        _tabStrip.ActionClicked += () =>
+        {
+            if (ActiveSession is not { } s) return;
+            if (s is { ImportedFrom: not null, ClassId: null }) _ = CloseReceivedLessonAsync();
+            else EndLessonDialog(s);
+        };
         _tabStrip.MoreClicked += ShowMoreTabsMenu;
         _videoCard.Controls.Add(_tabStrip);
         _tabStrip.SendToBack(); // Dock=Top فوق _videoArea (Fill)
@@ -182,8 +187,10 @@ internal partial class MainForm
         _tabStrip.SessionText = s != null ? (lesson || s.Lesson ? $"{(s.ClassId != null ? "👥" : "📘")}  {s.Name}{LessonRemainingText(s)}  ▾" : $"📚  {s.Name}  ▾")
             : "📘  الحصص  ▾";
         _tabStrip.SessionTip = "الحصص والجلسات: اشرح حصة، أو ابدأ حصة مجموعة من حيث توقفت، أو افتح حصة من معلمك، أو احفظ التبويبات كجلسة مذاكرة";
-        _tabStrip.ActionText = lesson ? "⏹  إنهاء الحصة" : "";
-        _tabStrip.ActionTip = "إنهاء الحصة: اكتب الواجب وصدّر للطلاب إن أردت — والحصة القادمة لهذه المجموعة تبدأ من هنا";
+        bool received = s is { Lesson: true, ImportedFrom: not null, ClassId: null };
+        _tabStrip.ActionText = lesson ? "⏹  إنهاء الحصة" : received ? "⏹  إغلاق الحصة" : "";
+        _tabStrip.ActionTip = received ? "إغلاق الحصة: يُحفظ شرحك وتقدّمك فيها، وتُغلق ملفاتها، ويعود البرنامج إلى مكتبتك — وتجدها في «الحصص ← حصص فتحتها»"
+            : "إنهاء الحصة: اكتب الواجب واحفظ ملفها للطلاب — وتُغلق ملفاتها، والحصة القادمة لهذه المجموعة تبدأ من هنا";
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
         UpdateTabStripVisible();

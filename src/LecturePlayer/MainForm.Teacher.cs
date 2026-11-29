@@ -513,6 +513,9 @@ internal partial class MainForm
         tiles.Add(TeacherActionCard(Glyphs.Board, "شرح حصة جديدة", "سبورة ودفتر باسمها، وكل ما تفتحه يدخلها", Theme.Accent, () => NewLessonDialog()));
         tiles.Add(TeacherActionCard(Glyphs.OpenFolder, "افتح حصة من معلمك", "ملف «مسار» المضغوط (أو اسحبه على البرنامج)",
             Theme.Folder, () => OpenLessonFileDialog()));
+        if (!IsLessonLibrary)
+            foreach (var e in ReceivedLessons(compact ? 1 : 2))
+                tiles.Add(TeacherActionCard(Glyphs.Board, e.Name, "حصة فتحتها · " + RelativeDay(e.OpenedUtc), Theme.Folder, () => _ = OpenReceivedLessonAsync(e)));
         tiles.Add(TeacherActionCard(Glyphs.Add, "جلسة مذاكرة جديدة", _tabs.Count > 0 ? $"تحفظ التبويبات المفتوحة ({_tabs.Count}) باسم" : "كل ما تفتحه يُحفظ فيها",
             Theme.Accent, () => NewSessionDialog(fromTabs: _tabs.Count > 0)));
         return list.Count;

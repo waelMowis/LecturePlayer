@@ -433,6 +433,9 @@ public sealed class CourseLibrary
 {
     public int Version { get; set; } = 2;
     public string Name { get; set; } = "مكتبتي";
+    /// <summary>مكتبة حصة مستلَمة من ملف (رقم الحصة عند المعلم، أو «lesson»): تُغلق مع الحصة ويعود البرنامج إلى مكتبتك.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LessonOf { get; set; }
 
     /// <summary>المواضيع بالترتيب (التفريعة الرئيسية).</summary>
     public List<Topic> Topics { get; set; } = new();
@@ -736,6 +739,17 @@ public sealed class StudySession
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>حصة مستلَمة من ملف: مكتبتها على هذا الجهاز.</summary>
+public sealed class ReceivedLesson
+{
+    public string Name { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LessonId { get; set; }
+    public string Path { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? From { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Homework { get; set; }
+    public DateTime OpenedUtc { get; set; } = DateTime.UtcNow;
+}
+
 /// <summary>موعد أسبوعي لمجموعة: اليوم (0 = الأحد) والساعة والمدة.</summary>
 public sealed class ClassSlot
 {
@@ -843,6 +857,8 @@ public sealed class AppSettings
     public string ExportFolder { get; set; } = "";
     /// <summary>آخر مجلد حُفظ فيه ملف حصة عند «إنهاء الحصة».</summary>
     public string LessonSaveFolder { get; set; } = "";
+    /// <summary>«حصص فتحتها»: الحصص المستلَمة من ملفات (كل حصة في مكتبتها) — تُفتح مرة أخرى من غير الملف المضغوط.</summary>
+    public List<ReceivedLesson> ReceivedLessons { get; set; } = new();
     /// <summary>كام تنزيل مع بعض (1 أو 2) — يوتيوب بيبطّأ اللي بينزّل كتير مع بعض.</summary>
     public int DownloadParallel { get; set; } = 1;
     /// <summary>تنبيه الحقوق اتعرض مرة.</summary>

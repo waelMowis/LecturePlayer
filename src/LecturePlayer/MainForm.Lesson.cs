@@ -314,6 +314,13 @@ internal partial class MainForm
     /// </summary>
     private bool EnsureLibraryForLesson(string why)
     {
+        if (IsLessonLibrary)
+        {
+            // المفتوح حصة مستلَمة في مكتبتها: الحصة الجديدة تُحفظ في مكتبتك، فتُغلق المستلَمة أولًا
+            if (SmokeAskText == null)
+                Dialogs.Info(this, $"المفتوح الآن «{_library.Name}» (حصة من ملف، في مكتبة خاصة بها).\nأغلقها أولًا من «⏹ إغلاق الحصة» فيعود البرنامج إلى مكتبتك، ثم ابدأ الحصة الجديدة.");
+            return false;
+        }
         if (HasLibrary) return true;
         if (RecentLibraries(10).Any(x => x.Exists))
         {
@@ -672,7 +679,7 @@ internal partial class MainForm
             Item("📝  الخطة والواجب…", () => SessionNotesDialog(s)),
             Item("📤  تصدير الحصة (PDF كامل وملف «مسار» للطلاب)…", () => ExportSessionDialog(s)),
             Item("✏  إعادة التسمية…", () => RenameSession(s)),
-            s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تبقى في «آخر الحصص»)", () => _ = CloseSessionCleanAsync(markDone: false)) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
+            s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تُحفظ في «حصص فتحتها» وتعود إلى مكتبتك)", () => _ = CloseReceivedLessonAsync()) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
             new ToolStripSeparator()
         };
     }
@@ -767,6 +774,13 @@ internal partial class MainForm
         // حصة من معلمك
         Head("حصة من ملف");
         items.Add(Item("📂  افتح حصة من ملف (من معلمك)…", () => OpenLessonFileDialog(), Keys.Control | Keys.Alt | Keys.O));
+        var received = ReceivedLessonItems().ToList();
+        if (received.Count > 0)
+        {
+            var sub = SubMenu($"📘  حصص فتحتها ({received.Count})");
+            sub.DropDownItems.AddRange(received.ToArray());
+            items.Add(sub);
+        }
         Sep();
 
         // المجموعات والجدول

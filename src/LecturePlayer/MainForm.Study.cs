@@ -799,6 +799,11 @@ internal sealed partial class MainForm
         }
         _homeActions.Controls.Add(Tile(Glyphs.OpenFolder, "فتح مكتبة من ملف", "ملف .lpl على جهازك أو على Google Drive (أو اسحبه وأفلته هنا)", Theme.Folder, OpenLibraryDialog));
         _homeActions.Controls.Add(Tile(Glyphs.Add, "مكتبة جديدة", "ابدأ مكتبة فارغة باسم ومكان تختارهما", Theme.Accent, NewLibraryDialog));
+        // الحصة من ملف لا تحتاج إلى مكتبة: تُفتح في مكتبة خاصة بها
+        _homeActions.Controls.Add(Tile(Glyphs.Board, "افتح حصة من معلمك", "ملف «مسار» المضغوط (أو اسحبه وأفلته هنا) — يُفتح في مكتبة خاصة به", Theme.Folder, OpenLessonFileDialog));
+        foreach (var e in ReceivedLessons(3))
+            _homeActions.Controls.Add(Tile(Glyphs.Board, e.Name, "حصة فتحتها · " + RelativeDay(e.OpenedUtc) + (string.IsNullOrWhiteSpace(e.Homework) ? "" : " · الواجب: " + FirstLine(e.Homework)),
+                Theme.Folder, () => _ = OpenReceivedLessonAsync(e)));
         _homeActions.Controls.Add(Tile(Glyphs.Radio, "استمع إلى الراديو أو شاهد الحرم", "البث المباشر لا يحتاج إلى مكتبة", Theme.Success, ShowLiveWindow));
         _homeActions.ResumeLayout(true);
     }
