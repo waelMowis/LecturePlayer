@@ -167,15 +167,15 @@ internal sealed partial class MainForm
             var bothSes = new StudySession { Name = "جلسة الفحص" };
             _library.Classes.Add(bothCls); _library.Sessions.Add(bothSes);
             RefreshHome();
-            int keepW = _welcome.Width;
+            int keepW = _welcome.Width, keepH = _welcome.Height;
             var keepDock = _welcome.Dock;
-            _welcome.Dock = DockStyle.None; _welcome.Width = LogicalToDeviceUnits(1380);
+            _welcome.Dock = DockStyle.None; _welcome.Size = new Size(LogicalToDeviceUnits(1380), LogicalToDeviceUnits(520));
             _welcome.PerformLayout();
             Check(_homeRole.Controls.OfType<FlowLayoutPanel>().Any(f => f.Controls.OfType<ActionTile>().Count() == 2)
                   && _homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head") == 1 && RoleText().Contains("حصص اليوم") && RoleText().Contains("جلسة الفحص"), "both home with cards: " + RoleText());
             Check(_homeRole.Height <= LogicalToDeviceUnits(240), $"both home in one row on a wide screen: {_homeRole.Height}px");
             SaveSmokeShot(_welcome, "home-both");
-            _welcome.Width = keepW; _welcome.Dock = keepDock;
+            _welcome.Size = new Size(keepW, keepH); _welcome.Dock = keepDock;
             _library.Classes.Remove(bothCls); _library.Sessions.Remove(bothSes);
             SetRole("teacher");
             RefreshHome();
