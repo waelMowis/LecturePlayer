@@ -94,7 +94,12 @@ internal sealed partial class MainForm
         e.OpenedUtc = DateTime.UtcNow;
         try { Storage.SaveSettings(_settings); } catch { }
         var s = _library.Sessions.OrderByDescending(x => x.LastOpenedUtc).FirstOrDefault();
-        if (s != null && ActiveSession != s) OpenSession(s);
+        if (s != null && ActiveSession != s)
+        {
+            // على سبورتها (لا على عرض PowerPoint أو فيديو)
+            int at = s.BoardId == null ? -1 : s.Tabs.FindIndex(t => t.Kind == WorkTab.BookKind && t.Ref == s.BoardId);
+            OpenSession(s, at >= 0 ? at : null);
+        }
         return s;
     }
 

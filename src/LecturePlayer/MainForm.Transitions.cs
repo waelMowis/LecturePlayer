@@ -18,6 +18,14 @@ internal sealed partial class MainForm
     private bool _pendingHome, _pendingLessons, _pendingStrip;
     private int _freeze;
     private string? _busyOp;
+    private DateTime _busySinceUtc;
+    /// <summary>
+    /// شبكة أمان: إن بقي الرسم موقوفًا أو الدفعة مفتوحة والواجهة تعمل (رسالة أو انتظار داخل الانتقال) أكثر من 4 ثوانٍ،
+    /// يعود الرسم ويُبنى كل شيء — فلا يبدو البرنامج معلّقًا أبدًا. الجيل يمنع نطاقًا قديمًا من التأثير بعد ذلك.
+    /// </summary>
+    private System.Windows.Forms.Timer? _freezeGuard;
+    private int _freezeGen;
+    internal int StatFreezeGuardReleases;
 
     /// <summary>للفحص: عدد مرات بناء كل جزء (لا بد أن يكون مرة واحدة في كل انتقال).</summary>
     internal int StatHomeBuilds, StatLessonsBuilds, StatStripBuilds, StatTreeBuilds;
@@ -36,10 +44,13 @@ internal sealed partial class MainForm
     /// <summary>الرئيسية وتبويب «الحصص» وشريط التبويبات: تُؤجَّل حتى نهاية الدفعة، ثم تُبنى مرة واحدة.</summary>
     internal IDisposable UiBatch()
     {
-        _uiBatch++;
+        int gen = _freezeGen;
+        if (_uiBatch++ == 0) ArmFreezeGuard();
         return new Scope(() =>
         {
+            if (gen != _freezeGen || _uiBatch == 0) return;
             if (--_uiBatch > 0) return;
+            DisarmFreezeGuard();
             bool strip = _pendingStrip, home = _pendingHome, lessons = _pendingLessons;
             _pendingStrip = _pendingHome = _pendingLessons = false;
             if (strip) RefreshTabStrip();
@@ -57,13 +68,54 @@ internal sealed partial class MainForm
     internal IDisposable FreezeRedraw()
     {
         if (!IsHandleCreated || !Visible) return new Scope(() => { });
-        if (_freeze++ == 0) SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+        int gen = _freezeGen;
+        if (_freeze++ == 0) { SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero); ArmFreezeGuard(); }
         return new Scope(() =>
         {
+            if (gen != _freezeGen || _freeze == 0) return;
             if (--_freeze > 0 || IsDisposed || !IsHandleCreated) return;
+            DisarmFreezeGuard();
             SendMessage(Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero);
             RedrawWindow(Handle, IntPtr.Zero, IntPtr.Zero, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
         });
+    }
+
+    private void ArmFreezeGuard()
+    {
+        if (_freezeGuard == null)
+        {
+            _freezeGuard = new System.Windows.Forms.Timer { Interval = 4000 };
+            _freezeGuard.Tick += (_, _) => ReleaseFreeze("held 4 s while the UI was running");
+        }
+        _freezeGuard.Stop();
+        _freezeGuard.Start();
+    }
+
+    private void DisarmFreezeGuard()
+    {
+        if (_freeze == 0 && _uiBatch == 0) _freezeGuard?.Stop();
+    }
+
+    /// <summary>يعيد الرسم ويبني الأجزاء المؤجلة فورًا (شبكة الأمان، وقبل أي رسالة تظهر أثناء انتقال).</summary>
+    internal void ReleaseFreeze(string why)
+    {
+        _freezeGuard?.Stop();
+        if (_freeze == 0 && _uiBatch == 0) return;
+        Log.Info($"safety: redraw released ({why}) — freeze {_freeze}, batch {_uiBatch}, at «{Perf.Current}»");
+        StatFreezeGuardReleases++;
+        _freezeGen++;
+        bool wasFrozen = _freeze > 0;
+        _freeze = 0;
+        _uiBatch = 0;
+        _pendingStrip = _pendingHome = _pendingLessons = false;
+        if (IsDisposed || !IsHandleCreated) return;
+        if (wasFrozen)
+        {
+            SendMessage(Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero);
+            RedrawWindow(Handle, IntPtr.Zero, IntPtr.Zero, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+        }
+        RefreshTabStrip();
+        RefreshHome();
     }
 
     /// <summary>
@@ -74,10 +126,17 @@ internal sealed partial class MainForm
     {
         if (_busyOp != null)
         {
-            ShowStatus($"انتظر حتى ينتهي: {_busyOp}", 4);
+            double secs = (DateTime.UtcNow - _busySinceUtc).TotalSeconds;
+            if (secs >= 15)
+            {
+                Log.Info($"busy: «{what}» refused — «{_busyOp}» still running after {secs:0} s");
+                ShowBanner($"⏳ «{_busyOp}» ما زالت جارية منذ {secs:0} ثانية — انتظر قليلًا ثم أعد المحاولة", BannerKind.Warning, seconds: 8, key: "busy");
+            }
+            else ShowStatus($"انتظر حتى ينتهي: {_busyOp}", 4);
             return false;
         }
         _busyOp = what;
+        _busySinceUtc = DateTime.UtcNow;
         Perf.Busy = what;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try

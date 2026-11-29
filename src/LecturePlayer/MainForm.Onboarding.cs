@@ -214,6 +214,7 @@ internal sealed partial class MainForm
         RunTeachingChecks();
         RunPropertiesChecks();
         RunRecordingChecks();
+        RunReliabilityChecks();
         RunStressAndPlaybackChecks();
         Console.WriteLine("SMOKE perf summary (max per step): " + Data.Perf.Summary());
         Console.WriteLine($"SMOKE ui freezes: {Data.Perf.Freezes}, longest {Data.Perf.LongestFreezeMs} ms at «{Data.Perf.LongestFreezeAt}»");

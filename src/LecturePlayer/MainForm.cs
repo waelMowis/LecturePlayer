@@ -1525,6 +1525,8 @@ internal sealed partial class MainForm : Form
 
         if (Recording) { try { await StopRecordingAsync(save: true, quick: true); } catch (Exception ex) { Log.Error("recording close", ex); } }
         try { _screenInk?.Close(); _hotkeys?.Dispose(); _hotkeys = null; } catch { }
+        // العرض المفتوح (لا المعلَّق فقط) يُغلق فعلًا: وإلا يبقى PowerPoint في الخلفية ممسكًا بالملف
+        try { if (PresentationShown) EndPresentation(showHome: false); } catch (Exception ex) { Log.Error("presentation close", ex); }
         try { FinishSuspendedPresentation(); } catch (Exception ex) { Log.Error("presentation close", ex); }
         await FlushInkForCloseAsync();
         SaveCurrentPosition();

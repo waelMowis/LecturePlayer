@@ -169,7 +169,10 @@ internal sealed partial class ReaderPane : Panel
     public async Task<string?> EvalAsync(string js)
     {
         if (!IsReady || Web.CoreWebView2 == null) return null;
-        try { return await Web.CoreWebView2.ExecuteScriptAsync(js); } catch (Exception ex) { Data.Log.Info("reader js: " + ex.Message); return null; }
+        // حد أقصى للانتظار: صفحة لا تردّ لا تُوقف أي عملية في «مسار» (حفظ الشرح، إغلاق الحصة…)
+        try { return await Web.CoreWebView2.ExecuteScriptAsync(js).WaitAsync(TimeSpan.FromSeconds(10)); }
+        catch (TimeoutException) { Data.Log.Info("reader js: no answer in 10 s — " + (js.Length > 60 ? js[..60] : js)); return null; }
+        catch (Exception ex) { Data.Log.Info("reader js: " + ex.Message); return null; }
     }
 
     /// <summary>عنوان الملف جوه القارئ (رقم جديد لكل نسخة من الملف عشان الكاش).</summary>

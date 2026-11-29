@@ -240,6 +240,7 @@ internal sealed partial class MainForm
             long openMs = swOpen.ElapsedMilliseconds;
             Console.WriteLine($"SMOKE perf: reopen a received lesson {openMs} ms");
             Check(openMs < 8000, $"reopening a lesson is quick ({openMs} ms)");
+            Check(Until(() => ReaderShown && _currentBook?.Id == reopened?.BoardId, 20_000), "a received lesson opens on its board");
             Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
             Run(CloseReceivedLessonAsync);
             // الملف نفسه مرة ثانية (نفس وقت التصدير): تُفتح نسختك مباشرة — بلا سؤال ولا مجلد جديد
