@@ -118,6 +118,7 @@ internal sealed partial class MainForm
             Directory.CreateDirectory(dir);
             // كل شباك يتصوّر: نصوصه تُفحص (لا نص مقصوص)
             if (c is Form and not MainForm) AuditClipping(c, name);
+            else if (c is MainForm { _banner: { Visible: true } bar }) AuditClipping(bar, name + " (banner)", x => x is PillButton); // نص التنبيه نفسه يُختصر بـ«…» وكاملًا في التلميح
             var r = c is Form f ? f.Bounds : c.RectangleToScreen(c.ClientRectangle);
             using (var screen = new Bitmap(r.Width, r.Height))
             {

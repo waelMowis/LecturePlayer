@@ -11,12 +11,12 @@ internal sealed partial class MainForm
     internal static readonly List<string> ClipOffenders = new();
 
     /// <summary>يفحص نصوص الشباك ويضيف ما لا يتسع إلى <see cref="ClipOffenders"/>. يرجّع عدد ما وجده.</summary>
-    internal static int AuditClipping(Control root, string name)
+    internal static int AuditClipping(Control root, string name, Func<Control, bool>? only = null)
     {
         int found = 0;
         foreach (var c in AllControls(root))
         {
-            if (!c.Visible || c.Width <= 0 || c.Height <= 0) continue;
+            if (!c.Visible || c.Width <= 0 || c.Height <= 0 || only != null && !only(c)) continue;
             if (ClipProblem(c) is { } why) { ClipOffenders.Add($"{name}: {why}"); found++; }
         }
         return found;

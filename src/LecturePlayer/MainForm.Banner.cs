@@ -100,8 +100,9 @@ internal sealed partial class MainForm
         if (_bannerAction.Visible)
         {
             _bannerAction.Text = actionText!;
-            _bannerAction.AutoSizeToText();
-            host.Width = _bannerAction.Width + host.Padding.Horizontal + LogicalToDeviceUnits(8);
+            // الزر يملأ حاويته (Dock): العرض يُحسب من نصه لا من عرضه الحالي (كان يبقى ضيقًا فيُقص النص)
+            int need = TextRenderer.MeasureText(actionText, _bannerAction.Font).Width + LogicalToDeviceUnits(24);
+            host.Width = need + host.Padding.Horizontal;
         }
         else host.Width = LogicalToDeviceUnits(4);
 
