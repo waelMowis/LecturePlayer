@@ -529,13 +529,14 @@ internal sealed partial class MainForm
             case LessonsBranch { Name: "حصص فتحتها" }:
             {
                 var all = ReceivedLessons(40);
-                var older = AllOlderLessonCopies();
+                var olderAll = AllOlderLessonCopies();
                 items.Add(new ToolStripLabel($"حصص فتحتها ({all.Count}) — انقر بالزر الأيمن على حصة لإزالتها أو حذفها") { ForeColor = Theme.Muted });
-                if (older.Count > 0) items.Add(Item($"🧹  احذف النسخ الأقدم من الجهاز ({older.Count})…", () => DeleteOlderLessonCopies(AllOlderLessonCopies())));
+                if (olderAll.Count > 0) items.Add(Item($"🧹  احذف النسخ الأقدم من الجهاز ({olderAll.Count})…", () => DeleteOlderLessonCopies(AllOlderLessonCopies())));
                 items.Add(Item("✖  أزل الكل من القائمة (مجلداتها تبقى)…", () =>
                 {
                     if (!Dialogs.Confirm(this, $"إزالة {all.Count} حصة من «حصص فتحتها»؟\nمجلداتها وشرحك عليها تبقى على جهازك، وتفتحها مرة أخرى من ملفها المضغوط.", "حصص فتحتها")) return;
-                    _settings.ReceivedLessons.Clear();
+                    // الحصة المفتوحة الآن تبقى في القائمة (وإلا ضاع طريق العودة إليها)
+                    _settings.ReceivedLessons.RemoveAll(x => !(IsLessonLibrary && SamePath(x.Path, _libraryPath)));
                     try { Storage.SaveSettings(_settings); } catch { }
                     RefreshHome();
                 }));
