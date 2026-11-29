@@ -116,7 +116,7 @@ internal sealed partial class MainForm
     {
         try
         {
-            string inbox = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox).TrimEnd('\\') + "\\";
+            string inbox = LessonsInboxRoot.TrimEnd('\\') + "\\";
             bool IsLessonPath(string? p) => !string.IsNullOrEmpty(p)
                 && (p.StartsWith(inbox, StringComparison.OrdinalIgnoreCase) || _settings.ReceivedLessons.Any(r => string.Equals(r.Path, p, StringComparison.OrdinalIgnoreCase)));
             var fixedWhat = new List<string>();
