@@ -158,6 +158,7 @@ internal sealed partial class MainForm
         SaveCurrentPosition();
         SaveLibrary();
         LoadLibrary(path);
+        UI.ActionTile.ArmGuard();   // نقرة مزدوجة على بطاقة المكتبة: الثانية لا تفتح بطاقة ظهرت مكانها
     }
 
     private void NewLibraryDialog()

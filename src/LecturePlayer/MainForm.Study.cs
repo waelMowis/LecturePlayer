@@ -838,7 +838,7 @@ internal sealed partial class MainForm
         _toolTip.SetToolTip(card, e.Path);
         if (e.Exists)
         {
-            void Open(object? _, EventArgs __) => SwitchLibrary(e.Path);
+            void Open(object? _, EventArgs __) { if (Environment.TickCount64 < ActionTile.GuardUntil) return; SwitchLibrary(e.Path); }
             card.Click += Open;
             title.Click += Open;
             where.Click += Open;

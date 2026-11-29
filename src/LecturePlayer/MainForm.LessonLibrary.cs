@@ -63,6 +63,7 @@ internal sealed partial class MainForm
         if (path != null) LoadLibrary(path, remember, restoreTabs);
         else StartWithoutLibrary();
         ShowHomeIfIdle();
+        ActionTile.ArmGuard();
     }
 
     /// <summary>ينتقل إلى مكتبة حصة (جديدة أو موجودة): مكتبتك تُحفظ أولًا ويُتذكَّر مكانها للعودة.</summary>

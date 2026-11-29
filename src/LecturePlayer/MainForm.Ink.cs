@@ -46,7 +46,9 @@ internal partial class MainForm
         if (_ink == null) return;
         _ink.Gen = gen;
         _inkByGen[gen] = _ink;
-        foreach (int old in _inkByGen.Keys.Where(k => k < gen - 3).ToList()) _inkByGen.Remove(old);
+        // رسالة الشرح الأخيرة من كتاب أو سبورة أُغلقت قد تصل بعد فتح غيرها بعدة فتحات (التنقل السريع بين التبويبات):
+        // نحتفظ بجلسات كثيرة (صغيرة) حتى لا يضيع آخر تعديل — كان يُحذف ما قبل 3 فتحات فيضيع الرسم/التراجع الأخير
+        foreach (int old in _inkByGen.Keys.Where(k => k < gen - 60).ToList()) _inkByGen.Remove(old);
     }
 
     private void OnInkChanged(int gen, JsonElement pages, JsonElement tombs)

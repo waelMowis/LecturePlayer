@@ -257,6 +257,7 @@ internal partial class MainForm
         _activeTab = -1;
         TabsChanged();
         ShowHomeIfIdle();
+        ActionTile.ArmGuard();
     }
 
     /// <summary>يغلق المعروض الآن (عرض أو كتاب أو فيديو، والمعلّق منها) مرة واحدة، من غير المرور بالرئيسية.</summary>

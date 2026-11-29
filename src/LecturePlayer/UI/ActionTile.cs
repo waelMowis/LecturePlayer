@@ -36,10 +36,18 @@ internal sealed class ActionTile : Control
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { _down = true; Invalidate(); } base.OnMouseDown(e); }
     protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
 
+    /// <summary>
+    /// بعد تبدّل الشاشة كلها (فتح مكتبة أو حصة أو إغلاقها) لا تعمل البطاقات لحظة قصيرة:
+    /// النقرة الثانية من نقر مزدوج (أو نقرة متأخرة) كانت تقع على بطاقة جديدة ظهرت تحت الفأرة فتفتح شيئًا لم يُقصد.
+    /// </summary>
+    public static long GuardUntil;
+    public static void ArmGuard(int ms = 600) => GuardUntil = Environment.TickCount64 + ms;
+
     /// <summary>كليك يمين مايشغّلش الكارت (الويندوز بيبعت Click لأي زرار في الماوس).</summary>
     protected override void OnClick(EventArgs e)
     {
         if (e is MouseEventArgs { Button: not MouseButtons.Left }) return;
+        if (Environment.TickCount64 < GuardUntil) return;
         base.OnClick(e);
     }
     protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }

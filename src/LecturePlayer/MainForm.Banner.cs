@@ -95,9 +95,11 @@ internal sealed partial class MainForm
         _toolTip.SetToolTip(_bannerText, text);
 
         _bannerActionHandler = action;
-        _bannerAction.Visible = actionText != null && action != null;
+        // ملاحظة: Visible يقرأ false ما دام الشريط نفسه مخفيًا — فالقرار من متغير، لا من Visible (كان الزر يختفي في أول تنبيه)
+        bool hasAction = actionText != null && action != null;
+        _bannerAction.Visible = hasAction;
         var host = _bannerAction.Parent!;
-        if (_bannerAction.Visible)
+        if (hasAction)
         {
             _bannerAction.Text = actionText!;
             // الزر يملأ حاويته (Dock): العرض يُحسب من نصه لا من عرضه الحالي (كان يبقى ضيقًا فيُقص النص)

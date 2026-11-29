@@ -22,6 +22,13 @@ internal sealed partial class MainForm
         // ونطاق عادي بعدها يعمل كما هو
         using (FreezeRedraw()) using (UiBatch()) Check(_freeze == (Visible ? 1 : 0) && _uiBatch == 1, "a normal scope after the release");
         Check(_freeze == 0 && _uiBatch == 0 && StatFreezeGuardReleases == releases + 1, "normal scope closes without the safety net");
+        // زر الشريط في أول تنبيه (والشريط مخفي قبله): يظهر بعرض نصه — كان يختفي
+        HideBanner();
+        ShowBanner("فحص زر الشريط", BannerKind.Info, "📤  صدّرها الآن", () => { }, seconds: 5, key: "probe");
+        Pump(200);
+        int need = TextRenderer.MeasureText("📤  صدّرها الآن", _bannerAction.Font).Width;
+        Check(_bannerAction.Visible && _bannerAction.Width >= need, $"banner button is shown with its text on the first banner ({_bannerAction.Width} >= {need})");
+        HideBanner("probe");
         Console.WriteLine("SMOKE reliability: freeze safety net OK");
     }
 }
