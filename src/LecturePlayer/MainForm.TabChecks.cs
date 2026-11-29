@@ -251,6 +251,9 @@ internal sealed partial class MainForm
             Check(lesson2 != lesson1 && lesson2.Name.EndsWith("2") && lesson2.Tabs.Count == 3 && lesson2.Tabs[0].Ref == classBook.Id && lesson2.BoardId != lesson1.BoardId
                   && lesson2.NotebookId == lesson1.NotebookId && lesson2.NotebookSection != lesson1.NotebookSection && cls.CurrentSessionId == lesson2.Id && lesson2.StartTabs?.Count == 1 && lesson2.StartTabs[0].Page == 7,
                 "next lesson continues the class book (not the old board), new board + new notebook section");
+            // الحصة تُفتح للشرح على سبورتها (والأدوات جاهزة)، والكتاب في تبويبه من موضع المجموعة
+            Check(Until(() => ReaderShown && _currentBook?.Id == lesson2.BoardId, 20_000), "lesson 2 opens on its board");
+            ActivateTab(_tabs.FindIndex(t => t.Ref == classBook.Id));
             Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 7, 20_000), $"class continues from its own page (7), not the global one ({classBook.LastPage})");
             GoHome();
             Check(Until(() => _welcome.Visible, 5000), "home");
@@ -270,11 +273,15 @@ internal sealed partial class MainForm
             var clsB = NewClassDialog("الصف الأول — ب")!;
             var lessonB = WaitT(StartClassAsync(clsB))!;
             Check(lessonB.ClassId == clsB.Id && lessonB.Tabs.Count == 3 && lessonB.Tabs[0].Page == 7 && lessonB.NotebookId != lesson2.NotebookId, $"first lesson of another class starts where the lesson started (7): {lessonB.Tabs.FirstOrDefault()?.Page}");
-            Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 7, 20_000), "class B opens at page 7");
+            Check(Until(() => ReaderShown && _currentBook?.Id == lessonB.BoardId, 20_000), "class B lesson opens on its board");
+            ActivateTab(_tabs.FindIndex(t => t.Ref == classBook.Id));
+            Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 7, 20_000), "class B book at page 7");
             // الانتقال لفصل آخر ينهي الحصة المفتوحة ويحفظ موضعها
             var lesson3 = WaitT(StartClassAsync(cls))!;
             Check(lessonB.Done && lesson3.ClassId == cls.Id && lesson3.Tabs[0].Page == 9 && ActiveSession == lesson3, "switching class ends the open lesson; class A continues from 9");
-            Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 9, 20_000), "class A opens at page 9");
+            Check(Until(() => ReaderShown && _currentBook?.Id == lesson3.BoardId, 20_000), "class A lesson opens on its board");
+            ActivateTab(_tabs.FindIndex(t => t.Ref == classBook.Id));
+            Check(Until(() => ReaderShown && _currentBook == classBook && classBook.LastPage == 9, 20_000), "class A book at page 9");
             SmokeDialogShots = true;
             try { PrepareClass(clsB); } finally { SmokeDialogShots = false; }
             var prepared = _library.Sessions.FirstOrDefault(x => x.Id == clsB.CurrentSessionId);

@@ -64,6 +64,8 @@ internal sealed partial class MainForm
             Check(nb != null && nb.IsNotebook && cls.NotebookId == nb.Id && _library.ShelfOf(nb) == clsShelf && nb.Title == "دفتر — مجموعة الفحص", "class notebook in the class shelf: " + nb?.Title);
             Check(s1.Items is { Count: 2 } && s1.Tabs.Count == 2, "board + notebook items");
             Check(Until(() => ReaderShown && _currentBook == board, 20_000), "lesson opens on its board");
+            Check(Until(() => { var t = InkToolsOnAsync(); Until(() => t.IsCompleted, 3000); return t.IsCompleted && t.Result; }, 15_000), "lesson opens with the explanation tools ready (pen on)");
+            SaveSmokeShot(this, "lesson-tools");
             Check(_tabStrip.SessionText.Contains("👥") && _tabStrip.SessionText.Contains("حصة الفحص 1") && _tabStrip.ActionText.Contains("إنهاء"), "tab strip shows the class lesson: " + _tabStrip.SessionText);
 
             // ---------- محتويات ثابتة: كتاب يُفتح ثم يُغلق تبويبه ويبقى ----------

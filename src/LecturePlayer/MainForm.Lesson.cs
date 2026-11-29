@@ -197,7 +197,7 @@ internal partial class MainForm
     /// ينشئ الحصة: سبورة «X — سبورة» في رف «حصصي»، ودفتر (مقطع باسم الحصة في دفتر المجموعة، أو دفتر جديد).
     /// ومع مجموعة: كتب الحصة السابقة وعروضها وفيديوهاتها تدخل الحصة الجديدة من حيث توقفتم.
     /// <paramref name="from"/>: حصة محضّرة للمجموعة («📝 حضّر») تصير هي الحصة (بخطتها وملفاتها).
-    /// <paramref name="onBoard"/>: تُفتح على السبورة، وإلا على أول ملف تكملون منه.
+    /// تُفتح للشرح على السبورة وأدوات الشرح جاهزة (<see cref="OpenLessonForTeaching"/>) — والملفات المحمولة في تبويباتها بمواضعها.
     /// </summary>
     internal async Task<StudySession?> CreateLessonAsync(string name, string? classId, int size = 0, int bg = 0, bool onBoard = true, StudySession? from = null)
     {
@@ -251,7 +251,7 @@ internal partial class MainForm
         if (!_library.Sessions.Contains(s)) _library.Sessions.Add(s);
         MarkDirty();
         RebuildShelf();
-        OpenSession(s, onBoard ? carry.Count : 0);
+        OpenLessonForTeaching(s);
         ShowStatus(carry.Count > 0 && !onBoard
             ? $"📘 بدأت «{s.Name}» من حيث توقفتم — وسبورتها ومقطعها في الدفتر جاهزان"
             : $"📘 بدأت «{s.Name}»: السبورة والدفتر جاهزان — وكل ما تفتحه أو تضيفه يدخل الحصة", 7);
@@ -291,7 +291,7 @@ internal partial class MainForm
         var cur = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
         if (cur is { Done: false, Lesson: true })
         {
-            if (cur.Id != _sessionId) OpenSession(cur);
+            if (cur.Id != _sessionId) OpenLessonForTeaching(cur);
             return cur;
         }
         if (cur is { Done: false } prep)
@@ -306,6 +306,25 @@ internal partial class MainForm
         }
         return await CreateLessonAsync(DefaultLessonName(c), c.Id, onBoard: false);
     }
+
+    /// <summary>
+    /// تفتح الحصة للشرح: على سبورتها وأدوات الشرح ظاهرة والقلم جاهز — والكتب والعروض والفيديوهات في تبويباتها بمواضعها.
+    /// </summary>
+    internal void OpenLessonForTeaching(StudySession s)
+    {
+        var board = s.BoardId == null ? null : _library.Books.FirstOrDefault(b => b.Id == s.BoardId && b.IsBoard);
+        int at = board == null ? -1 : s.Tabs.FindIndex(t => t.Kind == WorkTab.BookKind && t.Ref == board.Id);
+        if (board != null && at < 0)
+        {
+            s.Tabs.Add(BookTab(board));
+            at = s.Tabs.Count - 1;
+        }
+        if (board != null) _inkOnOpen = board;
+        OpenSession(s, at >= 0 ? at : null);
+    }
+
+    /// <summary>للفحص: هل أدوات الشرح ظاهرة في القارئ الآن.</summary>
+    internal async Task<bool> InkToolsOnAsync() => _reader != null && (await _reader.EvalAsync("JSON.parse(masar.inkState()).on ? 1 : 0"))?.Trim('"') == "1";
 
     internal void StartClass(ClassGroup c) => _ = RunExclusiveAsync("بدء الحصة", () => StartClassAsync(c));
 
