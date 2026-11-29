@@ -173,11 +173,10 @@ public static class UpdateChecker
         }
         if (r.SetupSha256 != null)
         {
-            await using var fs = File.OpenRead(file);
-            string hash = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct)).ToLowerInvariant();
+            // خارج خيط الواجهة: بصمة ملف كبير كانت توقف الشاشة ثوانيَ
+            string hash = await Task.Run(() => { using var fs = File.OpenRead(file); return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant(); }, ct);
             if (hash != r.SetupSha256)
             {
-                fs.Close();
                 File.Delete(file);
                 throw new InvalidOperationException("بصمة ملف التحديث لا تطابق GitHub، لذلك لن يُثبَّت.");
             }
