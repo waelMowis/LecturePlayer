@@ -156,6 +156,13 @@ internal sealed partial class MainForm
             var heads = LastToolsMenu!.Items.OfType<ToolStripLabel>().Select(x => x.Text).ToList();
             LastToolsMenu.Close();
             Check(heads.IndexOf("المذاكرة") >= 0 && heads.IndexOf("المذاكرة") < heads.IndexOf("الشرح") && heads.Contains("الجلسات"), "student tools menu: study first: " + string.Join("|", heads));
+            // المعلم والطالب: قسم واحد بعنوان واحد، وأزرار صغيرة (مش قسمين فوق بعض بكروت كبيرة)
+            SetRole("both");
+            RefreshHome();
+            Check(_homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head") == 1 && RoleText().Contains("حصصك وجلساتك") && RoleText().Contains("أضف مجموعاتك")
+                  && RoleText().Contains("افتح حصة من معلمك") && RoleText().Contains("جلسة مذاكرة جديدة"), "both home: one section: " + RoleText());
+            Check(_homeRole.Controls.OfType<ActionTile>().All(t => t.Height <= LogicalToDeviceUnits(70)), "home action tiles are compact");
+            SaveSmokeShot(this, "home-both");
             SetRole("teacher");
             RefreshHome();
             Check(RoleText().Contains("أضف مجموعاتك") && !RoleText().Contains("جلساتي"), "teacher home invites the classes table");

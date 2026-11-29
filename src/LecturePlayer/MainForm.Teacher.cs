@@ -269,8 +269,22 @@ internal partial class MainForm
         _homeRole.Visible = show;
         if (show)
         {
-            if (IsTeacher) AddTeacherHome();
-            if (_settings.Role is "student" or "both") AddStudentHome();
+            // «المعلم والطالب»: قسم واحد بعنوان واحد (حصص اليوم وجلساتي في صف واحد) — مش قسمين فوق بعض
+            bool teacher = IsTeacher, student = _settings.Role is "student" or "both";
+            var cards = new List<Control>();
+            var tiles = new List<Control>();
+            (string Title, string? Sub)? head = null;
+            if (teacher) head = AddTeacherHome(cards, tiles);
+            if (student)
+            {
+                var sh = AddStudentHome(cards, tiles, merged: teacher);
+                if (!teacher) head = sh;
+                else if (_library.Classes.Count == 0)
+                    head = ("👥  حصصك وجلساتك", "أضف مجموعاتك ومواعيدها مرة واحدة — والجلسة تحفظ ما تذاكره (فيديو، كتاب، سبورة) باسم ومواضعه");
+            }
+            if (head is { } h) HomeHeader(h.Title, h.Sub);
+            foreach (var c in cards) _homeRole.Controls.Add(c);
+            AddHomeTiles(tiles, column: cards.Count > 0);
         }
         FitHomeRoleHeader();
         _homeRole.ResumeLayout(true);
@@ -301,31 +315,51 @@ internal partial class MainForm
         return l;
     }
 
-    private void AddTeacherHome()
+    private (string Title, string? Sub) AddTeacherHome(List<Control> cards, List<Control> tiles)
     {
         var now = DateTime.Now;
         var today = TodaysClasses(now);
         string day = DayNames[(int)now.DayOfWeek];
         if (_library.Classes.Count == 0)
         {
-            HomeHeader("👥  حصصك", "أضف مجموعاتك (الفصول) ومواعيدها مرة واحدة — وكل يوم تجد هنا حصصه، وكل مجموعة تكمل من حيث توقفت");
-            _homeRole.Controls.Add(TeacherActionCard(Glyphs.Add, "أضف مجموعاتك وجدولها", "كل الفصول في جدول واحد: الاسم واليوم والساعة والمدة", Theme.Accent, () => ClassesManagerDialog()));
-            return;
+            tiles.Add(TeacherActionCard(Glyphs.Add, "أضف مجموعاتك وجدولها", "كل الفصول في جدول واحد: الاسم واليوم والساعة والمدة", Theme.Accent, () => ClassesManagerDialog()));
+            return ("👥  حصصك", "أضف مجموعاتك (الفصول) ومواعيدها مرة واحدة — وكل يوم تجد هنا حصصه، وكل مجموعة تكمل من حيث توقفت");
         }
+        (string, string?) head;
         if (today.Count > 0)
         {
             int done = today.Count(x => ClassStatus(x.Class, x.Slot, now).Status == "انتهت ✓");
-            HomeHeader($"👥  حصص اليوم — {day}", $"{today.Count} حصص" + (done > 0 ? $"  ·  انتهت {done}" : "") +
+            head = ($"👥  حصص اليوم — {day}", $"{today.Count} حصص" + (done > 0 ? $"  ·  انتهت {done}" : "") +
                 "  ·  «ابدأ الحصة» يفتح ملفات المجموعة من حيث توقفت، و«إنهاء الحصة» يحفظ موضعها وواجبها");
-            foreach (var (c, slot) in today) _homeRole.Controls.Add(ClassCard(c, slot, now));
+            foreach (var (c, slot) in today) cards.Add(ClassCard(c, slot, now));
         }
         else
         {
             var (nc, nslot, nday) = NextClass(now);
-            HomeHeader($"👥  مجموعاتك — لا حصص اليوم ({day})", nc != null ? $"القادمة: {DayNames[nday]} {nslot!.Start} — {nc.Name}" : "لا مواعيد في الجدول بعد — أضفها من «المجموعات والجدول»");
-            foreach (var c in _library.Classes) _homeRole.Controls.Add(ClassCard(c, null, now));
+            head = ($"👥  مجموعاتك — لا حصص اليوم ({day})", nc != null ? $"القادمة: {DayNames[nday]} {nslot!.Start} — {nc.Name}" : "لا مواعيد في الجدول بعد — أضفها من «المجموعات والجدول»");
+            foreach (var c in _library.Classes) cards.Add(ClassCard(c, null, now));
         }
-        _homeRole.Controls.Add(TeacherActionCard(Glyphs.Calendar, "المجموعات والجدول", "أضف فصلًا أو غيّر المواعيد — كل المجموعات في جدول واحد", Theme.Folder, () => ClassesManagerDialog()));
+        tiles.Add(TeacherActionCard(Glyphs.Calendar, "المجموعات والجدول", "أضف فصلًا أو غيّر المواعيد", Theme.Folder, () => ClassesManagerDialog()));
+        return head;
+    }
+
+    /// <summary>
+    /// أزرار الإجراءات صغيرة (ارتفاعها أقل من نص البطاقة): جنب البطاقات في عمود (اتنين فوق بعض)،
+    /// ومن غير بطاقات في صف واحد.
+    /// </summary>
+    private void AddHomeTiles(List<Control> tiles, bool column)
+    {
+        if (!column) { foreach (var t in tiles) _homeRole.Controls.Add(t); return; }
+        for (int i = 0; i < tiles.Count; i += 2)
+        {
+            var col = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Theme.Panel, Margin = Padding.Empty, Padding = Padding.Empty, RightToLeft = RightToLeft.Yes
+            };
+            foreach (var t in tiles.Skip(i).Take(2)) col.Controls.Add(t);
+            _homeRole.Controls.Add(col);
+        }
     }
 
     /// <summary>حالة حصة اليوم: «جارية الآن» · «الآن» · «قادمة» · «انتهت ✓» · «فات موعدها».</summary>
@@ -409,10 +443,11 @@ internal partial class MainForm
 
     private Control TeacherActionCard(string glyph, string title, string sub, Color color, Action click)
     {
+        // صغير: الارتفاع نص بطاقة الحصة (اتنين فوق بعض = بطاقة)
         var t = new ActionTile(glyph, title, sub)
         {
-            IconColor = color,
-            Size = new Size(LogicalToDeviceUnits(316), LogicalToDeviceUnits(150)),
+            IconColor = color, Compact = true,
+            Size = new Size(LogicalToDeviceUnits(270), LogicalToDeviceUnits(69)),
             Margin = new Padding(LogicalToDeviceUnits(6))
         };
         t.Click += (_, _) => click();
@@ -420,17 +455,18 @@ internal partial class MainForm
         return t;
     }
 
-    private void AddStudentHome()
+    private (string Title, string? Sub) AddStudentHome(List<Control> cards, List<Control> tiles, bool merged)
     {
-        var list = _library.Sessions.Where(s => s.ClassId == null && !s.Done).OrderByDescending(s => s.Id == _sessionId).ThenByDescending(s => s.LastOpenedUtc).Take(4).ToList();
-        HomeHeader("📚  جلساتي", list.Count == 0
+        var list = _library.Sessions.Where(s => s.ClassId == null && !s.Done).OrderByDescending(s => s.Id == _sessionId).ThenByDescending(s => s.LastOpenedUtc)
+            .Take(merged ? 2 : 4).ToList();
+        foreach (var s in list) cards.Add(SessionCard(s));
+        tiles.Add(TeacherActionCard(Glyphs.OpenFolder, "افتح حصة من معلمك", "ملف «مسار» المضغوط (أو اسحبه على البرنامج)",
+            Theme.Accent, () => OpenLessonFileDialog()));
+        tiles.Add(TeacherActionCard(Glyphs.Add, "جلسة مذاكرة جديدة", _tabs.Count > 0 ? $"تحفظ التبويبات المفتوحة ({_tabs.Count}) باسم" : "كل ما تفتحه يُحفظ فيها",
+            Theme.Accent, () => NewSessionDialog(fromTabs: _tabs.Count > 0)));
+        return ("📚  جلساتي", list.Count == 0
             ? "الجلسة = ما تذاكره الآن (فيديو، كتاب، سبورة) محفوظًا باسم ومواضعه — تعود إليه بضغطة"
             : "تابع جلسة من حيث توقفت، أو ابدأ جلسة جديدة بالملفات المفتوحة");
-        foreach (var s in list) _homeRole.Controls.Add(SessionCard(s));
-        _homeRole.Controls.Add(TeacherActionCard(Glyphs.OpenFolder, "افتح حصة من معلمك", "ملف «مسار» المضغوط: الكتب والسبورات والدفتر والفيديوهات في حصة واحدة (أو اسحبه على البرنامج)",
-            Theme.Accent, () => OpenLessonFileDialog()));
-        _homeRole.Controls.Add(TeacherActionCard(Glyphs.Add, "جلسة مذاكرة جديدة", _tabs.Count > 0 ? $"تحفظ التبويبات المفتوحة ({_tabs.Count}) باسم" : "افتح ما ستذاكره، وكل ما تفتحه يُحفظ فيها",
-            Theme.Accent, () => NewSessionDialog(fromTabs: _tabs.Count > 0)));
     }
 
     private Control SessionCard(StudySession s)
