@@ -112,7 +112,8 @@ internal sealed partial class MainForm
         MigrateLessonsIfNeeded();   // حصص الإصدارات السابقة: إلى «مكتبة الحصص» مرة واحدة
         Log.Info($"library loaded: {path} ({_library.Courses.Count} courses)");
 
-        if (remember)
+        // مكتبة حصة مستلَمة لا تُتذكَّر أبدًا كمكتبتك (لا «آخر مكتبة» ولا «الأخيرة»)
+        if (remember && _library.LessonOf == null)
         {
             if (_waitingLibraryPath != null && !string.Equals(_waitingLibraryPath, path, StringComparison.OrdinalIgnoreCase))
                 HideBanner("waiting-library");

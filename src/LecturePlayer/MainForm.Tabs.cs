@@ -32,6 +32,8 @@ internal partial class MainForm
         _tabStrip.SessionClicked += p => ShowSessionMenu(p);
         _tabStrip.ActionClicked += () =>
         {
+            // داخل مكتبة حصة مستلَمة: «إغلاق الحصة» دائمًا (حتى لو لم تُفتح الحصة نفسها بعد)
+            if (IsLessonLibrary && ActiveSession is not { ClassId: not null }) { _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync); return; }
             if (ActiveSession is not { } s) return;
             if (s is { ImportedFrom: not null, ClassId: null }) _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync);
             else EndLessonDialog(s);
@@ -190,7 +192,7 @@ internal partial class MainForm
         _tabStrip.SessionText = s != null ? (lesson || s.Lesson ? $"{(s.ClassId != null ? "👥" : "📘")}  {s.Name}{LessonRemainingText(s)}  ▾" : $"📚  {s.Name}  ▾")
             : "📘  الحصص  ▾";
         _tabStrip.SessionTip = "الحصص والجلسات: اشرح حصة، أو ابدأ حصة مجموعة من حيث توقفت، أو افتح حصة من معلمك، أو احفظ التبويبات كجلسة مذاكرة";
-        bool received = s is { Lesson: true, ImportedFrom: not null, ClassId: null };
+        bool received = s is { Lesson: true, ImportedFrom: not null, ClassId: null } || IsLessonLibrary && !lesson;
         _tabStrip.ActionText = lesson ? "⏹  إنهاء الحصة" : received ? "⏹  إغلاق الحصة" : "";
         _tabStrip.ActionTip = received ? "إغلاق الحصة: يُحفظ شرحك وتقدّمك فيها، وتُغلق ملفاتها، ويعود البرنامج إلى مكتبتك — وتجدها في «الحصص ← حصص فتحتها»"
             : "إنهاء الحصة: اكتب الواجب واحفظ ملفها للطلاب — وتُغلق ملفاتها، والحصة القادمة لهذه المجموعة تبدأ من هنا";

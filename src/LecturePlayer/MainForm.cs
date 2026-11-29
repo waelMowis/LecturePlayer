@@ -119,6 +119,7 @@ internal sealed partial class MainForm : Form
     {
         _pendingExternal = openFiles is { Count: > 0 } ? openFiles : null;
         _settings = Storage.LoadSettings();
+        HealLessonLibrarySettings();
         YtDlp.CookiesBrowser = _settings.OnlineCookiesBrowser;
 
         var vlcOptions = new List<string> { "--no-video-title-show" };

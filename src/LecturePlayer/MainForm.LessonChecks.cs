@@ -241,6 +241,12 @@ internal sealed partial class MainForm
             Console.WriteLine($"SMOKE perf: reopen a received lesson {openMs} ms");
             Check(openMs < 3000, $"reopening a lesson is quick ({openMs} ms, limit 3000)");
             Check(Until(() => ReaderShown && _currentBook?.Id == reopened?.BoardId, 20_000), "a received lesson opens on its board");
+            // مكتبة الحصة لا تُتذكَّر كمكتبتك، والخروج منها ظاهر دائمًا (حتى بعد إغلاق ملفاتها)
+            Check(!string.Equals(_settings.LastLibraryPath, entry.Path, StringComparison.OrdinalIgnoreCase) && !_settings.RecentFiles.Any(f => string.Equals(f, entry.Path, StringComparison.OrdinalIgnoreCase)),
+                "a lesson library is never remembered as your library (last / recent)");
+            CleanWorkspace();
+            Check(IsLessonLibrary && ActiveSession == null && _tabs.Count == 0 && _tabStrip.ActionText.Contains("إغلاق الحصة"),
+                $"inside a lesson library with its files closed, «إغلاق الحصة» is still there: «{_tabStrip.ActionText}»");
             Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
             Run(CloseReceivedLessonAsync);
             // الملف نفسه مرة ثانية (نفس وقت التصدير): تُفتح نسختك مباشرة — بلا سؤال ولا مجلد جديد
@@ -271,6 +277,17 @@ internal sealed partial class MainForm
             Check(same2 != null && IsLessonLibrary && _libraryPath == upd[0].Path, "after updating, the same new file opens directly");
             Run(CloseReceivedLessonAsync);
             Check(!IsLessonLibrary && _libraryPath == mainLib, "back to your library (not the first lesson)");
+            // إصلاح إعدادات الإصدارات السابقة: مكتبة الحصة كانت تُتذكَّر كآخر مكتبة وفي «الأخيرة» وبعد التحديث
+            string? lastLib = _settings.LastLibraryPath, reopenAfter = _settings.ReopenAfterUpdate;
+            _settings.LastLibraryPath = entry.Path;
+            _settings.RecentFiles.Insert(0, entry.Path);
+            _settings.ReopenAfterUpdate = entry.Path;
+            HealLessonLibrarySettings();
+            Check(_settings.LastLibraryPath == null && !_settings.RecentFiles.Any(f => string.Equals(f, entry.Path, StringComparison.OrdinalIgnoreCase))
+                  && !string.Equals(_settings.ReopenAfterUpdate, entry.Path, StringComparison.OrdinalIgnoreCase),
+                "old settings healed: a lesson library is not your last / recent / reopen-after-update library");
+            _settings.LastLibraryPath = lastLib;
+            _settings.ReopenAfterUpdate = reopenAfter;
 
             // ملف تالف (بلا مكتبته): لا يبقى مجلد فارغ، والعودة إلى مكتبتك
             string bad = Path.Combine(dir, "تالف — مسار.zip");

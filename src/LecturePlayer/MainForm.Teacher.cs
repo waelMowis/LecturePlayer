@@ -380,6 +380,10 @@ internal partial class MainForm
             var tiles = new List<Control>();
             (string Title, string? Sub)? head = classes ? AddClassesHome(cards, tiles) : null;
             if (HasLibrary) AddSessionsHome(cards, tiles, compact: classes);
+            // داخل مكتبة حصة مستلَمة: الخروج منها ظاهر دائمًا
+            if (IsLessonLibrary)
+                tiles.Add(TeacherActionCard(Glyphs.Library, "أغلق الحصة وارجع إلى مكتبتك", "يُحفظ شرحك وتقدّمك فيها، وتجدها في «حصص فتحتها»", Theme.Accent,
+                    () => _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync)));
             if (TeachingReturnName is { } back)
                 tiles.Add(TeacherActionCard(Glyphs.Library, back == "بلا مكتبة" ? "اخرج من مكتبة الحصص" : $"ارجع إلى «{back}»", "مكتبة الحصص تُحفظ وتُغلق", Theme.Accent,
                     () => _ = RunExclusiveAsync("الرجوع إلى مكتبتك", LeaveTeachingAsync)));

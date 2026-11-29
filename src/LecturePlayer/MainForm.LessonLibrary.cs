@@ -103,6 +103,33 @@ internal sealed partial class MainForm
         return s;
     }
 
+    /// <summary>
+    /// إصلاح مرة واحدة عند التشغيل: الإصدارات السابقة كانت تتذكر مكتبة الحصة كأنها مكتبتك
+    /// (آخر مكتبة، والمكتبات الأخيرة، والفتح بعد التحديث) — فتُزال من هناك (الحصص نفسها تبقى في «حصص فتحتها»).
+    /// </summary>
+    private void HealLessonLibrarySettings()
+    {
+        try
+        {
+            string inbox = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox).TrimEnd('\\') + "\\";
+            bool IsLessonPath(string? p) => !string.IsNullOrEmpty(p)
+                && (p.StartsWith(inbox, StringComparison.OrdinalIgnoreCase) || _settings.ReceivedLessons.Any(r => string.Equals(r.Path, p, StringComparison.OrdinalIgnoreCase)));
+            var fixedWhat = new List<string>();
+            if (IsLessonPath(_settings.LastLibraryPath)) { _settings.LastLibraryPath = null; fixedWhat.Add("last library"); }
+            int n = _settings.RecentFiles.RemoveAll(IsLessonPath);
+            if (n > 0) fixedWhat.Add($"{n} recent");
+            if (IsLessonPath(_settings.ReopenAfterUpdate))
+            {
+                _settings.ReopenAfterUpdate = _settings.LessonReturnLibrary is { Length: > 0 } back && File.Exists(back) && !IsLessonPath(back) ? back : null;
+                fixedWhat.Add("reopen after update");
+            }
+            if (fixedWhat.Count == 0) return;
+            Storage.SaveSettings(_settings);
+            Log.Info("settings healed: lesson libraries are not your library (" + string.Join(", ", fixedWhat) + ")");
+        }
+        catch (Exception ex) { Log.Error("settings heal", ex); }
+    }
+
     /// <summary>يسجّل الحصة في «حصص فتحتها» (والتحديث يحل محل القديمة في القائمة فقط — مجلدها يبقى على الجهاز).</summary>
     private void RememberReceivedLesson(StudySession s, string path, ReceivedLesson? replaces, string? created = null)
     {

@@ -223,7 +223,10 @@ internal sealed partial class MainForm
 
             _pendingInstaller = file;
             // بعد التحديث نرجع لنفس المكتبة (حتى لو «افتح آخر مكتبة» مقفول): ده مش تشغيل جديد، ده كمّلة
-            _settings.ReopenAfterUpdate = HasLibrary ? _libraryPath : null;
+            // ومن مكتبة حصة مستلَمة: نرجع إلى مكتبتك أنت (لا إلى الحصة)
+            _settings.ReopenAfterUpdate = !HasLibrary ? null
+                : IsLessonLibrary ? (LessonReturnLibrary is { Length: > 0 } back && File.Exists(back) ? back : null)
+                : _libraryPath;
             _settings.ReopenAfterUpdateUtc = DateTime.UtcNow;
             Close(); // القفل العادي بيحفظ المكتبة والإعدادات والمكان، وبعدين OnFormClosed يشغّل المثبّت
         }
