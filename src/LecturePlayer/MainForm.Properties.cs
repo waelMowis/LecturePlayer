@@ -216,7 +216,7 @@ internal partial class MainForm
         else tableTitle = "";
 
         // ---------- الشباك ----------
-        using var kit = new FormKit($"ℹ  الخصائص — {title}", 700);
+        using var kit = new FormKit($"الخصائص — {title}", 700);
         if (st.Known < st.Videos && video == null)
             kit.Note($"⚠  {st.Videos - st.Known} فيديو مدتها غير معروفة بعد، فالمدة الكلية أقل من الحقيقية. تُعرف حين يقرؤها البرنامج في الخلفية، " +
                      "أو حين تشغّل الفيديو إن كان على Google Drive أو OneDrive ولم ينزل على جهازك.", 40, Color.FromArgb(240, 180, 90));
@@ -240,8 +240,17 @@ internal partial class MainForm
             {
                 View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false, GridLines = false,
                 RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = new Font("Segoe UI", 9.5f), BackColor = Theme.PanelLight, ForeColor = Theme.Text,
-                BorderStyle = BorderStyle.None
+                BorderStyle = BorderStyle.None, OwnerDraw = true
             }, Math.Min(300, 34 + table.Count * 22));
+            // رأس الجدول بألوان البرنامج (رأس ويندوز أبيض في الوضع الداكن)
+            lv.DrawColumnHeader += (_, e) =>
+            {
+                using (var b = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
+                TextRenderer.DrawText(e.Graphics, e.Header?.Text, lv.Font, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
+                    TextFormatFlags.Right | TextFormatFlags.RightToLeft | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            };
+            lv.DrawItem += (_, e) => e.DrawDefault = true;
+            lv.DrawSubItem += (_, e) => e.DrawDefault = true;
             bool vidsTable = tag is LectureGroup;
             lv.Columns.Add("الاسم", 280);
             lv.Columns.Add(vidsTable ? "" : "فيديو", vidsTable ? 0 : 60);
@@ -256,7 +265,7 @@ internal partial class MainForm
 
         string report = BuildPropertiesReport(title, rows, tableTitle, table, st, video == null);
         var extra = new List<(string, Action)> { ("📋  نسخ", () => { try { Clipboard.SetText(report); ShowStatus("📋 نُسخت الخصائص", 3); } catch { } }) };
-        if (course != null && tag is Course) extra.Add(("✏  بيانات الدورة…", () => { kit.Form.DialogResult = DialogResult.OK; BeginInvoke(() => EditCourseInfo(course)); }));
+        if (course != null && tag is Course) extra.Add(("✏  بيانات الدورة", () => { kit.Form.DialogResult = DialogResult.OK; BeginInvoke(() => EditCourseInfo(course)); }));
         if (folder != null && Directory.Exists(folder) && tag is Course or LectureGroup) extra.Add(("📂  فتح المجلد", () => OpenFolder(folder)));
         kit.Buttons("تم", null, extra.ToArray());
         LastPropertiesReport = report;
