@@ -192,7 +192,7 @@ internal sealed partial class MainForm
             SmokeDialogShots = true;
             try { Wait(OpenLessonFileAsync(ex.Zip!), 30_000); } finally { SmokeDialogShots = false; }
             Check(_libraryPath == mainLib, "the open dialog alone changes nothing");
-            SmokeLessonUpdate = false;
+            SmokeLessonUpdate = null;
             LastImportedSession = null;
             var got = Wait(OpenLessonFileAsync(ex.Zip!), 60_000);
             Check(got != null && got == LastImportedSession && got.Lesson && got.ImportedFrom != null && got.LessonId == s1.Id && got.Name == s1.Name && got.Homework == s1.Homework, "lesson received");
