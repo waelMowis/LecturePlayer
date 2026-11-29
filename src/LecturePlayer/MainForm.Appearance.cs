@@ -116,6 +116,8 @@ internal sealed partial class MainForm
         {
             string dir = Path.Combine(Environment.CurrentDirectory, "smoke-shots");
             Directory.CreateDirectory(dir);
+            // كل شباك يتصوّر: نصوصه تُفحص (لا نص مقصوص)
+            if (c is Form and not MainForm) AuditClipping(c, name);
             var r = c is Form f ? f.Bounds : c.RectangleToScreen(c.ClientRectangle);
             using (var screen = new Bitmap(r.Width, r.Height))
             {

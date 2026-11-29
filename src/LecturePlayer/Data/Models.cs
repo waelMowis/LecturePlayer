@@ -747,6 +747,8 @@ public sealed class ReceivedLesson
     public string Path { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? From { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Homework { get; set; }
+    /// <summary>وقت تصدير الملف عند المعلم: الملف نفسه مرة ثانية يفتح هذه النسخة بلا سؤال، والأحدث يُسأل عنه.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Created { get; set; }
     public DateTime OpenedUtc { get; set; } = DateTime.UtcNow;
 }
 

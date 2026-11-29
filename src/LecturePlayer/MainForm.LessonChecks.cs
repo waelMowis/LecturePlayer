@@ -64,7 +64,8 @@ internal sealed partial class MainForm
             Check(nb != null && nb.IsNotebook && cls.NotebookId == nb.Id && _library.ShelfOf(nb) == clsShelf && nb.Title == "دفتر — مجموعة الفحص", "class notebook in the class shelf: " + nb?.Title);
             Check(s1.Items is { Count: 2 } && s1.Tabs.Count == 2, "board + notebook items");
             Check(Until(() => ReaderShown && _currentBook == board, 20_000), "lesson opens on its board");
-            Check(Until(() => { var t = InkToolsOnAsync(); Until(() => t.IsCompleted, 3000); return t.IsCompleted && t.Result; }, 15_000), "lesson opens with the explanation tools ready (pen on)");
+            bool inkOn = false;
+            Check(Until(() => { var t = InkToolsOnAsync(); Until(() => t.IsCompleted, 3000); return inkOn = t.IsCompleted && t.Result; }, 15_000), "lesson opens with the explanation tools ready (pen on)");
             SaveSmokeShot(this, "lesson-tools");
             Check(_tabStrip.SessionText.Contains("👥") && _tabStrip.SessionText.Contains("حصة الفحص 1") && _tabStrip.ActionText.Contains("إنهاء"), "tab strip shows the class lesson: " + _tabStrip.SessionText);
 
@@ -126,6 +127,7 @@ internal sealed partial class MainForm
             OpenSession(s2);
             ShowShelf(false);
             Check(!_lessonsMode && !_lessonsCard.Visible && _treeCard.Visible, "back to courses");
+
             // ---------- كل حاجة ليها مكان واحد: رف «حصصي» ودورة «حصصي» في «الحصص» فقط ----------
             IEnumerable<TreeNode> AllNodes(TreeNodeCollection c) => c.Cast<TreeNode>().SelectMany(x => AllNodes(x.Nodes).Prepend(x));
             Check(!AllNodes(_tree.Nodes).Any(n => n.Tag is Course { Name: LessonsName }), "«الدورات» has no «حصصي» course (lesson videos are in «الحصص»)");
@@ -181,6 +183,9 @@ internal sealed partial class MainForm
             }
 
             // ---------- الطالب: «📂 افتح حصة» — في مكتبة خاصة بها، وعند إغلاقها تعود مكتبتك ----------
+            // نسخة أحدث من الحصة نفسها (وقت تصدير جديد) — لفحص «حدّث» / «افتح نسختي السابقة»
+            var ex2 = Wait(ExportSessionAsync(s1, new SessionExportOptions(false, true, false), Path.Combine(dir, "out2"), CancellationToken.None), 180_000);
+            Check(ex2.Zip != null, "second export (newer version of the same lesson)");
             string mainLib = _libraryPath;
             int mainSessions = _library.Sessions.Count, mainBooks = _library.Books.Count;
             SmokeLessonRoot = Path.Combine(dir, "recv");
@@ -232,11 +237,33 @@ internal sealed partial class MainForm
             var entry = ReceivedLessons().First(x => x.LessonId == s1.Id);
             var reopened = Wait(OpenReceivedLessonAsync(entry), 30_000);
             Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
-            // الملف نفسه مرة ثانية: «حدّث» يحل محلها في القائمة، ومجلد القديمة يبقى
+            Run(CloseReceivedLessonAsync);
+            // الملف نفسه مرة ثانية (نفس وقت التصدير): تُفتح نسختك مباشرة — بلا سؤال ولا مجلد جديد
+            int folders1 = Directory.GetDirectories(SmokeLessonRoot).Length;
+            var same = Wait(OpenLessonFileAsync(ex.Zip!), 60_000);
+            Check(same != null && IsLessonLibrary && _libraryPath == entry.Path && ReceivedLessons(40).Count(x => x.LessonId == s1.Id) == 1 && Directory.GetDirectories(SmokeLessonRoot).Length == folders1,
+                "the same file again opens your copy directly (no question, no new folder)");
+            Run(CloseReceivedLessonAsync);
+            // نسخة أحدث: الشباك بزرّين («حدّث إلى النسخة الجديدة» / «افتح نسختي السابقة»)
+            SmokeDialogShots = true;
+            try { Wait(OpenLessonFileAsync(ex2.Zip!), 30_000); } finally { SmokeDialogShots = false; }
+            Check(!IsLessonLibrary && _libraryPath == mainLib, "the update dialog alone changes nothing");
+            // «افتح نسختي السابقة»: نسختك القديمة بشرحك، والقائمة كما هي
+            SmokeLessonUpdate = false;
+            var prev = Wait(OpenLessonFileAsync(ex2.Zip!), 60_000);
+            Check(prev != null && IsLessonLibrary && _libraryPath == entry.Path && ReceivedLessons(40).Count(x => x.LessonId == s1.Id) == 1 && Directory.GetDirectories(SmokeLessonRoot).Length == folders1,
+                "«افتح نسختي السابقة» opens your earlier copy");
+            // «حدّث إلى النسخة الجديدة» (من داخل الحصة القديمة): تحل محلها في القائمة، ومجلد القديمة يبقى
             SmokeLessonUpdate = true;
-            var again = Wait(OpenLessonFileAsync(ex.Zip!), 60_000);
-            Check(again != null && IsLessonLibrary && _libraryPath != entry.Path && ReceivedLessons(40).Count(x => x.LessonId == s1.Id) == 1 && File.Exists(entry.Path), "update replaces it in the list (old folder kept)");
+            var again = Wait(OpenLessonFileAsync(ex2.Zip!), 60_000);
+            var upd = ReceivedLessons(40).Where(x => x.LessonId == s1.Id).ToList();
+            Check(again != null && IsLessonLibrary && _libraryPath != entry.Path && upd.Count == 1 && upd[0].Path == _libraryPath && File.Exists(entry.Path), "update replaces it in the list (old folder kept)");
             SmokeLessonUpdate = null;
+            Run(CloseReceivedLessonAsync);
+            Check(!IsLessonLibrary && _libraryPath == mainLib, "back to your library (not the earlier lesson)");
+            // بعد التحديث: الملف الأحدث نفسه مرة ثانية يفتح مباشرة
+            var same2 = Wait(OpenLessonFileAsync(ex2.Zip!), 60_000);
+            Check(same2 != null && IsLessonLibrary && _libraryPath == upd[0].Path, "after updating, the same new file opens directly");
             Run(CloseReceivedLessonAsync);
             Check(!IsLessonLibrary && _libraryPath == mainLib, "back to your library (not the first lesson)");
 
@@ -246,7 +273,7 @@ internal sealed partial class MainForm
             using (var z = ZipFile.Open(bad, ZipArchiveMode.Update))
                 foreach (var en in z.Entries.Where(en => en.FullName.EndsWith(Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase)).ToList()) en.Delete();
             var folders0 = Directory.GetDirectories(SmokeLessonRoot).Length;
-            SmokeLessonUpdate = false;
+            SmokeLessonUpdate = true; // يحاول الاستيراد (لا يفتح النسخة السابقة)
             var broken = Wait(OpenLessonFileAsync(bad), 60_000);
             SmokeLessonUpdate = null;
             Check(broken == null && !IsLessonLibrary && _libraryPath == mainLib && Directory.GetDirectories(SmokeLessonRoot).Length == folders0, "a broken lesson file leaves no folder behind");

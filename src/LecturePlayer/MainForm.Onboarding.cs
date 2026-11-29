@@ -215,6 +215,7 @@ internal sealed partial class MainForm
         RunPropertiesChecks();
         RunRecordingChecks();
         RunStressAndPlaybackChecks();
+        RunClipAuditVerdict();
 
         // تقرير الأعطال: تسجيل، وقراية، وبناء التقرير، وفتح الشاشة بتاعته
         CrashReport.Record("smoke", new InvalidOperationException("smoke test"), fatal: false);

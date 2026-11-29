@@ -99,13 +99,13 @@ internal sealed partial class MainForm
     }
 
     /// <summary>يسجّل الحصة في «حصص فتحتها» (والتحديث يحل محل القديمة في القائمة فقط — مجلدها يبقى على الجهاز).</summary>
-    private void RememberReceivedLesson(StudySession s, string path, ReceivedLesson? replaces)
+    private void RememberReceivedLesson(StudySession s, string path, ReceivedLesson? replaces, string? created = null)
     {
         if (replaces != null) _settings.ReceivedLessons.Remove(replaces);
         _settings.ReceivedLessons.RemoveAll(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
         _settings.ReceivedLessons.Insert(0, new ReceivedLesson
         {
-            Name = s.Name, LessonId = s.LessonId, Path = path, From = s.ImportedFrom, Homework = s.Homework
+            Name = s.Name, LessonId = s.LessonId, Path = path, From = s.ImportedFrom, Homework = s.Homework, Created = created
         });
         if (_settings.ReceivedLessons.Count > 40) _settings.ReceivedLessons.RemoveRange(40, _settings.ReceivedLessons.Count - 40);
         try { Storage.SaveSettings(_settings); } catch { }

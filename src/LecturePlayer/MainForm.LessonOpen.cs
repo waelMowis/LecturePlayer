@@ -16,6 +16,7 @@ internal partial class MainForm
 {
     internal const string LessonsInbox = "حصص";
     /// <summary>للفحص: «حدّث الموجودة» (true) أو «نسخة جديدة» (false) من غير شباك.</summary>
+    /// <summary>للفحص: نسخة جديدة من حصة فتحتها — true «حدّث إلى النسخة الجديدة»، false «افتح نسختي السابقة» (null = الشباك).</summary>
     internal bool? SmokeLessonUpdate;
 
     /// <summary>manifest الحصة أو الجلسة من ملف ZIP (من غير فك) — null لو مش حصة.</summary>
@@ -65,9 +66,13 @@ internal partial class MainForm
         }
         string name = (string?)m["name"] ?? Path.GetFileNameWithoutExtension(zip);
         string? lessonId = (string?)m["lessonId"];
+        string? created = (string?)m["created"];
         var existing = lessonId == null ? null : ReceivedLessons(40).FirstOrDefault(x => x.LessonId == lessonId);
-        bool update = SmokeLessonUpdate ?? false;
-        if (SmokeLessonUpdate == null)
+        // الملف نفسه مرة ثانية (نفس وقت التصدير): نسختك تُفتح مباشرة بشرحك — بلا سؤال
+        if (existing != null && created != null && existing.Created == created) return await OpenReceivedLessonAsync(existing);
+        bool update = true;
+        if (existing != null && SmokeLessonUpdate is bool forced) update = forced;
+        else if (!SmokeTest.Active || SmokeDialogShots)
         {
             var items = (m["items"] as JsonArray ?? m["tabs"] as JsonArray ?? new()).OfType<JsonObject>().ToList();
             var videos = (m["videos"] as JsonArray ?? new()).OfType<JsonObject>().ToList();
@@ -82,20 +87,23 @@ internal partial class MainForm
             if (links > 0) info.Add($"{links} رابط يوتيوب");
             kit.Note(string.Join("  ·  ", info) + $"\nحجم الملف {YtDlp.FormatSize(new FileInfo(zip).Length)}", 40, Theme.Text);
             if ((string?)m["homework"] is { Length: > 0 } hw) kit.Note("الواجب: " + FirstLine(hw), 22, Theme.Text);
-            ComboBox? choice = null;
             if (existing != null)
             {
-                kit.Header("فتحت هذه الحصة من قبل");
-                choice = kit.Row("افتحها", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
-                choice.Items.AddRange(new object[] { "حدّث (تحل النسخة الجديدة محل القديمة في «حصص فتحتها»)", "نسخة جديدة بجانبها" });
-                choice.SelectedIndex = 0;
-                kit.Note("النسخة القديمة وشرحك عليها يبقيان في مجلدها على جهازك.");
+                // نسخة جديدة من المعلم: زرّان واضحان
+                kit.Header("نسخة جديدة من حصة فتحتها");
+                kit.Note($"فتحت «{existing.Name}» من قبل ({RelativeDay(existing.OpenedUtc)}). وهذا الملف نسخة أحدث منها من معلمك.", 22, Theme.Text);
+                kit.Note("«حدّث» يفتح النسخة الجديدة ويضعها مكان القديمة في «حصص فتحتها». والنسخة القديمة وشرحك عليها يبقيان في مجلدها على جهازك.");
+                kit.Buttons("حدّث إلى النسخة الجديدة", "إلغاء", ("افتح نسختي السابقة", () => kit.Form.DialogResult = DialogResult.Retry));
             }
-            kit.Note("تُفتح الحصة في مكتبة خاصة بها: لا يدخل شيء منها مكتبتك" + (HasLibrary && !IsLessonLibrary ? $" «{_library.Name}»، وتعود إليها عند «إغلاق الحصة»." : "، ويعود البرنامج كما كان عند «إغلاق الحصة»."), 40);
-            kit.Buttons("📂  افتح الحصة");
-            if (SmokeShowDialog(kit, "lesson-open")) return null;
-            if (kit.Show(this) != DialogResult.OK) return null;
-            update = choice?.SelectedIndex == 0;
+            else
+            {
+                kit.Note("تُفتح الحصة في مكتبة خاصة بها: لا يدخل شيء منها مكتبتك" + (HasLibrary && !IsLessonLibrary ? $" «{_library.Name}»، وتعود إليها عند «إغلاق الحصة»." : "، ويعود البرنامج كما كان عند «إغلاق الحصة»."), 40);
+                kit.Buttons("📂  افتح الحصة");
+            }
+            if (SmokeShowDialog(kit, existing != null ? "lesson-open-update" : "lesson-open")) return null;
+            var answer = kit.Show(this);
+            if (answer == DialogResult.Retry && existing != null) return await OpenReceivedLessonAsync(existing);
+            if (answer != DialogResult.OK) return null;
         }
         // مكان الحصة: مجلد باسمها (جديد وفارغ) فيه مكتبتها وملفاتها
         string root = SmokeLessonRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox);
@@ -121,7 +129,7 @@ internal partial class MainForm
             return null;
         }
         SaveLibrary();
-        RememberReceivedLesson(s, lib, update ? existing : null);
+        RememberReceivedLesson(s, lib, update ? existing : null, created);
         if (_split.Panel2Collapsed) ToggleSidePanel();
         ShowLessonsView();
         return s;
