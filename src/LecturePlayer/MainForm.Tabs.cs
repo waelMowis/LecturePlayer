@@ -210,6 +210,7 @@ internal partial class MainForm
 
     internal void ActivateTab(int i)
     {
+        using var __perf = Data.Perf.Step("open tab");
         if (i < 0 || i >= _tabs.Count) return;
         var t = _tabs[i];
         if (i == _activeTab && CurrentItemTab()?.Same(t) == true) return;

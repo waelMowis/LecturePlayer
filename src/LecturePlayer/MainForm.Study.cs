@@ -712,6 +712,7 @@ internal sealed partial class MainForm
 
     private void RefreshHome()
     {
+        using var __perf = Data.Perf.Step("home");
         if (_uiBatch > 0) { _pendingHome = true; return; }
         RefreshLessonsView();
         if (!_welcome.Visible) return;

@@ -226,6 +226,7 @@ internal sealed partial class MainForm
 
     private void RebuildShelf()
     {
+        using var __perf = Data.Perf.Step("build books tree");
         if (_shelfTree.IsDisposed) return;
         // الكتاب المفتوح ممكن يكون اتبدل بنسخة تانية (تراجع/مزامنة)
         if (_currentBook != null && !_library.Books.Contains(_currentBook))

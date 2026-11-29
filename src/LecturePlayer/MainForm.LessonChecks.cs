@@ -235,7 +235,11 @@ internal sealed partial class MainForm
                 $"closing the lesson returns to your library, clean: lessonLib={IsLessonLibrary} same={_libraryPath == mainLib} sessions={_library.Sessions.Count}/{mainSessions} books={_library.Books.Count}/{mainBooks} tabs={_tabs.Count} reader={ReaderShown} active={ActiveSession?.Name}");
             // إعادة الفتح من «حصص فتحتها» من غير الملف المضغوط
             var entry = ReceivedLessons().First(x => x.LessonId == s1.Id);
+            var swOpen = System.Diagnostics.Stopwatch.StartNew();
             var reopened = Wait(OpenReceivedLessonAsync(entry), 30_000);
+            long openMs = swOpen.ElapsedMilliseconds;
+            Console.WriteLine($"SMOKE perf: reopen a received lesson {openMs} ms");
+            Check(openMs < 8000, $"reopening a lesson is quick ({openMs} ms)");
             Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
             Run(CloseReceivedLessonAsync);
             // الملف نفسه مرة ثانية (نفس وقت التصدير): تُفتح نسختك مباشرة — بلا سؤال ولا مجلد جديد

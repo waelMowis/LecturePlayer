@@ -78,6 +78,8 @@ internal sealed partial class MainForm
             return false;
         }
         _busyOp = what;
+        Perf.Busy = what;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             await op();
@@ -90,7 +92,13 @@ internal sealed partial class MainForm
             Dialogs.Error(this, $"تعذّر إكمال: {what}\n\n{ex.Message}");
             return false;
         }
-        finally { _busyOp = null; }
+        finally
+        {
+            _busyOp = null;
+            Perf.Busy = null;
+            if (sw.ElapsedMilliseconds >= Perf.LogAboveMs) Log.Info($"perf op «{what}»: {sw.ElapsedMilliseconds} ms");
+            lock (Perf.Last) { Perf.Last["op " + what] = sw.ElapsedMilliseconds; Perf.Max["op " + what] = Math.Max(sw.ElapsedMilliseconds, Perf.Max.GetValueOrDefault("op " + what)); }
+        }
     }
 
     /// <summary>نفسها لعملية ترجع قيمة.</summary>

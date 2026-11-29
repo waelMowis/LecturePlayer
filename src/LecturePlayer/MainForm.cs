@@ -1120,6 +1120,18 @@ internal sealed partial class MainForm : Form
         };
         Shown += (_, _) =>
         {
+            // مراقب التعليق، ووقت التشغيل حتى يصير البرنامج جاهزًا (في السجل)
+            Perf.StartWatchdog(this);
+            BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    long up = (long)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+                    lock (Perf.Last) Perf.Last["startup"] = up;
+                    Log.Info($"perf startup: {up} ms to ready" + (HasLibrary ? $" (library {Path.GetFileName(_libraryPath)})" : ""));
+                }
+                catch { }
+            }));
             try { RegisterGlobalHotkeys(); } catch (Exception ex) { Log.Error("hotkeys", ex); }
             ApplySidePanelWidth();
             if (!_splitAutoFixDisabledForTest) FixSplitPanelSize();

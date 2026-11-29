@@ -186,6 +186,7 @@ internal sealed partial class MainForm
     /// </summary>
     private void RefreshLessonsView()
     {
+        using var __perf = Data.Perf.Step("lessons view");
         if (!_lessonsMode || _lessonsTree.IsDisposed) return;
         if (_uiBatch > 0) { _pendingLessons = true; return; }
         if (LessonsSignature() == _lessonsSignature) UpdateLessonsInPlace();

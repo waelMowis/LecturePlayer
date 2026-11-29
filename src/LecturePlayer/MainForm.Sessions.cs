@@ -80,6 +80,7 @@ internal partial class MainForm
     /// <param name="activate">رقم التبويب اللي يتفتح (null = أول ملف).</param>
     internal void OpenSession(StudySession s, int? activate = null)
     {
+        using var __perf = Data.Perf.Step("open session");
         if (_activeTab >= 0) CaptureTab(_activeTab);
         MirrorSession();
         _tabsBusy = true;

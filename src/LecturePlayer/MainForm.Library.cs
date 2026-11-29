@@ -65,6 +65,7 @@ internal sealed partial class MainForm
     /// <param name="restoreTabs">false: تُفتح المكتبة نظيفة (بلا تبويبات) — وقائمة تبويباتها المحفوظة تبقى كما هي.</param>
     private void LoadLibrary(string path, bool remember = true, bool restoreTabs = true)
     {
+        using var __perf = Data.Perf.Step("open library");
         CourseLibrary? lib = null;
         if (File.Exists(path))
         {
@@ -339,6 +340,7 @@ internal sealed partial class MainForm
 
     private void SaveLibrary()
     {
+        using var __perf = Data.Perf.Step("save library");
         if (!TrySaveLibrary(out string? error))
             ShowBanner("تعذّر حفظ المكتبة: " + error + " — ستُعاد المحاولة تلقائيًا", BannerKind.Error, seconds: 15, key: "save-error");
     }
@@ -572,6 +574,7 @@ internal sealed partial class MainForm
 
     private void RebuildTree()
     {
+        using var __perf = Data.Perf.Step("build courses tree");
         StatTreeBuilds++;
         _liveForm?.RefreshList(); // بعد تراجع أو مزامنة
         string filter = _searchBox.Text.Trim();

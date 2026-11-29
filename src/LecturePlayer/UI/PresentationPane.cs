@@ -158,6 +158,7 @@ internal sealed class PresentationPane : Panel
         int from = 1;
         try
         {
+            using var __perf = Data.Perf.Step("powerpoint open");
             show.Open(path);
             Total = show.SlideCount;
             from = Math.Clamp(fromSlide, 1, Math.Max(1, Total));
