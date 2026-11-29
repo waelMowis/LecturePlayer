@@ -144,6 +144,9 @@ internal sealed partial class MainForm
             RefreshTabStrip();
         }
         RefreshNotesPane();
+        // مكتبة حصة مستلَمة: «الحصص» وحده (و«الدورات» و«الكتب» مقفولان) — وغيرها: كما كانت
+        if (IsLessonLibrary) ShowLessonsView();
+        UpdateActivityIndicators();
         RefreshHome();
     }
 
@@ -593,6 +596,7 @@ internal sealed partial class MainForm
 
             TreeNode? BuildCourse(Course c, bool forceMatch)
             {
+                if (IsLessonCourse(c)) return null;   // فيديوهات الحصص مكانها تبويب «الحصص»
                 if (!CourseFilter.Matches(c, _settings.CourseFilter)) return null;
                 bool courseMatches = forceMatch || Matches(c.Name, filter) || c.Tags.Any(t => Matches("#" + t, filter));
                 var cn = new TreeNode { Tag = c };
@@ -853,6 +857,9 @@ internal sealed partial class MainForm
     private void SelectItem(object item)
     {
         if (item is Shelf or Book) { SelectShelfItem(item); return; }
+        // فيديو حصة (في دورة «حصصي» المخفية من «الدورات»): مكانه تبويب «الحصص»
+        var lessonCourse = item switch { VideoItem v => _library.FindCourseOf(v), LectureGroup g => _library.FindCourseOf(g), Course c => c, _ => null };
+        if (lessonCourse != null && IsLessonCourse(lessonCourse)) { if (_lessonsMode && item is VideoItem lv) SelectInLessons(lv); return; }
         var node = NodeOf(item);
         if (node == null) return;
         _tree.SelectedNode = node;

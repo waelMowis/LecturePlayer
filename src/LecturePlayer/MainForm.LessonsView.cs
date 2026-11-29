@@ -108,6 +108,51 @@ internal sealed partial class MainForm
         _sidePanel.Controls.Add(_lessonsCard);
     }
 
+    /// <summary>كتاب في رف «حصصي» (أو تحته): لا يظهر في «الكتب» — مكانه تبويب «الحصص».</summary>
+    internal bool IsLessonBook(Book b)
+    {
+        for (var s = _library.ShelfOf(b); s != null; s = _library.ParentOf(s))
+            if (s.Kind == LessonsShelfKind) return true;
+        return false;
+    }
+
+    /// <summary>دورة «حصصي» (محاضرة لكل حصة بفيديوهاتها وروابطها وتسجيلاتها): لا تظهر في «الدورات» — مكانها تبويب «الحصص».</summary>
+    internal bool IsLessonCourse(Course c) =>
+        c.Name == LessonsName && c.Groups.Count > 0 && c.Groups.All(g => _library.Sessions.Any(s => s.GroupId == g.Id));
+
+    /// <summary>يحدد الملف في تبويب «الحصص» (داخل حصته).</summary>
+    private void SelectInLessons(object item)
+    {
+        IEnumerable<TreeNode> All(TreeNodeCollection c) => c.Cast<TreeNode>().SelectMany(x => All(x.Nodes).Prepend(x));
+        var n = All(_lessonsTree.Nodes).FirstOrDefault(x => x.Tag is SessionItem e && (e.Book == item || e.Video == item));
+        if (n == null) return;
+        _lessonsTree.SelectedNode = n;
+        n.EnsureVisible();
+    }
+
+    /// <summary>«انقله إلى الكتب»: كتاب أُضيف للحصة من ملف يصير في رف من رفوفك (ويبقى في الحصة).</summary>
+    private ToolStripMenuItem MoveToBooksMenu(Book b)
+    {
+        var list = new List<ToolStripItem> { MenuItem("خارج الرفوف", () => { MoveToShelf(b, null); ShowMovedBook(b); }) };
+        foreach (var sh in _library.Shelves)
+        {
+            bool lessons = false;
+            for (var x = sh; x != null; x = _library.ParentOf(x)) if (x.Kind == LessonsShelfKind) { lessons = true; break; }
+            if (lessons) continue;
+            var path = new List<string> { sh.Name };
+            for (var p = _library.ParentOf(sh); p != null && path.Count < 6; p = _library.ParentOf(p)) path.Insert(0, p.Name);
+            var target = sh;
+            list.Add(MenuItem(string.Join(" › ", path), () => { MoveToShelf(b, target); ShowMovedBook(b); }));
+        }
+        return SubMenuOf("📚  انقله إلى «الكتب»", list.ToArray());
+    }
+
+    private void ShowMovedBook(Book b)
+    {
+        ShowStatus($"📚 «{b.Title}» في «الكتب» الآن — ويبقى في الحصة", 5);
+        RefreshLessonsView();
+    }
+
     private static string? LessonsNodeKey(object? tag) => tag switch
     {
         ClassGroup c => "c:" + c.Id,
@@ -449,9 +494,13 @@ internal sealed partial class MainForm
             }
             case SessionItem e:
                 items.Add(Item("▶  افتح", () => { if (_lessonsTree.SelectedNode is { Tag: SessionItem } n) OpenLessonsNode(n); }));
-                if (e.Book is { } b)
-                    items.Add(Item("📚  أظهره في «الكتب»", () => { ShowShelf(true); SelectShelfItem(b); }));
-                else if (e.Video is { } v)
+                if (e.Book is { } b && IsLessonBook(b))
+                {
+                    if (!IsLessonLibrary) items.Add(MoveToBooksMenu(b));
+                }
+                else if (e.Book is { } b2)
+                    items.Add(Item("📚  أظهره في «الكتب»", () => { ShowShelf(true); SelectShelfItem(b2); }));
+                else if (e.Video is { } v && !(_library.FindCourseOf(v) is { } vc && IsLessonCourse(vc)) && !IsLessonLibrary)
                     items.Add(Item("🎬  أظهره في «الدورات»", () => { ShowShelf(false); SelectItem(v); }));
                 break;
             case TeachingLesson tl:

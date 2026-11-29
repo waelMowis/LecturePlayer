@@ -126,6 +126,18 @@ internal sealed partial class MainForm
             OpenSession(s2);
             ShowShelf(false);
             Check(!_lessonsMode && !_lessonsCard.Visible && _treeCard.Visible, "back to courses");
+            // ---------- كل حاجة ليها مكان واحد: رف «حصصي» ودورة «حصصي» في «الحصص» فقط ----------
+            IEnumerable<TreeNode> AllNodes(TreeNodeCollection c) => c.Cast<TreeNode>().SelectMany(x => AllNodes(x.Nodes).Prepend(x));
+            Check(!AllNodes(_tree.Nodes).Any(n => n.Tag is Course { Name: LessonsName }), "«الدورات» has no «حصصي» course (lesson videos are in «الحصص»)");
+            ShowShelf(true);
+            Check(!AllNodes(_shelfTree.Nodes).Any(n => n.Tag is Shelf { Kind: LessonsShelfKind } || n.Tag is Book bb && (bb.Id == s1.BoardId || bb == book)),
+                "«الكتب» has no lesson shelf, board or lesson book");
+            Check(_library.Books.Contains(book) && IsLessonBook(book), "the lesson book is still in the library (hidden from «الكتب»)");
+            // «انقله إلى الكتب»: يظهر في «الكتب» ويبقى في الحصة
+            MoveToBooksMenu(book).DropDownItems.OfType<ToolStripMenuItem>().First().PerformClick();
+            Check(!IsLessonBook(book) && ShelfNodeOf(book) != null && SessionItems(s1).Any(e => e.Book == book), "«انقله إلى الكتب»: visible in «الكتب» and still in the lesson");
+            SaveSmokeShot(this, "books-without-lessons");
+            ShowShelf(false);
             Check(Until(() => JsonNode.Parse(File.ReadAllText(nb.LocalPath)) is JsonObject m && (m["sections"] as JsonArray)?.Count == 2
                 && m["sections"]![1]!["name"]?.GetValue<string>() == "حصة الفحص 2" && m["sec"]?.GetValue<string>() == s2.NotebookSection, 10_000), "section «حصة الفحص 2» saved in the notebook");
 
@@ -196,6 +208,9 @@ internal sealed partial class MainForm
             Check(_lessonsMode && _lessonsTree.Nodes.Count == 1 && _lessonsTree.Nodes[0].Nodes.Count == 1 && _lessonsTree.Nodes[0].Nodes[0].Nodes.Count == 5, "lessons view shows the received lesson with its 5 items");
             Check(ReceivedLessons().FirstOrDefault()?.Path == _libraryPath, "remembered in «حصص فتحتها»");
             Check(!EnsureLibraryForLesson("فحص"), "no new lesson inside a received lesson's library");
+            Check(_segCourses is { Enabled: false } && _segBooks is { Enabled: false } && _segLessons is { Enabled: true }, "received lesson library: only «الحصص» (courses and books are off)");
+            ShowShelf(true);
+            Check(_lessonsMode && !_shelfMode, "«الكتب» stays on «الحصص» in a lesson's library");
             Until(() => false, 300);
             SaveSmokeShot(this, "lesson-received");
             Task Run(Func<Task> f) { var t = f(); Check(Until(() => t.IsCompleted, 30_000), "timed out"); if (t.IsFaulted) throw t.Exception!.GetBaseException(); return t; }
@@ -210,6 +225,7 @@ internal sealed partial class MainForm
                 $"closing the lesson builds each part once (no flicker): strip={StatStripBuilds - strip0} home={StatHomeBuilds - home0} lessons={StatLessonsBuilds - lessons0} tree={StatTreeBuilds - tree0}");
             Check(_settings.OpenTabs.TryGetValue(TabsKeyFor(mainLib), out var keptTabs) && keptTabs.Tabs.Count > 0 && _tabs.Count == 0,
                 "back clean, and your library's saved tabs are kept (not wiped)");
+            Check(_segCourses is { Enabled: true } && _segBooks is { Enabled: true }, "back in your library: «الدورات» and «الكتب» are on again");
             Check(!IsLessonLibrary && _libraryPath == mainLib && _library.Sessions.Count == mainSessions && _library.Books.Count == mainBooks && _tabs.Count == 0 && !ReaderShown && ActiveSession == null,
                 $"closing the lesson returns to your library, clean: lessonLib={IsLessonLibrary} same={_libraryPath == mainLib} sessions={_library.Sessions.Count}/{mainSessions} books={_library.Books.Count}/{mainBooks} tabs={_tabs.Count} reader={ReaderShown} active={ActiveSession?.Name}");
             // إعادة الفتح من «حصص فتحتها» من غير الملف المضغوط

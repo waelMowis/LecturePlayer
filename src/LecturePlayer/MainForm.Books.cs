@@ -173,6 +173,16 @@ internal sealed partial class MainForm
         if (_segCourses != null) _segCourses.Style = !_shelfMode && !_lessonsMode ? PillStyle.Primary : PillStyle.Ghost;
         if (_segBooks != null) _segBooks.Style = _shelfMode ? PillStyle.Primary : PillStyle.Ghost;
         if (_segLessons != null) _segLessons.Style = _lessonsMode ? PillStyle.Primary : PillStyle.Ghost;
+        // مكتبة حصة مستلَمة: «الدورات» و«الكتب» مقفولان (محتواها في «الحصص»)
+        bool lessonLib = IsLessonLibrary;
+        foreach (var seg in new[] { _segCourses, _segBooks })
+        {
+            if (seg == null || seg.Enabled == !lessonLib) continue;
+            seg.Enabled = !lessonLib;
+            _toolTip.SetToolTip(seg, lessonLib ? "هذه مكتبة الحصة: محتواها كله في «الحصص»"
+                : seg == _segCourses ? "الدورات والمحاضرات والفيديوهات (يوتيوب، المنصات، مجلدات الجهاز)"
+                : "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
+        }
     }
 
     /// <summary>زرار «المكتبة»: بيظهر/يخفي اللوحة (والمفتاح اللي فوقها بيختار الدورات أو الكتب).</summary>
@@ -192,6 +202,8 @@ internal sealed partial class MainForm
 
     private void ShowShelf(bool on)
     {
+        // مكتبة حصة مستلَمة: محتواها كله في تبويب «الحصص»
+        if (IsLessonLibrary) { ShowLessonsView(); return; }
         _lessonsMode = false;
         _lessonsCard.Visible = false;
         _shelfMode = on;
@@ -284,8 +296,9 @@ internal sealed partial class MainForm
                 return n;
             }
 
+            // رف «حصصي» (رفوف الحصص) مكانه تبويب «الحصص» وحده
             foreach (var s in _library.ShelvesIn(null))
-                if (BuildShelfNode(s, 0) is { } n) _shelfTree.Nodes.Add(n);
+                if (s.Kind != LessonsShelfKind && BuildShelfNode(s, 0) is { } n) _shelfTree.Nodes.Add(n);
             foreach (var b in _library.BooksOn(null))
                 if (!filtering || BookMatches(b)) _shelfTree.Nodes.Add(BuildBook(b));
             foreach (var n in expand) n.Expand();
@@ -295,7 +308,7 @@ internal sealed partial class MainForm
         }
         finally { _shelfTree.EndUpdate(); }
         _shelfTree.Invalidate(); // بعد EndUpdate الصفوف الجديدة مش دايمًا بتترسم لوحدها
-        bool empty = _library.Books.Count == 0 && _library.Shelves.Count == 0;
+        bool empty = _shelfTree.Nodes.Count == 0;
         _shelfEmpty.Visible = empty && !filtering;
         _shelfTree.Visible = !_shelfEmpty.Visible;
     }
@@ -415,6 +428,8 @@ internal sealed partial class MainForm
 
     private void SelectShelfItem(object item)
     {
+        // ملف حصة (في رف «حصصي» المخفي من «الكتب»): مكانه تبويب «الحصص»
+        if (item is Book hb && IsLessonBook(hb)) { if (_lessonsMode) SelectInLessons(hb); return; }
         if (ShelfNodeOf(item) is not { } n) return;
         _shelfTree.SelectedNode = n;
         n.EnsureVisible();

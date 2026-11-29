@@ -40,6 +40,7 @@ internal sealed partial class MainForm
         UpdateLibraryHeader();
         UpdateTitle();
         UpdateStudyStatus();
+        UpdateActivityIndicators();
         RefreshHome();
         Log.Info("started without a library");
     }
