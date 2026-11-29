@@ -72,7 +72,7 @@ internal partial class MainForm
 
     private void ReceiveSharedShelfDialog(Shelf? parent)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         string? zip = SmokeOpenPath;
         if (zip == null)
         {

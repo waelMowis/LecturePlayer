@@ -633,7 +633,7 @@ internal sealed partial class MainForm
 
     private void AddShelfDialog(Shelf? parent)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         string? name = AskText("رف جديد", parent != null ? $"اسم الرف (داخل «{parent.Name}»):" : "اسم الرف:", "");
         if (name == null) return;
         var s = AddShelf(name, parent);
@@ -655,7 +655,7 @@ internal sealed partial class MainForm
 
     private void AddBooksDialog(Shelf? shelf)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         using var dlg = new OpenFileDialog
         {
             Title = "اختر كتابًا أو أكثر (PDF / EPUB / PowerPoint)" + (shelf != null ? $" — سيوضع في «{shelf.Name}»" : ""),
@@ -676,7 +676,7 @@ internal sealed partial class MainForm
 
     private void AddBooksFromFolderDialog(Shelf? parent)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         string? dir = PickFolder(this, "اختر مجلد الكتب (كل مجلد بداخله يصبح رفًا)" + (parent != null ? $" — داخل «{parent.Name}»" : ""));
         if (dir == null) return;
         if (!BookFiles.HasBooks(dir)) { Dialogs.Info(this, "لا توجد كتب (PDF أو EPUB) في هذا المجلد ولا في المجلدات التي بداخله."); return; }
@@ -787,7 +787,7 @@ internal sealed partial class MainForm
 
     private void DropBookFiles(List<string> paths, Shelf? shelf)
     {
-        if (paths.Count == 0 || !EnsureLibrary()) return;
+        if (paths.Count == 0 || !EnsureOwnLibrary()) return;
         var dirs = paths.Where(Directory.Exists).ToList();
         var files = paths.Where(File.Exists).ToList();
         int before = _library.Books.Count;

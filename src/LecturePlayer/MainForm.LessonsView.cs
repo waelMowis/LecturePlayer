@@ -130,9 +130,54 @@ internal sealed partial class MainForm
     }
 
     /// <summary>بعد أي تغيير في الحصص أو التبويبات: يُعاد بناء التبويب إن كان معروضًا.</summary>
+    private string? _lessonsSignature;
+
+    /// <summary>
+    /// بعد أي تغيير: لو تغيّر شكل الشجرة (حصة أو ملف أُضيف أو حُذف، أو اسم، أو الحصة المفتوحة) تُبنى مرة واحدة،
+    /// وإلا تُحدَّث المواضع (الصفحة والوقت) في مكانها من غير إعادة بناء — فلا وميض مع التنقل بين التبويبات.
+    /// </summary>
     private void RefreshLessonsView()
     {
-        if (_lessonsMode && !_lessonsTree.IsDisposed) RebuildLessonsTree();
+        if (!_lessonsMode || _lessonsTree.IsDisposed) return;
+        if (_uiBatch > 0) { _pendingLessons = true; return; }
+        if (LessonsSignature() == _lessonsSignature) UpdateLessonsInPlace();
+        else RebuildLessonsTree();
+    }
+
+    /// <summary>شكل الشجرة: المكتبة والحصة المفتوحة والمجموعات والحصص وملفات كل حصة (بلا المواضع).</summary>
+    private string LessonsSignature()
+    {
+        if (!HasLibrary) return "none";
+        var sb = new System.Text.StringBuilder(_libraryPath).Append('|').Append(_sessionId);
+        foreach (var c in _library.Classes) sb.Append("|c").Append(c.Id).Append(c.Name);
+        foreach (var s in _library.Sessions)
+        {
+            sb.Append("|s").Append(s.Id).Append(s.Name).Append(s.Done ? '1' : '0').Append(s.ClassId);
+            foreach (var e in SessionItems(s)) sb.Append(',').Append(e.Book?.Id ?? e.Video?.Path).Append(e.Book?.Title ?? e.Video?.Title);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>المواضع فقط (الصفحة والوقت والمشاهدة) — نفس العُقد بلا إعادة بناء.</summary>
+    private void UpdateLessonsInPlace()
+    {
+        void Walk(TreeNodeCollection nodes)
+        {
+            foreach (TreeNode n in nodes)
+            {
+                if (n.Tag is StudySession s)
+                {
+                    var fresh = SessionItems(s);
+                    for (int i = 0; i < n.Nodes.Count && i < fresh.Count; i++)
+                    {
+                        n.Nodes[i].Tag = fresh[i];
+                        UpdateLessonEntryNode(n.Nodes[i], fresh[i]);
+                    }
+                }
+                else if (n.Nodes.Count > 0) Walk(n.Nodes);
+            }
+        }
+        Walk(_lessonsTree.Nodes);
     }
 
     private string LessonImageKey(string glyph, Color color, bool done)
@@ -179,6 +224,8 @@ internal sealed partial class MainForm
     private void RebuildLessonsTree()
     {
         if (_lessonsTree.IsDisposed) return;
+        StatLessonsBuilds++;
+        _lessonsSignature = LessonsSignature();
         object? selected = _lessonsTree.SelectedNode?.Tag;
         string? selectedKey = LessonsNodeKey(selected) ?? (selected is SessionItem se ? "e:" + se.Session.Id + ":" + (se.Book?.Id ?? se.Video?.Path) : null);
         _lessonsTree.BeginUpdate();
@@ -322,7 +369,7 @@ internal sealed partial class MainForm
                 items.Add(Item($"📤  تصدير ال{w}…", () => ExportSessionDialog(s)));
                 items.Add(Item("✏  إعادة التسمية…", () => RenameSession(s)));
                 if (open) items.Add(Item(s.Lesson && s.ImportedFrom == null ? "⏹  إنهاء الحصة…" : $"⏹  إغلاق ال{w}",
-                    () => { if (s.Lesson && s.ImportedFrom == null) EndLessonDialog(s); else _ = CloseSessionCleanAsync(markDone: false); }));
+                    () => { if (s.Lesson && s.ImportedFrom == null) EndLessonDialog(s); else if (s.ImportedFrom != null && IsLessonLibrary) _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync); else _ = RunExclusiveAsync("إغلاق الجلسة", () => CloseSessionCleanAsync(markDone: false)); }));
                 items.Add(new ToolStripSeparator());
                 items.Add(Item($"🗑  احذف ال{w}…", () => DeleteSession(s)));
                 break;

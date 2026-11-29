@@ -71,7 +71,7 @@ internal sealed partial class MainForm
         return SubMenuOf(text,
             MenuItem("📁  من مجلد على الجهاز أو Drive…", () =>
             {
-                if (!EnsureLibrary()) return;
+                if (!EnsureOwnLibrary()) return;
                 string? path = PickFolder(this, "اختر مجلد الدورة (أو المجلد الذي يحتوي على عدة دورات)" + (where != null ? " — سيوضع في " + target.Label : ""));
                 if (path != null) ShowAddFolderDialog(path, place == null ? topic : null, place, useSelection: false);
             }, where == null ? "Ctrl+I" : null),

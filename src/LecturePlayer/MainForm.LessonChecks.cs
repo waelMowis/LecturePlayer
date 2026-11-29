@@ -194,7 +194,17 @@ internal sealed partial class MainForm
             Until(() => false, 300);
             SaveSmokeShot(this, "lesson-received");
             Task Run(Func<Task> f) { var t = f(); Check(Until(() => t.IsCompleted, 30_000), "timed out"); if (t.IsFaulted) throw t.Exception!.GetBaseException(); return t; }
-            Run(CloseReceivedLessonAsync);
+            // عملية واحدة في المرة: الضغطة الثانية أثناء الإغلاق تُتجاهل
+            int strip0 = StatStripBuilds, home0 = StatHomeBuilds, lessons0 = StatLessonsBuilds, tree0 = StatTreeBuilds;
+            var closing = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync);
+            var second = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync);
+            Check(second.IsCompleted && !second.Result, "a second close while closing is ignored");
+            Check(Until(() => closing.IsCompleted, 30_000) && closing.Result, "exclusive close completed");
+            Console.WriteLine($"SMOKE transitions: close received lesson builds strip={StatStripBuilds - strip0} home={StatHomeBuilds - home0} lessons={StatLessonsBuilds - lessons0} tree={StatTreeBuilds - tree0}");
+            Check(StatStripBuilds - strip0 <= 1 && StatHomeBuilds - home0 <= 1 && StatLessonsBuilds - lessons0 <= 1 && StatTreeBuilds - tree0 <= 1,
+                $"closing the lesson builds each part once (no flicker): strip={StatStripBuilds - strip0} home={StatHomeBuilds - home0} lessons={StatLessonsBuilds - lessons0} tree={StatTreeBuilds - tree0}");
+            Check(_settings.OpenTabs.TryGetValue(TabsKeyFor(mainLib), out var keptTabs) && keptTabs.Tabs.Count > 0 && _tabs.Count == 0,
+                "back clean, and your library's saved tabs are kept (not wiped)");
             Check(!IsLessonLibrary && _libraryPath == mainLib && _library.Sessions.Count == mainSessions && _library.Books.Count == mainBooks && _tabs.Count == 0 && !ReaderShown && ActiveSession == null,
                 $"closing the lesson returns to your library, clean: lessonLib={IsLessonLibrary} same={_libraryPath == mainLib} sessions={_library.Sessions.Count}/{mainSessions} books={_library.Books.Count}/{mainBooks} tabs={_tabs.Count} reader={ReaderShown} active={ActiveSession?.Name}");
             // إعادة الفتح من «حصص فتحتها» من غير الملف المضغوط
@@ -208,6 +218,32 @@ internal sealed partial class MainForm
             SmokeLessonUpdate = null;
             Run(CloseReceivedLessonAsync);
             Check(!IsLessonLibrary && _libraryPath == mainLib, "back to your library (not the first lesson)");
+
+            // ملف تالف (بلا مكتبته): لا يبقى مجلد فارغ، والعودة إلى مكتبتك
+            string bad = Path.Combine(dir, "تالف — مسار.zip");
+            File.Copy(ex.Zip!, bad, overwrite: true);
+            using (var z = ZipFile.Open(bad, ZipArchiveMode.Update))
+                foreach (var en in z.Entries.Where(en => en.FullName.EndsWith(Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase)).ToList()) en.Delete();
+            var folders0 = Directory.GetDirectories(SmokeLessonRoot).Length;
+            SmokeLessonUpdate = false;
+            var broken = Wait(OpenLessonFileAsync(bad), 60_000);
+            SmokeLessonUpdate = null;
+            Check(broken == null && !IsLessonLibrary && _libraryPath == mainLib && Directory.GetDirectories(SmokeLessonRoot).Length == folders0, "a broken lesson file leaves no folder behind");
+
+            // جلسة مذاكرة بملفين: الإغلاق يبني كل جزء مرة واحدة، والجلسة تبقى بملفاتها
+            var fb1 = _library.Books.First(b => b.Id == book.Id);
+            var fb2 = _library.Books.First(b => b.Id == nb.Id);
+            var study = new StudySession { Name = "جلسة فحص الإغلاق", Tabs = new() { BookTab(fb1), BookTab(fb2) } };
+            _library.Sessions.Add(study);
+            made.Add(study);
+            OpenSession(study);
+            Check(Until(() => ReaderShown && _tabs.Count == 2, 20_000), "study session open");
+            ShowLessonsView();
+            strip0 = StatStripBuilds; home0 = StatHomeBuilds; lessons0 = StatLessonsBuilds;
+            Run(() => CloseSessionCleanAsync(markDone: false));
+            Console.WriteLine($"SMOKE transitions: close study session builds strip={StatStripBuilds - strip0} home={StatHomeBuilds - home0} lessons={StatLessonsBuilds - lessons0}");
+            Check(StatStripBuilds - strip0 <= 1 && StatHomeBuilds - home0 <= 1 && StatLessonsBuilds - lessons0 <= 1 && _tabs.Count == 0 && !ReaderShown && study.Tabs.Count == 2,
+                $"closing a session: each part built once, the session keeps its files: strip={StatStripBuilds - strip0} home={StatHomeBuilds - home0} lessons={StatLessonsBuilds - lessons0} kept={study.Tabs.Count}");
             ShowShelf(false);
             Console.WriteLine("SMOKE lesson export/open: ok");
 

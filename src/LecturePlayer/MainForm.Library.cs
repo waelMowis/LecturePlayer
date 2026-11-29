@@ -62,7 +62,8 @@ internal sealed partial class MainForm
     }
 
     /// <param name="remember">false = فتح مؤقت، مايتسجلش كـ «آخر قائمة» (عشان مانضيّعش القائمة الأصلية)</param>
-    private void LoadLibrary(string path, bool remember = true)
+    /// <param name="restoreTabs">false: تُفتح المكتبة نظيفة (بلا تبويبات) — وقائمة تبويباتها المحفوظة تبقى كما هي.</param>
+    private void LoadLibrary(string path, bool remember = true, bool restoreTabs = true)
     {
         CourseLibrary? lib = null;
         if (File.Exists(path))
@@ -106,7 +107,7 @@ internal sealed partial class MainForm
         _deletedKeys.Clear();
         _undo.Clear();
         _libraryStampUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
-        if (lib != null) Storage.BackupIfDue(path);
+        if (lib != null && _library.LessonOf == null) Storage.BackupIfDue(path);
         Log.Info($"library loaded: {path} ({_library.Courses.Count} courses)");
 
         if (remember)
@@ -131,7 +132,16 @@ internal sealed partial class MainForm
 
         QueueProbe(_library.AllVideos);
         if (_dirty) SaveLibrary();
-        RestoreTabs();
+        if (restoreTabs) RestoreTabs();
+        else
+        {
+            _tabs.Clear();
+            _activeTab = -1;
+            _sessionId = null;
+            _tabsKey = TabsKeyFor(path);
+            _keepSavedTabsKey = _tabsKey;
+            RefreshTabStrip();
+        }
         RefreshNotesPane();
         RefreshHome();
     }
@@ -558,6 +568,7 @@ internal sealed partial class MainForm
 
     private void RebuildTree()
     {
+        StatTreeBuilds++;
         _liveForm?.RefreshList(); // بعد تراجع أو مزامنة
         string filter = _searchBox.Text.Trim();
         object? selectedTag = _tree.SelectedNode?.Tag;
@@ -870,7 +881,7 @@ internal sealed partial class MainForm
 
     private Course? AddCourse(string? name = null, Course? after = null, Topic? topicFor = null, bool atRoot = false, Place? placeFor = null)
     {
-        if (!EnsureLibrary()) return null;
+        if (!EnsureOwnLibrary()) return null;
         name ??= Dialogs.Input(this, "دورة جديدة", placeFor != null ? $"اسم الدورة (في «{placeFor.Name}»):" : "اسم الدورة:", $"دورة {_library.Courses.Count + 1}");
         if (name == null) return null;
 
@@ -925,7 +936,7 @@ internal sealed partial class MainForm
 
     private LectureGroup? AddGroup(string? name = null, LectureGroup? after = null, Course? course = null)
     {
-        if (!EnsureLibrary()) return null;
+        if (!EnsureOwnLibrary()) return null;
         after ??= course == null ? SelectedGroup() : null;
         course ??= after != null ? _library.FindCourseOf(after) : TargetCourseOrCreate();
         if (course == null) return null;
@@ -1281,7 +1292,7 @@ internal sealed partial class MainForm
 
     private void AddVideosDialog(LectureGroup? target)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         using var dlg = new OpenFileDialog
         {
             Title = target == null ? "اختر فيديوهات المحاضرة الجديدة" : $"إضافة فيديوهات إلى «{target.Name}»",
@@ -1845,10 +1856,10 @@ internal sealed partial class MainForm
         // ملف حصة من «مسار» (ZIP) ← «📂 افتح حصة» (ولو مفيش مكتبة تتعمل «مكتبتي»)
         if (e.Data?.GetData(DataFormats.FileDrop) is string[] zips && zips.FirstOrDefault(IsLessonZip) is { } lessonZip)
         {
-            _ = OpenLessonFileAsync(lessonZip);
+            _ = RunExclusiveAsync("فتح الحصة", () => OpenLessonFileAsync(lessonZip));
             return;
         }
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         if (e.Data?.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0)
         {
             var urls = TryGetDroppedUrls(e.Data);

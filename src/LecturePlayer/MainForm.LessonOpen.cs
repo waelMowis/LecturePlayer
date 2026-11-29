@@ -44,7 +44,7 @@ internal partial class MainForm
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             zip = dlg.FileName;
         }
-        _ = OpenLessonFileAsync(zip);
+        _ = RunExclusiveAsync("فتح الحصة", () => OpenLessonFileAsync(zip));
     }
 
     /// <summary>يعرض ما في الحصة، ثم يفتحها في مكتبة خاصة بها. يرجّع الحصة (أو null لو اتلغت أو فشلت).</summary>
@@ -115,7 +115,9 @@ internal partial class MainForm
         var s = r != null ? LastImportedSession : null;
         if (s == null || !_library.Sessions.Contains(s))
         {
+            // فشل الفك: نعود إلى مكتبتك، ومجلد الحصة الذي أنشأناه للتو يُزال (لا تتراكم مجلدات فارغة)
             await CloseReceivedLessonAsync();
+            try { if (Directory.Exists(dest)) Directory.Delete(dest, recursive: true); } catch (Exception ex) { Log.Error("lesson folder cleanup", ex); }
             return null;
         }
         SaveLibrary();

@@ -15,7 +15,7 @@ internal sealed partial class MainForm
     /// <summary>اختيار فولدر ← شاشة «إضافة كورس» (هيتحط فين، معاينة، متابعة).</summary>
     private void ImportCourseDialog()
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         string? path = PickFolder(this, "اختر مجلد الدورة (أو المجلد الذي يحتوي على عدة دورات)");
         if (path != null) ShowAddFolderDialog(path);
     }
@@ -24,7 +24,7 @@ internal sealed partial class MainForm
     /// <param name="source">المصدر المقترح.</param>
     private void ShowAddFolderDialog(string path, Topic? topic = null, Place? source = null, bool useSelection = true)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         path = Path.GetFullPath(path);
 
         // جزء من فولدر متابَع بالفعل؟ ← الجديد فيه بيوصل لوحده

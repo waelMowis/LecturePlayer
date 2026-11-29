@@ -48,6 +48,21 @@ internal sealed partial class MainForm
     /// قبل أي إضافة: لو مفيش مكتبة مفتوحة، نسأل المستخدم يفتح واحدة أو يعمل جديدة.
     /// بيرجّع true لو فيه مكتبة مفتوحة بعد كده.
     /// </summary>
+    /// <summary>
+    /// قبل إضافة دورة أو كتاب أو موضوع أو مصدر أو مجلد إلى المكتبة: لا يُضاف شيء إلى مكتبة حصة مستلَمة (يُحفظ في مكان غلط) —
+    /// والإضافة إلى الحصة نفسها من «أضف إلى الحصة».
+    /// </summary>
+    private bool EnsureOwnLibrary()
+    {
+        if (IsLessonLibrary)
+        {
+            if (SmokeTest.Active) ShowStatus("مكتبة الحصة: الإضافة إلى مكتبتك بعد «إغلاق الحصة»", 5);
+            else Dialogs.Info(this, $"المفتوح الآن «{_library.Name}» (حصة من ملف، في مكتبة خاصة بها).\nما تضيفه هنا يُحفظ في مكتبتك: أغلق الحصة أولًا من «⏹ إغلاق الحصة».\nولإضافة ملف إلى الحصة نفسها: «أضف إلى الحصة» من قائمة «الحصص».");
+            return false;
+        }
+        return EnsureLibrary();
+    }
+
     private bool EnsureLibrary()
     {
         if (HasLibrary) return true;

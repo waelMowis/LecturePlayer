@@ -59,7 +59,7 @@ internal partial class MainForm
     /// </summary>
     internal void AddPresentationsDialog(Shelf? shelf = null)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         using var dlg = new OpenFileDialog
         {
             Title = "اختر عرض PowerPoint" + (shelf != null ? $" — سيوضع في «{shelf.Name}»" : ""),

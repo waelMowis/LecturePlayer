@@ -712,8 +712,10 @@ internal sealed partial class MainForm
 
     private void RefreshHome()
     {
+        if (_uiBatch > 0) { _pendingHome = true; return; }
         RefreshLessonsView();
         if (!_welcome.Visible) return;
+        StatHomeBuilds++;
         RefreshHomeRole();
         if (!HasLibrary) { RefreshHomeNoLibrary(); return; }
 
@@ -803,7 +805,7 @@ internal sealed partial class MainForm
         _homeActions.Controls.Add(Tile(Glyphs.Board, "افتح حصة من معلمك", "ملف «مسار» المضغوط (أو اسحبه وأفلته هنا) — يُفتح في مكتبة خاصة به", Theme.Folder, OpenLessonFileDialog));
         foreach (var e in ReceivedLessons(3))
             _homeActions.Controls.Add(Tile(Glyphs.Board, e.Name, "حصة فتحتها · " + RelativeDay(e.OpenedUtc) + (string.IsNullOrWhiteSpace(e.Homework) ? "" : " · الواجب: " + FirstLine(e.Homework)),
-                Theme.Folder, () => _ = OpenReceivedLessonAsync(e)));
+                Theme.Folder, () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(e))));
         _homeActions.Controls.Add(Tile(Glyphs.Radio, "استمع إلى الراديو أو شاهد الحرم", "البث المباشر لا يحتاج إلى مكتبة", Theme.Success, ShowLiveWindow));
         _homeActions.ResumeLayout(true);
     }

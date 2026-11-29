@@ -165,7 +165,7 @@ internal sealed partial class MainForm
     /// <param name="target">فين يتحط (موضوع/مصدر/كورس/محاضرة). null = المحدد في الشجرة.</param>
     private void AddUrlsDialog(string? prefill, object? target = null)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         target ??= _tree.SelectedNode?.Tag;
         if (prefill == null)
         {
@@ -210,7 +210,7 @@ internal sealed partial class MainForm
         catch { urls = new List<string>(); }
 
         if (urls.Count == 0) { AddUrlsDialog(null); return; }
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         _ = AddUrlsAsync(urls, _tree.SelectedNode?.Tag, playFirst: false);
     }
 
@@ -221,7 +221,7 @@ internal sealed partial class MainForm
     /// <param name="newCourseName">اسم كورس جديد تتحط فيه كل الروابط (null = تلقائي).</param>
     private async Task AddUrlsAsync(IReadOnlyList<string> urls, object? targetTag, bool playFirst, string? newCourseName = null)
     {
-        if (!EnsureLibrary()) return;
+        if (!EnsureOwnLibrary()) return;
         if (urls.Count == 0) return;
         if (_importingUrls) { ShowStatus("انتظر، ما زلت أجلب الروابط السابقة…"); return; }
         if (!await EnsureYtDlpAsync()) return;

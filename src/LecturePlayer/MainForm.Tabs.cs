@@ -33,7 +33,7 @@ internal partial class MainForm
         _tabStrip.ActionClicked += () =>
         {
             if (ActiveSession is not { } s) return;
-            if (s is { ImportedFrom: not null, ClassId: null }) _ = CloseReceivedLessonAsync();
+            if (s is { ImportedFrom: not null, ClassId: null }) _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync);
             else EndLessonDialog(s);
         };
         _tabStrip.MoreClicked += ShowMoreTabsMenu;
@@ -140,7 +140,8 @@ internal partial class MainForm
         RefreshTabStrip();
         MirrorSession();
         RefreshLessonsView();
-        if (_tabsKey.Length > 0)
+        if (_tabs.Count > 0) _keepSavedTabsKey = null;
+        if (_tabsKey.Length > 0 && _tabsKey != _keepSavedTabsKey)
         {
             _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId };
             if (_settings.OpenTabs.Count > 20)
@@ -170,6 +171,8 @@ internal partial class MainForm
     private void RefreshTabStrip()
     {
         if (_tabStrip == null) return;
+        if (_uiBatch > 0) { _pendingStrip = true; return; }
+        StatStripBuilds++;
         var items = new List<TabStrip.Item>();
         for (int i = 0; i < _tabs.Count; i++)
         {
@@ -434,9 +437,13 @@ internal partial class MainForm
     }
 
     /// <summary>قبل الإغلاق: موضع المعروض يدخل تبويبه وجلسته.</summary>
+    /// <summary>مكتبة فُتحت نظيفة بعد حصة: قائمة تبويباتها المحفوظة لا تُكتب فوقها حتى يُفتح فيها تبويب.</summary>
+    private string? _keepSavedTabsKey;
+
     private void SaveTabsForClose()
     {
         if (!HasLibrary || _tabsKey.Length == 0) return;
+        if (_tabsKey == _keepSavedTabsKey && _tabs.Count == 0) return;
         if (_activeTab >= 0) CaptureTab(_activeTab);
         if (_activeTab >= 0 && CurrentItemTab() is { } cur && _tabs[_activeTab].Same(cur))
         {

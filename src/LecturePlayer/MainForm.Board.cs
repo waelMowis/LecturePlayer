@@ -39,7 +39,7 @@ internal partial class MainForm
     /// <summary>سبورة جديدة (من «إضافة» أو من محاضرة).</summary>
     internal Book? NewBoardDialog(LectureGroup? lecture = null, Shelf? shelf = null)
     {
-        if (!EnsureLibrary()) return null;
+        if (!EnsureOwnLibrary()) return null;
         string name = lecture != null ? "سبورة — " + lecture.Name : "سبورة " + DateTime.Now.ToString("d MMMM");
         int size = 0, bg = 0, pat = 0;
         if (SmokeBoardChoice is { } sc) (name, size, bg, pat) = sc;
@@ -233,7 +233,7 @@ internal partial class MainForm
     /// <summary>دفتر جديد: مقطع أول وصفحة A4 أولى.</summary>
     internal Book? NewNotebookDialog()
     {
-        if (!EnsureLibrary()) return null;
+        if (!EnsureOwnLibrary()) return null;
         string name = "دفتر " + DateTime.Now.ToString("d MMMM");
         int paper = 0;
         string section = "المقطع الأول";

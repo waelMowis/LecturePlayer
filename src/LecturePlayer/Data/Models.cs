@@ -859,6 +859,8 @@ public sealed class AppSettings
     public string LessonSaveFolder { get; set; } = "";
     /// <summary>«حصص فتحتها»: الحصص المستلَمة من ملفات (كل حصة في مكتبتها) — تُفتح مرة أخرى من غير الملف المضغوط.</summary>
     public List<ReceivedLesson> ReceivedLessons { get; set; } = new();
+    /// <summary>المكتبة التي يعود إليها البرنامج عند إغلاق حصة مستلَمة أو إنهاء حصة في «مكتبة الحصص».</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LessonReturnLibrary { get; set; }
     /// <summary>كام تنزيل مع بعض (1 أو 2) — يوتيوب بيبطّأ اللي بينزّل كتير مع بعض.</summary>
     public int DownloadParallel { get; set; } = 1;
     /// <summary>تنبيه الحقوق اتعرض مرة.</summary>

@@ -188,7 +188,7 @@ internal partial class MainForm
         string? save = null;
         bool wanted = opts.Pdf || opts.Zip || opts.Video;
         if (wanted) save = PickLessonSavePath(s, opts.Zip);
-        LastFinishLesson = FinishLessonAsync(s, hw.Text, save != null ? opts : null, save, exportSkipped: wanted && save == null);
+        LastFinishLesson = RunExclusiveAsync("إنهاء الحصة", () => FinishLessonAsync(s, hw.Text, save != null ? opts : null, save, exportSkipped: wanted && save == null));
     }
 
     /// <summary>شباك «حفظ باسم»: «‹الحصة› — مسار.zip» (أو PDF إن لم يُطلب ملف «مسار»)، ويتذكر آخر مجلد.</summary>
@@ -216,8 +216,12 @@ internal partial class MainForm
     internal async Task FinishLessonAsync(StudySession s, string? homework, SessionExportOptions? export, string? savePath, bool exportSkipped = false)
     {
         await FlushInkForCloseAsync();
-        EndLesson(s, homework);
-        CleanWorkspace();
+        using (FreezeRedraw())
+        using (UiBatch())
+        {
+            EndLesson(s, homework);
+            CleanWorkspace();
+        }
         if (export != null && savePath != null)
         {
             await RunSessionExportAsync(s, export, Path.GetDirectoryName(savePath) ?? DefaultExportRoot, savePath);
@@ -228,20 +232,36 @@ internal partial class MainForm
     }
 
     /// <summary>
-    /// تنظيف البرنامج بعد إنهاء الحصة أو إغلاق الجلسة: تُغلق كل التبويبات (ويُحفظ موضع كل منها)، والكتاب أو العرض أو الفيديو
-    /// المعروض، ويعود البرنامج إلى الرئيسية.
+    /// تنظيف البرنامج بعد إنهاء الحصة أو إغلاق الجلسة: الجلسة تُغلق أولًا (فلا تُنسخ إليها قائمة فارغة)، ثم تُغلق كل التبويبات
+    /// دفعة واحدة (المعروض يُغلق مرة واحدة، وتحديث واحد للشريط والرئيسية)، ويعود البرنامج إلى الرئيسية — بلا وميض.
     /// </summary>
     internal void CleanWorkspace()
     {
+        using var freeze = FreezeRedraw();
+        using var batch = UiBatch();
         if (_fullscreen) ToggleFullscreen();
-        CloseAllTabs();
-        if (PresentationShown) EndPresentation(showHome: true);
-        else if (ReaderShown) CloseReader(showHome: true);
-        if (_presSuspended != null) FinishSuspendedPresentation();
-        if (_videoSuspended != null) DropSuspendedVideo();
-        if (_currentVideo != null || _currentLive != null) GoHome();
+        if (_sessionId != null) EndSession(markDone: false);
+        if (_activeTab >= 0) CaptureTab(_activeTab);
+        HideShownItem(stopRadio: true);
+        _tabs.Clear();
+        _activeTab = -1;
         TabsChanged();
         ShowHomeIfIdle();
+    }
+
+    /// <summary>يغلق المعروض الآن (عرض أو كتاب أو فيديو، والمعلّق منها) مرة واحدة، من غير المرور بالرئيسية.</summary>
+    private void HideShownItem(bool stopRadio)
+    {
+        _tabsBusy = true;
+        try
+        {
+            if (PresentationShown) EndPresentation(showHome: false);
+            else if (ReaderShown) CloseReader(showHome: false);
+            if (_presSuspended != null) FinishSuspendedPresentation();
+            if (_videoSuspended != null) DropSuspendedVideo();
+            if (_currentVideo != null || (stopRadio && _currentLive != null)) StopPlaybackCore(clearCurrent: true);
+        }
+        finally { _tabsBusy = false; }
     }
 
     /// <summary>لا كتاب ولا عرض ولا فيديو معروض: الرئيسية تظهر (بعد التنظيف، وبعد تصدير يعمل في الخلفية).</summary>
@@ -263,6 +283,8 @@ internal partial class MainForm
     internal async Task CloseSessionCleanAsync(bool markDone)
     {
         await FlushInkForCloseAsync();
+        using var freeze = FreezeRedraw();
+        using var batch = UiBatch();
         EndSession(markDone);
         CleanWorkspace();
     }
@@ -532,7 +554,7 @@ internal partial class MainForm
             Theme.Folder, () => OpenLessonFileDialog()));
         if (!IsLessonLibrary)
             foreach (var e in ReceivedLessons(compact ? 1 : 2))
-                tiles.Add(TeacherActionCard(Glyphs.Board, e.Name, "حصة فتحتها · " + RelativeDay(e.OpenedUtc), Theme.Folder, () => _ = OpenReceivedLessonAsync(e)));
+                tiles.Add(TeacherActionCard(Glyphs.Board, e.Name, "حصة فتحتها · " + RelativeDay(e.OpenedUtc), Theme.Folder, () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(e))));
         tiles.Add(TeacherActionCard(Glyphs.Add, "جلسة مذاكرة جديدة", _tabs.Count > 0 ? $"تحفظ التبويبات المفتوحة ({_tabs.Count}) باسم" : "كل ما تفتحه يُحفظ فيها",
             Theme.Accent, () => NewSessionDialog(fromTabs: _tabs.Count > 0)));
         return list.Count;

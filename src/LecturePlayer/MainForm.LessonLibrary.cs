@@ -11,68 +11,72 @@ namespace LecturePlayer;
 /// </summary>
 internal sealed partial class MainForm
 {
-    /// <summary>المكتبة التي كانت مفتوحة قبل فتح الحصة (يعود إليها البرنامج عند إغلاقها).</summary>
-    private string? _lessonReturnLibrary;
+    /// <summary>المكتبة التي كانت مفتوحة قبل فتح الحصة (يعود إليها البرنامج عند إغلاقها) — محفوظة في الإعدادات.</summary>
+    private string? LessonReturnLibrary
+    {
+        get => _settings.LessonReturnLibrary;
+        set
+        {
+            if (_settings.LessonReturnLibrary == value) return;
+            _settings.LessonReturnLibrary = value;
+            try { Storage.SaveSettings(_settings); } catch { }
+        }
+    }
 
     /// <summary>المفتوح الآن مكتبة حصة مستلَمة (لا مكتبتك).</summary>
     internal bool IsLessonLibrary => HasLibrary && _library.LessonOf != null;
 
-    /// <summary>الحصص المستلَمة الموجودة على هذا الجهاز (الأحدث أولًا).</summary>
-    internal List<ReceivedLesson> ReceivedLessons(int max = 8) =>
-        _settings.ReceivedLessons.Where(x => File.Exists(x.Path)).OrderByDescending(x => x.OpenedUtc).Take(max).ToList();
+    /// <summary>الحصص المستلَمة الموجودة على هذا الجهاز (الأحدث أولًا) — والتي حُذفت من الجهاز تُزال من القائمة.</summary>
+    internal List<ReceivedLesson> ReceivedLessons(int max = 8)
+    {
+        if (_settings.ReceivedLessons.RemoveAll(x => !File.Exists(x.Path)) > 0)
+            try { Storage.SaveSettings(_settings); } catch { }
+        return _settings.ReceivedLessons.OrderByDescending(x => x.OpenedUtc).Take(max).ToList();
+    }
 
-    /// <summary>ينتقل إلى مكتبة حصة (جديدة أو موجودة): مكتبتك تُحفظ أولًا ويُتذكَّر مكانها للعودة.</summary>
-    private async Task EnterLessonLibraryAsync(string path)
+    /// <summary>
+    /// تبديل المكتبة في خطوة واحدة بلا وميض: الشرح يُحفظ، والجلسة المفتوحة تُغلق (محفوظة)، والمعروض يُغلق مرة واحدة،
+    /// والمكتبة تُحفظ (وقائمة تبويباتها)، ثم تُفتح الأخرى نظيفة — والشباك يُرسم مرة واحدة على الحالة النهائية.
+    /// </summary>
+    internal async Task SwitchLibraryQuietAsync(string? path, bool remember, bool restoreTabs = false)
     {
         await FlushInkForCloseAsync();
-        if (IsLessonLibrary)
-        {
-            // من حصة إلى حصة: الأولى تُغلق، والعودة إلى مكتبتك كما هي
-            if (_sessionId != null) EndSession(markDone: false);
-            CleanWorkspace();
-        }
-        else
-        {
-            _lessonReturnLibrary = HasLibrary ? _libraryPath : null;
-            // حصتك أو جلستك المفتوحة تُغلق (محفوظة بمواضعها) — تجدها في تبويب «الحصص»
-            if (HasLibrary && _sessionId != null) EndSession(markDone: false);
-        }
+        using var freeze = FreezeRedraw();
+        using var batch = UiBatch();
+        if (_fullscreen) ToggleFullscreen();
+        if (HasLibrary && _sessionId != null) EndSession(markDone: false);
+        if (_activeTab >= 0) CaptureTab(_activeTab);
+        HideShownItem(stopRadio: false);
         if (HasLibrary)
         {
+            SaveTabsForClose();
             SaveCurrentPosition();
             CommitNotes();
             FlushSession();
             SaveLibrary();
         }
-        if (ReaderShown) CloseReader(showHome: false);
-        LoadLibrary(path, remember: false);
+        if (path != null) LoadLibrary(path, remember, restoreTabs);
+        else StartWithoutLibrary();
+        ShowHomeIfIdle();
     }
 
-    /// <summary>«⏹ إغلاق الحصة» المستلَمة: تُحفظ بشرحك وتقدّمك، وتُغلق ملفاتها، ويعود البرنامج إلى مكتبتك.</summary>
+    /// <summary>ينتقل إلى مكتبة حصة (جديدة أو موجودة): مكتبتك تُحفظ أولًا ويُتذكَّر مكانها للعودة.</summary>
+    private async Task EnterLessonLibraryAsync(string path)
+    {
+        // من حصة إلى حصة: العودة إلى مكتبتك كما هي
+        if (!IsLessonLibrary) LessonReturnLibrary = HasLibrary ? _libraryPath : null;
+        await SwitchLibraryQuietAsync(path, remember: false);
+    }
+
+    /// <summary>«⏹ إغلاق الحصة» المستلَمة: تُحفظ بشرحك وتقدّمك، وتُغلق ملفاتها، ويعود البرنامج إلى مكتبتك — بلا وميض.</summary>
     internal async Task CloseReceivedLessonAsync()
     {
         if (!IsLessonLibrary) { await CloseSessionCleanAsync(markDone: false); return; }
         string name = _library.Name;
-        await FlushInkForCloseAsync();
-        if (_sessionId != null) EndSession(markDone: false);
-        CleanWorkspace();
-        SaveCurrentPosition();
-        SaveLibrary();
-        string? back = _lessonReturnLibrary;
-        _lessonReturnLibrary = null;
-        if (back != null && File.Exists(back))
-        {
-            LoadLibrary(back);
-            // العودة نظيفة: من غير تبويبات (الحصص والجلسات محفوظة كما هي)
-            _sessionId = null;
-            _tabs.Clear();
-            _activeTab = -1;
-            TabsChanged();
-            ShowHomeIfIdle();
-        }
-        else StartWithoutLibrary();
+        string? back = LessonReturnLibrary;
+        LessonReturnLibrary = null;
+        await SwitchLibraryQuietAsync(back != null && File.Exists(back) ? back : null, remember: true);
         ShowStatus($"✓ أُغلقت «{name}» — تجدها في «الحصص ← حصص فتحتها»", 6);
-        RefreshHome();
     }
 
     /// <summary>يعيد فتح حصة مستلَمة من «حصص فتحتها».</summary>
@@ -112,7 +116,7 @@ internal sealed partial class MainForm
         foreach (var e in ReceivedLessons())
         {
             bool open = IsLessonLibrary && string.Equals(_libraryPath, e.Path, StringComparison.OrdinalIgnoreCase);
-            var item = Item($"{(open ? "✓" : "📘")}  {e.Name}  ·  {RelativeDay(e.OpenedUtc)}", () => _ = OpenReceivedLessonAsync(e));
+            var item = Item($"{(open ? "✓" : "📘")}  {e.Name}  ·  {RelativeDay(e.OpenedUtc)}", () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(e)));
             item.ToolTipText = e.Path + (string.IsNullOrWhiteSpace(e.Homework) ? "" : "\nالواجب: " + FirstLine(e.Homework));
             yield return item;
         }

@@ -181,14 +181,16 @@ internal partial class MainForm
             size = sizeBox.SelectedIndex; bg = bgBox.SelectedIndex;
             addBook = book.Checked; addPres = pres.Checked;
         }
-        var task = CreateLessonAsync(name, classId, size, bg);
-        if (addBook || addPres)
-            task.ContinueWith(t =>
-            {
-                if (t.Result is not { } s) return;
-                if (addBook) AddLessonFilesDialog(s, presentations: false);
-                if (addPres) AddLessonFilesDialog(s, presentations: true);
-            }, TaskScheduler.FromCurrentSynchronizationContext());
+        _ = StartNewLessonAsync(name, classId, size, bg, addBook, addPres);
+    }
+
+    /// <summary>ينشئ الحصة (عملية واحدة في المرة، وأي خطأ برسالة)، ثم يضيف الكتاب أو العرض لو اختيرا.</summary>
+    private async Task StartNewLessonAsync(string name, string? classId, int size, int bg, bool addBook, bool addPres)
+    {
+        var s = await RunExclusiveAsync("شرح حصة", () => CreateLessonAsync(name, classId, size, bg));
+        if (s == null) return;
+        if (addBook) AddLessonFilesDialog(s, presentations: false);
+        if (addPres) AddLessonFilesDialog(s, presentations: true);
     }
 
     /// <summary>
@@ -301,7 +303,7 @@ internal partial class MainForm
         return await CreateLessonAsync(DefaultLessonName(c), c.Id, onBoard: false);
     }
 
-    internal void StartClass(ClassGroup c) => _ = StartClassAsync(c);
+    internal void StartClass(ClassGroup c) => _ = RunExclusiveAsync("بدء الحصة", () => StartClassAsync(c));
 
     // ---------------- المكتبة ----------------
 
@@ -679,7 +681,7 @@ internal partial class MainForm
             Item("📝  الخطة والواجب…", () => SessionNotesDialog(s)),
             Item("📤  تصدير الحصة (PDF كامل وملف «مسار» للطلاب)…", () => ExportSessionDialog(s)),
             Item("✏  إعادة التسمية…", () => RenameSession(s)),
-            s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تُحفظ في «حصص فتحتها» وتعود إلى مكتبتك)", () => _ = CloseReceivedLessonAsync()) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
+            s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تُحفظ في «حصص فتحتها» وتعود إلى مكتبتك)", () => _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync)) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
             new ToolStripSeparator()
         };
     }
@@ -716,7 +718,7 @@ internal partial class MainForm
                 items.Add(Item($"📤  تصدير ال{w} (PDF وملف «مسار» والتسجيل بالفصول)…", () => ExportSessionDialog(s)));
                 items.Add(Item("✏  إعادة التسمية…", () => RenameSession(s)));
                 items.Add(Item(s.ClassId != null ? "⏹  إنهاء الحصة (الواجب والحفظ)…" : $"⏹  إغلاق ال{w} (تُغلق ملفاتها وتبقى محفوظة)",
-                    () => { if (s.ClassId != null) EndLessonDialog(s); else _ = CloseSessionCleanAsync(markDone: false); }));
+                    () => { if (s.ClassId != null) EndLessonDialog(s); else _ = RunExclusiveAsync("إغلاق الجلسة", () => CloseSessionCleanAsync(markDone: false)); }));
                 items.Add(Item($"🗑  احذف ال{w}…", () => DeleteSession(s)));
             }
             Sep();
