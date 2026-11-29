@@ -317,7 +317,7 @@ internal partial class MainForm
         if (IsLessonLibrary)
         {
             // المفتوح حصة مستلَمة في مكتبتها: الحصة الجديدة تُحفظ في مكتبتك، فتُغلق المستلَمة أولًا
-            if (SmokeAskText == null)
+            if (!SmokeTest.Active)
                 Dialogs.Info(this, $"المفتوح الآن «{_library.Name}» (حصة من ملف، في مكتبة خاصة بها).\nأغلقها أولًا من «⏹ إغلاق الحصة» فيعود البرنامج إلى مكتبتك، ثم ابدأ الحصة الجديدة.");
             return false;
         }

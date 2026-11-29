@@ -93,7 +93,7 @@ internal sealed partial class MainForm
         string onlyText, keepText;
         if (item is Topic)
         {
-            onlyText = "الموضوع وحده — تخرج مصادره ودوراته خارج أي موضوع";
+            onlyText = "الموضوع وحده (تبقى مصادره ودوراته)";
             keepText = $"لن تُحذف المصادر ولا الدورات ({sc.Courses.Count} دورة): تبقى بتقدّمها وعلاماتها خارج أي موضوع.";
         }
         else
@@ -102,15 +102,15 @@ internal sealed partial class MainForm
             var parent = _library.ParentOf(p);
             var topic = _library.TopicOf(p);
             string where = parent != null ? $"في «{parent.Name}»" : topic != null ? $"تحت «{topic.Name}» مباشرة" : "خارج أي مصدر";
-            onlyText = "المصدر وحده — تبقى دوراته " + where;
+            onlyText = "المصدر وحده (تبقى دوراته)";
             keepText = $"لن تُحذف الدورات ({sc.Courses.Count} دورة): تبقى {where} بتقدّمها وعلاماتها." +
                        (sc.Places.Count > 0 ? $" ومصادره الفرعية ({string.Join("، ", sc.Places.Select(x => x.Name))}) تصير مصادر أساسية." : "");
         }
         choice.Items.Add(onlyText);
-        choice.Items.Add($"{sc.Kind} وكل ما فيه — " + string.Join("  ·  ", ContentsParts(sc)));
+        choice.Items.Add($"{sc.Kind} وكل ما فيه ({sc.Courses.Count} دورة · {sc.Videos} فيديو)");
         choice.SelectedIndex = 0;
-        var note = kit.Note(keepText, 84, Theme.Text);
-        string warn = "⚠ تُحذف من المكتبة " + (sc.Places.Count > 0 ? "المصادر و" : "") + "الدورات كلها بمحاضراتها وتقدّمك وعلاماتك وملاحظاتك فيها.\n" +
+        var note = kit.Note(keepText, 104, Theme.Text);
+        string warn = "⚠ سيُحذف: " + string.Join("  ·  ", ContentsParts(sc)) + "\n" + "تُحذف من المكتبة " + (sc.Places.Count > 0 ? "المصادر و" : "") + "الدورات كلها بمحاضراتها وتقدّمك وعلاماتك وملاحظاتك فيها.\n" +
                       "الملفات على جهازك لا تُحذف، ولا صفحات نوشن." + (sc.Links.Count > 0 ? " وتتوقف متابعة المجلدات التي تضع دوراتها هنا." : "") +
                       "\nيمكنك التراجع بـ Ctrl+Z ما دامت المكتبة مفتوحة.";
         choice.SelectedIndexChanged += (_, _) =>

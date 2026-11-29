@@ -175,13 +175,12 @@ internal partial class MainForm
         kit.Note(places.Count == 0 ? "لم يُفتح ملف في هذه الحصة." : string.Join("\n", places), 22, Theme.Text);
         if (s.ClassId != null) kit.Note("الحصة القادمة لهذه المجموعة تبدأ من هنا تلقائيًا.");
         kit.Header("الواجب");
-        var hw = kit.Full(new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true, Text = s.Homework ?? "" }, 84);
-        kit.Note("يظهر في بطاقة المجموعة في الرئيسية وعند بدء حصتها القادمة.");
+        var hw = kit.Full(new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true, Text = s.Homework ?? "" }, 64);
         kit.Header("للطلاب");
         var zip = kit.Row("ملف «مسار»", new ToggleSwitch { Text = s.Lesson ? "ZIP يفتحه الطالب بكل محتويات الحصة" : "ZIP: الملفات بشرحها والحصة", Checked = true });
-        var pdf = kit.Row("ملف PDF", new ToggleSwitch { Text = s.Lesson ? "الحصة كاملة: السبورات والدفتر والشرائح والشرح والواجب" : "الخطة والسبورات والشرح والواجب", Checked = true });
+        var pdf = kit.Row("ملف PDF", new ToggleSwitch { Text = s.Lesson ? "الحصة كاملة بالسبورات والشرح والواجب" : "الخطة والسبورات والشرح والواجب", Checked = true });
         ToggleSwitch? vid = marked.Count > 0 ? kit.Row("التسجيل", new ToggleSwitch { Text = $"MP4 بفصول عند كل علامة ({marked.Count} فيديو)", Checked = true }) : null;
-        kit.Note("بعد «إنهاء الحصة» تختار مكان حفظ الملف (ويُحفظ ملف PDF بجانبه بالاسم نفسه)، ثم تُغلق ملفات الحصة كلها ويعود البرنامج إلى الرئيسية.", 40);
+        kit.Note("بعدها تختار مكان الحفظ (وPDF بجانبه)، وتُغلق ملفات الحصة.", 22);
         kit.Buttons("⏹  إنهاء الحصة");
         if (SmokeShowDialog(kit, "end-lesson")) return;
         if (kit.Show(this) != DialogResult.OK) return;
@@ -220,7 +219,10 @@ internal partial class MainForm
         EndLesson(s, homework);
         CleanWorkspace();
         if (export != null && savePath != null)
+        {
             await RunSessionExportAsync(s, export, Path.GetDirectoryName(savePath) ?? DefaultExportRoot, savePath);
+            ShowHomeIfIdle();
+        }
         else if (exportSkipped)
             ShowBanner($"✓ انتهت «{s.Name}» ولم تُصدَّر (أُلغي اختيار المكان)", BannerKind.Info, "📤  صدّرها الآن", () => ExportSessionDialog(s), seconds: 20, key: "export");
     }
@@ -239,6 +241,21 @@ internal partial class MainForm
         if (_videoSuspended != null) DropSuspendedVideo();
         if (_currentVideo != null || _currentLive != null) GoHome();
         TabsChanged();
+        ShowHomeIfIdle();
+    }
+
+    /// <summary>لا كتاب ولا عرض ولا فيديو معروض: الرئيسية تظهر (بعد التنظيف، وبعد تصدير يعمل في الخلفية).</summary>
+    private void ShowHomeIfIdle()
+    {
+        if (!ReaderShown && !PresentationShown && _currentVideo == null && _currentLive == null)
+        {
+            if (_reader != null) _reader.Visible = false;
+            _videoView.Visible = true;
+            if (!_fullscreen) ControlChromeVisible = true;
+            _welcome.Visible = true;
+            _welcome.BringToFront();
+            _radioVisual.BringToFront();
+        }
         RefreshHome();
     }
 

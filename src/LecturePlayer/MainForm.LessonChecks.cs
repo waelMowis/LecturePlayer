@@ -228,7 +228,7 @@ internal sealed partial class MainForm
             var fin = FinishLessonAsync(s3, "واجب الحصة الحرة", new SessionExportOptions(true, true, false), savePath);
             Check(Until(() => fin.IsCompleted, 180_000), "finish lesson timed out");
             if (fin.IsFaulted) throw fin.Exception!.GetBaseException();
-            Check(ActiveSession == null && _tabs.Count == 0 && !ReaderShown && !PresentationShown && _currentVideo == null, $"workspace cleaned: tabs={_tabs.Count} reader={ReaderShown}");
+            Check(ActiveSession == null && _tabs.Count == 0 && !ReaderShown && !PresentationShown && _currentVideo == null && _welcome.Visible, $"workspace cleaned, home shown: tabs={_tabs.Count} reader={ReaderShown} home={_welcome.Visible}");
             Check(s3.Done && s3.Homework == "واجب الحصة الحرة" && s3.Tabs.Count >= 2, "lesson ended with its places kept");
             string savedPdf = Path.Combine(Path.GetDirectoryName(savePath)!, "حصة حرة.pdf");
             Check(File.Exists(savePath) && File.Exists(savedPdf) && LastSessionExport?.Zip == savePath && LastSessionExport.Folder == Path.GetDirectoryName(savePath),
