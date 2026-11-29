@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دليل استخدام «مسار»</title>
 <style>
+  /* خط «مسار»: Readex Pro (SIL Open Font License 1.1) — الملف جنب الدليل */
+  @font-face { font-family: "Readex Pro"; src: url("ReadexPro.ttf") format("truetype"); font-weight: 160 700; font-display: swap; }
   :root {
     --bg: #111112; --card: #202022; --card2: #29292c; --border: #36363a; --text: #d6d6d6; --muted: #9d9d9d;
     --head: #ffffff; --accent: #3794ff; --accent-bg: rgba(0,120,212,.16); --ok: #89d185; --warn: #dcb67a; --bad: #f14c4c;
@@ -21,7 +23,7 @@
   html { scroll-behavior: smooth; scroll-padding-top: 16px; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font: 15.5px/1.85 "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+    font: 15px/1.9 "Readex Pro", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
   }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -100,11 +102,76 @@
     .layout { grid-template-columns: 1fr; }
     nav { position: static; max-height: none; }
   }
+  .print-only { display: none; }
+
+  /* ===================== الطباعة / ملف PDF ===================== */
+  @page {
+    size: A4; margin: 17mm 15mm 18mm 15mm;
+    @top-center { content: "دليل استخدام «مسار»"; font-family: "Readex Pro", sans-serif; font-size: 8pt; color: #8a8f99; }
+    @bottom-center { content: "صفحة " counter(page) " من " counter(pages); font-family: "Readex Pro", sans-serif; font-size: 8.5pt; color: #8a8f99; }
+  }
+  @page :first { margin: 0; @top-center { content: none; } @bottom-center { content: none; } }
   @media print {
-    nav, #q { display: none; }
-    .layout { display: block; }
-    body { background: #fff; color: #000; }
-    section, header.hero { break-inside: avoid; border-color: #ccc; }
+    :root {
+      --bg: #fff; --card: #fff; --card2: #f6f8fb; --border: #dfe3ea; --text: #24262b; --muted: #6b7079;
+      --head: #0f1115; --accent: #0b5cad; --accent-bg: #e8f1fb; --ok: #2e7d32; --warn: #a66a00; --bad: #c62828;
+      --kbd-bg: #f3f4f7; --kbd-border: #c6cad3;
+    }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { background: #fff; color: var(--text); }
+    body { font-size: 10.4pt; line-height: 1.8; }
+    nav, #q, .empty { display: none !important; }
+    .print-only { display: block; }
+    .layout { display: block; max-width: none; margin: 0; padding: 0; }
+    a { color: var(--accent); }
+
+    /* الغلاف */
+    .cover {
+      height: 297mm; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+      background: linear-gradient(160deg, #0b4a94 0%, #1f6fd1 55%, #3794ff 100%); color: #fff; break-after: page;
+    }
+    .cover .big-logo { width: 34mm; height: 34mm; border-radius: 9mm; background: rgba(255,255,255,.16); display: grid; place-items: center; margin-bottom: 10mm; }
+    .cover .big-logo::after { content: ""; border-style: solid; border-width: 9mm 0 9mm 14mm; border-color: transparent transparent transparent #fff; margin-left: 3mm; transform: scaleX(-1); }
+    .cover h1 { font-size: 34pt; font-weight: 700; margin: 0 0 4mm; color: #fff; }
+    .cover .sub { font-size: 14pt; font-weight: 300; opacity: .92; margin: 0 0 14mm; }
+    .cover .meta { font-size: 11pt; font-weight: 400; opacity: .85; line-height: 2; }
+
+    /* المقدمة والمحتويات في صفحة */
+    header.hero { background: none; border: none; border-radius: 0; padding: 0 0 4mm; margin: 0 0 4mm; border-bottom: 2px solid var(--accent); }
+    header.hero h1 { font-size: 20pt; color: var(--head); }
+    header.hero p { color: var(--text); }
+    .print-toc { break-after: page; }
+    .print-toc h2 { font-size: 15pt; margin: 4mm 0 3mm; }
+    .print-toc ol { columns: 2; column-gap: 10mm; margin: 0; padding: 0; list-style: none; counter-reset: ptoc; }
+    .print-toc li { counter-increment: ptoc; break-inside: avoid; padding: 1.2mm 0; border-bottom: 1px dotted var(--border); font-size: 9.8pt; }
+    .print-toc li::before { content: counter(ptoc) "."; display: inline-block; min-width: 7mm; color: var(--accent); font-weight: 600; }
+    .print-toc a { color: var(--text); }
+
+    /* كل جزء يبدأ صفحة، برقمه */
+    main { counter-reset: chap; }
+    section { counter-increment: chap; background: none; border: none; border-radius: 0; padding: 0; margin: 0; break-before: page; }
+    section.hidden { display: block; }
+    h2 { font-size: 17pt; font-weight: 700; color: var(--head); border-bottom: 2px solid var(--accent); padding-bottom: 2.5mm; margin: 0 0 4mm; }
+    section > h2::before { content: counter(chap); display: inline-grid; place-items: center; min-width: 9mm; height: 9mm; border-radius: 2.5mm;
+      background: var(--accent); color: #fff; font-size: 12pt; margin-left: 3mm; }
+    h3 { font-size: 12.5pt; font-weight: 600; color: var(--accent); margin: 5mm 0 1.5mm; }
+    h2, h3, summary { break-after: avoid; }
+    p, li { orphans: 3; widows: 3; }
+    table, tr, .tip, .warn, .note, .tree, .grid .item, details, pre, code, kbd { break-inside: avoid; }
+    table { font-size: 9.4pt; border: 1px solid var(--border); border-radius: 0; }
+    th { background: var(--accent-bg); color: var(--head); }
+    tr:nth-child(even) td { background: #fafbfd; }
+    th, td { border-bottom: 1px solid var(--border); padding: 1.8mm 2.5mm; }
+    .tip, .warn, .note { background: var(--card2); font-size: 9.8pt; }
+    .tip { background: #f1f8f1; } .warn { background: #fdf6e9; } .note { background: #eef5fc; }
+    details { background: var(--card2); }
+    details summary { list-style: none; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::before { content: "❓ "; }
+    kbd { font-size: 8.4pt; color: var(--head); }
+    code { font-size: 8.8pt; }
+    .tree { font-size: 9.6pt; }
+    footer { padding: 6mm 0 0; font-size: 9pt; }
   }
 </style>
 </head>
@@ -121,11 +188,23 @@
 </nav>
 
 <main>
+<!-- للطباعة فقط: الغلاف -->
+<div class="cover print-only">
+  <div class="big-logo"></div>
+  <h1>دليل استخدام «مسار»</h1>
+  <p class="sub">مكتبة فيديوهاتك وكتبك وحصصك — من الإضافة إلى الشرح والتصدير</p>
+  <div class="meta">الإصدار {{VERSION}}<br>© {{YEAR}} د. وائل عويس</div>
+</div>
 <header class="hero">
   <h1>دليل استخدام «مسار»</h1>
   <p>«مسار» يرتّب فيديوهاتك وكتبك وشروحك في مكتبة واضحة، ويكمل من حيث توقفت، ومعه أدوات للمذاكرة والشرح والذكاء الاصطناعي.
   يشرح هذا الدليل كل شيء في البرنامج خطوة بخطوة. إن كنت جديدًا: <a href="#install">التثبيت</a>، ثم <a href="#roles">ابدأ: للمذاكرة وللشرح</a>، ثم <a href="#teacher">دليل المعلم</a> أو <a href="#student">دليل الطالب</a>. افتحه في أي وقت من <span class="path">مساعدة ← دليل الاستخدام</span> أو <kbd>F1</kbd>.</p>
 </header>
+<!-- للطباعة فقط: المحتويات (تُملأ من عناوين الأجزاء) -->
+<div class="print-toc print-only">
+  <h2>المحتويات</h2>
+  <ol id="ptoc"></ol>
+</div>
 
 <!-- ===================================================================== -->
 <section id="intro" data-title="ماذا يفعل البرنامج">
@@ -1413,6 +1492,7 @@
     <li>أردوينو بالكتل: <b>Blockly</b> © Google — Apache 2.0، والكتل العربية ومولّد الكود من «مسار».</li>
     <li>البرمجة بالكتل: <b>scratch-gui 4.1.7</b> © Massachusetts Institute of Technology — BSD-3-Clause، و<b>React</b> © Meta — MIT، ومكتبة الوسائط من <b>Scratch</b> — <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>. وScratch اسم وعلامة تجارية لمعهد MIT.</li>
   </ul>
+  <p>خط الدليل: <b>Readex Pro</b> © The Readex Pro Project Authors — رخصة SIL Open Font License 1.1.</p>
   <p>أيقونات الموضوعات والدورات: <b>Fluent UI System Icons</b> © Microsoft Corporation — رخصة MIT، و<b>Devicon</b> © konpa — رخصة MIT، و<b>Simple Icons</b> — CC0. الشعارات علامات تجارية لأصحابها، وتُستخدم فقط لتمييز دوراتك.</p>
 </section>
 
@@ -1425,8 +1505,15 @@
 (function () {
   var sections = Array.prototype.slice.call(document.querySelectorAll('main section'));
   var toc = document.getElementById('toc');
+  var ptoc = document.getElementById('ptoc');
   var links = {};
   sections.forEach(function (s) {
+    var pli = document.createElement('li');
+    var pa = document.createElement('a');
+    pa.href = '#' + s.id;
+    pa.textContent = s.getAttribute('data-title');
+    pli.appendChild(pa);
+    ptoc.appendChild(pli);
     var li = document.createElement('li');
     var a = document.createElement('a');
     a.href = '#' + s.id;
@@ -1474,6 +1561,14 @@
     });
     empty.style.display = shown ? 'none' : 'block';
   });
+
+  // الطباعة (وملف PDF): الأسئلة المطوية تتفتح كلها، والبحث يتلغي
+  function forPrint() {
+    document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+    if (q.value) { q.value = ''; q.dispatchEvent(new Event('input')); }
+  }
+  window.addEventListener('beforeprint', forPrint);
+  if (/[?&]print=1/.test(location.search)) forPrint();
 
   // فتح الدليل على جزء معيّن: guide.html?s=online
   var m = /[?&]s=([\w-]+)/.exec(location.search);

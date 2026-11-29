@@ -14,6 +14,13 @@ https://code.videolan.org/videolan/LibVLCSharp
 License: LGPL-2.1
 
 ------------------------------------------------------------
+Readex Pro  (خط دليل الاستخدام — مدمج في البرنامج)
+https://github.com/ThomasJockin/readexpro
+Copyright 2018 The Readex Pro Project Authors, with Reserved Font Name "RevReading Lexend".
+License: SIL Open Font License, Version 1.1 — https://openfontlicense.org
+The font file is distributed unmodified.
+
+------------------------------------------------------------
 yt-dlp  (yt-dlp.exe)
 https://github.com/yt-dlp/yt-dlp
 License: The Unlicense (public domain)

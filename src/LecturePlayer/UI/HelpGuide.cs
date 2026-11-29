@@ -26,6 +26,16 @@ internal static class HelpGuide
             html = html.Replace("{{VERSION}}", UpdateChecker.CurrentVersion.ToString(3))
                        .Replace("{{YEAR}}", DateTime.Now.Year.ToString());
             File.WriteAllText(guide, html, new System.Text.UTF8Encoding(false));
+            // خط الدليل (Readex Pro) جنبه
+            using (var f = typeof(HelpGuide).Assembly.GetManifestResourceStream("ReadexPro.ttf"))
+            {
+                string font = Path.Combine(dir, "ReadexPro.ttf");
+                if (f != null && (!File.Exists(font) || new FileInfo(font).Length != f.Length))
+                {
+                    using var o = File.Create(font);
+                    f.CopyTo(o);
+                }
+            }
 
             // الويندوز بيشيل «#جزء» من مسار الملف، فبنفتح صفحة صغيرة بتحوّل للجزء المطلوب
             string target = guide;
