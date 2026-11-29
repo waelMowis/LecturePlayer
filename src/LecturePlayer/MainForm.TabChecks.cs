@@ -162,7 +162,21 @@ internal sealed partial class MainForm
             Check(_homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head") == 1 && RoleText().Contains("حصصك وجلساتك") && RoleText().Contains("أضف مجموعاتك")
                   && RoleText().Contains("افتح حصة من معلمك") && RoleText().Contains("جلسة مذاكرة جديدة"), "both home: one section: " + RoleText());
             Check(_homeRole.Controls.OfType<ActionTile>().All(t => t.Height <= LogicalToDeviceUnits(70)), "home action tiles are compact");
-            SaveSmokeShot(this, "home-both");
+            // ومعها حصة اليوم وجلسة: البطاقات في صف، والأزرار الصغيرة اتنين فوق بعض جنبها (بعرض شاشة واسعة)
+            var bothCls = new ClassGroup { Name = "فصل الفحص", Schedule = { new ClassSlot { Day = (int)DateTime.Now.DayOfWeek, Start = "23:50", Minutes = 5 } } };
+            var bothSes = new StudySession { Name = "جلسة الفحص" };
+            _library.Classes.Add(bothCls); _library.Sessions.Add(bothSes);
+            RefreshHome();
+            int keepW = _welcome.Width;
+            var keepDock = _welcome.Dock;
+            _welcome.Dock = DockStyle.None; _welcome.Width = LogicalToDeviceUnits(1380);
+            _welcome.PerformLayout();
+            Check(_homeRole.Controls.OfType<FlowLayoutPanel>().Any(f => f.Controls.OfType<ActionTile>().Count() == 2)
+                  && _homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head") == 1 && RoleText().Contains("حصص اليوم") && RoleText().Contains("جلسة الفحص"), "both home with cards: " + RoleText());
+            Check(_homeRole.Height <= LogicalToDeviceUnits(240), $"both home in one row on a wide screen: {_homeRole.Height}px");
+            SaveSmokeShot(_welcome, "home-both");
+            _welcome.Width = keepW; _welcome.Dock = keepDock;
+            _library.Classes.Remove(bothCls); _library.Sessions.Remove(bothSes);
             SetRole("teacher");
             RefreshHome();
             Check(RoleText().Contains("أضف مجموعاتك") && !RoleText().Contains("جلساتي"), "teacher home invites the classes table");
