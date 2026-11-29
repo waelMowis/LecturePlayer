@@ -10,6 +10,9 @@ internal sealed partial class MainForm
     internal void RunTabChecks()
     {
         static void Check(bool ok, string what) { if (!ok) throw new Exception("tabs: " + what); }
+        // المكتبة المفتوحة الآن هي «مكتبة الحصص» لهذا الفحص (المجموعات والحصص فيها مباشرة) — RunTeachingChecks تفحص الانتقال
+        SmokeTeachingLibraryPath = _libraryPath;
+        _teachCache = null;
         static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
         if (!HasLibrary) { Console.WriteLine("SMOKE tabs: no library — skipped"); return; }
 

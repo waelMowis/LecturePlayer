@@ -13,6 +13,9 @@ internal sealed partial class MainForm
     internal void RunLessonChecks()
     {
         static void Check(bool ok, string what) { if (!ok) throw new Exception("lesson: " + what); }
+        // المكتبة المفتوحة الآن هي «مكتبة الحصص» لهذا الفحص (المجموعات والحصص فيها مباشرة) — RunTeachingChecks تفحص الانتقال
+        SmokeTeachingLibraryPath = _libraryPath;
+        _teachCache = null;
         static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
         T Wait<T>(Task<T> t, int ms) { Check(Until(() => t.IsCompleted, ms), "timed out"); if (t.IsFaulted) throw t.Exception!.GetBaseException(); return t.Result; }
         static IEnumerable<ToolStripMenuItem> All(ToolStripItemCollection c) =>
