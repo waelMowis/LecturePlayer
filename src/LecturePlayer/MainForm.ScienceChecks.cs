@@ -237,7 +237,7 @@ internal partial class MainForm
             await S.apps.mol3d({});await new Promise(r=>setTimeout(r,800));
             const n=document.querySelectorAll('.m3-list button').length;document.querySelector('.m3-list button[data-name="جلوكوز"]').click();await new Promise(r=>setTimeout(r,800));
             document.querySelector('.sci-win .sci-win-act .pri').click();
-            const last=async app=>{for(let k=0;k<60;k++){const x=I.doc.items(key).filter(i=>i.sci&&i.sci.app===app).at(-1);if(x)return x;await new Promise(r=>setTimeout(r,250));}return undefined;};
+            const last=async app=>{for(let k=0;k<100;k++){const x=I.doc.items(key).filter(i=>i.sci&&i.sci.app===app).at(-1);if(x)return x;await new Promise(r=>setTimeout(r,250));if(k%12===11){const p=document.querySelector('.sci-win .sci-win-act .pri');if(p)p.click();}}throw new Error(app+' not inserted; window '+(document.querySelector('.sci-win')?'open':'closed'));};
             const it=await last('mol3d');await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(it.id);
             await S.apps.motion({});await new Promise(r=>setTimeout(r,300));for(const b of [...document.querySelectorAll('.mo-bar button')].slice(0,5))b.click();await new Promise(r=>setTimeout(r,1500));
             const bodies=window.__motion.engine.world.bodies.length;document.querySelector('.sci-win .sci-win-act .pri').click();
