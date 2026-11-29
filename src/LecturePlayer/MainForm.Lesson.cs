@@ -124,9 +124,15 @@ internal partial class MainForm
         return ActiveSession?.ClassId is { } id ? TeachingView.Classes.FirstOrDefault(c => c.Id == id) : null;
     }
 
-    private string DefaultLessonName(ClassGroup? c) => c != null
-        ? $"{c.Name} — حصة {TeachingView.Sessions.Count(s => s.ClassId == c.Id) + 1}"
-        : UniqueDayLessonName();
+    private string DefaultLessonName(ClassGroup? c)
+    {
+        if (c == null) return UniqueDayLessonName();
+        // رقم لا يتكرر حتى بعد حذف حصة سابقة
+        var names = TeachingView.Sessions.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        int n = TeachingView.Sessions.Count(s => s.ClassId == c.Id) + 1;
+        while (names.Contains($"{c.Name} — حصة {n}")) n++;
+        return $"{c.Name} — حصة {n}";
+    }
 
     /// <summary>حصة بلا مجموعة: «حصة 1 — 29 نوفمبر»، «حصة 2 — 29 نوفمبر»… (لا اسمان متماثلان في اليوم).</summary>
     private string UniqueDayLessonName()
@@ -715,6 +721,7 @@ internal partial class MainForm
             Item("📤  تصدير الحصة (PDF كامل وملف «مسار» للطلاب)…", () => ExportSessionDialog(s)),
             Item("✏  إعادة التسمية…", () => RenameSession(s)),
             s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تُحفظ في «حصص فتحتها» وتعود إلى مكتبتك)", () => _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync)) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
+            s.ImportedFrom != null ? Item("🗑  احذف الحصة من الجهاز…", () => RemoveLesson(s, cancel: false)) : Item("✖  إلغاء الحصة (كأنها لم تبدأ)…", () => RemoveLesson(s, cancel: true)),
             new ToolStripSeparator()
         };
     }
@@ -725,9 +732,17 @@ internal partial class MainForm
     /// <summary>يفتح حصة أو جلسة من أي قائمة: حصة مكتبة الحصص تُفتح داخلها (تُفتح المكتبة أولًا)، والجلسة في مكتبتها.</summary>
     internal void OpenSessionAnywhere(StudySession s)
     {
-        if (_library.Sessions.Contains(s)) { if (s.Id != _sessionId) OpenSession(s); return; }
+        if (_library.Sessions.Contains(s)) { if (s.Id != _sessionId) OpenSessionProperly(s); return; }
         string id = s.Id;
-        InTeaching("فتح الحصة", () => { if (_library.Sessions.FirstOrDefault(x => x.Id == id) is { } t && t.Id != _sessionId) OpenSession(t); });
+        InTeaching("فتح الحصة", () => { if (_library.Sessions.FirstOrDefault(x => x.Id == id) is { } t && t.Id != _sessionId) OpenSessionProperly(t); });
+    }
+
+    /// <summary>حصة المعلم تُفتح للشرح على سبورتها، والحصة المستلَمة على سبورتها، والجلسة على أول ملفاتها.</summary>
+    internal void OpenSessionProperly(StudySession s)
+    {
+        if (s.Lesson && s.ImportedFrom == null) { OpenLessonForTeaching(s); return; }
+        int at = s.Lesson && s.BoardId != null ? s.Tabs.FindIndex(t => t.Kind == WorkTab.BookKind && t.Ref == s.BoardId) : -1;
+        OpenSession(s, at >= 0 ? at : null);
     }
 
     /// <summary>«كل الحصص»: تبويب «الحصص» في لوحة المكتبة.</summary>
@@ -760,7 +775,7 @@ internal partial class MainForm
                 items.Add(Item("✏  إعادة التسمية…", () => RenameSession(s)));
                 items.Add(Item(s.ClassId != null ? "⏹  إنهاء الحصة (الواجب والحفظ)…" : $"⏹  إغلاق ال{w} (تُغلق ملفاتها وتبقى محفوظة)",
                     () => { if (s.ClassId != null) EndLessonDialog(s); else _ = RunExclusiveAsync("إغلاق الجلسة", () => CloseSessionCleanAsync(markDone: false)); }));
-                items.Add(Item($"🗑  احذف ال{w}…", () => DeleteSession(s)));
+                items.Add(Item(IsLessonLibrary ? "🗑  احذف الحصة من الجهاز…" : $"🗑  احذف ال{w}…", () => DeleteSession(s)));
             }
             Sep();
         }

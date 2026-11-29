@@ -54,7 +54,7 @@ internal partial class MainForm
 
     internal StudySession? NewSessionDialog(bool fromTabs, string? name = null, string? classId = null)
     {
-        if (!EnsureLibrary()) return null;
+        if (!EnsureOwnLibrary()) return null;   // لا جلسة جديدة داخل مكتبة حصة مستلَمة
         string w = classId != null ? "حصة" : "جلسة";
         string suggested = name ?? $"{(w == "حصة" ? "حصة" : "جلسة مذاكرة")} — {DateTime.Now.ToString("d MMMM", new CultureInfo("ar-EG"))}";
         if (name == null)
@@ -92,6 +92,14 @@ internal partial class MainForm
         }
         finally { _tabsBusy = false; }
         _tabs.Clear();
+        // حصة أُغلقت كل تبويباتها: تُفتح بسبورتها ودفترها وملفاتها من «محتويات الحصة» (لا فارغة)
+        if ((s.Lesson || s.ImportedFrom != null) && s.Tabs.Count == 0)
+        {
+            var back = (s.Items ?? new()).Where(t => t.Kind == WorkTab.BookKind && _library.Books.Any(b => b.Id == t.Ref)).Select(t => t.Copy()).ToList();
+            foreach (var id in new[] { s.BoardId, s.NotebookId })
+                if (id != null && back.All(t => t.Ref != id) && _library.Books.FirstOrDefault(b => b.Id == id) is { } own) back.Add(BookTab(own));
+            s.Tabs = back.OrderByDescending(t => t.Ref == s.BoardId).ThenByDescending(t => t.Ref == s.NotebookId).Take(MaxTabs - 2).ToList();
+        }
         foreach (var t in s.Tabs) if (!_tabs.Any(x => x.Same(t))) _tabs.Add(t.Copy());
         _sessionId = s.Id;
         _activeTab = -1;
@@ -133,10 +141,17 @@ internal partial class MainForm
 
     private void RenameSession(StudySession s)
     {
-        string? name = Dialogs.Input(this, "إعادة التسمية", $"اسم ال{WordOf(s)}:", s.Name);
+        string? name = SmokeAskText != null ? SmokeAskText(s.Name) : Dialogs.Input(this, "إعادة التسمية", $"اسم ال{WordOf(s)}:", s.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
+        string old = s.Name;
         s.Name = name.Trim();
         s.UpdatedUtc = DateTime.UtcNow;
+        // سبورتها ودفترها الخاص يتبعان اسمها («‹الحصة› — سبورة»)
+        foreach (var b in _library.Books.Where(b => b.IsBoard && (b.Id == s.BoardId || b.Id == s.NotebookId || b.ShelfId != null && b.ShelfId == s.ShelfId) && b.Title.StartsWith(old + " — ", StringComparison.Ordinal)))
+        {
+            b.Title = s.Name + b.Title[old.Length..];
+            foreach (var t in _tabs.Concat(s.Tabs).Concat(s.Items ?? new()).Where(t => t.Kind == WorkTab.BookKind && t.Ref == b.Id)) t.Title = b.Title;
+        }
         if (s.ShelfId != null && _library.Shelves.FirstOrDefault(x => x.Id == s.ShelfId) is { } sh) { sh.Name = s.Name; sh.TouchInfo(); RebuildShelf(); }
         if (LessonGroup(s, create: false) is { } g) g.Name = s.Name;
         MarkDirty();
@@ -146,6 +161,8 @@ internal partial class MainForm
 
     private void DeleteSession(StudySession s)
     {
+        // حصة المعلم أو حصة مستلَمة: حذف نظيف (ملفاتها الخاصة وتبويباتها) — وجلسة المذاكرة: قائمتها فقط
+        if (IsLessonLibrary || IsOwnLesson(s) && s.Lesson) { RemoveLesson(s, cancel: false); return; }
         if (SmokeAskText == null && !Dialogs.Confirm(this, $"هل تريد حذف «{s.Name}»؟\nلا تُحذف الملفات ولا التقدّم — فقط قائمة التبويبات والخطة والواجب.")) return;
         if (_sessionId == s.Id) _sessionId = null;
         _library.Sessions.Remove(s);
@@ -231,7 +248,8 @@ internal partial class MainForm
     private void DeleteClass(ClassGroup c)
     {
         if (!IsTeachingLibrary) { string id = c.Id; InTeaching("حذف المجموعة", () => { if (ClassById(id) is { } x) DeleteClass(x); }); return; }
-        if (!Dialogs.Confirm(this, $"هل تريد حذف المجموعة «{c.Name}»؟\nتبقى حصصها السابقة في «افتح حصة».")) return;
+        if (ActiveSession is { } running && running.ClassId == c.Id) { Dialogs.Info(this, $"حصة «{running.Name}» لهذه المجموعة مفتوحة الآن.\nأنهِها أو ألغِها أولًا، ثم احذف المجموعة."); return; }
+        if (!Dialogs.Confirm(this, $"هل تريد حذف المجموعة «{c.Name}»؟\nتبقى حصصها السابقة في تبويب «الحصص» (تحت «حصص بلا مجموعة»).")) return;
         _library.Classes.Remove(c);
         _deletedKeys.Add(LibrarySync.ClassKey(c));
         MarkDirty();
@@ -270,9 +288,9 @@ internal partial class MainForm
         var list = new List<ClassSlot>();
         foreach (var (d, time, minutes) in rows)
         {
-            string t = time.Text.Trim().Replace('٫', ':').Replace('.', ':');
+            string t = time.Text.Trim();
             if (t.Length == 0) continue;
-            if (!TimeSpan.TryParse(t.Contains(':') ? t : t + ":00", CultureInfo.InvariantCulture, out var ts) || ts.TotalHours >= 24)
+            if (!TryParseTime(t, out var ts))
             {
                 Dialogs.Error(this, $"وقت غير صحيح ليوم {DayNames[d]}: «{time.Text}». اكتبه مثل 08:30.");
                 return;

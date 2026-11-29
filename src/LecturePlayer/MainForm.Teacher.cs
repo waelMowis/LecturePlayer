@@ -111,15 +111,17 @@ internal partial class MainForm
     //  بدء الحصة وتحضيرها وإنهاؤها
     // =====================================================================
 
+    /// <summary>حصة بدأت فعلًا (لا حصة حُضّرت خطتها فقط ولم تُفتح).</summary>
+    internal static bool LessonStarted(StudySession s) => s.Lesson || (s.LastOpenedUtc - s.CreatedUtc).TotalSeconds > 2;
+
     /// <summary>الحصة التالية للمجموعة (تُنشأ ولا تُفتح): بملفات السابقة ومواضعها، أو — لأول حصة — بالملفات المفتوحة.</summary>
     private StudySession CreateNextLesson(ClassGroup c)
     {
         var prev = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
-        int n = _library.Sessions.Count(s => s.ClassId == c.Id) + 1;
         var tabs = prev != null ? CarryTabs(prev.Tabs, prev) : FirstLessonTabs();
         var next = new StudySession
         {
-            Name = $"{c.Name} — حصة {n}",
+            Name = DefaultLessonName(c),
             ClassId = c.Id,
             Tabs = tabs,
             StartTabs = tabs.Select(t => t.Copy()).ToList()
@@ -169,6 +171,7 @@ internal partial class MainForm
     /// </summary>
     internal void EndLessonDialog(StudySession s)
     {
+        if (_exporting) { ShowBanner("⏳ تصدير يعمل الآن — انتظر حتى ينتهي ثم أنهِ الحصة", BannerKind.Warning, seconds: 8, key: "busy"); return; }
         if (_activeTab >= 0) CaptureTab(_activeTab);
         MirrorSession();
         var marked = SessionVideosWithMarks(s);
@@ -183,15 +186,26 @@ internal partial class MainForm
         var zip = kit.Row("ملف «مسار»", new ToggleSwitch { Text = s.Lesson ? "ZIP يفتحه الطالب بكل محتويات الحصة" : "ZIP: الملفات بشرحها والحصة", Checked = true });
         var pdf = kit.Row("ملف PDF", new ToggleSwitch { Text = s.Lesson ? "الحصة كاملة بالسبورات والشرح والواجب" : "الخطة والسبورات والشرح والواجب", Checked = true });
         ToggleSwitch? vid = marked.Count > 0 ? kit.Row("التسجيل", new ToggleSwitch { Text = $"MP4 بفصول عند كل علامة ({marked.Count} فيديو)", Checked = true }) : null;
-        kit.Note("بعدها تختار مكان الحفظ (وPDF بجانبه)، وتُغلق ملفات الحصة.", 22);
-        kit.Buttons("⏹  إنهاء الحصة");
+        kit.Note("بعدها تختار مكان الحفظ (وPDF بجانبه)، وتُغلق ملفات الحصة. و«إلغاء» في نافذة الحفظ يعيدك إلى الحصة (لا تنتهي).", 22);
+        kit.Buttons("⏹  إنهاء الحصة", "إلغاء", ("إنهاء بلا ملف للطلاب", () => kit.Form.DialogResult = DialogResult.Ignore));
         if (SmokeShowDialog(kit, "end-lesson")) return;
-        if (kit.Show(this) != DialogResult.OK) return;
+        var answer = kit.Show(this);
+        if (answer != DialogResult.OK && answer != DialogResult.Ignore) return;
         var opts = new SessionExportOptions(pdf.Checked, zip.Checked, vid?.Checked == true);
         string? save = null;
-        bool wanted = opts.Pdf || opts.Zip || opts.Video;
-        if (wanted) save = PickLessonSavePath(s, opts.Zip);
-        LastFinishLesson = RunExclusiveAsync("إنهاء الحصة", () => FinishLessonAsync(s, hw.Text, save != null ? opts : null, save, exportSkipped: wanted && save == null));
+        bool wanted = answer == DialogResult.OK && (opts.Pdf || opts.Zip || opts.Video);
+        if (wanted)
+        {
+            save = PickLessonSavePath(s, opts.Zip);
+            // «إلغاء» في نافذة الحفظ = تراجع عن الإنهاء: الحصة تبقى مفتوحة كما هي (والواجب المكتوب يُحفظ)
+            if (save == null)
+            {
+                if (!string.IsNullOrWhiteSpace(hw.Text)) { s.Homework = hw.Text.Trim(); s.UpdatedUtc = DateTime.UtcNow; MarkDirty(); }
+                ShowStatus($"لم تنتهِ «{s.Name}» — ما زالت مفتوحة. لإنهائها بلا ملف: «إنهاء الحصة» ← «إنهاء بلا ملف للطلاب»", 9);
+                return;
+            }
+        }
+        LastFinishLesson = RunExclusiveAsync("إنهاء الحصة", () => FinishLessonAsync(s, hw.Text, save != null ? opts : null, save));
     }
 
     /// <summary>شباك «حفظ باسم»: «‹الحصة› — مسار.zip» (أو PDF إن لم يُطلب ملف «مسار»)، ويتذكر آخر مجلد.</summary>
@@ -360,7 +374,8 @@ internal partial class MainForm
     private string HomeRoleSignature()
     {
         var now = DateTime.Now;
-        return _libraryPath + "|" + _sessionId + "|" + string.Join(",", TodaysClasses(now).Select(x => x.Class.Id + ClassStatus(x.Class, x.Slot, now).Status));
+        return _libraryPath + "|" + _sessionId + "|" + string.Join(",", TodaysClasses(now).Select(x => x.Class.Id + ClassStatus(x.Class, x.Slot, now).Status))
+               + "|" + string.Join(",", TeachingView.Sessions.Where(x => x.Lesson && !x.Done).Select(x => x.Id));
     }
 
     private void RefreshHomeRole()
@@ -372,7 +387,7 @@ internal partial class MainForm
         foreach (var c in old) c.Dispose();
         // المجموعات من «مكتبة الحصص» (تظهر من أي مكتبة، وحتى بلا مكتبة)
         bool classes = TeachingView.Classes.Count > 0;
-        bool show = HasLibrary || classes;
+        bool show = HasLibrary || classes || TeachingView.Sessions.Any(x => x.Lesson && !x.Done);
         _homeRole.Visible = show;
         if (show)
         {
@@ -380,6 +395,9 @@ internal partial class MainForm
             var cards = new List<Control>();
             var tiles = new List<Control>();
             (string Title, string? Sub)? head = classes ? AddClassesHome(cards, tiles) : null;
+            if (!IsTeachingLibrary && !IsLessonLibrary)
+                foreach (var open in TeachingView.Sessions.Where(x => x.Lesson && x.ClassId == null && !x.Done && x.ImportedFrom == null).OrderByDescending(x => x.LastOpenedUtc).Take(2))
+                    cards.Add(SessionCard(open));
             if (HasLibrary) AddSessionsHome(cards, tiles, compact: classes);
             // داخل مكتبة حصة مستلَمة: الخروج منها ظاهر دائمًا
             if (IsLessonLibrary)
@@ -473,7 +491,7 @@ internal partial class MainForm
     {
         var cur = c.CurrentSessionId == null ? null : TeachingView.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
         if (cur != null && cur.Id == _sessionId) return ("جارية الآن", Theme.Success);
-        if (slot == null) return (cur is { Done: false } ? "لم تُنهَ" : "", Theme.Muted);
+        if (slot == null) return (cur is { Done: false } && LessonStarted(cur) ? "لم تُنهَ" : cur is { Done: false } ? "محضّرة" : "", Theme.Muted);
         var start = now.Date + slot.StartTime;
         var end = start.AddMinutes(slot.Minutes);
         bool doneToday = cur is { Done: true } && cur.UpdatedUtc.ToLocalTime().Date == now.Date;
@@ -535,7 +553,7 @@ internal partial class MainForm
         }
         else
         {
-            Btn(cur is { Done: false } ? "▶  تابع الحصة" : "▶  ابدأ الحصة", live || status == "قادمة" || slot == null ? PillStyle.Primary : PillStyle.Ghost, () => StartClass(c));
+            Btn(cur is { Done: false } && LessonStarted(cur) ? "▶  تابع الحصة" : "▶  ابدأ الحصة", live || status == "قادمة" || slot == null ? PillStyle.Primary : PillStyle.Ghost, () => StartClass(c));
             Btn("📝 حضّر", PillStyle.Ghost, () => PrepareClass(c));
         }
         card.Controls.Add(buttons);
@@ -608,14 +626,14 @@ internal partial class MainForm
         };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(34), FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = card.Fill };
         var go = new PillButton(open ? "📝 الخطة والواجب" : "▶  تابع", open ? PillStyle.Ghost : PillStyle.Primary) { Height = LogicalToDeviceUnits(30), Margin = new Padding(0, 2, LogicalToDeviceUnits(6), 0) };
-        go.Click += (_, _) => { if (open) SessionNotesDialog(s); else OpenSession(s); };
+        go.Click += (_, _) => { if (open) SessionNotesDialog(s); else OpenSessionAnywhere(s); };
         buttons.Controls.Add(go);
         card.Controls.Add(buttons);
         card.Controls.Add(note);
         card.Controls.Add(place);
         card.Controls.Add(info);
         card.Controls.Add(head);
-        if (!open) foreach (Control c in new Control[] { card, head, info, place, note }) c.Click += (_, _) => OpenSession(s);
+        if (!open) foreach (Control c in new Control[] { card, head, info, place, note }) c.Click += (_, _) => { if (Environment.TickCount64 >= ActionTile.GuardUntil) OpenSessionAnywhere(s); };
         return card;
     }
 

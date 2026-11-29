@@ -43,13 +43,26 @@ internal sealed partial class MainForm
     /// تبديل المكتبة في خطوة واحدة بلا وميض: الشرح يُحفظ، والجلسة المفتوحة تُغلق (محفوظة)، والمعروض يُغلق مرة واحدة،
     /// والمكتبة تُحفظ (وقائمة تبويباتها)، ثم تُفتح الأخرى نظيفة — والشباك يُرسم مرة واحدة على الحالة النهائية.
     /// </summary>
-    internal async Task SwitchLibraryQuietAsync(string? path, bool remember, bool restoreTabs = false)
+    internal async Task<bool> SwitchLibraryQuietAsync(string? path, bool remember, bool restoreTabs = false)
     {
+        // تبديل واحد في المرة، ولا تبديل أثناء تصدير يقرأ من المكتبة المفتوحة
+        if (_switching) { Log.Info("library switch ignored: another switch is running"); return false; }
+        if (_exporting)
+        {
+            ShowBanner("⏳ تصدير يعمل الآن من هذه المكتبة — انتظر حتى ينتهي ثم أعد المحاولة", BannerKind.Warning, seconds: 8, key: "busy");
+            return false;
+        }
+        _switching = true;
+        try
+        {
+        // تسجيل الشاشة يُحفظ أولًا في مكتبته (وإلا ضاع مكانه بعد التبديل)
+        if (Recording) { try { await StopRecordingAsync(save: true, quick: true); } catch (Exception ex) { Log.Error("recording before switch", ex); } }
         await FlushInkForCloseAsync();
         using var freeze = FreezeRedraw();
         using var batch = UiBatch();
         if (_fullscreen) ToggleFullscreen();
-        if (HasLibrary && _sessionId != null) EndSession(markDone: false);
+        // الحصة المفتوحة تُغلق (محفوظة). وجلسة المذاكرة تبقى جلسة تبويبات مكتبتها عند تبديل عادي (ترجع معها)
+        if (HasLibrary && _sessionId != null && !(restoreTabs && ActiveSession is { Lesson: false, ClassId: null })) EndSession(markDone: false);
         if (_activeTab >= 0) CaptureTab(_activeTab);
         HideShownItem(stopRadio: false);
         if (HasLibrary)
@@ -64,6 +77,21 @@ internal sealed partial class MainForm
         else StartWithoutLibrary();
         ShowHomeIfIdle();
         ActionTile.ArmGuard();
+        return path == null ? !HasLibrary : HasLibrary && SamePath(_libraryPath, path);
+        }
+        finally { _switching = false; }
+    }
+    private bool _switching;
+
+    /// <summary>
+    /// تبديل المكتبة بأمر المستخدم (بطاقة مكتبة، «فتح مكتبة»، «مكتبة جديدة»، «إغلاق المكتبة»): يمر بالتبديل الآمن نفسه —
+    /// الشرح يُحفظ، والحصة المفتوحة تُغلق محفوظة، ولا يبقى «مكان العودة» من حصة سابقة.
+    /// </summary>
+    private void SwitchLibraryByUser(string? path)
+    {
+        LessonReturnLibrary = null;
+        _carry = null;
+        _ = SwitchLibraryQuietAsync(path, remember: true, restoreTabs: true);
     }
 
     /// <summary>ينتقل إلى مكتبة حصة (جديدة أو موجودة): مكتبتك تُحفظ أولًا ويُتذكَّر مكانها للعودة.</summary>
@@ -71,18 +99,29 @@ internal sealed partial class MainForm
     {
         // من حصة إلى حصة: العودة إلى مكتبتك كما هي
         // ومن مكتبة الحصص (دخلتها من مكتبتك): العودة إلى مكتبتك أنت
+        string? before = LessonReturnLibrary;
         if (!IsLessonLibrary && !(IsTeachingLibrary && LessonReturnLibrary != null)) LessonReturnLibrary = HasLibrary ? _libraryPath : "";
-        await SwitchLibraryQuietAsync(path, remember: false);
+        if (!await SwitchLibraryQuietAsync(path, remember: false))
+        {
+            LessonReturnLibrary = before;
+            throw new InvalidOperationException("تعذّر فتح مكتبة الحصة الآن — أعد المحاولة بعد لحظات.");
+        }
     }
 
     /// <summary>«⏹ إغلاق الحصة» المستلَمة: تُحفظ بشرحك وتقدّمك، وتُغلق ملفاتها، ويعود البرنامج إلى مكتبتك — بلا وميض.</summary>
     internal async Task CloseReceivedLessonAsync()
     {
-        if (!IsLessonLibrary) { await CloseSessionCleanAsync(markDone: false); return; }
+        if (!IsLessonLibrary)
+        {
+            // حصة مستلَمة نُقلت من إصدار سابق إلى مكتبة الحصص: تُغلق، ثم العودة إلى مكتبتك
+            await CloseSessionCleanAsync(markDone: false);
+            await LeaveTeachingAsync();
+            return;
+        }
         string name = _library.Name;
         string? back = LessonReturnLibrary;
+        if (!await SwitchLibraryQuietAsync(back is { Length: > 0 } && File.Exists(back) ? back : null, remember: !(back != null && SamePath(back, TeachingLibraryPath)))) return;
         LessonReturnLibrary = null;
-        await SwitchLibraryQuietAsync(back is { Length: > 0 } && File.Exists(back) ? back : null, remember: !(back != null && SamePath(back, TeachingLibraryPath)));
         ShowStatus($"✓ أُغلقت «{name}» — تجدها في «الحصص ← حصص فتحتها»", 6);
     }
 
@@ -99,7 +138,8 @@ internal sealed partial class MainForm
         if (!(IsLessonLibrary && string.Equals(_libraryPath, e.Path, StringComparison.OrdinalIgnoreCase))) await EnterLessonLibraryAsync(e.Path);
         e.OpenedUtc = DateTime.UtcNow;
         try { Storage.SaveSettings(_settings); } catch { }
-        var s = _library.Sessions.OrderByDescending(x => x.LastOpenedUtc).FirstOrDefault();
+        // حصة هذه المكتبة (لا أي جلسة أخرى أُنشئت فيها بالخطأ)
+        var s = _library.Sessions.OrderByDescending(x => x.ImportedFrom != null).ThenByDescending(x => x.Lesson).ThenByDescending(x => x.LastOpenedUtc).FirstOrDefault();
         if (s != null && ActiveSession != s)
         {
             // على سبورتها (لا على عرض PowerPoint أو فيديو)
@@ -156,8 +196,12 @@ internal sealed partial class MainForm
         foreach (var e in ReceivedLessons())
         {
             bool open = IsLessonLibrary && string.Equals(_libraryPath, e.Path, StringComparison.OrdinalIgnoreCase);
-            var item = Item($"{(open ? "✓" : "📘")}  {e.Name}  ·  {RelativeDay(e.OpenedUtc)}", () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(e)));
+            var item = SubMenu($"{(open ? "✓" : "📘")}  {e.Name}  ·  {RelativeDay(e.OpenedUtc)}");
             item.ToolTipText = e.Path + (string.IsNullOrWhiteSpace(e.Homework) ? "" : "\nالواجب: " + FirstLine(e.Homework));
+            item.DropDownItems.Add(Item("▶  افتحها", () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(e))));
+            item.DropDownItems.Add(new ToolStripSeparator());
+            item.DropDownItems.Add(Item("✖  أزلها من «حصص فتحتها» (مجلدها يبقى)", () => ForgetReceivedLesson(e)));
+            item.DropDownItems.Add(Item("🗑  احذفها من الجهاز…", () => _ = RunExclusiveAsync("حذف الحصة", () => DeleteReceivedLessonAsync(e))));
             yield return item;
         }
     }

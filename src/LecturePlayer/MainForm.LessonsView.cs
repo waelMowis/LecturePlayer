@@ -448,7 +448,7 @@ internal sealed partial class MainForm
         switch (n.Tag)
         {
             case StudySession s:
-                if (ActiveSession != s) OpenSession(s);
+                if (ActiveSession != s) OpenSessionProperly(s);
                 break;
             case TeachingLesson tl:
                 OpenSessionAnywhere(tl.Session);
@@ -457,7 +457,7 @@ internal sealed partial class MainForm
                 _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(r));
                 break;
             case SessionItem e:
-                if (ActiveSession != e.Session) OpenSession(e.Session);
+                if (ActiveSession != e.Session) OpenSessionProperly(e.Session);
                 if (e.Book is { } b)
                 {
                     int i = _tabs.FindIndex(t => t.Kind == WorkTab.BookKind && t.Ref == b.Id);
@@ -483,17 +483,18 @@ internal sealed partial class MainForm
             {
                 string w = WordOf(s);
                 bool open = ActiveSession == s;
-                var openItem = Item(open ? $"✓  ال{w} مفتوحة الآن" : $"▶  افتح ال{w}", () => { if (ActiveSession != s) OpenSession(s); });
+                var openItem = Item(open ? $"✓  ال{w} مفتوحة الآن" : $"▶  افتح ال{w}", () => { if (ActiveSession != s) OpenSessionProperly(s); });
                 openItem.Enabled = !open;
                 items.Add(openItem);
-                if (s.Lesson) items.Add(Item("📋  محتويات الحصة…", () => { if (ActiveSession != s) OpenSession(s); LessonContentsDialog(s); }));
+                if (s.Lesson) items.Add(Item("📋  محتويات الحصة…", () => { if (ActiveSession != s) OpenSessionProperly(s); LessonContentsDialog(s); }));
                 items.Add(Item("📝  الخطة والواجب…", () => SessionNotesDialog(s)));
                 items.Add(Item($"📤  تصدير ال{w}…", () => ExportSessionDialog(s)));
                 items.Add(Item("✏  إعادة التسمية…", () => RenameSession(s)));
                 if (open) items.Add(Item(s.Lesson && s.ImportedFrom == null ? "⏹  إنهاء الحصة…" : $"⏹  إغلاق ال{w}",
                     () => { if (s.Lesson && s.ImportedFrom == null) EndLessonDialog(s); else if (s.ImportedFrom != null && IsLessonLibrary) _ = RunExclusiveAsync("إغلاق الحصة", CloseReceivedLessonAsync); else _ = RunExclusiveAsync("إغلاق الجلسة", () => CloseSessionCleanAsync(markDone: false)); }));
                 items.Add(new ToolStripSeparator());
-                items.Add(Item($"🗑  احذف ال{w}…", () => DeleteSession(s)));
+                if (open && IsOwnLesson(s) && s.Lesson) items.Add(Item("✖  إلغاء الحصة (كأنها لم تبدأ)…", () => RemoveLesson(s, cancel: true)));
+                items.Add(Item(IsLessonLibrary ? "🗑  احذف الحصة من الجهاز…" : $"🗑  احذف ال{w}…", () => DeleteSession(s)));
                 break;
             }
             case SessionItem e:
@@ -525,6 +526,23 @@ internal sealed partial class MainForm
                 items.Add(new ToolStripSeparator());
                 items.Add(Item("🗑  احذف المجموعة…", () => DeleteClass(c)));
                 break;
+            case LessonsBranch { Name: "حصص فتحتها" }:
+            {
+                var all = ReceivedLessons(40);
+                var older = AllOlderLessonCopies();
+                items.Add(new ToolStripLabel($"حصص فتحتها ({all.Count}) — انقر بالزر الأيمن على حصة لإزالتها أو حذفها") { ForeColor = Theme.Muted });
+                if (older.Count > 0) items.Add(Item($"🧹  احذف النسخ الأقدم من الجهاز ({older.Count})…", () => DeleteOlderLessonCopies(AllOlderLessonCopies())));
+                items.Add(Item("✖  أزل الكل من القائمة (مجلداتها تبقى)…", () =>
+                {
+                    if (!Dialogs.Confirm(this, $"إزالة {all.Count} حصة من «حصص فتحتها»؟\nمجلداتها وشرحك عليها تبقى على جهازك، وتفتحها مرة أخرى من ملفها المضغوط.", "حصص فتحتها")) return;
+                    _settings.ReceivedLessons.Clear();
+                    try { Storage.SaveSettings(_settings); } catch { }
+                    RefreshHome();
+                }));
+                items.Add(new ToolStripSeparator());
+                items.Add(Item("📂  افتح حصة من ملف (من معلمك)…", () => OpenLessonFileDialog()));
+                break;
+            }
             default:
                 items.AddRange(LessonsMenuItems().ToArray());
                 break;

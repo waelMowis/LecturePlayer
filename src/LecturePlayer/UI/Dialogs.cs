@@ -7,8 +7,17 @@ internal static class Dialogs
     private enum Kind { Info, Error, Question }
 
     /// <summary>رسالة بنفس تصميم البرنامج (كارت بأيقونة وعنوان) بدل رسايل الويندوز البيضا.</summary>
+    /// <summary>للفحص التلقائي: آخر رسالة (الرسائل لا تنتظر أحدًا في الفحص: «حسنًا» تلقائيًا، والسؤال «لا»).</summary>
+    public static string? LastSmokeMessage;
+
     private static bool Message(IWin32Window owner, string text, string title, Kind kind)
     {
+        if (SmokeTest.Active)
+        {
+            LastSmokeMessage = text;
+            Console.WriteLine($"SMOKE dialog ({kind}): {title} — {text.Replace("\n", " ⏎ ")}");
+            return kind != Kind.Question;
+        }
         using var kit = new FormKit(title, 480);
         var (glyph, color, heading) = kind switch
         {

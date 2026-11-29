@@ -174,7 +174,11 @@ internal sealed partial class MainForm
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             Storage.SaveLibrary(path, new CourseLibrary { Name = TeachingName });
         }
-        await SwitchLibraryQuietAsync(path, remember: false);
+        if (!await SwitchLibraryQuietAsync(path, remember: false) || !IsTeachingLibrary)
+        {
+            _carry = null;
+            throw new InvalidOperationException("تعذّر فتح «مكتبة الحصص» الآن — أعد المحاولة بعد لحظات.");
+        }
         LessonReturnLibrary = ret;
     }
 
@@ -185,9 +189,8 @@ internal sealed partial class MainForm
     internal async Task LeaveTeachingAsync()
     {
         if (!IsTeachingLibrary || LessonReturnLibrary is not { } back) return;
-        LessonReturnLibrary = null;
         _carry = null;
-        await SwitchLibraryQuietAsync(back.Length > 0 && File.Exists(back) ? back : null, remember: true);
+        if (await SwitchLibraryQuietAsync(back.Length > 0 && File.Exists(back) ? back : null, remember: true)) LessonReturnLibrary = null;
     }
 
     /// <summary>أمر على المجموعات أو الحصص: يُنفَّذ داخل مكتبة الحصص (تُفتح أولًا إن لم تكن مفتوحة).</summary>

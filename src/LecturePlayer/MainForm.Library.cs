@@ -155,10 +155,7 @@ internal sealed partial class MainForm
     private void SwitchLibrary(string path)
     {
         if (string.Equals(path, _libraryPath, StringComparison.OrdinalIgnoreCase)) return;
-        SaveCurrentPosition();
-        SaveLibrary();
-        LoadLibrary(path);
-        UI.ActionTile.ArmGuard();   // نقرة مزدوجة على بطاقة المكتبة: الثانية لا تفتح بطاقة ظهرت مكانها
+        SwitchLibraryByUser(path);
     }
 
     private void NewLibraryDialog()
@@ -174,14 +171,12 @@ internal sealed partial class MainForm
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
-        SaveCurrentPosition();
-        SaveLibrary();
         try
         {
             Storage.SaveLibrary(dlg.FileName, new CourseLibrary { Name = Path.GetFileNameWithoutExtension(dlg.FileName) });
         }
         catch (Exception ex) { Dialogs.Error(this, ex.Message); return; }
-        LoadLibrary(dlg.FileName);
+        SwitchLibraryByUser(dlg.FileName);
         ShowStatus("المكتبة الجديدة جاهزة — أضف مجلد فيديوهات أو اسحبه وأفلته هنا", 6);
     }
 

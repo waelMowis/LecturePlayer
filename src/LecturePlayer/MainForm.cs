@@ -166,6 +166,8 @@ internal sealed partial class MainForm : Form
                 BannerKind.Warning, "سأختارها بنفسي", OpenLibraryDialog, seconds: 0, key: "waiting-library");
         }
         else LoadLibrary(path);
+        // «مكان العودة» من حصة سابقة لا معنى له إن بدأ البرنامج خارج مكتبة الحصص ومكتبات الحصص المستلمة
+        if (!IsTeachingLibrary && !IsLessonLibrary && _settings.LessonReturnLibrary != null) LessonReturnLibrary = null;
 
         _uiTimer.Tick += (_, _) => OnUiTick();
         _uiTimer.Start();
@@ -746,7 +748,7 @@ internal sealed partial class MainForm : Form
             Item("استرجاع نسخة احتياطية…", RestoreBackupDialog),
             new ToolStripSeparator(),
             Item("فتح مكان ملف المكتبة", () => { if (HasLibrary) OpenInExplorer(_libraryPath); }),
-            Item("إغلاق المكتبة (يبقى البرنامج مفتوحًا)", () => { if (HasLibrary) StartWithoutLibrary(); }),
+            Item("إغلاق المكتبة (يبقى البرنامج مفتوحًا)", () => { if (HasLibrary) SwitchLibraryByUser(null); }),
             new ToolStripSeparator(),
             Item("خروج", Close, Keys.Alt | Keys.F4));
         _recentMenu.DropDownOpening += (_, _) => BuildRecentMenu();

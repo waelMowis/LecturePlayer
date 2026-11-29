@@ -84,15 +84,18 @@ internal sealed partial class MainForm
     private const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_NOERRORUI = 0x400;
 
     /// <summary>ينقل المجلد إلى سلة المحذوفات (يُسترجع منها). بلا رسائل من النظام.</summary>
-    private static bool RecycleFolder(string dir, out string? error)
+    private static bool RecycleFolder(string dir, out string? error) => RecyclePath(dir, out error);
+
+    /// <summary>ملف أو مجلد إلى سلة المحذوفات.</summary>
+    private static bool RecyclePath(string dir, out string? error)
     {
         error = null;
         try
         {
             var op = new ShFileOp { wFunc = FO_DELETE, pFrom = dir + "\0\0", fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI };
             int rc = SHFileOperation(ref op);
-            if (rc == 0 && op.fAnyOperationsAborted == 0 && !Directory.Exists(dir)) { Log.Info("recycled lesson folder: " + dir); return true; }
-            error = Directory.Exists(dir) ? $"لم يُنقل المجلد (الرمز {rc}) — ربما ملف منه مفتوح في برنامج آخر" : null;
+            if (rc == 0 && op.fAnyOperationsAborted == 0 && !Directory.Exists(dir) && !File.Exists(dir)) { Log.Info("recycled: " + dir); return true; }
+            error = Directory.Exists(dir) || File.Exists(dir) ? $"لم يُنقل المجلد (الرمز {rc}) — ربما ملف منه مفتوح في برنامج آخر" : null;
             return error == null;
         }
         catch (Exception ex) { error = ex.Message; return false; }
