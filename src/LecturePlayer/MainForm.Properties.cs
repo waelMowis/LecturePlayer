@@ -28,7 +28,7 @@ internal partial class MainForm
         var formats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var v in vids)
         {
-            if (v.IsWebLesson || v.IsMoodlePage) { platform++; continue; }
+            if (v.IsWebLesson || v.IsBrowserPage) { platform++; continue; }
             if (v.IsOnline) { online++; continue; }
             local++;
             try
@@ -174,7 +174,7 @@ internal partial class MainForm
         // ---------- الملفات ----------
         if (st.Local > 0) Add(F, "على الجهاز", $"{st.Local} فيديو" + (st.Bytes > 0 ? $" — {YtDlp.FormatSize(st.Bytes)}" : ""));
         if (st.Online > 0) Add(F, "من الإنترنت", $"{st.Online} فيديو (يوتيوب أو رابط)");
-        if (st.Platform > 0) Add(F, "من منصة", $"{st.Platform} درس (يوديمي أو IT Legend أو كلاسيرا أو Moodle)");
+        if (st.Platform > 0) Add(F, "من منصة", $"{st.Platform} درس (يوديمي أو كلاسيرا أو Moodle أو صفحات تُفتح في المتصفح)");
         if (st.Missing > 0) Add(F, "غير موجودة", $"{st.Missing} ملف (نُقل أو حُذف، أو على Drive ولم ينزل)");
         if (st.Formats.Count > 0) Add(F, "الصيغ", string.Join("  ·  ", st.Formats.Select(x => $"{x.Ext.ToUpperInvariant()} ×{x.Count}")));
 
@@ -288,7 +288,7 @@ internal partial class MainForm
     private static string SourceKindText(PropStats st, VideoItem? one)
     {
         if (one != null)
-            return one.IsUdemy ? "يوديمي" : one.IsItLegend ? "IT Legend" : one.IsClassera ? "منصة الإبداع (كلاسيرا)" : one.IsMoodlePage ? "Moodle"
+            return one.IsUdemy ? "يوديمي" : one.IsLegacyPage ? "صفحات في المتصفح" : one.IsClassera ? "منصة الإبداع (كلاسيرا)" : one.IsMoodlePage ? "Moodle"
                 : one.IsOnline ? (Moodle.YouTubeIdIn(one.Path) != null ? "يوتيوب" : "رابط على الإنترنت") : "ملف على الجهاز";
         var kinds = new List<string>();
         if (st.Local > 0) kinds.Add("ملفات على الجهاز");

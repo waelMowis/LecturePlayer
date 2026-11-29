@@ -794,7 +794,6 @@ internal sealed partial class MainForm : Form
                 SubMenu("دورة من منصة",
                     Item("🎓  يوديمي (بحسابك)…", () => UdemyImport()),
                     Item("🎓  مهارة تك أو أي موقع Moodle…", () => MoodleImport()),
-                    Item("🎓  IT Legend…", () => ItLegendImport()),
                     Item("🎓  منصة الإبداع (كلاسيرا)…", () => ClasseraImport())),
                 new ToolStripSeparator(),
                 Item("دورة فارغة…", () => AddCourse(), Keys.Control | Keys.Shift | Keys.G),

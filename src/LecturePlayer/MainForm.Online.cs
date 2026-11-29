@@ -51,7 +51,6 @@ internal sealed partial class MainForm
         var platforms = SubMenu("🎓  دوراتي على المنصات",
             Item("يوديمي — استيراد بحسابك…", () => UdemyImport()),
             Item("مهارة تك أو أي موقع Moodle…", () => MoodleImport()),
-            Item("IT Legend…", () => ItLegendImport()),
             Item("منصة الإبداع (كلاسيرا)…", () => ClasseraImport()),
             new ToolStripSeparator(),
             Item("الخروج من حساب يوديمي", UdemySignOut),

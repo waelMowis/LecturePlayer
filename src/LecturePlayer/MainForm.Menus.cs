@@ -7,7 +7,7 @@ namespace LecturePlayer;
 /// قوايم الشجرة (كليك يمين، «＋ إضافة»، المساحة الفاضية، Insert) — كلها من مكان واحد وبقاعدة واحدة:
 ///  • الشجرة: المكتبة ← موضوع ← مصدر ← كورس ← محاضرة ← فيديو. لما تقف على مستوى، أول إضافة هي المستوى اللي تحته على طول.
 ///  • نفس ترتيب المجموعات في كل قايمة: ▶ تشغيل ← ➕ إضافة ← 🔄 هات الجديد ← ✏ تعديل وشكل ← ↔ نقل وترتيب ← ✔ التقدّم ← 📤 حفظ ومشاركة ← 🗑 حذف (دايمًا الآخر).
-///  • «➕ كورس هنا» واحد في كل مكان وجواه كل المصادر (فولدر، يوتيوب، يوديمي، مهارة تك/Moodle، IT Legend، فاضي).
+///  • «➕ كورس هنا» واحد في كل مكان وجواه كل المصادر (فولدر، يوتيوب، يوديمي، مهارة تك/Moodle، فاضي).
 ///  • القوايم دي واحدة في الوضع البسيط والمتقدم.
 /// </summary>
 internal sealed partial class MainForm
@@ -79,7 +79,6 @@ internal sealed partial class MainForm
             Sep(),
             MenuItem("🎓  من يوديمي (بحسابك)…", () => UdemyImport(null, target)),
             MenuItem("🎓  من مهارة تك أو أي موقع Moodle…", () => MoodleImport(target: target)),
-            MenuItem("🎓  من IT Legend…", () => ItLegendImport(null, target)),
             MenuItem("🎓  من منصة الإبداع (كلاسيرا)…", () => ClasseraImport(null, target)),
             Sep(),
             MenuItem("📄  دورة فارغة (تملؤها يدويًا)…", () =>
@@ -104,11 +103,10 @@ internal sealed partial class MainForm
         });
     }
 
-    /// <summary>🔄 للكورس: بيعرف مصدره لوحده (يوديمي، IT Legend، مهارة تك/Moodle، فولدر، يوتيوب).</summary>
+    /// <summary>🔄 للكورس: بيعرف مصدره لوحده (يوديمي، مهارة تك/Moodle، فولدر، يوتيوب).</summary>
     private ToolStripMenuItem? CourseRefreshItem(Course c)
     {
         if (c.UdemyId != null) return MenuItem("🔄  اجلب الجديد من يوديمي (والدروس التي أكملتها)", () => UdemyImport(c));
-        if (ItLegend.CourseIdOf(c.SourceUrl) != null) return MenuItem("🔄  اجلب الجديد من IT Legend (والدروس التي أكملتها)", () => ItLegendImport(c));
         if (Classera.CourseLectureOf(c.SourceUrl) != null) return MenuItem($"🔄  اجلب الجديد من {Classera.Platform} (وما أكملته: فيديوهات وملفات واختبارات)", () => ClasseraImport(c));
         if (Moodle.ParseCourseUrl(c.SourceUrl) is { } m)
         {
@@ -292,7 +290,7 @@ internal sealed partial class MainForm
     private void BuildGroupMenu(LectureGroup g, ToolStripItemCollection items)
     {
         var course = _library.FindCourseOf(g);
-        bool platform = g.IsUdemySection || g.IsMoodleSection || g.IsItLegendSection || g.IsClasseraSection;
+        bool platform = g.IsUdemySection || g.IsMoodleSection || g.IsLegacyPageSection || g.IsClasseraSection;
         items.Add(MenuItem("▶  تشغيل المحاضرة", () => PlayGroup(g)));
         items.Add(MenuItem("⏮  تشغيل من أول فيديو", () => { if (g.Videos.Count > 0) PlayVideo(g, g.Videos[0], 0); }));
         if (g.Attachments.Count > 0) items.Add(AttachmentsMenu(g));

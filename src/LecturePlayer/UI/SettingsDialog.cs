@@ -53,7 +53,7 @@ internal static class SettingsDialog
         kit.Note("إن قال يوتيوب «Sign in to confirm you're not a bot» أو احتاج الفيديو تسجيل دخول: اختر المتصفح الذي سجّلت فيه الدخول إلى يوتيوب، " +
                  "وسيستخدم البرنامج تسجيل دخولك. Firefox الأضمن؛ Chrome وEdge يمنعان ذلك أحيانًا، فإن لم ينجح أغلق المتصفح وحاول مرة أخرى.", 54);
 
-        kit.Header("دروس المنصات (يوديمي، IT Legend…)");
+        kit.Header("دروس المنصات (يوديمي، كلاسيرا…)");
         var quality = kit.Row("الجودة", new SelectBox());
         foreach (var (_, label) in WebQuality.Caps) quality.Items.Add(label);
         quality.SelectedIndex = WebQuality.CapIndex(s.WebQualityCap);

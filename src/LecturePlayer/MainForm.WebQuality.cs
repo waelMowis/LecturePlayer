@@ -4,7 +4,7 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// جودة دروس المنصات (يوديمي، IT Legend، …):
+/// جودة دروس المنصات (يوديمي، كلاسيرا، …):
 ///  • «أعلى جودة تلقائيًا»: بعد ما الدرس يشتغل كام ثانية، لو الفيديو أقل من الحد، «مسار» يختار أعلى جودة من قايمة ⚙ في مشغّل الموقع.
 ///    مرة واحدة لكل درس — لو إنت غيّرتها بإيدك بعد كده مانرجّعهاش.
 ///  • شارة الدقة الحقيقية جنب السرعة (1080p / 720p …) من الفيديو نفسه، وبالضغط عليها تختار الحد أو تعيد الاختيار.
@@ -59,7 +59,6 @@ internal sealed partial class MainForm
         UpdateQualityChip(s);
 
         int cap = _settings.WebQualityCap;
-        if (pane.HoldPending) return; // لسه بنختار الدرس: الفيديو الظاهر مش بتاعنا
         if (_qDone || !s.HasVideo || (cap <= 0 && !_qForced)) return;
         if (cap <= 0) cap = WebQuality.Max; // «اختار أعلى جودة دلوقتي» وإنت سايبها للموقع
 

@@ -44,11 +44,17 @@ public sealed class VideoItem
     /// <summary>درس يوديمي: بيتشغل جوه صفحة يوديمي (محمي) — مايتنزلش ومايتقراش بـ yt-dlp.</summary>
     [JsonIgnore] public bool IsUdemy => Udemy.IsLecture(Path);
     /// <summary>فيديو نت ينفع يتنزل/يتقري بـ yt-dlp (يوتيوب وغيره، مش يوديمي).</summary>
-    [JsonIgnore] public bool IsDownloadable => IsOnline && !IsWebLesson && !IsMoodlePage;
-    /// <summary>درس IT Legend (صفحة الكورس + #node=…) — مشغّل VdoCipher محمي.</summary>
-    [JsonIgnore] public bool IsItLegend => ItLegend.IsLesson(Path);
-    /// <summary>درس بيتشغل بصفحة المنصة جوه مساحة الفيديو (يوديمي، IT Legend).</summary>
-    [JsonIgnore] public bool IsWebLesson => IsUdemy || IsItLegend || IsClassera;
+    [JsonIgnore] public bool IsDownloadable => IsOnline && !IsWebLesson && !IsBrowserPage;
+    /// <summary>درس بيتشغل بصفحة المنصة جوه مساحة الفيديو (يوديمي، كلاسيرا).</summary>
+    [JsonIgnore] public bool IsWebLesson => IsUdemy || IsClassera;
+    /// <summary>
+    /// درس من منصة أُزيل دعمها من «مسار» (المرجع «itl-node:…» من إصدارات سابقة): يبقى في المكتبة بتقدّمه،
+    /// ويُفتح بصفحته في متصفحك.
+    /// </summary>
+    [JsonIgnore] public bool IsLegacyPage => SourceRef?.StartsWith(LegacyPageRef, StringComparison.Ordinal) == true;
+    internal const string LegacyPageRef = "itl-node:";
+    /// <summary>عنصر يُفتح بصفحته في متصفحك (نشاط Moodle أو درس منصة أُزيل دعمها) — ليس فيديو يُشغَّل هنا.</summary>
+    [JsonIgnore] public bool IsBrowserPage => IsMoodlePage || IsLegacyPage;
     /// <summary>عنصر من منصة الإبداع (كلاسيرا): فيديو أو ملف أو موقع أو اختبار — يُفتح بصفحته جوه «مسار» فيُحسب على المنصة.</summary>
     [JsonIgnore] public bool IsClassera => Classera.IsItem(Path);
     /// <summary>حالة العنصر على المنصة (نوعه، أو محاولات الاختبار ودرجته) — تظهر في التلميح.</summary>
@@ -170,9 +176,10 @@ public sealed class LectureGroup
     /// <summary>مربوط بقائمة تشغيل (يوتيوب…) بتتحدّث بـ yt-dlp.</summary>
     /// <summary>قسم من كورس Moodle («moodle-section:رقم»).</summary>
     [JsonIgnore] public bool IsMoodleSection => SourceUrl?.StartsWith("moodle-section:", StringComparison.Ordinal) == true;
-    [JsonIgnore] public bool IsPlaylist => !string.IsNullOrWhiteSpace(SourceUrl) && !IsUdemySection && !IsMoodleSection && !IsItLegendSection && !IsClasseraSection;
+    [JsonIgnore] public bool IsPlaylist => !string.IsNullOrWhiteSpace(SourceUrl) && !IsUdemySection && !IsMoodleSection && !IsLegacyPageSection && !IsClasseraSection;
     [JsonIgnore] public bool IsClasseraSection => SourceUrl?.StartsWith("cls-lesson:", StringComparison.Ordinal) == true;
-    [JsonIgnore] public bool IsItLegendSection => SourceUrl?.StartsWith("itl-module:", StringComparison.Ordinal) == true;
+    /// <summary>قسم من منصة أُزيل دعمها («itl-module:…» من إصدارات سابقة): ليس قائمة تشغيل، ولا يُجلب جديده.</summary>
+    [JsonIgnore] public bool IsLegacyPageSection => SourceUrl?.StartsWith("itl-module:", StringComparison.Ordinal) == true;
 
     /// <summary>آخر مرة اتجاب فيها الجديد من القائمة.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -778,7 +785,7 @@ public sealed class AppSettings
     /// <summary>التحديث التلقائي لنوشن (التقدّم والكورسات الجديدة).</summary>
     public bool NotionAutoSync { get; set; } = true;
 
-    /// <summary>جودة دروس المنصات (يوديمي، IT Legend…): أعلى جودة لحد الرقم ده (9999 = أعلى المتاح، 0 = سيبها للموقع).</summary>
+    /// <summary>جودة دروس المنصات (يوديمي، كلاسيرا…): أعلى جودة لحد الرقم ده (9999 = أعلى المتاح، 0 = سيبها للموقع).</summary>
     public int WebQualityCap { get; set; } = 9999;
     /// <summary>اللوحة الجانبية: library (الكورسات) أو books (الكتب).</summary>
     public string SideView { get; set; } = "library";

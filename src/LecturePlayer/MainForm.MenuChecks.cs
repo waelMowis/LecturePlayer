@@ -84,8 +84,9 @@ internal sealed partial class MainForm
                 BuildNodeMenu(t, m.Items);
                 var courseMenu = m.Items.OfType<ToolStripMenuItem>().First(i => i.Text!.StartsWith("➕  دورة"));
                 var subs = courseMenu.DropDownItems.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
-                foreach (string src in new[] { "مجلد", "يوتيوب", "يوديمي", "مهارة تك", "IT Legend", "دورة فارغة" })
+                foreach (string src in new[] { "مجلد", "يوتيوب", "يوديمي", "مهارة تك", "دورة فارغة" })
                     Check(subs.Any(s => s!.Contains(src)), "course sources include " + src);
+                Check(!subs.Any(s => s!.Contains("Legend", StringComparison.OrdinalIgnoreCase)), "removed platform is not a course source");
             }
 
             // الفاصل
@@ -124,12 +125,13 @@ internal sealed partial class MainForm
             var used = PlaceImportedCourse(inTopic, new ImportTarget(t, null), null, null, "Udemy", "Teacher X");
             var ud = _library.Places.FirstOrDefault(x => x.Id == _library.Places.First(y => y.Id == inTopic.PlaceId).ParentId);
             Check(used == t && ud is { Name: "Udemy" } && ud.TopicId == t.Id, "import target: topic → platform → instructor");
-            ApplyItLegend(new ItLegendCourse("11111111-2222-3333-4444-555555555555", "ITL in source", "Ali", 0),
-                new List<ItLegendModule> { new("m1", "Mod", 1, new List<ItLegendNode> { new("aaaaaaaa-0000-0000-0000-000000000001", "intro", 0, 1, 1000, false) }) },
-                null, target: new ImportTarget(t, p));
-            var itl = _library.Courses.FirstOrDefault(x => x.Name == "ITL in source");
-            Check(itl != null && itl.PlaceId == p.Id, "it legend import from a source goes into it (no question)");
-            if (itl != null) cleanup.Add(itl);
+            // دورة من منصة أُزيل دعمها (من إصدار سابق): تبقى بتقدّمها، والدرس يُفتح في المتصفح، ولا «اجلب الجديد»، ولا هي قائمة تشغيل
+            var legacyVideo = new VideoItem { Path = "https://example.org/ar/learn-path/course-player/11111111-2222-3333-4444-555555555555#node=aaaa", Title = "intro", SourceRef = "itl-node:aaaa" };
+            var legacyGroup = new LectureGroup { Name = "Mod", SourceUrl = "itl-module:m1" };
+            Check(legacyVideo is { IsLegacyPage: true, IsBrowserPage: true, IsWebLesson: false, IsDownloadable: false } && legacyGroup is { IsLegacyPageSection: true, IsPlaylist: false },
+                "legacy platform lesson opens in the browser and is not a playlist");
+            var legacyCourse = new Course { Name = "Legacy course", SourceUrl = "https://example.org/ar/learn-path/course-player/11111111-2222-3333-4444-555555555555" };
+            Check(CourseRefreshItem(legacyCourse) is not { } ri || !ri.Text!.Contains("Legend"), "legacy course has no platform refresh");
 
             // صور للقوايم (للمراجعة بالعين)
             foreach (var (tag, shot) in new (object, string)[] { (t, "menu-topic"), (c, "menu-course") })

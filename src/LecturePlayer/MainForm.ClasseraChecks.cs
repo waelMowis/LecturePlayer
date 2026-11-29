@@ -35,7 +35,7 @@ internal sealed partial class MainForm
         // نفس صيغة رابط الصفحة: {"id","course_id","lecture_id"} بنصوص
         var c = System.Web.HttpUtility.ParseQueryString(new Uri(itemUrl).Query)["c"]!;
         Check(Encoding.UTF8.GetString(Convert.FromBase64String(c)) == $"{{\"id\":\"{yt.Id}\",\"course_id\":\"{FakeClassera.CourseId}\",\"lecture_id\":\"{FakeClassera.Lecture}\"}}", "item c param matches the site's format");
-        Check(new VideoItem { Path = itemUrl } is { IsClassera: true, IsWebLesson: true, IsOnline: true, IsDownloadable: false, IsUdemy: false, IsItLegend: false }, "item flags");
+        Check(new VideoItem { Path = itemUrl } is { IsClassera: true, IsWebLesson: true, IsOnline: true, IsDownloadable: false, IsUdemy: false, IsLegacyPage: false }, "item flags");
         Check(new LectureGroup { SourceUrl = "cls-lesson:1" } is { IsClasseraSection: true, IsPlaylist: false }, "classera lesson is not a playlist");
         var prog = Classera.ParseProgress(FakeClassera.Progress());
         Check(prog is { Percent: 25, Passed: false } && prog.Completed.SetEquals(new[] { "600369", "601498" }), "progress: " + prog?.Percent);

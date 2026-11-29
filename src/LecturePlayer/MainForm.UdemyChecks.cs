@@ -199,7 +199,7 @@ internal sealed partial class MainForm
                 """);
         }
 
-        // درس مشغّله iframe من موقع تاني (زي VdoCipher في IT Legend): الفيديو جوه الإطار مش في الصفحة
+        // درس مشغّله iframe من موقع تاني (زي VdoCipher): الفيديو جوه الإطار مش في الصفحة
         string playerRoot = Directory.CreateDirectory(Path.Combine(root, "_player")).FullName;
         File.Copy(sample, Path.Combine(playerRoot, "v.mp4"), true);
         File.WriteAllText(Path.Combine(playerRoot, "embed.html"), """
@@ -331,7 +331,6 @@ internal sealed partial class MainForm
                 return n.Length == 2 && n[1] > 0 && Math.Abs(n[0] - n[1]) <= 3;
             }, 8000), "iframe player fills the pane: " + fit3);
             SaveSmokeShot(this, "lesson-iframe-player");
-            RunItLegendFlowCheck(Until);
             RunClasseraFlowCheck(Until);
 
             // فيديو عادي بعد يوديمي: الشاشة ترجع لـ VLC والصفحة تتقفل

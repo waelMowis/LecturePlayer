@@ -30,8 +30,6 @@ internal sealed class UdemyPane : Panel
     public event Action<Keys>? KeyForwarded;
     /// <summary>زرار ملء الشاشة بتاع يوديمي ← ملء الشاشة بتاع «مسار».</summary>
     public event Action<bool>? FullscreenChanged;
-    /// <summary>طلب من الصفحة لـ api.itlegend.net (تأكيد اختيار الدرس / متابعة اختيارك من الصفحة).</summary>
-    public event Action<string>? ApiRequested;
     /// <summary>الصفحة اتفتحت/فشلت (للرسايل).</summary>
     public event Action<bool, string>? Navigated;
     /// <summary>رد وصل للصفحة من سيرفر منصة (نفس ما تراه الصفحة) — لمن طلبه بـ WatchResponses.</summary>
@@ -87,7 +85,6 @@ internal sealed class UdemyPane : Panel
         var core = Web.CoreWebView2;
         core.WebMessageReceived += OnMessage;
         core.FrameCreated += (_, e) => TrackFrame(e.Frame);
-        core.WebResourceRequested += (_, e) => { try { ApiRequested?.Invoke(e.Request.Uri); } catch (Exception) { } };
         core.ContainsFullScreenElementChanged += (_, _) => FullscreenChanged?.Invoke(core.ContainsFullScreenElement);
         core.NavigationCompleted += (_, e) => Navigated?.Invoke(e.IsSuccess, core.Source);
         core.WebResourceResponseReceived += async (_, e) =>
@@ -123,28 +120,6 @@ internal sealed class UdemyPane : Panel
         _pendingVolume = volume;
         // نفس الكورس: يوديمي صفحة واحدة بتغيّر الدرس من غير تحميل — بس الأبسط والأضمن نفتح الرابط
         Web.CoreWebView2.Navigate(url);
-    }
-
-    private readonly HashSet<string> _watched = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>نتابع طلبات الصفحة لواجهة موقع (عشان نعرف الدرس اللي اتختار).</summary>
-    public void WatchApi(string apiBase)
-    {
-        if (!_ready || !_watched.Add(apiBase)) return;
-        Web.CoreWebView2.AddWebResourceRequestedFilter(apiBase + "/*", CoreWebView2WebResourceContext.All);
-    }
-
-    /// <summary>درس تاني في نفس الصفحة (الموقع بيغيّر الدرس من غير تحميل): نصفّر الحالة ونستنى الفيديو الجديد.</summary>
-    public void Retarget(long startMs, float rate, int volume)
-    {
-        State = null;
-        _gen++;
-        _mediaFrame = null;
-        _openedTick = Environment.TickCount64;
-        OpenedLectureId = 0;
-        _pendingStartMs = startMs > 3000 ? startMs : -1;
-        _pendingRate = rate;
-        _pendingVolume = volume;
     }
 
     /// <summary>بيقرا حالة الفيديو (من غير ما يستنى — النتيجة في State).</summary>
@@ -201,7 +176,7 @@ internal sealed class UdemyPane : Panel
             has && r.TryGetProperty("w", out var w) ? w.GetInt32() : 0,
             has && r.TryGetProperty("vh", out var vh) ? vh.GetInt32() : 0,
             r.TryGetProperty("q", out var q) ? ReadQuality(q) : null);
-        if (has && State.DurationSec > 0 && !HoldPending) ApplyPending();
+        if (has && State.DurationSec > 0) ApplyPending();
     }
 
     private static QualityResult? ReadQuality(JsonElement q)
@@ -218,7 +193,7 @@ internal sealed class UdemyPane : Panel
 
     /// <summary>
     /// «أعلى جودة»: بيفتح قايمة الجودة في مشغّل الموقع ويختار الأعلى (لحد cap). بيشتغل في الإطار اللي فيه الفيديو
-    /// (صفحة يوديمي نفسها، أو إطار VdoCipher في IT Legend). النتيجة بتيجي في State.Quality بنفس الـ token.
+    /// (صفحة يوديمي نفسها، أو إطار مشغّل من موقع تاني). النتيجة بتيجي في State.Quality بنفس الـ token.
     /// </summary>
     public void ApplyBestQuality(int cap, int token)
     {
@@ -232,9 +207,6 @@ internal sealed class UdemyPane : Panel
         _ = Web.CoreWebView2.ExecuteScriptAsync(script);
     }
 
-    /// <summary>لسه بنختار الدرس في الصفحة: الفيديو الظاهر مش بتاعنا، فماناخدش منه مكان ولا نغيّر سرعته.</summary>
-    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public bool HoldPending { get; set; }
 
     /// <summary>كل الإطارات (والإطارات جوه الإطارات) عشان نلاقي الفيديو لو المشغّل من موقع تاني.</summary>
     private void TrackFrame(CoreWebView2Frame frame)

@@ -38,7 +38,7 @@ internal partial class MainForm
         {
             if (v == null || list.Any(x => x.Video == v)) return;
             bool rec = s.Recordings.Contains(v.Path);
-            if (v.IsWebLesson || v.IsMoodlePage) list.Add(new LessonVideo(v, rec, null, null));             // درس منصة: بالاسم فقط
+            if (v.IsWebLesson || v.IsBrowserPage) list.Add(new LessonVideo(v, rec, null, null));             // درس منصة: بالاسم فقط
             else if (v.IsOnline) list.Add(new LessonVideo(v, rec, null, v.Path));
             else list.Add(new LessonVideo(v, rec, File.Exists(v.LocalPath) ? v.LocalPath : null, null));
         }

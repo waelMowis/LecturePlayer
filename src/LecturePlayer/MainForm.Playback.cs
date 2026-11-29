@@ -106,11 +106,11 @@ internal sealed partial class MainForm
             OpenCoursePdf(v.FileUrl, v.Title.Replace("📎", "").Trim());
             return;
         }
-        if (v.IsMoodlePage) // قبل أي حاجة: اللي شغال يفضل شغال
+        if (v.IsBrowserPage) // قبل أي حاجة: اللي شغال يفضل شغال
         {
-            // نشاط Moodle مش فيديو (اختبار/استبيان/ملف…): بيتفتح في متصفحك اللي إنت داخل بيه على الموقع
+            // نشاط Moodle مش فيديو (اختبار/استبيان/ملف…)، أو درس منصة أُزيل دعمها: بيتفتح في متصفحك اللي إنت داخل بيه على الموقع
             OpenInBrowser(v.Path);
-            ShowStatus("فُتح «" + v.Title + "» في المتصفح — عند إكماله اوسمه «شوهد» (W) أو حدّث الدورة من المنصة", 6);
+            ShowStatus("فُتح «" + v.Title + "» في المتصفح — عند إكماله اوسمه «شوهد» (W)" + (v.IsMoodlePage ? " أو حدّث الدورة من المنصة" : ""), 6);
             return;
         }
         if (!IsAvailable(v))

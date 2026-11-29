@@ -46,7 +46,6 @@ internal sealed partial class MainForm
             var msg = new Message();
             ProcessCmdKey(ref msg, key);
         };
-        pane.ApiRequested += OnItLegendApiRequest;
         pane.WatchResponses(Classera.IsApi);
         pane.ApiResponse += OnClasseraResponse;
         pane.FullscreenChanged += fs => { if (fs != _fullscreen && !IsDisposed) ToggleFullscreen(); };
@@ -74,14 +73,9 @@ internal sealed partial class MainForm
         HideBanner("udemy");
         try
         {
-            string platform = v.IsItLegend ? "IT Legend" : v.IsClassera ? Classera.Platform : "يوديمي";
-            if (v.IsItLegend) { await pane.EnsureReadyAsync(); pane.WatchApi(ItLegendClient.TestApi ?? ItLegend.Api); }
-            if (v.IsItLegend && ItLegend.ParseLesson(v.Path) is { } l && ItLegend.CourseIdOf(pane.Web.CoreWebView2?.Source) == l.CourseId)
-                pane.Retarget(startMs, _activeRate, _muted ? 0 : _settings.Volume); // نفس الكورس مفتوح: نختار الدرس بس من غير تحميل الصفحة
-            else
-                await pane.OpenAsync(v.IsItLegend ? ItLegend.CourseUrl(ItLegend.ParseLesson(v.Path)!.CourseId) : v.Path, startMs, _activeRate, _muted ? 0 : _settings.Volume);
+            string platform = v.IsClassera ? Classera.Platform : "يوديمي";
+            await pane.OpenAsync(v.Path, startMs, _activeRate, _muted ? 0 : _settings.Volume);
             if (request != _playRequest) return;
-            if (v.IsItLegend) BeginItLegendSelect(v);
             if (v.IsClassera) BeginClasseraItem(v);
             if (_muted) pane.SetMuted(true);
             ShowStatus(startMs > 3000 ? $"{platform} — المتابعة من {TimeFormat.Format(startMs)}" : $"{platform} — جارٍ فتح الدرس…", 4);
@@ -131,7 +125,6 @@ internal sealed partial class MainForm
         var s = _udemyPane?.State;
         if (v == null || s is not { HasVideo: true } || s.TimeMs <= 0) return;
         if (v.IsUdemy && Udemy.ItemKey(s.Href) is { } k && k != Udemy.ItemKey(v.Path)) return; // الصفحة على درس تاني
-        if (v.IsItLegend && _itlPendingNode != null) return; // لسه بنختار الدرس: الوقت ده بتاع الدرس اللي قبله
         if (Math.Abs(v.LastPositionMs - s.TimeMs) > 1000) v.Touch();
         v.LastPositionMs = s.TimeMs;
         MarkDirty();
@@ -148,7 +141,6 @@ internal sealed partial class MainForm
         WebQualityTick(pane, s);
 
         // يوديمي بيروح للدرس التالي لوحده (أو إنت اخترت درس من جوه الصفحة): «مسار» يمشي معاه
-        if (v.IsItLegend) { ItLegendSelectTick(v); if (_itlPendingNode != null || pane.HoldPending) return; }
         string? pageKey = v.IsUdemy ? Udemy.ItemKey(s.Href) : null;
         if (pageKey != null && pageKey != Udemy.ItemKey(v.Path) && pane.MsSinceOpen > 3000)
         {

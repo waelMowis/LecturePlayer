@@ -193,7 +193,6 @@ internal sealed partial class MainForm
         RunDownloadChecks();
         RunUdemyChecks();
         RunMoodleChecks();
-        RunItLegendChecks();
         RunClasseraChecks();
         RunLiveChecks();
         RunTopicSeparatorCheck();
