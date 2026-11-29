@@ -113,7 +113,10 @@ internal partial class MainForm
         return t.Length > 70 ? t[..70] + "…" : t;
     }
 
-    /// <summary>إغلاق الجلسة: تبقى التبويبات مفتوحة دون جلسة. حصة المجموعة تُعلَّم منتهية (التالية تبدأ من مواضعها).</summary>
+    /// <summary>
+    /// إغلاق الجلسة (من غير تنظيف): التبويبات تبقى دون جلسة — والإغلاق من القوائم يمر بـ <see cref="CloseSessionCleanAsync"/>
+    /// فتُغلق الملفات أيضًا. حصة المجموعة تُعلَّم منتهية (التالية تبدأ من مواضعها).
+    /// </summary>
     internal void EndSession(bool markDone)
     {
         if (ActiveSession is not { } s) return;
@@ -133,8 +136,11 @@ internal partial class MainForm
         if (string.IsNullOrWhiteSpace(name)) return;
         s.Name = name.Trim();
         s.UpdatedUtc = DateTime.UtcNow;
+        if (s.ShelfId != null && _library.Shelves.FirstOrDefault(x => x.Id == s.ShelfId) is { } sh) { sh.Name = s.Name; sh.TouchInfo(); RebuildShelf(); }
+        if (LessonGroup(s, create: false) is { } g) g.Name = s.Name;
         MarkDirty();
         RefreshTabStrip();
+        RefreshLessonsView();
     }
 
     private void DeleteSession(StudySession s)
@@ -212,8 +218,10 @@ internal partial class MainForm
         if (string.IsNullOrWhiteSpace(name)) return;
         c.Name = name.Trim();
         c.UpdatedUtc = DateTime.UtcNow;
+        if (c.ShelfId != null && _library.Shelves.FirstOrDefault(x => x.Id == c.ShelfId) is { } sh) { sh.Name = c.Name; sh.TouchInfo(); RebuildShelf(); }
         MarkDirty();
         RefreshHome();
+        RefreshLessonsView();
     }
 
     private void DeleteClass(ClassGroup c)

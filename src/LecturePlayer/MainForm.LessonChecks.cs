@@ -53,8 +53,12 @@ internal sealed partial class MainForm
             if (board != null) books.Add(board);
             if (nb != null) books.Add(nb);
             Check(ActiveSession == s1 && s1.Lesson && s1.ClassId == cls.Id && cls.CurrentSessionId == s1.Id, "lesson opened as the class lesson");
-            Check(board != null && board.IsBoard && !board.IsNotebook && board.Title == "حصة الفحص 1 — سبورة" && _library.ShelfOf(board)?.Kind == LessonsShelfKind, "board in «حصصي»: " + board?.Title);
-            Check(nb != null && nb.IsNotebook && cls.NotebookId == nb.Id && _library.ShelfOf(nb)?.Kind == NotebooksShelfKind && nb.Title == "دفتر — مجموعة الفحص", "class notebook: " + nb?.Title);
+            var s1Shelf = _library.Shelves.FirstOrDefault(x => x.Id == s1.ShelfId);
+            var clsShelf = _library.Shelves.FirstOrDefault(x => x.Id == cls.ShelfId);
+            Check(s1Shelf != null && clsShelf != null && s1Shelf.Name == "حصة الفحص 1" && s1Shelf.ParentId == clsShelf.Id && clsShelf.Name == cls.Name
+                  && _library.Shelves.FirstOrDefault(x => x.Id == clsShelf.ParentId)?.Kind == LessonsShelfKind, "one shelf per lesson: «حصصي ← المجموعة ← الحصة»");
+            Check(board != null && board.IsBoard && !board.IsNotebook && board.Title == "حصة الفحص 1 — سبورة" && _library.ShelfOf(board) == s1Shelf, "board in the lesson shelf: " + board?.Title);
+            Check(nb != null && nb.IsNotebook && cls.NotebookId == nb.Id && _library.ShelfOf(nb) == clsShelf && nb.Title == "دفتر — مجموعة الفحص", "class notebook in the class shelf: " + nb?.Title);
             Check(s1.Items is { Count: 2 } && s1.Tabs.Count == 2, "board + notebook items");
             Check(Until(() => ReaderShown && _currentBook == board, 20_000), "lesson opens on its board");
             Check(_tabStrip.SessionText.Contains("👥") && _tabStrip.SessionText.Contains("حصة الفحص 1") && _tabStrip.ActionText.Contains("إنهاء"), "tab strip shows the class lesson: " + _tabStrip.SessionText);
@@ -63,7 +67,7 @@ internal sealed partial class MainForm
             Check(AddFilesToLesson(s1, new[] { pdf, mp4 }, openFirst: true) == 2, "book + video added");
             var book = _library.Books.First(b => string.Equals(b.LocalPath, Path.GetFullPath(pdf), StringComparison.OrdinalIgnoreCase));
             books.Add(book);
-            Check(_library.ShelfOf(book)?.Kind == LessonsShelfKind, "new book goes to «حصصي»");
+            Check(_library.ShelfOf(book) == s1Shelf, "new book goes to the lesson shelf");
             Check(Until(() => ReaderShown && _currentBook == book && _tabs.Any(t => t.Ref == book.Id), 20_000), "book opened in a tab");
             CloseTab(_tabs.First(t => t.Ref == book.Id));
             Check(!_tabs.Any(t => t.Ref == book.Id) && s1.Items!.Any(t => t.Ref == book.Id), "closed tab stays in the lesson");
@@ -98,6 +102,25 @@ internal sealed partial class MainForm
             if (_library.Books.FirstOrDefault(b => b.Id == s2.BoardId) is { } b2) books.Add(b2);
             Check(s1.Done && ActiveSession == s2 && cls.CurrentSessionId == s2.Id, "previous class lesson ended");
             Check(s2.NotebookId == nb!.Id && s2.NotebookSection != null && s2.NotebookSection != s1.NotebookSection, "same class notebook, new section");
+            Check(s2.ShelfId != null && s2.ShelfId != s1.ShelfId && _library.Shelves.First(x => x.Id == s2.ShelfId).ParentId == clsShelf.Id, "second lesson: its own shelf in the class shelf");
+
+            // ---------- تبويب «الحصص»: المجموعة ← الحصة ← كل محتواها ----------
+            ShowLessonsView();
+            Check(_lessonsMode && _lessonsCard.Visible && !_shelfCard.Visible && !_treeCard.Visible && _segLessons!.Style == PillStyle.Primary && _segBooks!.Style != PillStyle.Primary, "lessons view shown");
+            var clsNode = _lessonsTree.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.Tag == cls);
+            Check(clsNode != null && clsNode.Nodes.Count == 2 && clsNode.Nodes[0].Tag == s2 && clsNode.Nodes[1].Tag == s1, "class node with its two lessons (newest first)");
+            var s1Node = clsNode!.Nodes[1];
+            var kinds = s1Node.Nodes.Cast<TreeNode>().Select(n => n.Tag).OfType<SessionItem>().ToList();
+            Check(kinds.Count == 5 && kinds.Count(k => k.Book is { IsBoard: true, IsNotebook: false }) == 1 && kinds.Count(k => k.Book is { IsNotebook: true }) == 1
+                  && kinds.Count(k => k.Book == book) == 1 && kinds.Count(k => k.Video != null) == 2, "lesson node holds every kind: " + string.Join(" | ", s1Node.Nodes.Cast<TreeNode>().Select(n => n.Text)));
+            Check(clsNode.Nodes[0].IsExpanded, "the open lesson is expanded");
+            Until(() => false, 300);
+            SaveSmokeShot(this, "lessons-view");
+            OpenLessonsNode(s1Node.Nodes.Cast<TreeNode>().First(n => n.Tag is SessionItem { Book: { } bb } && bb == book));
+            Check(ActiveSession == s1 && Until(() => ReaderShown && _currentBook == book, 20_000), "double-click a file opens its lesson and the file");
+            OpenSession(s2);
+            ShowShelf(false);
+            Check(!_lessonsMode && !_lessonsCard.Visible && _treeCard.Visible, "back to courses");
             Check(Until(() => JsonNode.Parse(File.ReadAllText(nb.LocalPath)) is JsonObject m && (m["sections"] as JsonArray)?.Count == 2
                 && m["sections"]![1]!["name"]?.GetValue<string>() == "حصة الفحص 2" && m["sec"]?.GetValue<string>() == s2.NotebookSection, 10_000), "section «حصة الفحص 2» saved in the notebook");
 
@@ -176,8 +199,25 @@ internal sealed partial class MainForm
             made.Add(s3);
             foreach (var id in new[] { s3.BoardId, s3.NotebookId }) if (_library.Books.FirstOrDefault(b => b.Id == id) is { } x) books.Add(x);
             Check(s3.ClassId == null && s3.NotebookId != nb.Id && _library.Books.First(b => b.Id == s3.NotebookId).Title == "حصة حرة — دفتر", "own notebook without a class");
+            Check(_library.ShelfOf(_library.Books.First(b => b.Id == s3.NotebookId))?.Id == s3.ShelfId && _library.Shelves.First(x => x.Id == s3.ShelfId).ParentId == LessonsShelf().Id,
+                "free lesson: its notebook in its own shelf under «حصصي»");
             Until(() => false, 500);
             SaveSmokeShot(this, "lesson");
+
+            // ---------- «إنهاء الحصة»: الحفظ في المكان المختار، وتُغلق الملفات كلها ويعود البرنامج إلى الرئيسية ----------
+            Check(Until(() => ReaderShown && _tabs.Count >= 2, 20_000), "free lesson open with its tabs");
+            string savePath = Path.Combine(dir, "مكان مختار", "حصة حرة — مسار.zip");
+            Directory.CreateDirectory(Path.GetDirectoryName(savePath)!);
+            var fin = FinishLessonAsync(s3, "واجب الحصة الحرة", new SessionExportOptions(true, true, false), savePath);
+            Check(Until(() => fin.IsCompleted, 180_000), "finish lesson timed out");
+            if (fin.IsFaulted) throw fin.Exception!.GetBaseException();
+            Check(ActiveSession == null && _tabs.Count == 0 && !ReaderShown && !PresentationShown && _currentVideo == null, $"workspace cleaned: tabs={_tabs.Count} reader={ReaderShown}");
+            Check(s3.Done && s3.Homework == "واجب الحصة الحرة" && s3.Tabs.Count >= 2, "lesson ended with its places kept");
+            string savedPdf = Path.Combine(Path.GetDirectoryName(savePath)!, "حصة حرة.pdf");
+            Check(File.Exists(savePath) && File.Exists(savedPdf) && LastSessionExport?.Zip == savePath && LastSessionExport.Folder == Path.GetDirectoryName(savePath),
+                $"saved where chosen: zip={File.Exists(savePath)} pdf={File.Exists(savedPdf)}");
+            Until(() => false, 300);
+            SaveSmokeShot(this, "lesson-ended");
             Console.WriteLine("SMOKE lesson: ok");
         }
         finally
@@ -197,7 +237,9 @@ internal sealed partial class MainForm
             }
             foreach (var c in _library.Courses.Where(c => c.Name == LessonsName)) c.Groups.RemoveAll(g => made.Any(s => s.GroupId == g.Id));
             _library.Courses.RemoveAll(c => c.Name == LessonsName && c.Groups.Count == 0);
-            _library.Shelves.RemoveAll(sh => sh.Kind == null && sh.ParentId != null && _library.Shelves.FirstOrDefault(p => p.Id == sh.ParentId)?.Kind == LessonsShelfKind && !_library.Books.Any(x => x.ShelfId == sh.Id));
+            // رفوف الحصص والمجموعات الفارغة (متداخلة: نكرر حتى لا يبقى شيء)
+            bool UnderLessons(Shelf sh) { for (var p = _library.Shelves.FirstOrDefault(x => x.Id == sh.ParentId); p != null; p = _library.Shelves.FirstOrDefault(x => x.Id == p.ParentId)) if (p.Kind == LessonsShelfKind) return true; return false; }
+            while (_library.Shelves.RemoveAll(sh => sh.Kind == null && UnderLessons(sh) && !_library.Books.Any(x => x.ShelfId == sh.Id) && !_library.Shelves.Any(c => c.ParentId == sh.Id)) > 0) { }
             _library.Classes.Remove(cls);
             if (!hadLessons) _library.Shelves.RemoveAll(s => s.Kind == LessonsShelfKind && !_library.Books.Any(x => x.ShelfId == s.Id));
             if (!hadNotebooks) _library.Shelves.RemoveAll(s => s.Kind == NotebooksShelfKind && !_library.Books.Any(x => x.ShelfId == s.Id));

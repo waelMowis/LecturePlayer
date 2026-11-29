@@ -136,26 +136,32 @@ internal sealed partial class MainForm
         _shelfCard.Controls.Add(titleRow);
         _sidePanel.Controls.Add(_shelfCard);
         _shelfCard.BringToFront();
+        BuildLessonsPanel();
         BuildLibrarySwitch();
         if (_settings.SideView == "books") ShowShelf(true);
+        else if (_settings.SideView == "lessons") ShowLessonsView();
     }
 
-    // ---------------- المكتبة الموحّدة: مفتاح واحد بين الدورات والكتب/العروض/السبورات ----------------
+    // ---------------- المكتبة الموحّدة: مفتاح واحد بين الدورات والكتب والحصص ----------------
     private PillButton? _segCourses, _segBooks;
 
     private void BuildLibrarySwitch()
     {
-        var bar = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(38), ColumnCount = 2, RowCount = 1, BackColor = Theme.Window, Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(6)), RightToLeft = RightToLeft.Yes };
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        _segCourses = new PillButton("الدورات والفيديوهات", PillStyle.Ghost) { Dock = DockStyle.Fill, Margin = new Padding(LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(2), 0), TabStop = false };
-        _segBooks = new PillButton("الكتب والعروض والسبورات", PillStyle.Ghost) { Dock = DockStyle.Fill, Margin = new Padding(LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(2), 0), TabStop = false };
+        var bar = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(38), ColumnCount = 3, RowCount = 1, BackColor = Theme.Window, Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(6)), RightToLeft = RightToLeft.Yes };
+        for (int i = 0; i < 3; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        PillButton Seg(string text) => new(text, PillStyle.Ghost) { Dock = DockStyle.Fill, Margin = new Padding(LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(2), 0), TabStop = false };
+        _segCourses = Seg("الدورات");
+        _segBooks = Seg("الكتب");
+        _segLessons = Seg("الحصص");
         _segCourses.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(false); };
         _segBooks.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(true); };
+        _segLessons.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowLessonsView(); };
         _toolTip.SetToolTip(_segCourses, "الدورات والمحاضرات والفيديوهات (يوتيوب، المنصات، مجلدات الجهاز)");
-        _toolTip.SetToolTip(_segBooks, "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات (Ctrl+Shift+B)");
+        _toolTip.SetToolTip(_segBooks, "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
+        _toolTip.SetToolTip(_segLessons, "الحصص: كل حصة بكل محتواها — السبورات والدفتر والعروض والكتب والفيديوهات والروابط والتسجيلات");
         bar.Controls.Add(_segCourses, 0, 0);
         bar.Controls.Add(_segBooks, 1, 0);
+        bar.Controls.Add(_segLessons, 2, 0);
         _sidePanel.Controls.Add(bar);
         UpdateActivityIndicators();
     }
@@ -164,8 +170,9 @@ internal sealed partial class MainForm
     {
         bool visible = !_split.Panel2Collapsed;
         if (_activityExplorer is { } ex) ex.Active = visible;   // «المكتبة» واحدة: الدورات والكتب جواها
-        if (_segCourses != null) _segCourses.Style = !_shelfMode ? PillStyle.Primary : PillStyle.Ghost;
+        if (_segCourses != null) _segCourses.Style = !_shelfMode && !_lessonsMode ? PillStyle.Primary : PillStyle.Ghost;
         if (_segBooks != null) _segBooks.Style = _shelfMode ? PillStyle.Primary : PillStyle.Ghost;
+        if (_segLessons != null) _segLessons.Style = _lessonsMode ? PillStyle.Primary : PillStyle.Ghost;
     }
 
     /// <summary>زرار «المكتبة»: بيظهر/يخفي اللوحة (والمفتاح اللي فوقها بيختار الدورات أو الكتب).</summary>
@@ -185,6 +192,8 @@ internal sealed partial class MainForm
 
     private void ShowShelf(bool on)
     {
+        _lessonsMode = false;
+        _lessonsCard.Visible = false;
         _shelfMode = on;
         _settings.SideView = on ? "books" : "library";
         _shelfCard.Visible = on;

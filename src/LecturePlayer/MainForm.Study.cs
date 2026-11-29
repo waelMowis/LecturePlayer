@@ -712,6 +712,7 @@ internal sealed partial class MainForm
 
     private void RefreshHome()
     {
+        RefreshLessonsView();
         if (!_welcome.Visible) return;
         RefreshHomeRole();
         if (!HasLibrary) { RefreshHomeNoLibrary(); return; }

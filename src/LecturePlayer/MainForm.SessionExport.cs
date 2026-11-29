@@ -78,14 +78,15 @@ internal partial class MainForm
         _ = RunSessionExportAsync(s, opts, folder.Text.Trim().Length > 0 ? folder.Text.Trim() : root);
     }
 
-    internal async Task<SessionExportResult?> RunSessionExportAsync(StudySession s, SessionExportOptions o, string root)
+    /// <param name="savePath">ملف «مسار» (أو PDF) الذي اختير مكانه عند «إنهاء الحصة» — وإلا يُنشأ مجلد باسم الحصة في root.</param>
+    internal async Task<SessionExportResult?> RunSessionExportAsync(StudySession s, SessionExportOptions o, string root, string? savePath = null)
     {
         if (_exporting) return null;
         _exporting = true;
         try
         {
             ShowBanner($"📤 جارٍ تصدير «{s.Name}»…", BannerKind.Info, seconds: 0, key: "export");
-            var r = await ExportSessionAsync(s, o, root, CancellationToken.None);
+            var r = await ExportSessionAsync(s, o, root, CancellationToken.None, savePath);
             LastSessionExport = r;
             var parts = new List<string>();
             if (r.Pdf != null) parts.Add($"PDF ({r.PdfPages} صفحة)");
@@ -105,9 +106,12 @@ internal partial class MainForm
         finally { _exporting = false; }
     }
 
-    internal async Task<SessionExportResult> ExportSessionAsync(StudySession s, SessionExportOptions o, string root, CancellationToken ct)
+    internal async Task<SessionExportResult> ExportSessionAsync(StudySession s, SessionExportOptions o, string root, CancellationToken ct, string? savePath = null)
     {
-        string folder = Path.Combine(root, SafeFileName(s.Name, WordOf(s)));
+        string folder = savePath != null ? Path.GetDirectoryName(Path.GetFullPath(savePath))! : Path.Combine(root, SafeFileName(s.Name, WordOf(s)));
+        // المكان المختار: «‹الحصة› — مسار.zip» وبجانبه «‹الحصة›.pdf» (أو PDF وحده)
+        string? baseName = savePath == null ? null : Path.GetFileNameWithoutExtension(savePath).Replace(" — مسار", "").Trim();
+        if (baseName is { Length: 0 }) baseName = SafeFileName(s.Name, "ملف");
         Directory.CreateDirectory(folder);
         var notes = new List<string>();
         string? pdf = null, zip = null;
@@ -115,13 +119,13 @@ internal partial class MainForm
         var videos = new List<string>();
         if (o.Pdf)
         {
-            string target = Path.Combine(folder, SafeFileName(s.Name, "ملف") + ".pdf");
+            string target = savePath != null && !o.Zip ? savePath : Path.Combine(folder, (baseName ?? SafeFileName(s.Name, "ملف")) + ".pdf");
             pages = s.Lesson ? await BuildLessonPdfAsync(s, target, o.FullBooks, notes, ct) : await BuildStudentPdfAsync(s, target, notes, ct);
             if (pages > 0) pdf = target;
         }
         if (o.Zip)
         {
-            string target = Path.Combine(folder, SafeFileName(s.Name, "حزمة") + " — مسار.zip");
+            string target = savePath != null ? savePath : Path.Combine(folder, SafeFileName(s.Name, "حزمة") + " — مسار.zip");
             if (s.Lesson) { if (!o.Pdf) await FlushInkForCloseAsync(); string? p = pdf; await Task.Run(() => BuildLessonZip(s, target, p, ct), ct); }
             else await Task.Run(() => BuildSessionZip(s, target), ct);
             zip = target;

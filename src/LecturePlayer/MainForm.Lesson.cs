@@ -31,6 +31,33 @@ internal partial class MainForm
         return s;
     }
 
+    /// <summary>رف المجموعة داخل «حصصي» (دفترها ورفوف حصصها).</summary>
+    private Shelf ClassShelf(ClassGroup c)
+    {
+        if (c.ShelfId != null && _library.Shelves.FirstOrDefault(x => x.Id == c.ShelfId) is { } found) return found;
+        var s = AddShelf(c.Name, LessonsShelf(), checkpoint: false);
+        s.IconKey = "people_team";
+        s.TouchInfo();
+        c.ShelfId = s.Id;
+        c.UpdatedUtc = DateTime.UtcNow;
+        MarkDirty();
+        return s;
+    }
+
+    /// <summary>رف الحصة الواحد: «حصصي ← المجموعة ← الحصة» (أو «حصصي ← الحصة» بلا مجموعة) — فيه كل ما يُنشأ أو يُضاف لها.</summary>
+    private Shelf LessonShelf(StudySession s)
+    {
+        if (s.ShelfId != null && _library.Shelves.FirstOrDefault(x => x.Id == s.ShelfId) is { } found) return found;
+        var cls = s.ClassId == null ? null : _library.Classes.FirstOrDefault(c => c.Id == s.ClassId);
+        var shelf = AddShelf(s.Name, cls != null ? ClassShelf(cls) : LessonsShelf(), checkpoint: false);
+        shelf.IconKey = "whiteboard";
+        shelf.TouchInfo();
+        s.ShelfId = shelf.Id;
+        s.UpdatedUtc = DateTime.UtcNow;
+        MarkDirty();
+        return shelf;
+    }
+
     /// <summary>محاضرة الحصة في دورة «حصصي» (فيها فيديوهاتها وروابطها وتسجيلاتها).</summary>
     private LectureGroup? LessonGroup(StudySession s, bool create)
     {
@@ -196,11 +223,11 @@ internal partial class MainForm
         }
         if (nb == null)
         {
-            nb = CreateNotebookBook(cls != null ? "دفتر — " + cls.Name : name + " — دفتر", name, 0);
+            nb = CreateNotebookBook(cls != null ? "دفتر — " + cls.Name : name + " — دفتر", name, 0, cls != null ? ClassShelf(cls) : LessonShelf(s));
             section = NotebookFirstSection(nb);
             if (cls != null) { cls.NotebookId = nb.Id; cls.UpdatedUtc = DateTime.UtcNow; }
         }
-        var board = CreateBoardBook(name + " — سبورة", size, bg, 0, null, LessonsShelf());
+        var board = CreateBoardBook(name + " — سبورة", size, bg, 0, null, LessonShelf(s));
         var nbTab = BookTab(nb);
         nbTab.Page = 1;
         s.Lesson = true;
@@ -365,7 +392,7 @@ internal partial class MainForm
         foreach (var f in list.Where(BookFiles.IsBookFile))
         {
             var b = _library.Books.FirstOrDefault(x => string.Equals(x.LocalPath, f, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Path, f, StringComparison.OrdinalIgnoreCase))
-                    ?? AddBooks(new[] { f }, Pptx.IsPresentation(f) ? PresentationsShelf() : LessonsShelf()).FirstOrDefault();
+                    ?? AddBooks(new[] { f }, LessonShelf(s)).FirstOrDefault();
             if (b == null) continue;
             if (AddLessonItem(s, BookTab(b))) n++;
             firstBook ??= b;
@@ -446,7 +473,7 @@ internal partial class MainForm
     private void AddLessonBoard(StudySession s)
     {
         int n = (s.Items ?? new()).Count(t => _library.Books.FirstOrDefault(b => b.Id == t.Ref) is { IsBoard: true, IsNotebook: false }) + 1;
-        var b = CreateBoardBook($"{s.Name} — سبورة {n}", 0, 0, 0, null, LessonsShelf());
+        var b = CreateBoardBook($"{s.Name} — سبورة {n}", 0, 0, 0, null, LessonShelf(s));
         AddLessonItem(s, BookTab(b));
         OpenBook(b);
     }
@@ -645,7 +672,7 @@ internal partial class MainForm
             Item("📝  الخطة والواجب…", () => SessionNotesDialog(s)),
             Item("📤  تصدير الحصة (PDF كامل وملف «مسار» للطلاب)…", () => ExportSessionDialog(s)),
             Item("✏  إعادة التسمية…", () => RenameSession(s)),
-            s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تبقى في «آخر الحصص»)", () => EndSession(markDone: false)) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
+            s.ImportedFrom != null ? Item("⏹  أغلق الحصة (تبقى في «آخر الحصص»)", () => _ = CloseSessionCleanAsync(markDone: false)) : Item("⏹  إنهاء الحصة…", () => EndLessonDialog(s)),
             new ToolStripSeparator()
         };
     }
@@ -653,13 +680,11 @@ internal partial class MainForm
     private IEnumerable<StudySession> RecentLessons(int n = 10) =>
         _library.Sessions.Where(x => x.Lesson).OrderByDescending(x => x.LastOpenedUtc).Take(n);
 
+    /// <summary>«كل الحصص»: تبويب «الحصص» في لوحة المكتبة.</summary>
     private void ShowLessonsShelf()
     {
-        var shelf = LessonsShelf();
-        RebuildTree();
         if (_split.Panel2Collapsed) ToggleSidePanel();
-        ShowShelf(true);
-        if (ShelfNodeOf(shelf) is { } n) { n.Expand(); SelectShelfItem(shelf); }
+        ShowLessonsView();
     }
 
     /// <summary>
@@ -683,8 +708,8 @@ internal partial class MainForm
                 items.Add(Item("📝  الخطة والواجب…", () => SessionNotesDialog(s)));
                 items.Add(Item($"📤  تصدير ال{w} (PDF وملف «مسار» والتسجيل بالفصول)…", () => ExportSessionDialog(s)));
                 items.Add(Item("✏  إعادة التسمية…", () => RenameSession(s)));
-                items.Add(Item(s.ClassId != null ? "⏹  إنهاء الحصة (الواجب والتصدير)…" : $"⏹  إغلاق ال{w} (تبقى التبويبات مفتوحة)",
-                    () => { if (s.ClassId != null) EndLessonDialog(s); else EndSession(markDone: false); }));
+                items.Add(Item(s.ClassId != null ? "⏹  إنهاء الحصة (الواجب والحفظ)…" : $"⏹  إغلاق ال{w} (تُغلق ملفاتها وتبقى محفوظة)",
+                    () => { if (s.ClassId != null) EndLessonDialog(s); else _ = CloseSessionCleanAsync(markDone: false); }));
                 items.Add(Item($"🗑  احذف ال{w}…", () => DeleteSession(s)));
             }
             Sep();
@@ -736,7 +761,7 @@ internal partial class MainForm
         items.Add(saved);
         items.Add(Item("➕  جلسة مذاكرة من التبويبات المفتوحة…", () => NewSessionDialog(fromTabs: true)));
         items.Add(Item("➕  جلسة مذاكرة فارغة…", () => NewSessionDialog(fromTabs: false)));
-        items.Add(Item("📂  رف «حصصي»", () => { if (EnsureLibraryForLesson("الحصص تُحفظ في مكتبة.")) ShowLessonsShelf(); }));
+        items.Add(Item("📂  كل الحصص (تبويب «الحصص»)", () => { if (EnsureLibraryForLesson("الحصص تُحفظ في مكتبة.")) ShowLessonsShelf(); }));
         Sep();
 
         // حصة من معلمك

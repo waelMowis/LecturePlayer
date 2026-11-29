@@ -725,6 +725,8 @@ public sealed class StudySession
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? NotebookSection { get; set; }
     /// <summary>محاضرة الحصة داخل دورة «حصصي»: فيديوهات المعلم وروابط يوتيوب وتسجيلات الشاشة.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? GroupId { get; set; }
+    /// <summary>رف الحصة: «حصصي ← المجموعة ← الحصة» — فيه سبوراتها وعروضها وكتبها التي أُضيفت لها.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ShelfId { get; set; }
     /// <summary>حصة مستلَمة من ملف: رقمها عند المعلم (لإعادة الفتح: تحديث أو نسخة جديدة).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LessonId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ImportedFrom { get; set; }
@@ -754,6 +756,8 @@ public sealed class ClassGroup
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; set; }
     /// <summary>دفتر الفصل: مقطع جديد فيه لكل «شرح حصة».</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? NotebookId { get; set; }
+    /// <summary>رف المجموعة داخل «حصصي»: فيه دفترها ورفوف حصصها.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ShelfId { get; set; }
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -837,6 +841,8 @@ public sealed class AppSettings
     public string DownloadFolder { get; set; } = "";
     /// <summary>آخر فولدر اتحفظ فيه «حفظ في مكتبة جديدة».</summary>
     public string ExportFolder { get; set; } = "";
+    /// <summary>آخر مجلد حُفظ فيه ملف حصة عند «إنهاء الحصة».</summary>
+    public string LessonSaveFolder { get; set; } = "";
     /// <summary>كام تنزيل مع بعض (1 أو 2) — يوتيوب بيبطّأ اللي بينزّل كتير مع بعض.</summary>
     public int DownloadParallel { get; set; } = 1;
     /// <summary>تنبيه الحقوق اتعرض مرة.</summary>

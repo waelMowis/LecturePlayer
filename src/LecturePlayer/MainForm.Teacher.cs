@@ -156,15 +156,20 @@ internal partial class MainForm
         RefreshHome();
     }
 
+    /// <summary>للفحص: آخر إنهاء حصة (الحفظ والتنظيف والتصدير).</summary>
+    internal Task? LastFinishLesson;
+
     /// <summary>
-    /// إنهاء الحصة: الواجب (يظهر في بطاقة المجموعة ويدخل في ملف الطلاب)، وتصدير اختياري.
+    /// إنهاء الحصة: أين توقفتم، والواجب (يظهر في بطاقة المجموعة ويدخل في ملف الطلاب)، وماذا يُصدَّر للطلاب.
+    /// بعد «إنهاء الحصة»: شباك «حفظ باسم» لملف الحصة (وPDF بجانبه)، ثم تُغلق ملفات الحصة كلها ويعود البرنامج إلى الرئيسية.
     /// الحصة القادمة لهذه المجموعة تبدأ من المواضع الحالية.
     /// </summary>
     internal void EndLessonDialog(StudySession s)
     {
         if (_activeTab >= 0) CaptureTab(_activeTab);
         MirrorSession();
-        using var kit = new FormKit($"إنهاء الحصة — {s.Name}", 580);
+        var marked = SessionVideosWithMarks(s);
+        using var kit = new FormKit($"إنهاء الحصة — {s.Name}", 600);
         kit.Header("أين توقفتم");
         var places = (s.Lesson ? s.Items ?? s.Tabs : s.Tabs).Select(TabPlaceText).ToList();
         kit.Note(places.Count == 0 ? "لم يُفتح ملف في هذه الحصة." : string.Join("\n", places), 22, Theme.Text);
@@ -173,16 +178,76 @@ internal partial class MainForm
         var hw = kit.Full(new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true, Text = s.Homework ?? "" }, 84);
         kit.Note("يظهر في بطاقة المجموعة في الرئيسية وعند بدء حصتها القادمة.");
         kit.Header("للطلاب");
-        var export = kit.Full(new ToggleSwitch
-        {
-            Text = s.Lesson ? "صدّر الحصة الآن: PDF كامل، وملف «مسار» يفتحه الطالب بكل محتوياتها" : "صدّر الحصة الآن: PDF بصفحات الشرح والسبورة والشرائح والواجب",
-            Checked = s.Lesson
-        }, 32);
+        var zip = kit.Row("ملف «مسار»", new ToggleSwitch { Text = s.Lesson ? "ZIP يفتحه الطالب بكل محتويات الحصة" : "ZIP: الملفات بشرحها والحصة", Checked = true });
+        var pdf = kit.Row("ملف PDF", new ToggleSwitch { Text = s.Lesson ? "الحصة كاملة: السبورات والدفتر والشرائح والشرح والواجب" : "الخطة والسبورات والشرح والواجب", Checked = true });
+        ToggleSwitch? vid = marked.Count > 0 ? kit.Row("التسجيل", new ToggleSwitch { Text = $"MP4 بفصول عند كل علامة ({marked.Count} فيديو)", Checked = true }) : null;
+        kit.Note("بعد «إنهاء الحصة» تختار مكان حفظ الملف (ويُحفظ ملف PDF بجانبه بالاسم نفسه)، ثم تُغلق ملفات الحصة كلها ويعود البرنامج إلى الرئيسية.", 40);
         kit.Buttons("⏹  إنهاء الحصة");
         if (SmokeShowDialog(kit, "end-lesson")) return;
         if (kit.Show(this) != DialogResult.OK) return;
-        EndLesson(s, hw.Text);
-        if (export.Checked) ExportSessionDialog(s);
+        var opts = new SessionExportOptions(pdf.Checked, zip.Checked, vid?.Checked == true);
+        string? save = null;
+        bool wanted = opts.Pdf || opts.Zip || opts.Video;
+        if (wanted) save = PickLessonSavePath(s, opts.Zip);
+        LastFinishLesson = FinishLessonAsync(s, hw.Text, save != null ? opts : null, save, exportSkipped: wanted && save == null);
+    }
+
+    /// <summary>شباك «حفظ باسم»: «‹الحصة› — مسار.zip» (أو PDF إن لم يُطلب ملف «مسار»)، ويتذكر آخر مجلد.</summary>
+    private string? PickLessonSavePath(StudySession s, bool zip)
+    {
+        if (SmokeSavePath != null) return SmokeSavePath;
+        string name = SafeFileName(s.Name, "حصة");
+        string last = _settings.LessonSaveFolder;
+        using var dlg = new SaveFileDialog
+        {
+            Title = $"حفظ «{s.Name}» للطلاب",
+            Filter = zip ? "حصة من «مسار» (ZIP)|*.zip" : "ملف PDF|*.pdf",
+            FileName = zip ? name + " — مسار.zip" : name + ".pdf",
+            InitialDirectory = Directory.Exists(last) ? last : DefaultExportRoot,
+            OverwritePrompt = true
+        };
+        if (!Directory.Exists(last)) try { Directory.CreateDirectory(DefaultExportRoot); } catch { }
+        if (dlg.ShowDialog(this) != DialogResult.OK) return null;
+        _settings.LessonSaveFolder = Path.GetDirectoryName(dlg.FileName) ?? "";
+        try { Storage.SaveSettings(_settings); } catch { }
+        return dlg.FileName;
+    }
+
+    /// <summary>يحفظ الشرح والمواضع، وينهي الحصة، ويغلق ملفاتها، ثم يصدّرها (في الخلفية) إلى المكان المختار.</summary>
+    internal async Task FinishLessonAsync(StudySession s, string? homework, SessionExportOptions? export, string? savePath, bool exportSkipped = false)
+    {
+        await FlushInkForCloseAsync();
+        EndLesson(s, homework);
+        CleanWorkspace();
+        if (export != null && savePath != null)
+            await RunSessionExportAsync(s, export, Path.GetDirectoryName(savePath) ?? DefaultExportRoot, savePath);
+        else if (exportSkipped)
+            ShowBanner($"✓ انتهت «{s.Name}» ولم تُصدَّر (أُلغي اختيار المكان)", BannerKind.Info, "📤  صدّرها الآن", () => ExportSessionDialog(s), seconds: 20, key: "export");
+    }
+
+    /// <summary>
+    /// تنظيف البرنامج بعد إنهاء الحصة أو إغلاق الجلسة: تُغلق كل التبويبات (ويُحفظ موضع كل منها)، والكتاب أو العرض أو الفيديو
+    /// المعروض، ويعود البرنامج إلى الرئيسية.
+    /// </summary>
+    internal void CleanWorkspace()
+    {
+        if (_fullscreen) ToggleFullscreen();
+        CloseAllTabs();
+        if (PresentationShown) EndPresentation(showHome: true);
+        else if (ReaderShown) CloseReader(showHome: true);
+        if (_presSuspended != null) FinishSuspendedPresentation();
+        if (_videoSuspended != null) DropSuspendedVideo();
+        if (_currentVideo != null || _currentLive != null) GoHome();
+        TabsChanged();
+        RefreshHome();
+    }
+
+    /// <summary>إغلاق الجلسة (أو الحصة المستلَمة) وتنظيف البرنامج: يُحفظ الشرح والمواضع ثم تُغلق الملفات.</summary>
+    internal async Task CloseSessionCleanAsync(bool markDone)
+    {
+        await FlushInkForCloseAsync();
+        EndSession(markDone);
+        CleanWorkspace();
     }
 
     /// <summary>ينهي الحصة ويعرض الحصة التالية اليوم (إن وُجدت) بزر «ابدأها».</summary>

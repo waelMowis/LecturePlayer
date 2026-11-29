@@ -134,6 +134,7 @@ internal partial class MainForm
     {
         RefreshTabStrip();
         MirrorSession();
+        RefreshLessonsView();
         if (_tabsKey.Length > 0)
         {
             _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId };

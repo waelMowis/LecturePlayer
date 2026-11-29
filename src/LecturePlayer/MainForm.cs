@@ -560,7 +560,7 @@ internal sealed partial class MainForm : Form
         // الشريط الجانبي (واحد للجميع): الرئيسية · المكتبة · الحصص · سبورة · المراجعة · بث · الأدوات
         // (التسجيل في قائمة «السبورة»، والإحصائيات من الرئيسية ومن «الأدوات ← المذاكرة»)
         _activityHome = Act(Glyphs.Home, "الرئيسية", "الشاشة الرئيسية: أكمل ما بدأته، وأضف محتوى (Alt+Home)", GoHome, top);
-        _activityExplorer = Act(Glyphs.Library, "المكتبة", "المكتبة: الدورات والفيديوهات، والكتب والعروض والسبورات — اضغط لإخفائها أو إظهارها (F6)", OnExplorerActivity, top);
+        _activityExplorer = Act(Glyphs.Library, "المكتبة", "المكتبة: الدورات، والكتب والعروض والسبورات، والحصص — اضغط لإخفائها أو إظهارها (F6)", OnExplorerActivity, top);
         UpdateActivityIndicators();
         _activityClasses = Act(Glyphs.People, "الحصص", "حصص اليوم: ابدأ حصة مجموعة من حيث توقفت، وأنهِها بالواجب والتصدير — والمجموعات وجدولها", () => ShowClassesActivityMenu(_activityClasses), top);
         _activityBoard = Act(Glyphs.Board, "سبورة", "السبورة البيضاء: سبورة جديدة أو افتح إحدى سبوراتك", () => ShowBoardActivityMenu(_activityBoard), top);
@@ -898,6 +898,7 @@ internal sealed partial class MainForm : Form
             Item("إظهار / إخفاء المكتبة", ToggleSidePanel, display: "F6"),
             Item("المكتبة: الكتب والعروض والسبورات", () => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(true); }, display: "Ctrl+Shift+B"),
             Item("المكتبة: الدورات والفيديوهات", () => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(false); }),
+            Item("المكتبة: الحصص", () => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowLessonsView(); }),
             Item("المشغل الصغير", ToggleMiniMode, display: "P"),
             _alwaysOnTopItem = Item("دائمًا فوق النوافذ الأخرى", ToggleAlwaysOnTop, display: "T"),
             Item("الشاشة الرئيسية", GoHome, display: "Alt+Home"),

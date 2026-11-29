@@ -260,7 +260,7 @@ internal partial class MainForm
     }
 
     /// <summary>ملف دفتر جديد (مقطع أول وصفحة A4) في «دفاتري» وعنصره في الرف (من غير ما يتفتح).</summary>
-    private Book CreateNotebookBook(string name, string section, int paper)
+    private Book CreateNotebookBook(string name, string section, int paper, Shelf? shelf = null)
     {
         var (bg, pat, _) = NotebookPapers[Math.Clamp(paper, 0, NotebookPapers.Length - 1)];
         string sid = "s" + Guid.NewGuid().ToString("N")[..8];
@@ -281,7 +281,7 @@ internal partial class MainForm
         for (int i = 2; File.Exists(file); i++) file = Path.Combine(NotebooksDir, $"{safe} ({i}){BookFiles.NotebookExtension}");
         File.WriteAllText(file, meta.ToJsonString(), new UTF8Encoding(false));
         Checkpoint("دفتر جديد");
-        var b = new Book { Title = name, Path = file, LocalPath = file, ShelfId = NotebooksShelf().Id, IconKey = "notebook", PageCount = 1 };
+        var b = new Book { Title = name, Path = file, LocalPath = file, ShelfId = (shelf ?? NotebooksShelf()).Id, IconKey = "notebook", PageCount = 1 };
         b.TouchInfo();
         _library.Books.Add(b);
         MarkDirty();
