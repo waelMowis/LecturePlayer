@@ -180,11 +180,13 @@ internal partial class MainForm
             W('pir1:VCC','uno:5V');W('pir1:GND','uno:GND.1');W('pir1:OUT','uno:7');W('sw1:1','uno:GND.1');W('sw1:2','uno:4');W('sw1:3','uno:5V');
             W('rgb1:R','uno:3');W('rgb1:G','uno:5');W('rgb1:B','uno:6');W('rgb1:COM','uno:GND.3');C.setCtl('ntc1',40);C.setCtl('ldr1',20)
             """, "sensors circuit");
-        Check(Until(() => Last().Contains("T=40") && Last().EndsWith("M=0 S=0"), 20_000), "temp 40 / no motion / switch off: " + Last());
-        int L1 = int.Parse(System.Text.RegularExpressions.Regex.Match(Last(), @"L=(\d+)").Groups[1].Value);
+        // القراءة بعد ما الإضاءة (20 لوكس) تثبت — أول سطر ممكن يكون قبلها (كان بيطلع 7 أحيانًا)
+        static int LdrOf(string line) => int.TryParse(System.Text.RegularExpressions.Regex.Match(line, @"L=(\d+)").Groups[1].Value, out var v) ? v : -1;
+        Check(Until(() => Last().Contains("T=40") && Last().EndsWith("M=0 S=0") && LdrOf(Last()) > 200, 20_000), "temp 40 / no motion / switch off / dark: " + Last());
+        int L1 = LdrOf(Last());
         Js("(()=>{const C=masar.sciTest().Sci.ardu.circuit;C.setCtl('ldr1',800);C.motion('pir1');const s=C.parts.get('sw1');s.w.value=1;s.w.dispatchEvent(new InputEvent('input'));return 'ok'})()");
-        Check(Until(() => Last().EndsWith("M=1 S=1"), 10_000), "motion + switch on: " + Last());
-        int L2 = int.Parse(System.Text.RegularExpressions.Regex.Match(Last(), @"L=(\d+)").Groups[1].Value);
+        Check(Until(() => Last().EndsWith("M=1 S=1") && LdrOf(Last()) is >= 0 and var l && l < L1 - 200, 10_000), "motion + switch on + light: " + Last());
+        int L2 = LdrOf(Last());
         Check(L2 < L1 - 200, $"more light → lower LDR reading ({L1} → {L2})");
         Check(Until(() => Js("(()=>{const w=masar.sciTest().Sci.ardu.circuit.parts.get('rgb1').w;return w.ledRed>0.9&&w.ledGreen>0.9&&w.ledBlue<0.1})()") == "true", 5000), "rgb red+green");
         SaveSmokeShot(this, "arduino-sensors");
