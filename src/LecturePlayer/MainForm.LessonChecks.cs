@@ -300,6 +300,25 @@ internal sealed partial class MainForm
             SmokeLessonUpdate = null;
             Check(broken == null && !IsLessonLibrary && _libraryPath == mainLib && Directory.GetDirectories(SmokeLessonRoot).Length == folders0, "a broken lesson file leaves no folder behind");
 
+            // سجل «حصص فتحتها»: سطر واحد لكل حصة، والنسخ الأقدم تُعرف وتُحذف إلى سلة المحذوفات، والإزالة والحذف
+            var cur = ReceivedLessons(40).First(x => x.LessonId == s1.Id);
+            string oldDir = Path.GetFullPath(Path.GetDirectoryName(entry.Path)!).TrimEnd('\\'), curDir = Path.GetFullPath(Path.GetDirectoryName(cur.Path)!).TrimEnd('\\');
+            Check(cur.Path != entry.Path && cur.Created != null, "the current copy is the updated one, with its export time");
+            _settings.ReceivedLessons.Add(new ReceivedLesson { Name = cur.Name, LessonId = cur.LessonId, Path = entry.Path, OpenedUtc = cur.OpenedUtc.AddMinutes(-5) });
+            Check(ReceivedLessons(40).Count(x => x.LessonId == s1.Id) == 1 && ReceivedLessons(40).First(x => x.LessonId == s1.Id).Path == cur.Path,
+                "two copies of the same lesson show as one line (the newest)");
+            var older = OlderLessonCopies(cur);
+            Check(older.Count == 1 && string.Equals(older[0], oldDir, StringComparison.OrdinalIgnoreCase), "the older copy is found: " + string.Join(" | ", older));
+            Check(DeleteOlderLessonCopies(older, ask: false) == 1 && !Directory.Exists(oldDir) && Directory.Exists(curDir), "«احذف النسخ الأقدم»: the older copy goes to the recycle bin, yours stays");
+            ForgetReceivedLesson(cur);
+            Check(!ReceivedLessons(40).Any(x => x.LessonId == s1.Id) && Directory.Exists(curDir), "«أزلها من حصص فتحتها»: out of the list, folder kept");
+            _settings.ReceivedLessons.Insert(0, cur);
+            Check(!Wait(DeleteReceivedLessonAsync(new ReceivedLesson { Name = "مكتبتك", Path = mainLib }, ask: false), 30_000) && File.Exists(mainLib),
+                "never deletes anything outside the lessons folder (your library is safe)");
+            Check(Wait(DeleteReceivedLessonAsync(cur, ask: false), 30_000) && !Directory.Exists(curDir) && !ReceivedLessons(40).Any(x => x.LessonId == s1.Id) && _libraryPath == mainLib,
+                "«احذفها من الجهاز»: folder to the recycle bin and out of the list");
+            string auto1 = UniqueDayLessonName();
+            Check(System.Text.RegularExpressions.Regex.IsMatch(auto1, @"^حصة \d+ — ") && !TeachingView.Sessions.Any(x => x.Name == auto1), "automatic lesson names never repeat: " + auto1);
 
             // جلسة مذاكرة بملفين: الإغلاق يبني كل جزء مرة واحدة، والجلسة تبقى بملفاتها
             var fb1 = _library.Books.First(b => b.Id == book.Id);

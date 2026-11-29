@@ -205,7 +205,7 @@ internal sealed partial class MainForm
             foreach (var c in T.Classes) sb.Append("|tc").Append(c.Id).Append(c.Name);
             foreach (var x in T.Sessions) sb.Append("|ts").Append(x.Id).Append(x.Name).Append(x.Done ? '1' : '0');
         }
-        if (!IsLessonLibrary) foreach (var r in ReceivedLessons(40)) sb.Append("|r").Append(r.Path).Append(r.Name);
+        if (!IsLessonLibrary) foreach (var r in ReceivedLessons(40)) sb.Append("|r").Append(r.Path).Append(r.Name).Append(r.Class);
         foreach (var s in _library.Sessions)
         {
             sb.Append("|s").Append(s.Id).Append(s.Name).Append(s.Done ? '1' : '0').Append(s.ClassId);
@@ -391,9 +391,12 @@ internal sealed partial class MainForm
                 foreach (var r in received)
                 {
                     var n = new TreeNode { Tag = r, Text = Modern.Bidi(r.Name) };
-                    _lessonsTree.SetRow(n, new LectureTreeView.RowInfo(RelativeDay(r.OpenedUtc), null));
+                    _lessonsTree.SetRow(n, new LectureTreeView.RowInfo((r.Class is { Length: > 0 } c ? c + "  ·  " : "") + RelativeDay(r.OpenedUtc), null));
                     n.ImageKey = n.SelectedImageKey = LessonImageKey("whiteboard", Theme.Folder, false);
-                    n.ToolTipText = r.Name + (string.IsNullOrWhiteSpace(r.Homework) ? "" : "\nالواجب: " + FirstLine(r.Homework)) + "\nانقر نقرًا مزدوجًا لفتحها في مكتبتها";
+                    n.ToolTipText = r.Name + (r.Class is { Length: > 0 } cl ? "\nالمجموعة: " + cl : "")
+                        + (DateTime.TryParse(r.Created, null, System.Globalization.DateTimeStyles.RoundtripKind, out var made) ? "\nصدّرها المعلم: " + made.ToLocalTime().ToString("d MMMM HH:mm", new System.Globalization.CultureInfo("ar-EG")) : "")
+                        + "\nفتحتها: " + RelativeDay(r.OpenedUtc)
+                        + (string.IsNullOrWhiteSpace(r.Homework) ? "" : "\nالواجب: " + FirstLine(r.Homework)) + "\nانقر نقرًا مزدوجًا لفتحها في مكتبتها، وبالزر الأيمن لإزالتها أو حذفها";
                     root.Nodes.Add(n);
                 }
                 _lessonsTree.SetRow(root, new LectureTreeView.RowInfo("", received.Count.ToString()));
@@ -509,6 +512,11 @@ internal sealed partial class MainForm
                 break;
             case ReceivedLesson r:
                 items.Add(Item("▶  افتحها", () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(r))));
+                items.Add(new ToolStripSeparator());
+                items.Add(Item("✖  أزلها من «حصص فتحتها» (مجلدها يبقى)", () => ForgetReceivedLesson(r)));
+                var older = OlderLessonCopies(r);
+                if (older.Count > 0) items.Add(Item($"🧹  احذف النسخ الأقدم منها ({older.Count})…", () => DeleteOlderLessonCopies(OlderLessonCopies(r))));
+                items.Add(Item("🗑  احذفها من الجهاز…", () => _ = RunExclusiveAsync("حذف الحصة", () => DeleteReceivedLessonAsync(r))));
                 break;
             case ClassGroup c:
                 items.Add(Item("▶  ابدأ الحصة (تكمل من حيث توقفتم)", () => StartClass(c)));

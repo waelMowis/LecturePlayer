@@ -1144,6 +1144,10 @@ internal sealed partial class MainForm : Form
             AfterStartupUpdateCheck(firstRunTour: tour);
             CheckLastCrash();
             BeginInvoke(new Action(OfferResumeDownloads));
+            // نسخ أقدم من حصص فتحتها (من الإصدارات السابقة): عرض حذفها بعد التشغيل بقليل
+            var offer = new System.Windows.Forms.Timer { Interval = 4000 };
+            offer.Tick += (_, _) => { offer.Stop(); offer.Dispose(); OfferOlderLessonCopies(); };
+            offer.Start();
         };
         DpiChanged += (_, _) => BeginInvoke(new Action(ApplySidePanelWidth));
 

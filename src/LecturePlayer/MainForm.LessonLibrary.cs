@@ -29,7 +29,12 @@ internal sealed partial class MainForm
     /// <summary>الحصص المستلَمة الموجودة على هذا الجهاز (الأحدث أولًا) — والتي حُذفت من الجهاز تُزال من القائمة.</summary>
     internal List<ReceivedLesson> ReceivedLessons(int max = 8)
     {
-        if (_settings.ReceivedLessons.RemoveAll(x => !File.Exists(x.Path)) > 0)
+        int removed = _settings.ReceivedLessons.RemoveAll(x => !File.Exists(x.Path));
+        // سطر واحد لكل حصة (الأحدث فتحًا) — النسخ الأقدم تبقى في مجلداتها على الجهاز («احذف النسخ الأقدم»)
+        var dups = _settings.ReceivedLessons.Where(x => x.LessonId != null).GroupBy(x => x.LessonId)
+            .SelectMany(g => g.OrderByDescending(x => x.OpenedUtc).Skip(1)).ToList();
+        foreach (var d in dups) _settings.ReceivedLessons.Remove(d);
+        if (removed + dups.Count > 0)
             try { Storage.SaveSettings(_settings); } catch { }
         return _settings.ReceivedLessons.OrderByDescending(x => x.OpenedUtc).Take(max).ToList();
     }
@@ -131,13 +136,14 @@ internal sealed partial class MainForm
     }
 
     /// <summary>يسجّل الحصة في «حصص فتحتها» (والتحديث يحل محل القديمة في القائمة فقط — مجلدها يبقى على الجهاز).</summary>
-    private void RememberReceivedLesson(StudySession s, string path, ReceivedLesson? replaces, string? created = null)
+    private void RememberReceivedLesson(StudySession s, string path, ReceivedLesson? replaces, string? created = null, string? cls = null)
     {
         if (replaces != null) _settings.ReceivedLessons.Remove(replaces);
-        _settings.ReceivedLessons.RemoveAll(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
+        _settings.ReceivedLessons.RemoveAll(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)
+            || s.LessonId != null && x.LessonId == s.LessonId);
         _settings.ReceivedLessons.Insert(0, new ReceivedLesson
         {
-            Name = s.Name, LessonId = s.LessonId, Path = path, From = s.ImportedFrom, Homework = s.Homework, Created = created
+            Name = s.Name, LessonId = s.LessonId, Path = path, From = s.ImportedFrom, Homework = s.Homework, Created = created, Class = cls
         });
         if (_settings.ReceivedLessons.Count > 40) _settings.ReceivedLessons.RemoveRange(40, _settings.ReceivedLessons.Count - 40);
         try { Storage.SaveSettings(_settings); } catch { }

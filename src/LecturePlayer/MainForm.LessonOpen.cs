@@ -70,10 +70,16 @@ internal partial class MainForm
         var existing = lessonId == null ? null : ReceivedLessons(40).FirstOrDefault(x => x.LessonId == lessonId);
         // الملف نفسه مرة ثانية (نفس وقت التصدير): نسختك تُفتح مباشرة بشرحك — بلا سؤال
         if (existing != null && created != null && existing.Created == created) return await OpenReceivedLessonAsync(existing);
+        // «افتح نسختي السابقة» لنسخة من إصدار سابق (بلا وقت تصدير محفوظ): يُحفظ وقت هذا الملف، فيفتح مباشرة في المرة القادمة
+        async Task<StudySession?> OpenPrevious()
+        {
+            if (existing!.Created == null && created != null) { existing.Created = created; try { Storage.SaveSettings(_settings); } catch { } }
+            return await OpenReceivedLessonAsync(existing);
+        }
         if (existing != null && SmokeLessonUpdate is bool forced)
         {
             // للفحص بدل الزرّين: false = «افتح نسختي السابقة»
-            if (!forced) return await OpenReceivedLessonAsync(existing);
+            if (!forced) return await OpenPrevious();
         }
         else if (!SmokeTest.Active || SmokeDialogShots)
         {
@@ -105,7 +111,7 @@ internal partial class MainForm
             }
             if (SmokeShowDialog(kit, existing != null ? "lesson-open-update" : "lesson-open")) return null;
             var answer = kit.Show(this);
-            if (answer == DialogResult.Retry && existing != null) return await OpenReceivedLessonAsync(existing);
+            if (answer == DialogResult.Retry && existing != null) return await OpenPrevious();
             if (answer != DialogResult.OK) return null;
         }
         // مكان الحصة: مجلد باسمها (جديد وفارغ) فيه مكتبتها وملفاتها
@@ -132,7 +138,7 @@ internal partial class MainForm
             return null;
         }
         SaveLibrary();
-        RememberReceivedLesson(s, lib, existing, created);
+        RememberReceivedLesson(s, lib, existing, created, (string?)m["class"]);
         if (_split.Panel2Collapsed) ToggleSidePanel();
         ShowLessonsView();
         return s;

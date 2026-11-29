@@ -126,7 +126,17 @@ internal partial class MainForm
 
     private string DefaultLessonName(ClassGroup? c) => c != null
         ? $"{c.Name} — حصة {TeachingView.Sessions.Count(s => s.ClassId == c.Id) + 1}"
-        : "حصة — " + DateTime.Now.ToString("d MMMM", new CultureInfo("ar-EG"));
+        : UniqueDayLessonName();
+
+    /// <summary>حصة بلا مجموعة: «حصة 1 — 29 نوفمبر»، «حصة 2 — 29 نوفمبر»… (لا اسمان متماثلان في اليوم).</summary>
+    private string UniqueDayLessonName()
+    {
+        string day = DateTime.Now.ToString("d MMMM", new CultureInfo("ar-EG"));
+        var names = TeachingView.Sessions.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        int n = 1;
+        while (names.Contains($"حصة {n} — {day}") || n == 1 && names.Contains($"حصة — {day}")) n++;
+        return $"حصة {n} — {day}";
+    }
 
     /// <summary>«📘 شرح حصة»: اسم الحصة (ومجموعتها وسبورتها) — وبعدها تبدأ على السبورة.</summary>
     internal void NewLessonDialog()
