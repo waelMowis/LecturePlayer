@@ -13,6 +13,7 @@ internal sealed partial class MainForm
     internal void RunTeachingChecks()
     {
         static void Check(bool ok, string what) { if (!ok) throw new Exception("teaching: " + what); }
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
         void Run(Func<Task> f, int ms = 60_000) { var t = f(); Check(Until(() => t.IsCompleted, ms), "timed out"); if (t.IsFaulted) throw t.Exception!.GetBaseException(); }
         string origLib = _libraryPath;
         string? origTeach = SmokeTeachingLibraryPath;
