@@ -48,6 +48,8 @@ internal sealed partial class MainForm
             }
 
             // الإنشاء (من غير رسالة التأكيد)
+            _dirty = false;
+            _dueSave = Environment.TickCount64 + 120_000;   // الحفظ التلقائي (كل 10 ثوانٍ) لا يسبق الفحص
             var create = RunNotionAsync("إنشاء", (s, ct) => s.CreateTopicAsync(t, root, ct), quiet: false);
             Check(Until(() => create.IsCompleted, 30_000) && create.Result, "create topic: " + string.Join(" | ", _notionLog.TakeLast(3)));
             Check(t.Notion != null && fake.Sources.Count == 2, "page + 2 databases");
