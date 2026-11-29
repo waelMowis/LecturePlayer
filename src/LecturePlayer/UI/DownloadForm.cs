@@ -34,7 +34,7 @@ internal static class DownloadForm
     public static Plan? Show(IWin32Window owner, AppSettings settings, string? url, IReadOnlyList<Item>? library, string? libraryName)
     {
         bool fromLibrary = library is { Count: > 0 };
-        using var kit = new FormKit(fromLibrary ? "تنزيل من يوتيوب — " + (libraryName ?? "المكتبة") : "تنزيل من يوتيوب", 640);
+        using var kit = new FormKit(fromLibrary ? "تنزيل من يوتيوب — " + (libraryName ?? "المكتبة") : "تنزيل من يوتيوب", 720);
         using var cts = new CancellationTokenSource();
         kit.Form.FormClosed += (_, _) => cts.Cancel();
 

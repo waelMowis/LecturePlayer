@@ -143,24 +143,24 @@ internal partial class MainForm
 
     internal RecChoice? RecordSetupDialog(List<string> cams, List<AudioRecorder.Device> mics, LectureGroup? target)
     {
-        using var kit = new FormKit("سجّل شرح", 640);
+        using var kit = new FormKit("سجّل شرح", 720);
         var area = kit.Row("ماذا أسجّل", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
         var screens = Screen.AllScreens;
         for (int i = 0; i < screens.Length; i++) area.Items.Add(screens.Length == 1 ? "الشاشة كلها" : $"الشاشة {i + 1}" + (screens[i].Primary ? " (الأساسية)" : "") + $" — {screens[i].Bounds.Width}×{screens[i].Bounds.Height}");
         area.Items.Add("جزء أحدّده بالفأرة…");
         area.Items.Add("نافذة «مسار» فقط");
         var wins = TopWindows();
-        foreach (var (h, t) in wins) area.Items.Add("نافذة: " + (t.Length > 60 ? t[..60] + "…" : t));
+        foreach (var (h, t) in wins) area.Items.Add(FormKit.Fit("نافذة: " + t, kit.Form.Font, FormKit.TextRoom(area)));
         area.SelectedIndex = Array.IndexOf(screens, Screen.FromControl(this));
         var mic = kit.Row("الميكروفون", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
         mic.Items.Add("بلا ميكروفون");
-        foreach (var m in mics) mic.Items.Add(m.Name);
+        foreach (var m in mics) mic.Items.Add(FormKit.Fit(m.Name, kit.Form.Font, FormKit.TextRoom(mic)));
         string? def = AudioRecorder.DefaultMicrophone();
         mic.SelectedIndex = mics.Count == 0 ? 0 : 1 + Math.Max(0, mics.FindIndex(m => m.Id == def));
         var sys = kit.Row("صوت الجهاز", new ToggleSwitch { Text = "سجّل الصوت الصادر من الجهاز (فيديو/برنامج)", Checked = false });
         var cam = kit.Row("الكاميرا", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
         cam.Items.Add("بلا كاميرا");
-        foreach (var n in cams) cam.Items.Add(n);
+        foreach (var n in cams) cam.Items.Add(FormKit.Fit(n, kit.Form.Font, FormKit.TextRoom(cam)));
         cam.SelectedIndex = 0;
         var scene = kit.Row("المشهد", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
         scene.Items.AddRange(new object[] { "الشاشة + الكاميرا صغيرة (كما هي على الشاشة)", "الكاميرا كبيرة + الشاشة صغيرة", "الكاميرا فقط", "الشاشة فقط (الكاميرا في ملف مستقل)" });

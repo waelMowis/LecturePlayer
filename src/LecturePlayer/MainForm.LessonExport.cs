@@ -326,7 +326,7 @@ internal partial class MainForm
         var videos = LessonVideos(s);
         var marked = SessionVideosWithMarks(s);
         long bytes = LessonBytes(s);
-        using var kit = new FormKit($"📤 تصدير الحصة «{s.Name}»", 620);
+        using var kit = new FormKit($"📤 تصدير الحصة «{s.Name}»", 680);
         kit.Header("محتويات الحصة");
         var counts = new List<string>();
         void Count(int n, string what) { if (n > 0) counts.Add($"{n} {what}"); }

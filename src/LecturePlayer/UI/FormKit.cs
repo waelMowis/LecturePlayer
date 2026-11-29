@@ -82,6 +82,24 @@ internal sealed class FormKit : IDisposable
         return c;
     }
 
+    /// <summary>يقصّر النص (بـ«…» في آخره) ليتسع لعرض بعينه — لاختيارات قائمة نصها من خارج البرنامج (أسماء نوافذ وأجهزة).</summary>
+    public static string Fit(string text, Font font, int width)
+    {
+        const TextFormatFlags f = TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+        int W(string x) => TextRenderer.MeasureText(x, font, new Size(int.MaxValue, int.MaxValue), f).Width;
+        if (W(text) <= width) return text;
+        int lo = 0, hi = text.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (W(text[..mid].TrimEnd() + "…") <= width) lo = mid; else hi = mid - 1;
+        }
+        return text[..lo].TrimEnd() + "…";
+    }
+
+    /// <summary>العرض المتاح لنص الاختيار داخل قائمة (بعد السهم).</summary>
+    public static int TextRoom(ComboBox cb) => cb.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 10;
+
     /// <summary>TextBox بيتحط جوه إطار مدور (زي باقي الخانات).</summary>
     private Control Wrap(Control control) => control is TextBox tb ? new RoundedHost(tb, padding: 7) : control;
 
