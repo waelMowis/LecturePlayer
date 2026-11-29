@@ -209,6 +209,7 @@ internal sealed partial class MainForm
         RunTabChecks();
         RunSessionExportChecks();
         RunLessonChecks();
+        RunPropertiesChecks();
         RunRecordingChecks();
         RunStressAndPlaybackChecks();
 

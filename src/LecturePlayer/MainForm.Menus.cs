@@ -183,6 +183,7 @@ internal sealed partial class MainForm
             MenuItem("↺  تصفير التقدّم في الموضوع كله…", () => ResetWatched(_library.CoursesOf(t).SelectMany(c => c.AllVideos), $"موضوع «{t.Name}»"))));
         items.Add(ExportMenuItem(t));
         items.Add(NotionTopicMenu(t));
+        items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(t), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف الموضوع (تبقى الدورات)", DeleteSelected, "Delete"));
     }
@@ -224,6 +225,7 @@ internal sealed partial class MainForm
             MenuItem("وسم كل فيديوهات المصدر كمُشاهَدة", ToggleWatchedSelected, "W"),
             MenuItem("↺  تصفير التقدّم في المصدر كله…", () => ResetWatched(_library.AllCoursesUnder(p).SelectMany(c => c.AllVideos), $"«{p.Name}»"))));
         items.Add(ExportMenuItem(p));
+        items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(p), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف المصدر (تبقى الدورات)", DeleteSelected, "Delete"));
     }
@@ -278,6 +280,7 @@ internal sealed partial class MainForm
             source.Add(MenuItem("🌐  فتح صفحة الدورة في المتصفح", () => OpenInBrowser(c.SourceUrl)));
         if (source.Count > 0) items.Add(SubMenuOf("📂  المصدر", source.ToArray()));
         if (NotionCourseMenu(c) is { } notion) items.Add(notion);
+        items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(c), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف الدورة من المكتبة", DeleteSelected, "Delete"));
     }
@@ -340,6 +343,7 @@ internal sealed partial class MainForm
         if (g.Videos.Any(x => x.IsDownloadable))
             items.Add(MenuItem("⬇  تنزيل فيديوهات يوتيوب (فيديو أو MP3)…", () => DownloadFromLibrary(g.Videos, g.Name)));
         if (NotionGroupMenu(g) is { } notion) items.Add(notion);
+        items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(g), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف المحاضرة من المكتبة", DeleteSelected, "Delete"));
     }
@@ -379,6 +383,7 @@ internal sealed partial class MainForm
         if (file.Count > 0) items.Add(SubMenuOf(v.IsOnline ? "🌐  الرابط والتنزيل" : "📂  الملف", file.ToArray()));
         if (owner?.NotionPageId != null && NotionTopicOf(owner) != null)
             items.Add(MenuItem("📤  أرسل ملاحظات المحاضرة إلى نوشن", () => SendNotesToNotion(owner)));
+        items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(v), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  إزالة من المكتبة", DeleteSelected, "Delete"));
     }

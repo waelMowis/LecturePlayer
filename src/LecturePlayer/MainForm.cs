@@ -799,7 +799,9 @@ internal sealed partial class MainForm : Form
                 new ToolStripSeparator(),
                 Item("دورة فارغة…", () => AddCourse(), Keys.Control | Keys.Shift | Keys.G),
                 Item("محاضرة فارغة في الدورة المحددة…", () => AddGroup(), Keys.Control | Keys.G),
-                Item("فيديوهات للمحاضرة المحددة…", () => AddVideosDialog(SelectedGroup()), Keys.Control | Keys.Shift | Keys.A)),
+                Item("فيديوهات للمحاضرة المحددة…", () => AddVideosDialog(SelectedGroup()), Keys.Control | Keys.Shift | Keys.A),
+                new ToolStripSeparator(),
+                Item("ℹ  خصائص المحدد (المدة والتقدّم والملفات)…", ShowPropertiesOfSelected, display: "Alt+Enter")),
             SubMenu("📚  الكتب والعروض",
                 Item("📖  كتاب (PDF / EPUB) — ملف واحد أو أكثر…", () => AddBooksDialog(SelectedShelfContext())),
                 Item("📁  مجلد كتب كامل (يصبح رفًا)…", () => AddBooksFromFolderDialog(SelectedShelfContext())),
@@ -1282,6 +1284,8 @@ internal sealed partial class MainForm : Form
             case Keys.PageDown: PlayNext(false); return true;
             case Keys.PageUp: PlayPrevious(); return true;
 
+            case Keys.Alt | Keys.Enter when tree && _tree.SelectedNode?.Tag is not null:   // مثل ويندوز: خصائص المحدد
+                ShowPropertiesOfSelected(); return true;
             case Keys.F11:
             case Keys.Alt | Keys.Enter:
                 ToggleFullscreen(); return true;

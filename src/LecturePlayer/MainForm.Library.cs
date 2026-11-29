@@ -451,6 +451,7 @@ internal sealed partial class MainForm
         Add("✏️  تغيير اسم هذه المكتبة…", RenameLibrary, HasLibrary);
         Add("💾  حفظ نسخة باسم آخر…", SaveLibraryAsDialog, HasLibrary, "Ctrl+Shift+S");
         Add("📍  فتح مكان الملف", () => OpenInExplorer(_libraryPath), HasLibrary);
+        Add("ℹ  خصائص المكتبة (المدة الكلية والتقدّم والحجم)…", () => ShowProperties(null), HasLibrary);
         Add("✖  إغلاق المكتبة (يبقى البرنامج مفتوحًا)", StartWithoutLibrary, HasLibrary);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(_courseLabel, new Point(_courseLabel.Width, _courseLabel.Height), ToolStripDropDownDirection.BelowLeft);
