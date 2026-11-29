@@ -241,13 +241,13 @@ internal sealed partial class MainForm
             Console.WriteLine($"SMOKE perf: reopen a received lesson {openMs} ms");
             Check(openMs < 3000, $"reopening a lesson is quick ({openMs} ms, limit 3000)");
             Check(Until(() => ReaderShown && _currentBook?.Id == reopened?.BoardId, 20_000), "a received lesson opens on its board");
+            Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
             // مكتبة الحصة لا تُتذكَّر كمكتبتك، والخروج منها ظاهر دائمًا (حتى بعد إغلاق ملفاتها)
             Check(!string.Equals(_settings.LastLibraryPath, entry.Path, StringComparison.OrdinalIgnoreCase) && !_settings.RecentFiles.Any(f => string.Equals(f, entry.Path, StringComparison.OrdinalIgnoreCase)),
                 "a lesson library is never remembered as your library (last / recent)");
             CleanWorkspace();
             Check(IsLessonLibrary && ActiveSession == null && _tabs.Count == 0 && _tabStrip.ActionText.Contains("إغلاق الحصة"),
                 $"inside a lesson library with its files closed, «إغلاق الحصة» is still there: «{_tabStrip.ActionText}»");
-            Check(IsLessonLibrary && _libraryPath == entry.Path && reopened?.Name == s1.Name && ActiveSession == reopened, "reopened from «حصص فتحتها»");
             Run(CloseReceivedLessonAsync);
             // الملف نفسه مرة ثانية (نفس وقت التصدير): تُفتح نسختك مباشرة — بلا سؤال ولا مجلد جديد
             int folders1 = Directory.GetDirectories(SmokeLessonRoot).Length;
@@ -299,6 +299,7 @@ internal sealed partial class MainForm
             var broken = Wait(OpenLessonFileAsync(bad), 60_000);
             SmokeLessonUpdate = null;
             Check(broken == null && !IsLessonLibrary && _libraryPath == mainLib && Directory.GetDirectories(SmokeLessonRoot).Length == folders0, "a broken lesson file leaves no folder behind");
+
 
             // جلسة مذاكرة بملفين: الإغلاق يبني كل جزء مرة واحدة، والجلسة تبقى بملفاتها
             var fb1 = _library.Books.First(b => b.Id == book.Id);
