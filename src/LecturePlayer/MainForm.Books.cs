@@ -1364,6 +1364,8 @@ internal sealed partial class MainForm
     }
 
     /// <summary>مفاتيح «الكتب» (البحث والشجرة) والقارئ لما يكون مفتوح والفوكس برّه. true = اتنفذ.</summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetFocus();
+
     private bool HandleBookKeys(Keys keyData)
     {
         if (keyData == (Keys.Control | Keys.Shift | Keys.B)) { ToggleShelf(); return true; }
@@ -1386,6 +1388,26 @@ internal sealed partial class MainForm
                 case Keys.Alt | Keys.Up when tag is Shelf or Book: MoveShelfItem(tag, -1); return true;
                 case Keys.Alt | Keys.Down when tag is Shelf or Book: MoveShelfItem(tag, +1); return true;
                 case Keys.Control | Keys.F: _shelfSearch.Focus(); return true;
+            }
+        }
+        // كتاب أو سبورة أو دفتر أو عرض ظاهر، والتركيز ليس في شجرة المكتبة:
+        // Ctrl+Z / Ctrl+Y تراجع الشرح (لا تراجع تعديلات المكتبة — كان يُغلق الحصة)، واختصارات الفيديو لا تعمل على فيديو مخفي
+        bool inTrees = _tree.Focused || _shelfTree.Focused || _lessonsTree.Focused;
+        bool typingBox = Control.FromHandle(GetFocus()) is TextBoxBase or ComboBox;
+        if ((ReaderShown || PresentationShown) && !inTrees && !typingBox)
+        {
+            switch (keyData)
+            {
+                case Keys.Control | Keys.Z:
+                    if (ReaderShown) _ = _reader!.EvalAsync("masar.inkUndo()");
+                    else ShowStatus("التراجع عن تعديلات المكتبة: من شجرة المكتبة (انقر عليها ثم Ctrl+Z)", 4);
+                    return true;
+                case Keys.Control | Keys.Y:
+                case Keys.Control | Keys.Shift | Keys.Z:
+                    if (ReaderShown) _ = _reader!.EvalAsync("masar.inkRedo()");
+                    return true;
+                case Keys.S or Keys.O or Keys.A or Keys.R or Keys.L or Keys.C or Keys.X or Keys.Z or (Keys.Shift | Keys.S) when _currentVideo == null || !_mp.IsPlaying:
+                    return true;   // لقطة/OCR/تكرار/سرعة: للفيديو الظاهر فقط
             }
         }
         if (ReaderShown)

@@ -679,6 +679,12 @@ function onKeyDown(e) {
     if (k === "End" && hasDoc()) { e.preventDefault(); goTo(pageTotal()); return; }
     if (k === "b" || k === "B") { e.preventDefault(); $("mark").click(); return; }
   }
+  // Ctrl+Z / Ctrl+Y في القارئ: تراجع الشرح وإعادته فقط — لا يصلان أبدًا إلى «مسار» (كان يتراجع عن تعديلات المكتبة فتُغلق الحصة)
+  if (ctrl && !e.altKey && !inText && (e.code === "KeyZ" || e.code === "KeyY")) {
+    e.preventDefault();
+    if (typeof Ink !== "undefined" && Ink.doc) { if (e.code === "KeyZ" && !e.shiftKey) Ink.doUndo(); else Ink.doRedo(); }
+    return;
+  }
   // اختصارات البرنامج (F11، F6، Esc، Ctrl+…، Alt+…) بتتنفذ في «مسار»
   const fn = /^F\d{1,2}$/.test(k);
   const forward = fn || k === "Escape" || e.altKey || (ctrl && !inText && !["c", "C", "a", "A"].includes(k)) || (ctrl && inText && !["c", "C", "a", "A", "v", "V", "x", "X", "z", "Z"].includes(k));
@@ -711,6 +717,9 @@ window.masar = {
   setInk: json => { Ink.mergeRemote(json); InkUI.refresh(); return "ok"; },
   setInkPrefs: json => { Ink.setPrefs(json); applyInkPrefs(); return "ok"; },
   inkFlush: () => { Ink.flush(); Board.flush(); return "ok"; },
+  /** تراجع/إعادة الشرح (Ctrl+Z / Ctrl+Y من «مسار» والقارئ ظاهر). */
+  inkUndo: () => (Ink.doc && Ink.doUndo()) ? "1" : "0",
+  inkRedo: () => (Ink.doc && Ink.doRedo()) ? "1" : "0",
   /** قبل قفل البرنامج: الأدوات المفتوحة تحفظ شغلها في السبورة، وبعدين الرسم يتبعت */
   closeTools: () => { Sci.apps.closeAndWait().catch(() => { }).finally(() => Ink.flush()); return "ok"; },
   toolsBusy: () => Sci.apps.busy(),

@@ -89,6 +89,25 @@ internal partial class MainForm
             OpenBook(nb!);
             Check(Until(() => ReaderShown && _currentBook == nb && Js("String(document.querySelectorAll('.nb-sec').length===2 && masar.boardTest().section().name)") == "المقطع الأول", 20_000), "notebook reopens on its section");
             Check(Until(() => Js("String(masar.inkTest().Ink.count())") == "1", 8000), "notebook ink back");
+            // النقر على صفحة في عمود الدفتر: تُحدَّد هي (لا تبقى الأولى محددة)
+            Js("masar.boardTest().selectSection(masar.boardTest().meta.sections[1].id)");
+            Check(Until(() => Js("String(document.querySelectorAll('.nb-page').length)") == "3", 5000), "second section with 3 pages in the column");
+            Js("document.querySelectorAll('.nb-page')[2].click()");
+            Until(() => false, 1500);
+            string mark = Js("String((document.querySelector('.nb-page.on')||{dataset:{}}).dataset.n)+','+masar.boardTest().cur");
+            Check(mark == "3,3", "clicking page 3 in the column selects page 3 (marked, current): " + mark);
+            SaveSmokeShot(this, "notebook-page3");
+            // Ctrl+Z داخل القارئ (أو والقارئ ظاهر) لا يتراجع أبدًا عن تعديلات المكتبة — كان يُغلق الحصة
+            Checkpoint("فحص التراجع");
+            Js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'z',code:'KeyZ',ctrlKey:true,bubbles:true,cancelable:true}))");
+            Until(() => false, 800);
+            Check(_undo.CanUndo && _undo.UndoLabel == "فحص التراجع", "Ctrl+Z inside the reader does not undo library changes");
+            ActiveControl = null;
+            var keyMsg = new Message();
+            ProcessCmdKey(ref keyMsg, Keys.Control | Keys.Z);
+            Until(() => false, 300);
+            Check(_undo.CanUndo && _undo.UndoLabel == "فحص التراجع", "Ctrl+Z with the reader shown goes to the reader, not the library");
+            _undo.Undo(Storage.Serialize(_library));   // نُزيل نقطة الفحص من غير تطبيقها
             // رف الدفاتر وآخر الدفاتر في القائمة
             _boardMenu.ShowDropDown(); Until(() => false, 200);
             Check(All(_boardMenu.DropDownItems).Any(i => i.Text!.Contains("دفتر الفحص")), "recent notebooks list");

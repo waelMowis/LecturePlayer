@@ -184,11 +184,16 @@ export const Board = {
   goTo(n, instant) {
     n = Math.min(Math.max(1, Math.round(n)), this.total);
     const div = this.pagesEl.children[n - 1]; if (!div) return;
+    // الانتقال بأمر (نقر على صفحة في العمود): التمرير نفسه لا يغيّر الصفحة المحددة حتى ينتهي
+    // (الصفحات الأخيرة لا تصل إلى أعلى الشاشة، فكان التتبع يرجع لصفحة سابقة) — والعمود يُحدَّث فورًا
+    this._lockUntil = Date.now() + (instant ? 200 : 900); this._lockCap = Date.now() + 3000;
     this.scroller.scrollTo({ top: div.offsetTop - 16, behavior: instant ? "auto" : "smooth" });
-    this.cur = n; this.moved();
+    this.cur = n; this.moved(); this.markSide();
   },
   step(d) { this.goTo(this.cur + d); },
   trackPage() {
+    // ما دام التمرير الذي بدأه الانتقال مستمرًا: لا تغيير (ينتهي بعد توقفه بقليل، وبحد أقصى 3 ثوانٍ)
+    if (this._lockUntil && Date.now() < this._lockUntil) { this._lockUntil = Math.min(this._lockCap || 0, Date.now() + 250); return; }
     const mid = this.scroller.scrollTop + this.scroller.clientHeight * 0.4;
     let n = 1;
     for (const div of this.pagesEl.children) { if (div.offsetTop <= mid) n = +div.dataset.n; else break; }
