@@ -505,7 +505,7 @@ internal sealed partial class MainForm
                 else if (e.Book is { } b2)
                     items.Add(Item("📚  أظهره في «الكتب»", () => { ShowShelf(true); SelectShelfItem(b2); }));
                 else if (e.Video is { } v && !(_library.FindCourseOf(v) is { } vc && IsLessonCourse(vc)) && !IsLessonLibrary)
-                    items.Add(Item("🎬  أظهره في «الدورات»", () => { ShowShelf(false); SelectItem(v); }));
+                    items.Add(Item("🎬  أظهره في «الفيديوهات»", () => { ShowShelf(false); SelectItem(v); }));
                 break;
             case TeachingLesson tl:
                 items.Add(Item("▶  افتحها في مكتبة الحصص", () => OpenSessionAnywhere(tl.Session)));

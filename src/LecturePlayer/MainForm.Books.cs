@@ -150,13 +150,13 @@ internal sealed partial class MainForm
         var bar = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(38), ColumnCount = 3, RowCount = 1, BackColor = Theme.Window, Padding = new Padding(0, 0, 0, LogicalToDeviceUnits(6)), RightToLeft = RightToLeft.Yes };
         for (int i = 0; i < 3; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         PillButton Seg(string text) => new(text, PillStyle.Ghost) { Dock = DockStyle.Fill, Margin = new Padding(LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(2), 0), TabStop = false };
-        _segCourses = Seg("الدورات");
+        _segCourses = Seg("الفيديوهات");   // الدورات والبرامج وقوائم يوتيوب وكل فيديو
         _segBooks = Seg("الكتب");
         _segLessons = Seg("الحصص");
         _segCourses.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(false); };
         _segBooks.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(true); };
         _segLessons.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowLessonsView(); };
-        _toolTip.SetToolTip(_segCourses, "الدورات والمحاضرات والفيديوهات (يوتيوب، المنصات، مجلدات الجهاز)");
+        _toolTip.SetToolTip(_segCourses, "الفيديوهات: الدورات والبرامج وقوائم يوتيوب وكل فيديو (يوتيوب، المنصات، مجلدات الجهاز)");
         _toolTip.SetToolTip(_segBooks, "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
         _toolTip.SetToolTip(_segLessons, "الحصص: كل حصة بكل محتواها — السبورات والدفتر والعروض والكتب والفيديوهات والروابط والتسجيلات");
         bar.Controls.Add(_segCourses, 0, 0);
@@ -180,7 +180,7 @@ internal sealed partial class MainForm
             if (seg == null || seg.Enabled == !lessonLib) continue;
             seg.Enabled = !lessonLib;
             _toolTip.SetToolTip(seg, lessonLib ? "هذه مكتبة الحصة: محتواها كله في «الحصص»"
-                : seg == _segCourses ? "الدورات والمحاضرات والفيديوهات (يوتيوب، المنصات، مجلدات الجهاز)"
+                : seg == _segCourses ? "الفيديوهات: الدورات والبرامج وقوائم يوتيوب وكل فيديو (يوتيوب، المنصات، مجلدات الجهاز)"
                 : "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
         }
     }
