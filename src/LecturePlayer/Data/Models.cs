@@ -752,8 +752,6 @@ public sealed class ClassGroup
 
 public sealed class AppSettings
 {
-    /// <summary>طالب أو معلم أو الاثنان (null = لم يُسأل بعد). يغيّر التسميات فقط (جلسة/حصة) ويُظهر المجموعات للمعلم.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Role { get; set; }
     /// <summary>التبويبات المفتوحة لكل مكتبة (المفتاح = مسار ملف المكتبة).</summary>
     public Dictionary<string, TabsState> OpenTabs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

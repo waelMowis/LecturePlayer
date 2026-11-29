@@ -92,26 +92,6 @@ internal partial class MainForm
     }
 
     // ---------------- زراير الشريط الجانبي ----------------
-    private void OnRecordActivity()
-    {
-        if (Recording) { _ = StopRecordingAsync(save: true); return; }
-        StartRecordingDialog(SelectedGroup());
-    }
-
-    /// <summary>زرار التسجيل في الشريط الجانبي: أحمر وبيقول «إنهاء» وانت بتسجل.</summary>
-    private void UpdateRecordActivity()
-    {
-        if (_activityRecord == null) return;
-        bool on = Recording;
-        _railCaptions[_activityRecord] = on ? "إنهاء" : "تسجيل";
-        _activityRecord.Caption = _railCompact ? null : _railCaptions[_activityRecord];
-        _activityRecord.Glyph = on ? Glyphs.Stop : Glyphs.Record;
-        _activityRecord.ForeColor = on ? Color.FromArgb(240, 70, 70) : Theme.Muted;
-        _activityRecord.Active = on;
-        _toolTip.SetToolTip(_activityRecord, on ? "إنهاء التسجيل وحفظه (Ctrl+Shift+F9)" : "سجّل شرح: الشاشة والكاميرا والصوت وأقلام على الشاشة (Ctrl+Shift+F9 من أي برنامج)");
-        _activityRecord.Invalidate();
-    }
-
     private void ShowBoardActivityMenu(Control anchor)
     {
         if (!EnsureLibrary()) return;
@@ -292,7 +272,6 @@ internal partial class MainForm
             RegisterGlobalHotkeys();
             Log.Info($"recording: {area} via {rec.Source}/{rec.Encoder}, mic={(s.Mic != null)}, system={(s.Sys != null)}, cam={c.Camera ?? "-"} scene={c.Scene}");
             RecordingMark("البداية");
-            UpdateRecordActivity();
             return true;
         }
         catch (Exception ex)
@@ -355,7 +334,6 @@ internal partial class MainForm
     {
         var s = _rec; if (s == null) return null;
         _rec = null;
-        UpdateRecordActivity();
         s.Tick?.Stop();
         s.Bar.Hide();
         string? screen = null, camFile = null;

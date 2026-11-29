@@ -41,7 +41,7 @@ internal sealed partial class MainForm
             Check(AudioRecorder.Peak(new NAudio.Wave.WaveFormat(48000, 16, 2), new byte[8], 8) == 0, "silence = 0");
 
             // زراير الشريط الجانبي: سبورة (قايمة) وتسجيل
-            Check(_activityBoard.Caption == "سبورة" && _activityRecord.Caption == "تسجيل", "rail buttons");
+            Check(_activityBoard.Caption == "سبورة", "rail board button (recording lives in «السبورة»)");
             ShowBoardActivityMenu(_activityBoard);
             Pump(300);
             var bm = LastBoardMenu!;
@@ -61,7 +61,6 @@ internal sealed partial class MainForm
             Check(Run(() => StartRecordingAsync(choice)), "recording started");
             var s = _rec!;
             Check(s.Rec.Running && s.Bar.Visible, "recorder + bar up: " + s.Rec.Source + "/" + s.Rec.Encoder);
-            Check(_activityRecord.Caption == "إنهاء", "rail record button shows «إنهاء» while recording");
             // أقلام على الشاشة: مستطيل أحمر تقيل في نص «مسار»
             ToggleScreenInk();
             Check(_screenInk != null, "screen ink opened");
@@ -100,7 +99,6 @@ internal sealed partial class MainForm
             Check(v != null && File.Exists(v.Path), "saved: " + v?.Path + " log: " + s.Rec.LastLog);
             final = v!.Path;
             Check(!Recording && !s.Bar.Visible, "bar closed");
-            Check(_activityRecord.Caption == "تسجيل", "rail record button back to «تسجيل»");
             Console.WriteLine("SMOKE record: camera sync offsets " + string.Join(", ", s.Cam!.Offsets.Select(x => x.ToString("0.000"))));
             Check(s.Cam.Offsets.Count == 2, "camera aligned per segment (2 segments after pause)");
             double dur = Run(() => ScreenRecorder.DurationAsync(ff, final));

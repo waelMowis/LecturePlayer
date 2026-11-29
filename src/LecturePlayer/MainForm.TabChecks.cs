@@ -36,7 +36,6 @@ internal sealed partial class MainForm
         TestPdf.Write(pdf2, 20, "Class Book");
         WriteToneWav(wav, seconds: 30);
 
-        string? role = _settings.Role;
         var keepTabs = _tabs.Select(t => t.Copy()).ToList();
         string? keepSession = _sessionId;
         var course = new Course { Name = "Tabs Course" };
@@ -54,7 +53,6 @@ internal sealed partial class MainForm
         try
         {
             SmokeAskText = s => s;
-            _settings.Role = "student";
             CloseAllTabs();
             _sessionId = null;
             _library.Courses.Add(course);
@@ -142,26 +140,42 @@ internal sealed partial class MainForm
             EndSession(markDone: false);
             CloseAllTabs();
 
-            // الدور يغيّر ما يظهر فعلًا: الشريط الجانبي، وأعلى الرئيسية، وترتيب قائمة الأدوات، وزر الجلسة
+            // البرنامج واحد للجميع: الشريط الجانبي ثابت، والرئيسية حسب ما عندك (لا حسب دور)
             string RoleText() => string.Join("|", _homeRole.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(c.Controls.Cast<Control>()).Concat(c.Controls.Cast<Control>().SelectMany(x => x.Controls.Cast<Control>())))
                 .Select(c => c is ActionTile at ? at.Title + " " + at.Subtitle : c.Text + " " + c.AccessibleDescription));
+            static IEnumerable<ToolStripMenuItem> All(ToolStripItemCollection c) => c.OfType<ToolStripMenuItem>().SelectMany(i => new[] { i }.Concat(All(i.DropDownItems)));
+            int Heads() => _homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head");
+            IEnumerable<ActionTile> Tiles() => _homeRole.Controls.Cast<Control>().SelectMany(c => c is ActionTile t ? new[] { t } : c.Controls.OfType<ActionTile>());
             var savedSessions = _library.Sessions.ToList(); var savedClasses = _library.Classes.ToList();
             _library.Sessions.Clear(); _library.Classes.Clear();
             GoHome();
-            SetRole("student");
             RefreshHome();
-            Check(_homeRole.Visible && RoleText().Contains("جلساتي") && RoleText().Contains("جلسة مذاكرة جديدة") && !RoleText().Contains("حصص"), "student home: «جلساتي»: " + RoleText());
-            Check(_activityReview.Visible && _activityStats.Visible && !_activityClasses.Visible && !_activityBoard.Visible && !_activityRecord.Visible, "student rail: review + stats, no board/record/classes");
+            var rail = new[] { _activityHome, _activityExplorer, _activityClasses, _activityBoard, _activityReview, _activityLive, _activityTools };
+            Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, review, live, tools");
+            Check(_boardQuick.Available && _lessonQuick.Available && _lessonQuick.Text!.Contains("شرح حصة"), "quick buttons «سبورة» and «شرح حصة» for everyone");
+            // لا مجموعات ولا جلسات: عنوان واحد وأزرار صغيرة — ومن غير زر «المجموعات» (مكانها قائمة «الحصص»)
+            Check(_homeRole.Visible && Heads() == 1 && RoleText().Contains("حصصك وجلساتك") && RoleText().Contains("شرح حصة جديدة") && RoleText().Contains("افتح حصة من معلمك")
+                  && RoleText().Contains("جلسة مذاكرة جديدة") && !RoleText().Contains("المجموعات والجدول"), "empty home: one section, no groups tile: " + RoleText());
+            Check(Tiles().All(t => t.Height <= LogicalToDeviceUnits(70)), "home action tiles are compact");
+            Check(_tabStrip!.SessionText.Contains("الحصص"), "session button «📘 الحصص» when nothing is open: " + _tabStrip.SessionText);
             ShowToolsMenu(_activityTools);
             var heads = LastToolsMenu!.Items.OfType<ToolStripLabel>().Select(x => x.Text).ToList();
             LastToolsMenu.Close();
-            Check(heads.IndexOf("المذاكرة") >= 0 && heads.IndexOf("المذاكرة") < heads.IndexOf("الشرح") && heads.Contains("الجلسات"), "student tools menu: study first: " + string.Join("|", heads));
-            // المعلم والطالب: قسم واحد بعنوان واحد، وأزرار صغيرة (مش قسمين فوق بعض بكروت كبيرة)
-            SetRole("both");
+            Check(heads.Contains("المذاكرة") && heads.Contains("الشرح") && heads.Contains("الحصص والجلسات"), "tools menu: " + string.Join("|", heads));
+            Check(!All(_menu.Items).Any(i => (i.Text ?? "").Contains("أستخدم البرنامج")), "no role switch anywhere");
+            var tmenu = LessonsMenuItems();
+            Check(tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("المجموعات والجدول")) && tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("جلسة مذاكرة"))
+                  && tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("الحصص المحفوظة")) && tmenu.OfType<ToolStripMenuItem>().Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.O)),
+                "«الحصص» menu: groups, study sessions, saved lessons, open from file");
+            ShowClassesActivityMenu(_activityClasses);
+            Check(LastClassesMenu?.Visible == true, "rail «الحصص» opens the lessons menu");
+            LastClassesMenu?.Close();
+            // جلسة مذاكرة فقط: «جلساتك»
+            var onlySes = new StudySession { Name = "جلسة فقط" };
+            _library.Sessions.Add(onlySes);
             RefreshHome();
-            Check(_homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head") == 1 && RoleText().Contains("حصصك وجلساتك") && RoleText().Contains("أضف مجموعاتك")
-                  && RoleText().Contains("افتح حصة من معلمك") && RoleText().Contains("جلسة مذاكرة جديدة"), "both home: one section: " + RoleText());
-            Check(_homeRole.Controls.OfType<ActionTile>().All(t => t.Height <= LogicalToDeviceUnits(70)), "home action tiles are compact");
+            Check(Heads() == 1 && RoleText().Contains("جلساتك") && RoleText().Contains("جلسة فقط"), "sessions home: " + RoleText());
+            _library.Sessions.Remove(onlySes);
             // ومعها حصة اليوم وجلسة: البطاقات في صف، والأزرار الصغيرة اتنين فوق بعض جنبها (بعرض شاشة واسعة)
             var bothCls = new ClassGroup { Name = "فصل الفحص", Schedule = { new ClassSlot { Day = (int)DateTime.Now.DayOfWeek, Start = "23:50", Minutes = 5 } } };
             var bothSes = new StudySession { Name = "جلسة الفحص" };
@@ -171,34 +185,16 @@ internal sealed partial class MainForm
             var keepDock = _welcome.Dock;
             _welcome.Dock = DockStyle.None; _welcome.Size = new Size(LogicalToDeviceUnits(1380), LogicalToDeviceUnits(520));
             _welcome.PerformLayout();
-            Check(_homeRole.Controls.OfType<FlowLayoutPanel>().Any(f => f.Controls.OfType<ActionTile>().Count() == 2)
-                  && _homeRole.Controls.OfType<Label>().Count(l => l.Tag as string == "head") == 1 && RoleText().Contains("حصص اليوم") && RoleText().Contains("جلسة الفحص"), "both home with cards: " + RoleText());
-            Check(_homeRole.Height <= LogicalToDeviceUnits(240), $"both home in one row on a wide screen: {_homeRole.Height}px");
+            Check(_homeRole.Controls.OfType<FlowLayoutPanel>().Count(f => f.Controls.OfType<ActionTile>().Count() == 2) == 2 && RoleText().Contains("المجموعات والجدول")
+                  && Heads() == 1 && RoleText().Contains("حصص اليوم") && RoleText().Contains("جلسة الفحص"), "home with cards: " + RoleText());
+            Check(_homeRole.Height <= LogicalToDeviceUnits(240), $"home in one row on a wide screen: {_homeRole.Height}px");
             SaveSmokeShot(_welcome, "home-both");
             _welcome.Size = new Size(keepW, keepH); _welcome.Dock = keepDock;
             _library.Classes.Remove(bothCls); _library.Sessions.Remove(bothSes);
-            SetRole("teacher");
-            RefreshHome();
-            Check(RoleText().Contains("أضف مجموعاتك") && !RoleText().Contains("جلساتي"), "teacher home invites the classes table");
-            Check(_activityClasses.Visible && _activityBoard.Visible && _activityRecord.Visible && !_activityReview.Visible && !_activityStats.Visible, "teacher rail: classes + board + record");
-            Check(_tabStrip!.SessionText.Contains("👥") && _tabStrip.SessionText.Contains("الحصة"), "teacher session button «👥 الحصة»");
-            ShowToolsMenu(_activityTools);
-            heads = LastToolsMenu!.Items.OfType<ToolStripLabel>().Select(x => x.Text).ToList();
-            LastToolsMenu.Close();
-            Check(heads.IndexOf("الشرح") < heads.IndexOf("المذاكرة") && heads.Contains("الحصص"), "teacher tools menu: teaching first");
-            var tmenu = LessonsMenuItems();
-            Check(tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text.Contains("المجموعات والجدول")) && tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text.Contains("أستخدم البرنامج"))
-                  && tmenu.OfType<ToolStripMenuItem>().Any(i => i.Text.Contains("الحصص المحفوظة")), "teacher menu: classes table + saved lessons + role switch");
-            ShowClassesActivityMenu(_activityClasses);
-            Check(LastClassesMenu?.Visible == true, "rail «الحصص» opens the classes menu");
-            LastClassesMenu?.Close();
             var probe = new ClassGroup { Name = "مجموعة الغد", Schedule = { new ClassSlot { Day = ((int)DateTime.Now.DayOfWeek + 1) % 7, Start = "09:15", Minutes = 45 } } };
             _library.Classes.Add(probe);
             RefreshHome();
-            Check(RoleText().Contains("لا حصص اليوم") && RoleText().Contains("09:15") && RoleText().Contains("مجموعة الغد"), "teacher home shows the classes and the next one: " + RoleText());
-            SetRole("both");
-            Check(_activityClasses.Visible && _activityReview.Visible && !_activityStats.Visible, "both: classes + review");
-            SetRole("teacher");
+            Check(RoleText().Contains("لا حصص اليوم") && RoleText().Contains("09:15") && RoleText().Contains("مجموعة الغد"), "home shows the classes and the next one: " + RoleText());
             _library.Classes.Clear();
             _library.Sessions.AddRange(savedSessions); _library.Classes.AddRange(savedClasses);
 
@@ -227,10 +223,8 @@ internal sealed partial class MainForm
             try { ClassesManagerDialog(); } finally { SmokeDialogShots = false; }
             _library.Classes.RemoveAll(c => c.Name.StartsWith("فحص"));
 
-            // المعلم: مجموعة بجدول، والحصة التالية تبدأ من حيث توقفت المجموعة
-            _settings.Role = "teacher";
+            // مجموعة بجدول، والحصة التالية تبدأ من حيث توقفت المجموعة
             RefreshTabStrip();
-            Check(SessionWord == "حصة" && IsTeacher && _tabStrip.SessionText.Contains("حصة"), "teacher wording");
             var cls = NewClassDialog("الصف الأول — أ")!;
             cls.Schedule.Add(new ClassSlot { Day = (int)DateTime.Now.DayOfWeek, Start = "00:00", Minutes = 1439 });
             Check(TodaysClasses().Any(x => x.Class == cls), "today's classes");
@@ -289,7 +283,6 @@ internal sealed partial class MainForm
         finally
         {
             SmokeAskText = null;
-            _settings.Role = role;
             CloseAllTabs();
             _sessionId = null;
             _library.Sessions.RemoveAll(s => !sessionsBefore.Contains(s));

@@ -179,9 +179,8 @@ internal partial class MainForm
         _tabStrip.SessionActive = s != null;
         bool lesson = s?.ClassId != null || s is { Lesson: true, ImportedFrom: null };
         _tabStrip.SessionText = s != null ? (lesson || s.Lesson ? $"{(s.ClassId != null ? "👥" : "📘")}  {s.Name}{LessonRemainingText(s)}  ▾" : $"📚  {s.Name}  ▾")
-            : IsTeacher ? "👥  الحصة  ▾" : $"📚  {SessionWord}  ▾";
-        _tabStrip.SessionTip = IsTeacher ? "الحصة: ابدأ حصة إحدى مجموعاتك (تكمل من حيث توقفت)، أو الخطة والواجب والتصدير"
-            : "الجلسة: احفظ التبويبات المفتوحة باسم وارجع إليها لاحقًا";
+            : "📘  الحصص  ▾";
+        _tabStrip.SessionTip = "الحصص والجلسات: اشرح حصة، أو ابدأ حصة مجموعة من حيث توقفت، أو افتح حصة من معلمك، أو احفظ التبويبات كجلسة مذاكرة";
         _tabStrip.ActionText = lesson ? "⏹  إنهاء الحصة" : "";
         _tabStrip.ActionTip = "إنهاء الحصة: اكتب الواجب وصدّر للطلاب إن أردت — والحصة القادمة لهذه المجموعة تبدأ من هنا";
         _tabStrip.SetItems(items);
@@ -192,7 +191,7 @@ internal partial class MainForm
     private void UpdateTabStripVisible()
     {
         if (_tabStrip == null) return;
-        bool show = HasLibrary && !_fullscreen && !_miniMode && (_tabs.Count > 0 || _sessionId != null || _settings.Role != null);
+        bool show = HasLibrary && !_fullscreen && !_miniMode;   // زر «الحصص» دايمًا (البرنامج واحد للجميع)
         if (_tabStrip.Visible != show) _tabStrip.Visible = show;
     }
 
@@ -358,7 +357,7 @@ internal partial class MainForm
         var right = Item("انقل إلى اليمين", () => MoveTab(_tabs.IndexOf(tab), -1)); right.Enabled = i > 0; m.Items.Add(right);
         var left = Item("انقل إلى اليسار", () => MoveTab(_tabs.IndexOf(tab), 1)); left.Enabled = i < _tabs.Count - 1; m.Items.Add(left);
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(Item(ActiveSession == null ? $"📚  احفظ التبويبات كـ{SessionWord}…" : $"📚  احفظ نسخة باسم آخر…", () => NewSessionDialog(fromTabs: true)));
+        m.Items.Add(Item(ActiveSession == null ? "📚  احفظ التبويبات كجلسة مذاكرة…" : $"📚  احفظ نسخة باسم آخر…", () => NewSessionDialog(fromTabs: true)));
         m.Closed += (_, _) => BeginInvoke(m.Dispose);
         m.Show(screen);
         LastTabMenu = m;

@@ -664,21 +664,18 @@ internal partial class MainForm
 
     /// <summary>
     /// قائمة «الحصص» — هي نفسها من الشريط العلوي وزر الحصة في شريط التبويبات وزر «الحصص» في الشريط الجانبي.
-    /// مجموعات بعناوين: الحصة المفتوحة · حصة جديدة · حصصي · من ملف · المجموعات. والطالب: «من المعلم» أولًا،
-    /// ومن غير «حصة جديدة» و«المجموعات».
+    /// مجموعات بعناوين (واحدة للجميع): الحصة المفتوحة · حصة جديدة · حصصي وجلساتي · حصة من ملف · المجموعات.
     /// </summary>
     internal List<ToolStripItem> LessonsMenuItems()
     {
         var items = new List<ToolStripItem>();
-        string? role = _settings.Role;
-        bool student = role == "student", teacher = !student;
-        string w = SessionWord;
         void Head(string text) => items.Add(new ToolStripLabel(text) { ForeColor = Theme.Muted, Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
         void Sep() { if (items.Count > 0 && items[^1] is not ToolStripSeparator) items.Add(new ToolStripSeparator()); }
 
         // الحصة (أو الجلسة) المفتوحة
         if (HasLibrary && ActiveSession is { } s)
         {
+            string w = WordOf(s);
             if (s.Lesson) items.AddRange(LessonLiveItems(s));
             else
             {
@@ -692,42 +689,31 @@ internal partial class MainForm
             }
             Sep();
         }
-        void FromFile()
-        {
-            Head(student ? "من المعلم" : "حصة من ملف");
-            items.Add(Item("📂  افتح حصة من ملف…", () => OpenLessonFileDialog(), Keys.Control | Keys.Alt | Keys.O));
-            Sep();
-        }
-        if (student) FromFile();
-
         // حصة جديدة: «شرح حصة»، وحصص اليوم من الجدول (هي نفسها «شرح حصة» بالمجموعة)
-        if (teacher)
+        Head("حصة جديدة");
+        items.Add(Item("📘  شرح حصة جديدة…", () => NewLessonDialog(), Keys.Control | Keys.Alt | Keys.L));
+        if (HasLibrary)
         {
-            Head("حصة جديدة");
-            items.Add(Item("📘  شرح حصة جديدة…", () => NewLessonDialog(), Keys.Control | Keys.Alt | Keys.L));
-            if (HasLibrary)
+            var now = DateTime.Now;
+            var today = TodaysClasses(now);
+            foreach (var (c, slot) in today)
             {
-                var now = DateTime.Now;
-                var today = TodaysClasses(now);
-                foreach (var (c, slot) in today)
-                {
-                    var cls = c;
-                    var (status, _) = ClassStatus(c, slot, now);
-                    items.Add(Item($"▶  {slot.Start}  {c.Name}  ·  {status}", () => StartClass(cls)));
-                }
-                var others = _library.Classes.Where(c => today.All(t => t.Class != c)).ToList();
-                if (others.Count > 0)
-                {
-                    var sub = SubMenu(today.Count > 0 ? "▶  حصة لمجموعة أخرى" : "▶  ابدأ حصة مجموعة");
-                    foreach (var c in others) { var cls = c; sub.DropDownItems.Add(Item($"{c.Name}  ·  {ScheduleText(c)}", () => StartClass(cls))); }
-                    items.Add(sub);
-                }
+                var cls = c;
+                var (status, _) = ClassStatus(c, slot, now);
+                items.Add(Item($"▶  {slot.Start}  {c.Name}  ·  {status}", () => StartClass(cls)));
             }
-            Sep();
+            var others = _library.Classes.Where(c => today.All(t => t.Class != c)).ToList();
+            if (others.Count > 0)
+            {
+                var sub = SubMenu(today.Count > 0 ? "▶  حصة لمجموعة أخرى" : "▶  ابدأ حصة مجموعة");
+                foreach (var c in others) { var cls = c; sub.DropDownItems.Add(Item($"{c.Name}  ·  {ScheduleText(c)}", () => StartClass(cls))); }
+                items.Add(sub);
+            }
         }
+        Sep();
 
         // المحفوظ: الحصص والجلسات
-        Head(student ? "جلساتي وحصصي" : role == "both" ? "حصصي وجلساتي" : "حصصي");
+        Head("حصصي وجلساتي");
         var recent = SubMenu("🕘  آخر الحصص");
         var lessons = HasLibrary ? RecentLessons().ToList() : new List<StudySession>();
         if (lessons.Count == 0) recent.DropDownItems.Add(new ToolStripMenuItem("(لا يوجد بعد)") { Enabled = false, ForeColor = Theme.Muted });
@@ -745,29 +731,24 @@ internal partial class MainForm
         {
             var target = x;
             string cls = x.ClassId != null && _library.Classes.FirstOrDefault(c => c.Id == x.ClassId) is { } cg ? $"  ·  {cg.Name}" : "";
-            saved.DropDownItems.Add(Item($"{(x.Done ? "✓ " : "")}{(x.Lesson ? "📘 " : "📚 ")}{x.Name}{cls}", () => OpenSession(target)));
+            saved.DropDownItems.Add(Item($"{(x.Done ? "✓ " : "")}{(x.Lesson || x.ClassId != null ? "📘 " : "📚 ")}{x.Name}{cls}", () => OpenSession(target)));
         }
         items.Add(saved);
-        if (role != "teacher")
-        {
-            items.Add(Item("➕  جلسة مذاكرة من التبويبات المفتوحة…", () => NewSessionDialog(fromTabs: true)));
-            items.Add(Item("➕  جلسة مذاكرة فارغة…", () => NewSessionDialog(fromTabs: false)));
-        }
+        items.Add(Item("➕  جلسة مذاكرة من التبويبات المفتوحة…", () => NewSessionDialog(fromTabs: true)));
+        items.Add(Item("➕  جلسة مذاكرة فارغة…", () => NewSessionDialog(fromTabs: false)));
         items.Add(Item("📂  رف «حصصي»", () => { if (EnsureLibraryForLesson("الحصص تُحفظ في مكتبة.")) ShowLessonsShelf(); }));
         Sep();
 
-        if (!student) FromFile();
+        // حصة من معلمك
+        Head("حصة من ملف");
+        items.Add(Item("📂  افتح حصة من ملف (من معلمك)…", () => OpenLessonFileDialog(), Keys.Control | Keys.Alt | Keys.O));
+        Sep();
 
         // المجموعات والجدول
-        if (teacher)
-        {
-            Head("المجموعات");
-            items.Add(Item("📅  المجموعات والجدول (كل المجموعات في جدول واحد)…", () => ClassesManagerDialog()));
-            items.Add(Item("➕  مجموعة جديدة…", () => NewClassDialog()));
-            if (HasLibrary && _library.Classes.Count > 0) items.Add(ClassesMenu());
-            Sep();
-        }
-        items.Add(RoleMenu());
+        Head("المجموعات");
+        items.Add(Item("📅  المجموعات والجدول (كل المجموعات في جدول واحد)…", () => ClassesManagerDialog()));
+        items.Add(Item("➕  مجموعة جديدة…", () => NewClassDialog()));
+        if (HasLibrary && _library.Classes.Count > 0) items.Add(ClassesMenu());
         return items;
     }
 
@@ -789,15 +770,12 @@ internal partial class MainForm
         foreach (var o in old) o.Dispose();
     }
 
-    /// <summary>الزرار السريع جنب «سبورة»: المعلم يبدأ حصة، والطالب يفتح حصة من ملف.</summary>
+    /// <summary>الزرار السريع جنب «سبورة»: «📘 شرح حصة» (للجميع).</summary>
     private void ApplyLessonQuick()
     {
         if (_lessonQuick == null) return;
-        bool student = _settings.Role == "student";
         RefreshLessonMenu();
-        _lessonQuick.Text = student ? "📂  افتح حصة" : "📘  شرح حصة";
-        _lessonQuick.ToolTipText = student
-            ? "افتح ملف حصة من معلمك (ملف مضغوط من «مسار»): الكتب والسبورات والدفتر والعروض والفيديوهات والروابط"
-            : "حصة جديدة جاهزة: سبورة ودفتر باسمها، وكل ما تفتحه أثناءها يدخل فيها — وفي النهاية تصدّرها PDF وملف «مسار» للطلاب";
+        _lessonQuick.Text = "📘  شرح حصة";
+        _lessonQuick.ToolTipText = "حصة جديدة جاهزة: سبورة ودفتر باسمها، وكل ما تفتحه أثناءها يدخل فيها — وفي النهاية تصدّرها PDF وملف «مسار» للطلاب. وحصة من معلمك: قائمة «الحصص» ← افتح حصة من ملف";
     }
 }

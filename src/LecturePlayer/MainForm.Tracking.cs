@@ -230,7 +230,7 @@ internal sealed partial class MainForm
             ApplyMode();
             SaveSettings();
             UpdateStudyStatus();
-            ApplyRoleRail();
+            ApplyRail();
             RefreshTabStrip();
             RefreshHome();
             if (ReaderShown) _ = _reader!.SetReadSecondsAsync(_settings.ReadSeconds);

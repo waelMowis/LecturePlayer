@@ -14,9 +14,8 @@ internal partial class MainForm
 
     internal StudySession? ActiveSession => _sessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == _sessionId);
 
-    internal bool IsTeacher => _settings.Role is "teacher" or "both";
-    /// <summary>التسمية حسب الدور: «حصة» للمعلم، و«جلسة» لغيره.</summary>
-    internal string SessionWord => _settings.Role == "teacher" ? "حصة" : "جلسة";
+    /// <summary>التسمية حسب الشيء نفسه (البرنامج واحد للجميع): «حصة» لشرح حصة أو حصة مجموعة أو حصة من معلم، و«جلسة» لجلسة المذاكرة.</summary>
+    internal static string WordOf(StudySession s) => s.Lesson || s.ClassId != null ? "حصة" : "جلسة";
 
     private static readonly string[] DayNames = { "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت" };
 
@@ -56,7 +55,7 @@ internal partial class MainForm
     internal StudySession? NewSessionDialog(bool fromTabs, string? name = null, string? classId = null)
     {
         if (!EnsureLibrary()) return null;
-        string w = SessionWord;
+        string w = classId != null ? "حصة" : "جلسة";
         string suggested = name ?? $"{(w == "حصة" ? "حصة" : "جلسة مذاكرة")} — {DateTime.Now.ToString("d MMMM", new CultureInfo("ar-EG"))}";
         if (name == null)
         {
@@ -123,13 +122,14 @@ internal partial class MainForm
         if (markDone) { s.Done = true; s.UpdatedUtc = DateTime.UtcNow; MarkDirty(); }
         _sessionId = null;
         TabsChanged();
-        ShowStatus(markDone ? $"✓ انتهت «{s.Name}» — الحصة القادمة تبدأ من حيث توقفتم" : $"أُغلقت «{s.Name}» — محفوظة في «افتح {SessionWord}»", 5);
+        ShowStatus(markDone && s.ClassId != null ? $"✓ انتهت «{s.Name}» — الحصة القادمة تبدأ من حيث توقفتم"
+            : markDone ? $"✓ انتهت «{s.Name}»" : $"أُغلقت «{s.Name}» — محفوظة في «الحصص ← الحصص المحفوظة والجلسات»", 5);
         RefreshHome();
     }
 
     private void RenameSession(StudySession s)
     {
-        string? name = Dialogs.Input(this, "إعادة التسمية", $"اسم ال{SessionWord}:", s.Name);
+        string? name = Dialogs.Input(this, "إعادة التسمية", $"اسم ال{WordOf(s)}:", s.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
         s.Name = name.Trim();
         s.UpdatedUtc = DateTime.UtcNow;
@@ -155,7 +155,7 @@ internal partial class MainForm
         using var kit = new FormKit($"الخطة والواجب — {s.Name}", 560);
         kit.Header("الخطة");
         var plan = kit.Full(new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true, Text = s.Plan ?? "" }, 120);
-        kit.Note("ما ستشرحه أو تذاكره في هذه ال" + SessionWord + "، نقطة في كل سطر.");
+        kit.Note("ما ستشرحه أو تذاكره في هذه ال" + WordOf(s) + "، نقطة في كل سطر.");
         kit.Header("الواجب");
         var hw = kit.Full(new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, AcceptsReturn = true, Text = s.Homework ?? "" }, 90);
         kit.Buttons("حفظ");
@@ -291,52 +291,5 @@ internal partial class MainForm
             if (hit.c != null) return (hit.c, hit.s, day);
         }
         return (null, null, 0);
-    }
-
-    /// <summary>تغيير الدور من القائمة أو الإعدادات: التسميات والرئيسية وقائمة الأدوات تتبعه فورًا.</summary>
-    internal void SetRole(string role)
-    {
-        _settings.Role = role;
-        SaveSettings();
-        ApplyRoleRail();
-        RefreshTabStrip();
-        RefreshHome();
-        string what = role switch
-        {
-            "teacher" => "👤 وضع المعلم: زر «الحصص» في الشريط الجانبي، و«حصص اليوم» في الرئيسية",
-            "both" => "👤 طالب ومعلم: الحصص والمجموعات، وجلسات المذاكرة والمراجعة",
-            _ => "👤 وضع الطالب: «جلساتي» في الرئيسية، والمراجعة والإحصائيات في الشريط الجانبي"
-        };
-        ShowStatus(HasLibrary ? what : what + " — تظهر بعد فتح مكتبة (الحصص والجلسات محفوظة داخلها)", 7);
-    }
-
-    private ToolStripMenuItem RoleMenu()
-    {
-        var m = SubMenu("👤  أستخدم البرنامج");
-        foreach (var (key, text) in new[] { ("student", "طالبًا (جلسات مذاكرة)"), ("teacher", "معلمًا (حصص ومجموعات)"), ("both", "طالبًا ومعلمًا") })
-        {
-            var k = key;
-            var it = Item(text, () => SetRole(k));
-            it.Checked = (_settings.Role ?? "student") == key;
-            m.DropDownItems.Add(it);
-        }
-        return m;
-    }
-
-    // ---------------- الدور (أول تشغيل) ----------------
-
-    /// <summary>سؤال واحد عند أول تشغيل: يحدد الشريط الجانبي وأعلى الرئيسية (الحصص للمعلم، والجلسات للطالب).</summary>
-    private void AskRoleIfNeeded()
-    {
-        if (_settings.Role != null || SmokeAskText != null) return;
-        using var kit = new FormKit("كيف ستستخدم «مسار»؟", 520);
-        kit.Note("الطالب: جلسات مذاكرة يحفظ فيها ما يفتحه ويعود إليه.\nالمعلم: حصص ومجموعات بجدول أسبوعي، وكل مجموعة تكمل من حيث توقفت، وتصدير الحصة للطلاب.\n" +
-                 "يُسأل مرة واحدة، وتغيّره متى شئت من الإعدادات ← شكل البرنامج، أو «👤 أستخدم البرنامج» في قائمة الحصص أو الجلسات.", 76, Theme.Text);
-        var role = kit.Row("أنا", new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList });
-        role.Items.AddRange(new object[] { "طالب — أذاكر دوراتي وكتبي", "معلم — أشرح لطلابي ومجموعاتي", "الاثنان" });
-        role.SelectedIndex = 0;
-        kit.Buttons("متابعة");
-        kit.Show(this);
-        SetRole(role.SelectedIndex switch { 1 => "teacher", 2 => "both", _ => "student" });
     }
 }

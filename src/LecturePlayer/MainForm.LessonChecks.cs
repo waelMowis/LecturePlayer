@@ -19,22 +19,13 @@ internal sealed partial class MainForm
             c.OfType<ToolStripMenuItem>().SelectMany(i => new[] { i }.Concat(All(i.DropDownItems)));
 
         // ---------- القائمة والزرار ----------
-        string? roleBefore = _settings.Role;
-        _settings.Role = "teacher";
         ApplyLessonQuick();
         Check(_lessonQuick.Text!.Contains("شرح حصة") && _lessonQuick.Available, "quick lesson button: " + _lessonQuick.Text);
         var heads = _lessonMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text ?? "").ToList();
-        Check(heads.Contains("حصة جديدة") && heads.Contains("حصصي") && heads.Contains("حصة من ملف") && heads.Contains("المجموعات"), "«الحصص» groups (teacher): " + string.Join(" | ", heads));
+        Check(heads.Contains("حصة جديدة") && heads.Contains("حصصي وجلساتي") && heads.Contains("حصة من ملف") && heads.Contains("المجموعات"), "«الحصص» groups: " + string.Join(" | ", heads));
         var keys = All(_lessonMenu.DropDownItems).Select(i => i.ShortcutKeys).ToList();
         Check(keys.Contains(Keys.Control | Keys.Alt | Keys.L) && keys.Contains(Keys.Control | Keys.Alt | Keys.O), "lesson shortcuts");
-        _settings.Role = "student";
-        ApplyLessonQuick();
-        var sheads = _lessonMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text ?? "").ToList();
-        Check(_lessonQuick.Text!.Contains("افتح حصة") && sheads.Contains("من المعلم") && sheads.IndexOf("من المعلم") < sheads.IndexOf("جلساتي وحصصي") && !sheads.Contains("حصة جديدة") && !sheads.Contains("المجموعات")
-              && All(_lessonMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.O)), "«الحصص» for the student: " + string.Join(" | ", sheads));
-        _settings.Role = "teacher";
-        ApplyLessonQuick();
-        if (!HasLibrary || !ReaderPane.Available) { _settings.Role = roleBefore; ApplyLessonQuick(); Console.WriteLine("SMOKE lesson: menus ok, reader/library not available — skipped"); return; }
+        if (!HasLibrary || !ReaderPane.Available) { Console.WriteLine("SMOKE lesson: menus ok, reader/library not available — skipped"); return; }
         CloseAllTabs();
         _sessionId = null;
 
@@ -195,8 +186,6 @@ internal sealed partial class MainForm
             SmokeExportFolder = null;
             SmokeLessonRoot = null;
             SmokeLessonUpdate = null;
-            _settings.Role = roleBefore;
-            ApplyLessonQuick();
             if (_sessionId != null) EndSession(markDone: false);
             if (ReaderShown) CloseReader(showHome: true);
             foreach (var s in made) { _library.Sessions.Remove(s); }

@@ -60,15 +60,16 @@ internal partial class MainForm
         if (_activeTab >= 0 && _sessionId == s.Id) { CaptureTab(_activeTab); MirrorSession(); }
         if (s.Lesson) { LessonExportDialog(s); return; }
         var videos = SessionVideosWithMarks(s);
+        string w = WordOf(s);
         using var kit = new FormKit($"تصدير «{s.Name}»", 600);
         kit.Header("ماذا تريد أن تصدّر؟");
         var pdf = kit.Row("ملف للطالب", new ToggleSwitch { Text = "PDF: الخطة والسبورات والشرح والواجب", Checked = true });
         var zip = kit.Row("حزمة «مسار»", new ToggleSwitch { Text = "ZIP: الملفات بشرحها والجلسة", Checked = true });
-        var vid = kit.Row("التسجيل", new ToggleSwitch { Text = videos.Count > 0 ? $"MP4 بفصول عند كل علامة ({videos.Count} فيديو)" : "لا يوجد تسجيل بعلامات في هذه ال" + SessionWord, Checked = videos.Count > 0, Enabled = videos.Count > 0 });
+        var vid = kit.Row("التسجيل", new ToggleSwitch { Text = videos.Count > 0 ? $"MP4 بفصول عند كل علامة ({videos.Count} فيديو)" : "لا يوجد تسجيل بعلامات في هذه ال" + w, Checked = videos.Count > 0, Enabled = videos.Count > 0 });
         kit.Header("المكان");
         string root = SmokeExportFolder ?? DefaultExportRoot;
         var folder = kit.Row("المجلد", new TextBox { Text = root, RightToLeft = RightToLeft.No });
-        kit.Note("ملف PDF: غلاف بالخطة والمحتوى، ثم صفحات السبورات، والصفحات والشرائح المشروحة فقط، والواجب. والحزمة يفتحها الطالب في «مسار» فتظهر له ال" + SessionWord + " بملفاتها وشرحها.\nيُنشأ في المجلد مجلد باسم ال" + SessionWord + ". الشرائح المشروحة تحتاج إلى PowerPoint على هذا الجهاز.", 56);
+        kit.Note("ملف PDF: غلاف بالخطة والمحتوى، ثم صفحات السبورات، والصفحات والشرائح المشروحة فقط، والواجب. والحزمة يفتحها الطالب في «مسار» فتظهر له ال" + w + " بملفاتها وشرحها.\nيُنشأ في المجلد مجلد باسم ال" + w + ". الشرائح المشروحة تحتاج إلى PowerPoint على هذا الجهاز.", 56);
         kit.Buttons("تصدير");
         if (SmokeDialogShots && SmokeShowDialog(kit, "session-export")) return;
         if (SmokeExportFolder == null && kit.Show(this) != DialogResult.OK) return;
@@ -106,7 +107,7 @@ internal partial class MainForm
 
     internal async Task<SessionExportResult> ExportSessionAsync(StudySession s, SessionExportOptions o, string root, CancellationToken ct)
     {
-        string folder = Path.Combine(root, SafeFileName(s.Name, SessionWord));
+        string folder = Path.Combine(root, SafeFileName(s.Name, WordOf(s)));
         Directory.CreateDirectory(folder);
         var notes = new List<string>();
         string? pdf = null, zip = null;
