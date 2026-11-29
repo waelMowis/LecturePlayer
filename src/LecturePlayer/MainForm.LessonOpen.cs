@@ -70,8 +70,11 @@ internal partial class MainForm
         var existing = lessonId == null ? null : ReceivedLessons(40).FirstOrDefault(x => x.LessonId == lessonId);
         // الملف نفسه مرة ثانية (نفس وقت التصدير): نسختك تُفتح مباشرة بشرحك — بلا سؤال
         if (existing != null && created != null && existing.Created == created) return await OpenReceivedLessonAsync(existing);
-        bool update = true;
-        if (existing != null && SmokeLessonUpdate is bool forced) update = forced;
+        if (existing != null && SmokeLessonUpdate is bool forced)
+        {
+            // للفحص بدل الزرّين: false = «افتح نسختي السابقة»
+            if (!forced) return await OpenReceivedLessonAsync(existing);
+        }
         else if (!SmokeTest.Active || SmokeDialogShots)
         {
             var items = (m["items"] as JsonArray ?? m["tabs"] as JsonArray ?? new()).OfType<JsonObject>().ToList();
@@ -129,7 +132,7 @@ internal partial class MainForm
             return null;
         }
         SaveLibrary();
-        RememberReceivedLesson(s, lib, update ? existing : null, created);
+        RememberReceivedLesson(s, lib, existing, created);
         if (_split.Panel2Collapsed) ToggleSidePanel();
         ShowLessonsView();
         return s;
