@@ -297,7 +297,8 @@ internal partial class MainForm
         {
             Tag = "head", AutoSize = false, Height = LogicalToDeviceUnits(sub == null ? 34 : 50), Width = LogicalToDeviceUnits(600),
             Margin = new Padding(LogicalToDeviceUnits(6), LogicalToDeviceUnits(4), LogicalToDeviceUnits(6), 0),
-            ForeColor = Theme.Text, RightToLeft = RightToLeft.Yes, TextAlign = ContentAlignment.MiddleRight,
+            // مع RightToLeft المحاذاة بتتعكس: «Left» هنا = يمين الشاشة (جنب الشرح اللي تحته)
+            ForeColor = Theme.Text, RightToLeft = RightToLeft.Yes, TextAlign = ContentAlignment.MiddleLeft,
             Font = new Font("Segoe UI", 13f, FontStyle.Bold), Text = sub == null ? text : text + "\n", AccessibleDescription = sub
         };
         if (sub != null)
@@ -308,7 +309,7 @@ internal partial class MainForm
                 var r = new Rectangle(0, l.Height / 2 + 2, l.Width, l.Height / 2 - 2);
                 TextRenderer.DrawText(e.Graphics, sub, f, r, Theme.Muted, TextFormatFlags.Right | TextFormatFlags.RightToLeft | TextFormatFlags.EndEllipsis);
             };
-            l.TextAlign = ContentAlignment.TopRight;
+            l.TextAlign = ContentAlignment.TopLeft;
         }
         _homeRole.Controls.Add(l);
         _homeRole.SetFlowBreak(l, true);
