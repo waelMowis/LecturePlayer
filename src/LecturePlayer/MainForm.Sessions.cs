@@ -179,7 +179,8 @@ internal partial class MainForm
     private ToolStripMenuItem ClassesMenu()
     {
         var menu = SubMenu("👥  مجموعاتك");
-        foreach (var c in _library.Classes)
+        var classes = TeachingView.Classes;
+        foreach (var c in classes)
         {
             var cls = c;
             var sub = SubMenu($"{c.Name}  ·  {ScheduleText(c)}");
@@ -190,7 +191,7 @@ internal partial class MainForm
             sub.DropDownItems.Add(Item("🗑  احذف المجموعة…", () => DeleteClass(cls)));
             menu.DropDownItems.Add(sub);
         }
-        if (_library.Classes.Count > 0) menu.DropDownItems.Add(new ToolStripSeparator());
+        if (classes.Count > 0) menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(Item("➕  مجموعة أو صف جديد…", () => NewClassDialog()));
         return menu;
     }
@@ -201,7 +202,8 @@ internal partial class MainForm
 
     internal ClassGroup? NewClassDialog(string? name = null)
     {
-        if (!EnsureLibrary()) return null;
+        // المجموعات في «مكتبة الحصص»
+        if (!IsTeachingLibrary) { InTeaching("مجموعة جديدة", () => NewClassDialog(name)); return null; }
         name ??= SmokeAskText != null ? SmokeAskText("الصف الأول — أ") : Dialogs.Input(this, "مجموعة جديدة", "اسم المجموعة أو الصف (مثل «الصف الثالث — أ» أو «مجموعة السبت»):", "");
         if (string.IsNullOrWhiteSpace(name)) return null;
         var c = new ClassGroup { Name = name.Trim() };
@@ -214,6 +216,7 @@ internal partial class MainForm
 
     private void RenameClass(ClassGroup c)
     {
+        if (!IsTeachingLibrary) { string id = c.Id; InTeaching("إعادة التسمية", () => { if (ClassById(id) is { } x) RenameClass(x); }); return; }
         string? name = Dialogs.Input(this, "إعادة التسمية", "اسم المجموعة:", c.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
         c.Name = name.Trim();
@@ -226,6 +229,7 @@ internal partial class MainForm
 
     private void DeleteClass(ClassGroup c)
     {
+        if (!IsTeachingLibrary) { string id = c.Id; InTeaching("حذف المجموعة", () => { if (ClassById(id) is { } x) DeleteClass(x); }); return; }
         if (!Dialogs.Confirm(this, $"هل تريد حذف المجموعة «{c.Name}»؟\nتبقى حصصها السابقة في «افتح حصة».")) return;
         _library.Classes.Remove(c);
         _deletedKeys.Add(LibrarySync.ClassKey(c));
@@ -236,6 +240,7 @@ internal partial class MainForm
     /// <summary>الجدول الأسبوعي: لكل يوم موعد (الساعة والمدة) أو لا شيء.</summary>
     internal void ClassScheduleDialog(ClassGroup c)
     {
+        if (!IsTeachingLibrary) { string id = c.Id; InTeaching("الجدول", () => { if (ClassById(id) is { } x) ClassScheduleDialog(x); }); return; }
         using var kit = new FormKit($"جدول «{c.Name}»", 560);
         kit.Header("المواعيد الأسبوعية");
         kit.Note("اكتب ساعة البداية (مثل 08:30) والمدة بالدقائق لكل يوم فيه حصة، واترك الأيام الأخرى فارغة.");
@@ -283,7 +288,7 @@ internal partial class MainForm
     internal List<(ClassGroup Class, ClassSlot Slot)> TodaysClasses(DateTime? now = null)
     {
         var day = (int)(now ?? DateTime.Now).DayOfWeek;
-        return _library.Classes.SelectMany(c => c.Schedule.Where(s => s.Day == day).Select(s => (c, s)))
+        return TeachingView.Classes.SelectMany(c => c.Schedule.Where(s => s.Day == day).Select(s => (c, s)))
             .OrderBy(x => x.s.StartTime).ToList();
     }
 
@@ -295,7 +300,7 @@ internal partial class MainForm
         for (int d = 1; d <= 7; d++)
         {
             int day = ((int)now.DayOfWeek + d) % 7;
-            var hit = _library.Classes.SelectMany(c => c.Schedule.Where(s => s.Day == day).Select(s => (c, s))).OrderBy(x => x.s.StartTime).FirstOrDefault();
+            var hit = TeachingView.Classes.SelectMany(c => c.Schedule.Where(s => s.Day == day).Select(s => (c, s))).OrderBy(x => x.s.StartTime).FirstOrDefault();
             if (hit.c != null) return (hit.c, hit.s, day);
         }
         return (null, null, 0);

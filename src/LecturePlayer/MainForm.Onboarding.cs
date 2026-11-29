@@ -182,6 +182,8 @@ internal sealed partial class MainForm
         RefreshHome();
         TourForm.SmokeTest(this);
 
+        // مكتبة الفحص نفسها هي «مكتبة الحصص» للفحوص السابقة (المجموعات والحصص فيها كما كانت) — وRunTeachingChecks تفحص مكتبة حصص منفصلة
+        SmokeTeachingLibraryPath ??= _libraryPath;
         RunHierarchyUiChecks();
         RunLibraryFileChecks();
         RunNoLibraryChecks();
@@ -209,6 +211,7 @@ internal sealed partial class MainForm
         RunTabChecks();
         RunSessionExportChecks();
         RunLessonChecks();
+        RunTeachingChecks();
         RunPropertiesChecks();
         RunRecordingChecks();
         RunStressAndPlaybackChecks();

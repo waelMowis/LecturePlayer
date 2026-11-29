@@ -64,7 +64,8 @@ internal sealed partial class MainForm
     private async Task EnterLessonLibraryAsync(string path)
     {
         // من حصة إلى حصة: العودة إلى مكتبتك كما هي
-        if (!IsLessonLibrary) LessonReturnLibrary = HasLibrary ? _libraryPath : null;
+        // ومن مكتبة الحصص (دخلتها من مكتبتك): العودة إلى مكتبتك أنت
+        if (!IsLessonLibrary && !(IsTeachingLibrary && LessonReturnLibrary != null)) LessonReturnLibrary = HasLibrary ? _libraryPath : "";
         await SwitchLibraryQuietAsync(path, remember: false);
     }
 
@@ -75,7 +76,7 @@ internal sealed partial class MainForm
         string name = _library.Name;
         string? back = LessonReturnLibrary;
         LessonReturnLibrary = null;
-        await SwitchLibraryQuietAsync(back != null && File.Exists(back) ? back : null, remember: true);
+        await SwitchLibraryQuietAsync(back is { Length: > 0 } && File.Exists(back) ? back : null, remember: !(back != null && SamePath(back, TeachingLibraryPath)));
         ShowStatus($"✓ أُغلقت «{name}» — تجدها في «الحصص ← حصص فتحتها»", 6);
     }
 

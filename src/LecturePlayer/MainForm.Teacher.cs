@@ -80,7 +80,7 @@ internal partial class MainForm
 
     private void UpdateLessonTimer()
     {
-        bool need = HasLibrary && (ActiveSession?.ClassId != null || _library.Classes.Count > 0);
+        bool need = ActiveSession?.ClassId != null || TeachingView.Classes.Count > 0;
         if (!need) { _lessonTimer?.Stop(); return; }
         if (_lessonTimer == null)
         {
@@ -138,7 +138,9 @@ internal partial class MainForm
     private List<WorkTab> FirstLessonTabs()
     {
         if (_activeTab >= 0) CaptureTab(_activeTab);
-        var open = CarryTabs(SessionTabs(), ActiveSession);   // من غير السبورات والدفاتر (لكل حصة سبورتها)
+        // الملفات التي كانت مفتوحة في مكتبتك قبل الدخول إلى مكتبة الحصص: تدخلها الآن (على الملف نفسه، والشرح يُنسخ)
+        var open = _carry is { Count: > 0 } carry ? CarryTabs(ImportCarry(carry), null) : CarryTabs(SessionTabs(), ActiveSession);   // من غير السبورات والدفاتر (لكل حصة سبورتها)
+        _carry = null;
         if (open.Count == 0) return open;
         var last = _library.Sessions.Where(s => s.ClassId != null && s.Done && s.StartTabs is { Count: > 0 })
             .OrderByDescending(s => s.UpdatedUtc).FirstOrDefault();
@@ -150,6 +152,7 @@ internal partial class MainForm
     /// <summary>«📝 حضّر»: خطة الحصة القادمة وواجبها قبل أن تبدأ.</summary>
     internal void PrepareClass(ClassGroup c)
     {
+        if (!IsTeachingLibrary) { string id = c.Id; InTeaching("تحضير الحصة", () => { if (ClassById(id) is { } x) PrepareClass(x); }); return; }
         var cur = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
         var lesson = cur is { Done: false } ? cur : CreateNextLesson(c);
         SessionNotesDialog(lesson);
@@ -224,11 +227,18 @@ internal partial class MainForm
         }
         if (export != null && savePath != null)
         {
+            // التصدير من مكتبة الحصص (ملفاتها وشرحها) قبل العودة إلى مكتبتك
             await RunSessionExportAsync(s, export, Path.GetDirectoryName(savePath) ?? DefaultExportRoot, savePath);
             ShowHomeIfIdle();
         }
-        else if (exportSkipped)
-            ShowBanner($"✓ انتهت «{s.Name}» ولم تُصدَّر (أُلغي اختيار المكان)", BannerKind.Info, "📤  صدّرها الآن", () => ExportSessionDialog(s), seconds: 20, key: "export");
+        // مكتبة الحصص تُحفظ وتُغلق، وتعود إلى مكتبتك نظيفة (لمن دخلها من مكتبته)
+        await LeaveTeachingAsync();
+        if (export == null && exportSkipped)
+        {
+            string id = s.Id;
+            ShowBanner($"✓ انتهت «{s.Name}» ولم تُصدَّر (أُلغي اختيار المكان)", BannerKind.Info, "📤  صدّرها الآن",
+                () => InTeaching("تصدير الحصة", () => { if (_library.Sessions.FirstOrDefault(x => x.Id == id) is { } t) ExportSessionDialog(t); }), seconds: 20, key: "export");
+        }
     }
 
     /// <summary>
@@ -348,9 +358,8 @@ internal partial class MainForm
 
     private string HomeRoleSignature()
     {
-        if (!HasLibrary) return "";
         var now = DateTime.Now;
-        return _sessionId + "|" + string.Join(",", TodaysClasses(now).Select(x => x.Class.Id + ClassStatus(x.Class, x.Slot, now).Status));
+        return _libraryPath + "|" + _sessionId + "|" + string.Join(",", TodaysClasses(now).Select(x => x.Class.Id + ClassStatus(x.Class, x.Slot, now).Status));
     }
 
     private void RefreshHomeRole()
@@ -360,16 +369,20 @@ internal partial class MainForm
         var old = _homeRole.Controls.Cast<Control>().ToList();
         _homeRole.Controls.Clear();
         foreach (var c in old) c.Dispose();
-        bool show = HasLibrary;
+        // المجموعات من «مكتبة الحصص» (تظهر من أي مكتبة، وحتى بلا مكتبة)
+        bool classes = TeachingView.Classes.Count > 0;
+        bool show = HasLibrary || classes;
         _homeRole.Visible = show;
         if (show)
         {
             // البرنامج واحد للجميع، والرئيسية حسب ما عندك: حصص اليوم لو عندك مجموعات، وجلساتك لو عندك جلسات، وأزرار صغيرة
-            bool classes = _library.Classes.Count > 0;
             var cards = new List<Control>();
             var tiles = new List<Control>();
             (string Title, string? Sub)? head = classes ? AddClassesHome(cards, tiles) : null;
-            var sessions = AddSessionsHome(cards, tiles, compact: classes);
+            if (HasLibrary) AddSessionsHome(cards, tiles, compact: classes);
+            if (TeachingReturnName is { } back)
+                tiles.Add(TeacherActionCard(Glyphs.Library, back == "بلا مكتبة" ? "اخرج من مكتبة الحصص" : $"ارجع إلى «{back}»", "مكتبة الحصص تُحفظ وتُغلق", Theme.Accent,
+                    () => _ = RunExclusiveAsync("الرجوع إلى مكتبتك", LeaveTeachingAsync)));
             head ??= cards.Count > 0
                 ? ("📚  جلساتك", "تابع جلسة من حيث توقفت، أو اشرح حصة، أو افتح حصة من معلمك")
                 : ("📘  حصصك وجلساتك", "اشرح حصة بسبورة ودفتر، أو افتح حصة من معلمك، أو احفظ ما تذاكره في جلسة — ومجموعاتك وجدولها من قائمة «الحصص»");
@@ -425,7 +438,7 @@ internal partial class MainForm
         {
             var (nc, nslot, nday) = NextClass(now);
             head = ($"👥  مجموعاتك — لا حصص اليوم ({day})", nc != null ? $"القادمة: {DayNames[nday]} {nslot!.Start} — {nc.Name}" : "لا مواعيد في الجدول بعد — أضفها من «المجموعات والجدول»");
-            foreach (var c in _library.Classes) cards.Add(ClassCard(c, null, now));
+            foreach (var c in TeachingView.Classes) cards.Add(ClassCard(c, null, now));
         }
         tiles.Add(TeacherActionCard(Glyphs.Calendar, "المجموعات والجدول", "أضف فصلًا أو غيّر المواعيد", Theme.Folder, () => ClassesManagerDialog()));
         return head;
@@ -453,7 +466,7 @@ internal partial class MainForm
     /// <summary>حالة حصة اليوم: «جارية الآن» · «الآن» · «قادمة» · «انتهت ✓» · «فات موعدها».</summary>
     private (string Status, Color Color) ClassStatus(ClassGroup c, ClassSlot? slot, DateTime now)
     {
-        var cur = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
+        var cur = c.CurrentSessionId == null ? null : TeachingView.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
         if (cur != null && cur.Id == _sessionId) return ("جارية الآن", Theme.Success);
         if (slot == null) return (cur is { Done: false } ? "لم تُنهَ" : "", Theme.Muted);
         var start = now.Date + slot.StartTime;
@@ -467,7 +480,7 @@ internal partial class MainForm
 
     private Control ClassCard(ClassGroup c, ClassSlot? slot, DateTime now)
     {
-        var cur = c.CurrentSessionId == null ? null : _library.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
+        var cur = c.CurrentSessionId == null ? null : TeachingView.Sessions.FirstOrDefault(s => s.Id == c.CurrentSessionId);
         var (status, statusColor) = ClassStatus(c, slot, now);
         bool running = cur != null && cur.Id == _sessionId;
         bool live = status is "الآن" or "جارية الآن";
@@ -611,7 +624,8 @@ internal partial class MainForm
     /// </summary>
     internal void ClassesManagerDialog()
     {
-        if (!EnsureLibrary()) return;
+        // المجموعات وجداولها في «مكتبة الحصص»
+        if (!IsTeachingLibrary) { InTeaching("المجموعات والجدول", ClassesManagerDialog); return; }
         using var kit = new FormKit("المجموعات والجدول", 700);
         kit.Header("مواعيد المجموعات");
         kit.Note("سطر لكل حصة في الأسبوع: اسم المجموعة (الفصل)، واليوم، وساعة البداية (مثل 08:30)، والمدة بالدقائق. " +

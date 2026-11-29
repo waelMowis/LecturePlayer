@@ -121,17 +121,17 @@ internal partial class MainForm
             var start = now.Date + slot.StartTime;
             if (now >= start.AddMinutes(-10) && now <= start.AddMinutes(slot.Minutes)) return c;
         }
-        return ActiveSession?.ClassId is { } id ? _library.Classes.FirstOrDefault(c => c.Id == id) : null;
+        return ActiveSession?.ClassId is { } id ? TeachingView.Classes.FirstOrDefault(c => c.Id == id) : null;
     }
 
     private string DefaultLessonName(ClassGroup? c) => c != null
-        ? $"{c.Name} — حصة {_library.Sessions.Count(s => s.ClassId == c.Id) + 1}"
+        ? $"{c.Name} — حصة {TeachingView.Sessions.Count(s => s.ClassId == c.Id) + 1}"
         : "حصة — " + DateTime.Now.ToString("d MMMM", new CultureInfo("ar-EG"));
 
     /// <summary>«📘 شرح حصة»: اسم الحصة (ومجموعتها وسبورتها) — وبعدها تبدأ على السبورة.</summary>
     internal void NewLessonDialog()
     {
-        if (!EnsureLibraryForLesson("الحصة تُحفظ في مكتبة (السبورة والدفتر والكتب والفيديوهات).")) return;
+        // الحصة تُنشأ في «مكتبة الحصص» (تُفتح عند البدء) — والمجموعات منها
         var now = ClassNow();
         string name = DefaultLessonName(now);
         string? classId = now?.Id;
@@ -144,7 +144,7 @@ internal partial class MainForm
             kit.Header("الحصة");
             var nameBox = kit.Row("اسم الحصة", FormKit.Style(new TextBox { Text = name, RightToLeft = RightToLeft.Yes }));
             ComboBox? clsBox = null;
-            var classes = _library.Classes.ToList();
+            var classes = TeachingView.Classes.ToList();
             if (classes.Count > 0)
             {
                 clsBox = kit.Row("المجموعة", FormKit.Style(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }));
@@ -201,7 +201,9 @@ internal partial class MainForm
     /// </summary>
     internal async Task<StudySession?> CreateLessonAsync(string name, string? classId, int size = 0, int bg = 0, bool onBoard = true, StudySession? from = null)
     {
-        if (!EnsureLibraryForLesson("الحصة تُحفظ في مكتبة (السبورة والدفتر والكتب والفيديوهات).")) return null;
+        // الحصة في «مكتبة الحصص»: مكتبتك تُحفظ وتُغلق، والملفات المفتوحة فيها تُحمل لأول حصة لمجموعة
+        await EnterTeachingAsync();
+        if (from != null) from = _library.Sessions.FirstOrDefault(x => x.Id == from.Id);
         name = string.IsNullOrWhiteSpace(name) ? DefaultLessonName(null) : name.Trim();
         var cls = classId == null ? null : _library.Classes.FirstOrDefault(c => c.Id == classId);
         if (_activeTab >= 0) CaptureTab(_activeTab);
@@ -277,7 +279,9 @@ internal partial class MainForm
     /// <summary>«▶ ابدأ حصة المجموعة»: هي نفسها «شرح حصة» والمجموعة مختارة — أو الحصة الجارية لو لم تنتهِ.</summary>
     internal async Task<StudySession?> StartClassAsync(ClassGroup c)
     {
-        if (!EnsureLibraryForLesson("الحصة تُحفظ في مكتبة (السبورة والدفتر والكتب والفيديوهات).")) return null;
+        await EnterTeachingAsync();
+        if (ClassById(c.Id) is not { } here) return null;
+        c = here;
         // حصة مجموعة أخرى مفتوحة؟ تُنهى أولًا (موضعها يُحفظ لها) — فالمعلم ينتقل من فصل لفصل بضغطة
         if (ActiveSession is { ClassId: not null } other && other.ClassId != c.Id)
         {
@@ -687,7 +691,15 @@ internal partial class MainForm
     }
 
     private IEnumerable<StudySession> RecentLessons(int n = 10) =>
-        _library.Sessions.Where(x => x.Lesson).OrderByDescending(x => x.LastOpenedUtc).Take(n);
+        TeachingView.Sessions.Where(x => x.Lesson).OrderByDescending(x => x.LastOpenedUtc).Take(n);
+
+    /// <summary>يفتح حصة أو جلسة من أي قائمة: حصة مكتبة الحصص تُفتح داخلها (تُفتح المكتبة أولًا)، والجلسة في مكتبتها.</summary>
+    internal void OpenSessionAnywhere(StudySession s)
+    {
+        if (_library.Sessions.Contains(s)) { if (s.Id != _sessionId) OpenSession(s); return; }
+        string id = s.Id;
+        InTeaching("فتح الحصة", () => { if (_library.Sessions.FirstOrDefault(x => x.Id == id) is { } t && t.Id != _sessionId) OpenSession(t); });
+    }
 
     /// <summary>«كل الحصص»: تبويب «الحصص» في لوحة المكتبة.</summary>
     private void ShowLessonsShelf()
@@ -726,7 +738,7 @@ internal partial class MainForm
         // حصة جديدة: «شرح حصة»، وحصص اليوم من الجدول (هي نفسها «شرح حصة» بالمجموعة)
         Head("حصة جديدة");
         items.Add(Item("📘  شرح حصة جديدة…", () => NewLessonDialog(), Keys.Control | Keys.Alt | Keys.L));
-        if (HasLibrary)
+        var T = TeachingView;
         {
             var now = DateTime.Now;
             var today = TodaysClasses(now);
@@ -736,7 +748,7 @@ internal partial class MainForm
                 var (status, _) = ClassStatus(c, slot, now);
                 items.Add(Item($"▶  {slot.Start}  {c.Name}  ·  {status}", () => StartClass(cls)));
             }
-            var others = _library.Classes.Where(c => today.All(t => t.Class != c)).ToList();
+            var others = T.Classes.Where(c => today.All(t => t.Class != c)).ToList();
             if (others.Count > 0)
             {
                 var sub = SubMenu(today.Count > 0 ? "▶  حصة لمجموعة أخرى" : "▶  ابدأ حصة مجموعة");
@@ -749,28 +761,33 @@ internal partial class MainForm
         // المحفوظ: الحصص والجلسات
         Head("حصصي وجلساتي");
         var recent = SubMenu("🕘  آخر الحصص");
-        var lessons = HasLibrary ? RecentLessons().ToList() : new List<StudySession>();
+        var lessons = RecentLessons().ToList();
         if (lessons.Count == 0) recent.DropDownItems.Add(new ToolStripMenuItem("(لا يوجد بعد)") { Enabled = false, ForeColor = Theme.Muted });
         foreach (var x in lessons)
         {
             var target = x;
             string title = x.Name.Length > 45 ? x.Name[..45] + "…" : x.Name;
-            recent.DropDownItems.Add(Item($"{(x.Id == _sessionId ? "● " : x.Done ? "✓ " : "")}{(x.ImportedFrom != null ? "📥 " : "📘 ")}{title}", () => { if (target.Id != _sessionId) OpenSession(target); }));
+            recent.DropDownItems.Add(Item($"{(x.Id == _sessionId ? "● " : x.Done ? "✓ " : "")}{(x.ImportedFrom != null ? "📥 " : "📘 ")}{title}", () => OpenSessionAnywhere(target)));
         }
         items.Add(recent);
         var saved = SubMenu("📚  الحصص المحفوظة والجلسات");
-        var all = HasLibrary ? _library.Sessions.Where(x => x.Id != _sessionId).OrderByDescending(x => x.LastOpenedUtc).Take(20).ToList() : new List<StudySession>();
+        // حصص مكتبة الحصص + جلسات مكتبتك المفتوحة
+        var all = T.Sessions.Concat(HasLibrary && !IsTeachingLibrary ? _library.Sessions : Enumerable.Empty<StudySession>())
+            .Where(x => x.Id != _sessionId).OrderByDescending(x => x.LastOpenedUtc).Take(20).ToList();
         if (all.Count == 0) saved.DropDownItems.Add(new ToolStripMenuItem("(لا يوجد بعد)") { Enabled = false, ForeColor = Theme.Muted });
         foreach (var x in all)
         {
             var target = x;
-            string cls = x.ClassId != null && _library.Classes.FirstOrDefault(c => c.Id == x.ClassId) is { } cg ? $"  ·  {cg.Name}" : "";
-            saved.DropDownItems.Add(Item($"{(x.Done ? "✓ " : "")}{(x.Lesson || x.ClassId != null ? "📘 " : "📚 ")}{x.Name}{cls}", () => OpenSession(target)));
+            string cls = x.ClassId != null && T.Classes.FirstOrDefault(c => c.Id == x.ClassId) is { } cg ? $"  ·  {cg.Name}" : "";
+            saved.DropDownItems.Add(Item($"{(x.Done ? "✓ " : "")}{(x.Lesson || x.ClassId != null ? "📘 " : "📚 ")}{x.Name}{cls}", () => OpenSessionAnywhere(target)));
         }
         items.Add(saved);
         items.Add(Item("➕  جلسة مذاكرة من التبويبات المفتوحة…", () => NewSessionDialog(fromTabs: true)));
         items.Add(Item("➕  جلسة مذاكرة فارغة…", () => NewSessionDialog(fromTabs: false)));
-        items.Add(Item("📂  كل الحصص (تبويب «الحصص»)", () => { if (EnsureLibraryForLesson("الحصص تُحفظ في مكتبة.")) ShowLessonsShelf(); }));
+        items.Add(Item("📂  كل الحصص (تبويب «الحصص»)", ShowLessonsShelf));
+        if (!IsTeachingLibrary) items.Add(Item("📚  مكتبة الحصص (مجموعاتك وحصصك)", OpenTeachingLibrary));
+        else if (TeachingReturnName is { } back)
+            items.Add(Item(back == "بلا مكتبة" ? "↩  اخرج من مكتبة الحصص" : $"↩  ارجع إلى مكتبتك «{back}»", () => _ = RunExclusiveAsync("الرجوع إلى مكتبتك", LeaveTeachingAsync)));
         Sep();
 
         // حصة من معلمك
@@ -789,7 +806,7 @@ internal partial class MainForm
         Head("المجموعات");
         items.Add(Item("📅  المجموعات والجدول (كل المجموعات في جدول واحد)…", () => ClassesManagerDialog()));
         items.Add(Item("➕  مجموعة جديدة…", () => NewClassDialog()));
-        if (HasLibrary && _library.Classes.Count > 0) items.Add(ClassesMenu());
+        if (T.Classes.Count > 0) items.Add(ClassesMenu());
         return items;
     }
 

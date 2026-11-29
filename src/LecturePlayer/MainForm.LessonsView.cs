@@ -20,8 +20,11 @@ internal sealed partial class MainForm
     /// <summary>ملف داخل حصة في تبويب «الحصص» (كتاب أو سبورة أو دفتر أو عرض، أو فيديو أو رابط أو تسجيل).</summary>
     internal sealed record SessionItem(StudySession Session, Book? Book, VideoItem? Video, WorkTab? Tab, bool Recording);
 
-    /// <summary>عنوان فرع في التبويب: الحصص بلا مجموعة، أو جلسات المذاكرة.</summary>
+    /// <summary>عنوان فرع في التبويب: الحصص بلا مجموعة، أو جلسات المذاكرة، أو مكتبة الحصص، أو حصص فتحتها.</summary>
     internal sealed record LessonsBranch(string Name, bool Sessions);
+
+    /// <summary>حصة في «مكتبة الحصص» وأنت في مكتبة أخرى: تُفتح داخل مكتبة الحصص.</summary>
+    internal sealed record TeachingLesson(StudySession Session);
 
     private void BuildLessonsPanel()
     {
@@ -147,9 +150,16 @@ internal sealed partial class MainForm
     /// <summary>شكل الشجرة: المكتبة والحصة المفتوحة والمجموعات والحصص وملفات كل حصة (بلا المواضع).</summary>
     private string LessonsSignature()
     {
-        if (!HasLibrary) return "none";
         var sb = new System.Text.StringBuilder(_libraryPath).Append('|').Append(_sessionId);
         foreach (var c in _library.Classes) sb.Append("|c").Append(c.Id).Append(c.Name);
+        if (!IsTeachingLibrary && !IsLessonLibrary)
+        {
+            var T = TeachingView;
+            sb.Append("|T").Append(_teachCacheStamp.Ticks);
+            foreach (var c in T.Classes) sb.Append("|tc").Append(c.Id).Append(c.Name);
+            foreach (var x in T.Sessions) sb.Append("|ts").Append(x.Id).Append(x.Name).Append(x.Done ? '1' : '0');
+        }
+        if (!IsLessonLibrary) foreach (var r in ReceivedLessons(40)) sb.Append("|r").Append(r.Path).Append(r.Name);
         foreach (var s in _library.Sessions)
         {
             sb.Append("|s").Append(s.Id).Append(s.Name).Append(s.Done ? '1' : '0').Append(s.ClassId);
@@ -289,6 +299,63 @@ internal sealed partial class MainForm
             Branch("حصص بلا مجموعة", false, sessions.Where(s => s.Lesson && (s.ClassId == null || !classIds.Contains(s.ClassId))).ToList());
             Branch("جلسات المذاكرة", true, sessions.Where(s => !s.Lesson && (s.ClassId == null || !classIds.Contains(s.ClassId))).ToList());
 
+            // من مكتبتك: مجموعاتك وحصصك في «مكتبة الحصص» (تُفتح داخلها) — لا داخل حصة مستلَمة
+            if (!IsTeachingLibrary && !IsLessonLibrary)
+            {
+                var T = TeachingView;
+                if (T.Classes.Count > 0 || T.Sessions.Any(x => x.Lesson))
+                {
+                    const string name = "مكتبة الحصص";
+                    var root = new TreeNode { Tag = new LessonsBranch(name, false), Text = name, NodeFont = _topicNodeFont };
+                    root.ImageKey = root.SelectedImageKey = LessonImageKey("whiteboard", Theme.Accent, false);
+                    root.ToolTipText = "مجموعاتك وحصصك — تُفتح في «مكتبة الحصص» (ومكتبتك تُحفظ وتُغلق، وتعود إليها بعد إنهاء الحصة)";
+                    TreeNode LessonNode(StudySession x)
+                    {
+                        var n = new TreeNode { Tag = new TeachingLesson(x), Text = Modern.Bidi(x.Name) };
+                        _lessonsTree.SetRow(n, new LectureTreeView.RowInfo(x.CreatedUtc.ToLocalTime().ToString("d/M"), null, x.Done));
+                        n.ImageKey = n.SelectedImageKey = LessonImageKey("whiteboard", Theme.CourseColor, x.Done);
+                        n.ForeColor = x.Done ? Theme.Muted : Theme.Text;
+                        n.ToolTipText = x.Name + "\nانقر نقرًا مزدوجًا لفتحها في مكتبة الحصص";
+                        return n;
+                    }
+                    var lessons = T.Sessions.Where(x => x.Lesson || x.ClassId != null).OrderByDescending(x => x.CreatedUtc).ToList();
+                    foreach (var c in T.Classes)
+                    {
+                        var mine = lessons.Where(x => x.ClassId == c.Id).ToList();
+                        var cn = new TreeNode { Tag = c, Text = Modern.Bidi(c.Name) };
+                        _lessonsTree.SetRow(cn, new LectureTreeView.RowInfo(ScheduleText(c), mine.Count > 0 ? mine.Count.ToString() : null));
+                        cn.ImageKey = cn.SelectedImageKey = LessonImageKey("people_team", Theme.PlaceColor, false);
+                        foreach (var x in mine) cn.Nodes.Add(LessonNode(x));
+                        root.Nodes.Add(cn);
+                    }
+                    var tIds = T.Classes.Select(c => c.Id).ToHashSet();
+                    foreach (var x in lessons.Where(x => x.ClassId == null || !tIds.Contains(x.ClassId))) root.Nodes.Add(LessonNode(x));
+                    _lessonsTree.SetRow(root, new LectureTreeView.RowInfo("", lessons.Count.ToString()));
+                    if (!_lessonsExpanded.Contains("b-seen:" + name) || _lessonsExpanded.Contains("b:" + name)) root.Expand();
+                    _lessonsExpanded.Add("b-seen:" + name);
+                    _lessonsTree.Nodes.Add(root);
+                }
+            }
+            // الحصص التي فتحتها من ملفات (كل حصة في مكتبتها)
+            if (!IsLessonLibrary && ReceivedLessons(40) is { Count: > 0 } received)
+            {
+                const string name = "حصص فتحتها";
+                var root = new TreeNode { Tag = new LessonsBranch(name, false), Text = name, NodeFont = _topicNodeFont };
+                root.ImageKey = root.SelectedImageKey = LessonImageKey("whiteboard", Theme.Folder, false);
+                foreach (var r in received)
+                {
+                    var n = new TreeNode { Tag = r, Text = Modern.Bidi(r.Name) };
+                    _lessonsTree.SetRow(n, new LectureTreeView.RowInfo(RelativeDay(r.OpenedUtc), null));
+                    n.ImageKey = n.SelectedImageKey = LessonImageKey("whiteboard", Theme.Folder, false);
+                    n.ToolTipText = r.Name + (string.IsNullOrWhiteSpace(r.Homework) ? "" : "\nالواجب: " + FirstLine(r.Homework)) + "\nانقر نقرًا مزدوجًا لفتحها في مكتبتها";
+                    root.Nodes.Add(n);
+                }
+                _lessonsTree.SetRow(root, new LectureTreeView.RowInfo("", received.Count.ToString()));
+                if (!_lessonsExpanded.Contains("b-seen:" + name) || _lessonsExpanded.Contains("b:" + name)) root.Expand();
+                _lessonsExpanded.Add("b-seen:" + name);
+                _lessonsTree.Nodes.Add(root);
+            }
+
             bool empty = _lessonsTree.Nodes.Count == 0;
             _lessonsEmpty.Visible = empty;
             _lessonsTree.Visible = !empty;
@@ -333,6 +400,12 @@ internal sealed partial class MainForm
         {
             case StudySession s:
                 if (ActiveSession != s) OpenSession(s);
+                break;
+            case TeachingLesson tl:
+                OpenSessionAnywhere(tl.Session);
+                break;
+            case ReceivedLesson r:
+                _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(r));
                 break;
             case SessionItem e:
                 if (ActiveSession != e.Session) OpenSession(e.Session);
@@ -380,6 +453,12 @@ internal sealed partial class MainForm
                     items.Add(Item("📚  أظهره في «الكتب»", () => { ShowShelf(true); SelectShelfItem(b); }));
                 else if (e.Video is { } v)
                     items.Add(Item("🎬  أظهره في «الدورات»", () => { ShowShelf(false); SelectItem(v); }));
+                break;
+            case TeachingLesson tl:
+                items.Add(Item("▶  افتحها في مكتبة الحصص", () => OpenSessionAnywhere(tl.Session)));
+                break;
+            case ReceivedLesson r:
+                items.Add(Item("▶  افتحها", () => _ = RunExclusiveAsync("فتح الحصة", () => OpenReceivedLessonAsync(r))));
                 break;
             case ClassGroup c:
                 items.Add(Item("▶  ابدأ الحصة (تكمل من حيث توقفتم)", () => StartClass(c)));

@@ -108,6 +108,7 @@ internal sealed partial class MainForm
         _undo.Clear();
         _libraryStampUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
         if (lib != null && _library.LessonOf == null) Storage.BackupIfDue(path);
+        MigrateLessonsIfNeeded();   // حصص الإصدارات السابقة: إلى «مكتبة الحصص» مرة واحدة
         Log.Info($"library loaded: {path} ({_library.Courses.Count} courses)");
 
         if (remember)
