@@ -183,7 +183,7 @@ internal sealed partial class MainForm
         items.Add(NotionTopicMenu(t));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(t), "Alt+Enter"));
         items.Add(Sep());
-        items.Add(MenuItem("🗑  حذف الموضوع (تبقى الدورات)", DeleteSelected, "Delete"));
+        items.Add(MenuItem("🗑  حذف الموضوع… (وحده أو بكل ما فيه)", DeleteSelected, "Delete"));
     }
 
     private void BuildDividerMenu(Topic t, ToolStripItemCollection items)
@@ -225,7 +225,7 @@ internal sealed partial class MainForm
         items.Add(ExportMenuItem(p));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(p), "Alt+Enter"));
         items.Add(Sep());
-        items.Add(MenuItem("🗑  حذف المصدر (تبقى الدورات)", DeleteSelected, "Delete"));
+        items.Add(MenuItem("🗑  حذف المصدر… (وحده أو بكل ما فيه)", DeleteSelected, "Delete"));
     }
 
     // =====================================================================

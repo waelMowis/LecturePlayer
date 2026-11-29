@@ -197,6 +197,7 @@ internal sealed partial class MainForm
         RunLiveChecks();
         RunTopicSeparatorCheck();
         RunMenuChecks();
+        RunDeleteChecks();
         RunBookChecks();
         RunBookLinkChecks();
         RunBookSmartChecks();

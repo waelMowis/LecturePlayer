@@ -118,16 +118,13 @@ internal sealed partial class MainForm
         return t;
     }
 
-    /// <summary>حذف الموضوع بس — الكورسات اللي تحته بتطلع برا (مش بتتمسح).</summary>
-    private void DeleteTopic(Topic t)
+    /// <summary>حذف الموضوع: وحده (دوراته ومصادره تخرج خارجه)، أو بكل ما فيه — انظر <see cref="DeleteWithContents"/>.</summary>
+    private void DeleteTopic(Topic t) => DeleteWithContents(t);
+
+    /// <summary>حذف الموضوع وحده: الدورات والمصادر التي تحته تخرج خارج أي موضوع (لا تُحذف).</summary>
+    private void DeleteTopicOnly(Topic t)
     {
         var courses = _library.CoursesOf(t).ToList();
-        int places = _library.PlacesOf(t).Count();
-        string msg = courses.Count == 0 && places == 0
-            ? $"هل تريد حذف الموضوع «{t.Name}»؟"
-            : $"هل تريد حذف الموضوع «{t.Name}»؟\n\n" + (places > 0 ? $"الـ {places} مصدر و" : "الـ ") +
-              $"الـ {courses.Count} دورة التي تحته لن تُحذف — ستخرج خارج أي موضوع.";
-        if (!Dialogs.Confirm(this, msg)) return;
         Checkpoint("حذف موضوع");
         foreach (var c in courses) { c.TopicId = null; c.TouchInfo(); }
         // الأماكن اللي جواه بتطلع برا معاه (بكورساتها)

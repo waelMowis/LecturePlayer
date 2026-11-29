@@ -109,19 +109,14 @@ internal sealed partial class MainForm
         return p;
     }
 
-    /// <summary>حذف المكان بس — الكورسات اللي فيه بتفضل تحت الموضوع على طول.</summary>
-    private void DeletePlace(Place p)
+    /// <summary>حذف المصدر: وحده (دوراته تبقى)، أو بكل ما فيه — انظر <see cref="DeleteWithContents"/>.</summary>
+    private void DeletePlace(Place p) => DeleteWithContents(p);
+
+    /// <summary>حذف المصدر وحده — الدورات التي فيه تبقى تحت المصدر الأكبر أو الموضوع، ومصادره الفرعية تصير أساسية.</summary>
+    private void DeletePlaceOnly(Place p)
     {
         var courses = _library.CoursesInPlace(p).ToList();
-        var children = _library.ChildrenOf(p).ToList();
         var topic = _library.TopicOf(p);
-        var parent = _library.ParentOf(p);
-        string where = parent != null ? $"في «{parent.Name}»" : topic != null ? $"تحت «{topic.Name}» مباشرة" : "خارج أي مصدر";
-        string msg = $"هل تريد حذف المصدر «{p.Name}»؟";
-        if (courses.Count > 0) msg += $"\n\nلن تُحذف الـ {courses.Count} دورة الموجودة فيه — ستبقى {where} مع تقدّمها وعلاماتها.";
-        if (children.Count > 0) msg += $"\n\nتبقى المصادر التي بداخله ({string.Join("، ", children.Select(x => x.Name))}) بدوراتها، وتصبح مصادر أساسية.";
-        if (LinksFor(p).Count > 0) msg += "\n\nتبقى المجلدات المتابَعة متابَعة، ويوضع الجديد تحت الموضوع.";
-        if (!Dialogs.Confirm(this, msg)) return;
         Checkpoint("حذف مصدر");
         _deletedKeys.Add(LibrarySync.PlaceKey(p));
         _library.RemovePlace(p);
