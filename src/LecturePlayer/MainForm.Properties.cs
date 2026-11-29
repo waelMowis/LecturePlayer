@@ -236,29 +236,38 @@ internal partial class MainForm
         if (table.Count > 0)
         {
             kit.Header($"{tableTitle} ({table.Count})");
-            var lv = kit.Full(new ListView
+            // رأس الجدول مرسوم بألوان البرنامج فوق القائمة (رأس ويندوز أبيض في الوضع الداكن، والرسم المخصص بيتلخبط مع اليمين لليسار)
+            var host = kit.Full(new Panel { BackColor = Theme.PanelLight }, Math.Min(300, 30 + table.Count * 22));
+            var lv = new ListView
             {
-                View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, MultiSelect = false, GridLines = false,
+                View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.None, MultiSelect = false, GridLines = false, Dock = DockStyle.Fill,
                 RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = new Font("Segoe UI", 9.5f), BackColor = Theme.PanelLight, ForeColor = Theme.Text,
-                BorderStyle = BorderStyle.None, OwnerDraw = true
-            }, Math.Min(300, 34 + table.Count * 22));
-            // رأس الجدول بألوان البرنامج (رأس ويندوز أبيض في الوضع الداكن)
-            lv.DrawColumnHeader += (_, e) =>
-            {
-                using (var b = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, e.Header?.Text, lv.Font, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
-                    TextFormatFlags.Right | TextFormatFlags.RightToLeft | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                BorderStyle = BorderStyle.None
             };
-            lv.DrawItem += (_, e) => e.DrawDefault = true;
-            lv.DrawSubItem += (_, e) => e.DrawDefault = true;
             bool vidsTable = tag is LectureGroup;
-            lv.Columns.Add("الاسم", 280);
-            lv.Columns.Add(vidsTable ? "" : "فيديو", vidsTable ? 0 : 60);
-            lv.Columns.Add("المدة", 80);
-            lv.Columns.Add(vidsTable ? "توقفت" : "المكتمل", 80);
-            lv.Columns.Add("المتبقي", 80);
-            foreach (var r in table) lv.Items.Add(new ListViewItem(r));
-            void Fit() => lv.Columns[0].Width = Math.Max(160, lv.ClientSize.Width - lv.Columns.Cast<ColumnHeader>().Skip(1).Sum(c => c.Width) - SystemInformation.VerticalScrollBarWidth - 4);
+            var cols = vidsTable
+                ? new (string Head, int W, int Src)[] { ("الاسم", 280, 0), ("المدة", 80, 2), ("توقفت عند", 90, 3), ("المتبقي", 80, 4) }
+                : new (string Head, int W, int Src)[] { ("الاسم", 280, 0), ("فيديو", 60, 1), ("المدة", 80, 2), ("المكتمل", 80, 3), ("المتبقي", 80, 4) };
+            foreach (var col in cols) lv.Columns.Add(col.Head, col.W);
+            foreach (var r in table) lv.Items.Add(new ListViewItem(cols.Select(col => r[col.Src]).ToArray()));
+            var head = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Theme.Panel };
+            head.Paint += (_, e) =>
+            {
+                int x = head.ClientSize.Width;   // من اليمين: نفس ترتيب الأعمدة
+                foreach (ColumnHeader ch in lv.Columns)
+                {
+                    x -= ch.Width;
+                    TextRenderer.DrawText(e.Graphics, ch.Text, lv.Font, new Rectangle(x, 0, ch.Width - 6, head.Height), Theme.Muted,
+                        TextFormatFlags.Right | TextFormatFlags.RightToLeft | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                }
+            };
+            host.Controls.Add(lv);
+            host.Controls.Add(head);
+            void Fit()
+            {
+                lv.Columns[0].Width = Math.Max(160, lv.ClientSize.Width - lv.Columns.Cast<ColumnHeader>().Skip(1).Sum(c => c.Width) - 4);
+                head.Invalidate();
+            }
             lv.Resize += (_, _) => Fit();
             Fit();
         }
