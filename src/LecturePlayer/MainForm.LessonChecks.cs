@@ -196,7 +196,7 @@ internal sealed partial class MainForm
             Task Run(Func<Task> f) { var t = f(); Check(Until(() => t.IsCompleted, 30_000), "timed out"); if (t.IsFaulted) throw t.Exception!.GetBaseException(); return t; }
             Run(CloseReceivedLessonAsync);
             Check(!IsLessonLibrary && _libraryPath == mainLib && _library.Sessions.Count == mainSessions && _library.Books.Count == mainBooks && _tabs.Count == 0 && !ReaderShown && ActiveSession == null,
-                "closing the lesson returns to your library, clean");
+                $"closing the lesson returns to your library, clean: lessonLib={IsLessonLibrary} same={_libraryPath == mainLib} sessions={_library.Sessions.Count}/{mainSessions} books={_library.Books.Count}/{mainBooks} tabs={_tabs.Count} reader={ReaderShown} active={ActiveSession?.Name}");
             // إعادة الفتح من «حصص فتحتها» من غير الملف المضغوط
             var entry = ReceivedLessons().First(x => x.LessonId == s1.Id);
             var reopened = Wait(OpenReceivedLessonAsync(entry), 30_000);

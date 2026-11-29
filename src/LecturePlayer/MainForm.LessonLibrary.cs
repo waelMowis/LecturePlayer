@@ -31,7 +31,12 @@ internal sealed partial class MainForm
             if (_sessionId != null) EndSession(markDone: false);
             CleanWorkspace();
         }
-        else _lessonReturnLibrary = HasLibrary ? _libraryPath : null;
+        else
+        {
+            _lessonReturnLibrary = HasLibrary ? _libraryPath : null;
+            // حصتك أو جلستك المفتوحة تُغلق (محفوظة بمواضعها) — تجدها في تبويب «الحصص»
+            if (HasLibrary && _sessionId != null) EndSession(markDone: false);
+        }
         if (HasLibrary)
         {
             SaveCurrentPosition();
@@ -55,7 +60,16 @@ internal sealed partial class MainForm
         SaveLibrary();
         string? back = _lessonReturnLibrary;
         _lessonReturnLibrary = null;
-        if (back != null && File.Exists(back)) LoadLibrary(back);
+        if (back != null && File.Exists(back))
+        {
+            LoadLibrary(back);
+            // العودة نظيفة: من غير تبويبات (الحصص والجلسات محفوظة كما هي)
+            _sessionId = null;
+            _tabs.Clear();
+            _activeTab = -1;
+            TabsChanged();
+            ShowHomeIfIdle();
+        }
         else StartWithoutLibrary();
         ShowStatus($"✓ أُغلقت «{name}» — تجدها في «الحصص ← حصص فتحتها»", 6);
         RefreshHome();
