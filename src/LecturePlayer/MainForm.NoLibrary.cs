@@ -76,9 +76,12 @@ internal sealed partial class MainForm
     /// <summary>شاشة صغيرة: مكتباتك الأخيرة (باسمها ومكانها)، وفتح من ملف، ومكتبة جديدة.</summary>
     /// <summary>للفحص التلقائي بس: شاشة اختيار المكتبة تتقفل على طول من غير اختيار.</summary>
     internal static bool ChooserAutoCancelForSmoke;
+    /// <summary>كم مرة طُلبت شاشة اختيار المكتبة (يُقاس به أن «فتح باستخدام» لا يطلب مكتبة).</summary>
+    internal static int ChooserRequests;
 
     private void ShowLibraryChooser(string message)
     {
+        ChooserRequests++;
         if (ChooserAutoCancelForSmoke) return;
         using var kit = new FormKit("افتح مكتبة", 520);
         kit.Note(message, 40);

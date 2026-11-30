@@ -121,14 +121,16 @@ internal sealed partial class MainForm
                 }
                 finally { SetRepeatMode(0, announce: false); HideBanner(); }
             });
-            A("R-EXT-NEW", "«فتح باستخدام» لملف جديد في مكتبتك يضيفه إليها", () =>
+            A("R-EXT-NEW", "«فتح باستخدام» لملف ليس في مكتبتك يشغّله مؤقتًا ولا يضيفه إليها", () =>
             {
                 Reset();
-                string f = Path.Combine(rdir, "خارجي جديد", "ملف جديد.wav"); Directory.CreateDirectory(Path.GetDirectoryName(f)!); WriteToneWav(f, 2);
+                string f = Path.Combine(rdir, "خارجي جديد", "ملف جديد.wav"); Directory.CreateDirectory(Path.GetDirectoryName(f)!); WriteToneWav(f, 4);
+                int courses = _library.Courses.Count;
                 try
                 {
                     OpenExternalFiles(new[] { f });
-                    return _library.AllVideos.Any(v => SamePath(v.Path, f)) ? null : "لم يُضف إلى المكتبة";
+                    if (_library.AllVideos.Any(v => SamePath(v.Path, f)) || _library.Courses.Count != courses) return "أُضيف إلى المكتبة";
+                    return Until(() => _currentVideo is { } v && SamePath(v.Path, f) && IsTemp(v) && _mp.State == VLCState.Playing, 20_000) ? null : "لم يعمل مؤقتًا: " + _mp.State;
                 }
                 finally
                 {

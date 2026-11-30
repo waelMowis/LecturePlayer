@@ -142,7 +142,7 @@ internal sealed partial class MainForm
     /// <summary>النص من التخزين، أو بيجيبه (يوتيوب / whisper) ويحفظه.</summary>
     private async Task<Transcript?> GetTranscriptAsync(VideoItem v, CancellationToken ct, bool interactive = true)
     {
-        var existing = TranscriptStore.Load(_libraryPath, v);
+        var existing = TranscriptStore.Load(StoreRootFor(v), v);
         if (existing is { IsEmpty: false }) return existing;
 
         Transcript? t = null;
@@ -182,7 +182,7 @@ internal sealed partial class MainForm
         }
 
         if (t == null || t.IsEmpty) return null;
-        TranscriptStore.Save(_libraryPath, v, t);
+        TranscriptStore.Save(StoreRootFor(v), v, t);
         Log.Info($"transcript saved: {v.Title} ({t.Cues.Count} cues)");
         if (v == _currentVideo) { _subtitleAttachedFor = null; AttachTranscriptSubtitle(); }
         return t;
@@ -227,7 +227,7 @@ internal sealed partial class MainForm
     private async Task TranscribeGroupAsync(LectureGroup? g)
     {
         if (g == null) { ShowStatus("حدّد محاضرة أولًا"); return; }
-        var todo = g.Videos.Where(v => !TranscriptStore.Has(_libraryPath, v)).ToList();
+        var todo = g.Videos.Where(v => !TranscriptStore.Has(StoreRootFor(v), v)).ToList();
         if (todo.Count == 0) { ShowStatus("حُوّل كلام كل فيديوهات المحاضرة إلى نص ✓", 4); return; }
         if (todo.Any(v => !v.IsOnline) && !await EnsureWhisperAsync()) return;
         var cts = BeginSmart();
@@ -253,7 +253,7 @@ internal sealed partial class MainForm
     {
         var v = _currentVideo;
         if (!_settings.ShowTranscriptAsSubtitle || v == null || _subtitleAttachedFor == v || !IsActive) return;
-        string path = TranscriptStore.PathFor(_libraryPath, v);
+        string path = TranscriptStore.PathFor(StoreRootFor(v), v);
         if (!File.Exists(path)) return;
         _subtitleAttachedFor = v;
         try { _mp.AddSlave(MediaSlaveType.Subtitle, new Uri(path).AbsoluteUri, true); }
@@ -270,7 +270,7 @@ internal sealed partial class MainForm
         int missing = 0;
         foreach (var v in videos)
         {
-            var t = TranscriptStore.Load(_libraryPath, v);
+            var t = TranscriptStore.Load(StoreRootFor(v), v);
             if (t is { IsEmpty: false }) idx.Add(v, t);
             else missing++;
         }
@@ -340,7 +340,7 @@ internal sealed partial class MainForm
         finally { EndSmart(cts); }
     }
 
-    private string SummaryPath(VideoItem v) => Path.ChangeExtension(TranscriptStore.PathFor(_libraryPath, v), ".summary.md");
+    private string SummaryPath(VideoItem v) => Path.ChangeExtension(TranscriptStore.PathFor(StoreRootFor(v), v), ".summary.md");
 
     private Task SummarizeAsync(VideoItem? v, bool force)
     {

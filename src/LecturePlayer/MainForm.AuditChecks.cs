@@ -235,16 +235,16 @@ internal sealed partial class MainForm
                 ImportFolder(folder, C()); int after2 = C().VideoCount;
                 return after2 == after1 ? null : $"{after1} ثم {after2}";
             });
-            A("B-205", "«فتح باستخدام» داخل مكتبة حصة مستلمة لا يضيف دورة", () =>
+            A("B-205", "«فتح باستخدام» داخل مكتبة حصة مستلمة لا يضيف دورة (يعمل الملف مؤقتًا)", () =>
             {
-                string f = Path.Combine(dir, "خارجي", "x.mp4"); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllBytes(f, new byte[16]);
-                int before = _library.Courses.Count;
+                string f = Path.Combine(dir, "خارجي", "x.wav"); Directory.CreateDirectory(Path.GetDirectoryName(f)!); WriteToneWav(f, 3);
+                int before = _library.Courses.Count; bool temp;
                 _library.LessonOf = "audit";
-                try { OpenExternalFiles(new[] { f }); }
+                try { OpenExternalFiles(new[] { f }); temp = TempPlaying && _currentVideo is { } tv && SamePath(tv.Path, f); }
                 finally { _library.LessonOf = null; StopPlaybackCore(clearCurrent: true); }
                 int after = _library.Courses.Count;
                 _library.Courses.RemoveAll(c => c.Name == "خارجي");
-                return after == before ? null : "أُضيفت دورة داخل مكتبة الحصة";
+                return after != before ? "أُضيفت دورة داخل مكتبة الحصة" : temp ? null : "الملف لم يُشغَّل مؤقتًا داخل مكتبة الحصة";
             });
             A("B-201", "حدث «تغيّرت المدة» من وسائط سابقة لا يُكتب على الفيديو الحالي", () =>
             {
@@ -342,6 +342,7 @@ internal sealed partial class MainForm
             RunAuditScaleChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunAuditFinalChecks(A, dir, libPath);
             RunAuditRound4Checks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
+            RunTempPlayChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             A("B-405", "ملف «مكتبتي» غير صالح لا يُكتب فوقه", () => AuditCorruptDefault(dir));
         }
         catch (Exception ex) { failed.Add("SETUP"); Console.WriteLine("AUDIT SETUP: FAIL — " + ex); }

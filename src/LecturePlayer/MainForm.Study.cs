@@ -304,7 +304,9 @@ internal sealed partial class MainForm
     private void RefreshNotesPane()
     {
         CommitNotes();
-        var v = _currentVideo ?? SelectedVideo();
+        // المقطع المؤقت ليس من المكتبة: لا ملاحظات ولا علامات تُكتب عليه (كانت تضيع عند الإغلاق) — تُعرض إضافته عند طلب علامة
+        bool temp = TempPlaying;
+        var v = temp ? null : _currentVideo ?? SelectedVideo();
         _notesVideo = v;
 
         _loadingNotes = true;
@@ -327,6 +329,8 @@ internal sealed partial class MainForm
                 if (v.Bookmarks.Count == 0)
                     _bookmarkList.Items.Add(new BookmarkRow(null, "", "اضغط B لعلامة، أو Shift+B لعلامة بملاحظة، أو R لعلامة مراجعة", ""));
             }
+            else if (temp)
+                _bookmarkList.Items.Add(new BookmarkRow(null, "", "مقطع مؤقت (ليس في المكتبة): اضغط B لإضافته إلى المكتبة ووضع علامة", ""));
             _bookmarkList.EndUpdate();
         }
         finally { _loadingNotes = false; }
@@ -370,6 +374,8 @@ internal sealed partial class MainForm
         if (v == null || !IsActive) { ShowStatus("شغّل فيديو أولًا لتضع علامة"); return; }
 
         long t = _mp.Time;
+        // مقطع مؤقت: العلامة تُحفظ لملفات المكتبة — يُعرض إضافته أولًا (ولا شيء يُضاف بلا موافقة)
+        if (IsTemp(v)) { if (!KeepTempInLibrary() || (v = _currentVideo) == null) return; }
         string note = "";
         if (withNote)
         {
@@ -505,10 +511,13 @@ internal sealed partial class MainForm
         if (!ok) { ShowStatus("تعذّر التقاط اللقطة"); return; }
 
         _lastSnapshotDir = dir;
-        // علامة تلقائية عند اللقطة عشان تلاقيها في الملاحظات
-        v.Bookmarks.Add(new Bookmark { TimeMs = t, Note = "لقطة شاشة: " + fileName });
-        v.Touch();
-        MarkDirty();
+        // علامة تلقائية عند اللقطة عشان تلاقيها في الملاحظات (المقطع المؤقت: الصورة تُحفظ ولا علامة — ليس من المكتبة)
+        if (!IsTemp(v))
+        {
+            v.Bookmarks.Add(new Bookmark { TimeMs = t, Note = "لقطة شاشة: " + fileName });
+            v.Touch();
+            MarkDirty();
+        }
         RefreshNotesPane();
         ShowStatus($"حُفظت اللقطة في «{Path.GetFileName(dir)}» ✓", 4);
     }

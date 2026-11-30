@@ -78,7 +78,7 @@ internal sealed partial class MainForm
         foreach (string key in LibrarySync.AllKeys(_library))
             _deletedKeys.Remove(key); // اللي رجع بالتراجع مبقاش ممسوح (كل الأنواع: مواضيع ومصادر ورفوف وكتب وجلسات…)
 
-        if (playingKey != null)
+        if (playingKey != null && !TempPlaying)   // المقطع المؤقت ليس في اللقطة ولا في المكتبة: يبقى يعمل
         {
             var g = _library.AllGroups.FirstOrDefault(x => x.Id == playingGroupId)
                     ?? _library.AllGroups.FirstOrDefault(x => x.Videos.Any(v => LibrarySync.VideoKey(v) == playingKey));

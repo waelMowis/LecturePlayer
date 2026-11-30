@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         PrepareSilence();
     }
 
-    private string SilencePath(VideoItem v) => Path.ChangeExtension(TranscriptStore.PathFor(_libraryPath, v), ".silence.txt");
+    private string SilencePath(VideoItem v) => Path.ChangeExtension(TranscriptStore.PathFor(StoreRootFor(v), v), ".silence.txt");
 
     /// <summary>بيتنادى لما فيديو يبدأ: يحمّل فترات السكوت أو يحسبها في الخلفية.</summary>
     private void PrepareSilence()
@@ -112,7 +112,7 @@ internal sealed partial class MainForm
     private void NoteSeek(long fromMs, long toMs)
     {
         var v = _currentVideo;
-        if (v == null || _mp.State != VLCState.Playing || !DifficultSpots.IsRewind(fromMs, toMs)) return;
+        if (v == null || IsTemp(v) || _mp.State != VLCState.Playing || !DifficultSpots.IsRewind(fromMs, toMs)) return;
         var g = _currentGroup;
         LogJournal(new JournalEntry
         {
@@ -151,7 +151,10 @@ internal sealed partial class MainForm
     {
         var v = _currentVideo;
         if (v == null || !IsActive) { ShowStatus("شغّل فيديو أولًا"); return; }
-        AddReviewAt(v, _mp.Time, null);
+        long at = _mp.Time;
+        // مقطع مؤقت: علامة المراجعة تُحفظ لملفات المكتبة — يُعرض إضافته أولًا
+        if (IsTemp(v)) { if (!KeepTempInLibrary() || (v = _currentVideo) == null) return; }
+        AddReviewAt(v, at, null);
     }
 
     private void AddReviewAt(VideoItem v, long timeMs, string? defaultNote)

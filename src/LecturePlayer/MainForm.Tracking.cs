@@ -49,6 +49,7 @@ internal sealed partial class MainForm
 
     private void LogWatched(VideoItem v)
     {
+        if (IsTemp(v)) return;   // المقطع المؤقت ليس من المكتبة: لا يدخل سجل مذاكرتها
         var g = _library.FindGroupOf(v);
         LogJournal(new JournalEntry
         {
@@ -66,7 +67,8 @@ internal sealed partial class MainForm
 
         // القراية بتتحسب مذاكرة زي الفيديو، طول ما إنت قدام الكتاب (القارئ بيبلّغ كل 5 ثواني، ومن غير حركة 10 دقايق = سبته)
         bool reading = ReaderShown && _readerActive && (DateTime.UtcNow - _readerActiveUtc).TotalSeconds < 12;
-        bool playing = _currentVideo != null && PlayingNow || reading;
+        // المقطع المؤقت («فتح باستخدام» لملف ليس في المكتبة) لا يُحسب مذاكرة ولا يُكتب في سجلها
+        bool playing = _currentVideo != null && !TempPlaying && PlayingNow || reading;
         var course = _currentGroup != null ? _library.FindCourseOf(_currentGroup) : null;
         var finished = reading
             ? _session.Tick(DateTime.UtcNow, true, "book:" + _currentBook!.Id, null, _currentBook.Path, elapsed)

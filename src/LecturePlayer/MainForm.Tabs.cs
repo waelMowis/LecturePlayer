@@ -61,7 +61,8 @@ internal partial class MainForm
         // بث مباشر: تبويب خاص به، والتبويبات السابقة تبقى كما هي للرجوع إليها
         if (_currentLive is { } live)
             return new WorkTab { Kind = WorkTab.LiveKind, Ref = live.Id, ItemPath = live.Url, Title = live.Name, Stream = live.Kind == LiveKind.Radio ? "radio" : "tv" };
-        if (_currentLive == null && _currentVideo is { } v && _currentGroup is { } g)
+        // المقطع المؤقت بلا تبويب: التبويبات تُحفظ مع المكتبة، وهو ليس منها
+        if (_currentLive == null && _currentVideo is { } v && _currentGroup is { } g && !IsTemp(v))
         {
             var c = _library.FindCourseOf(g);
             return new WorkTab

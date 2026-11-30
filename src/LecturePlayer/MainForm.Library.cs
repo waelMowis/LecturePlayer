@@ -456,7 +456,7 @@ internal sealed partial class MainForm
         _libraryStampUtc = stamp;
         _libraryLength = length;
         // عنصر مفتوح الآن حذفه الجهاز الآخر: يُغلق
-        if (_currentVideo != null && _library.FindGroupOf(_currentVideo) == null) StopPlaybackCore(clearCurrent: true);
+        if (_currentVideo != null && !TempPlaying && _library.FindGroupOf(_currentVideo) == null) StopPlaybackCore(clearCurrent: true);   // المقطع المؤقت ليس من المكتبة أصلًا: لا يغلقه دمج
         if (_currentBook != null && !_library.Books.Contains(_currentBook)) CloseReader(showHome: true);
         if (result.Total == 0) return false;
 
@@ -667,6 +667,12 @@ internal sealed partial class MainForm
 
     private void UpdateStatusBar()
     {
+        if (TempPlaying)
+        {
+            int n = _tempGroup.Videos.Count, i = _tempGroup.Videos.IndexOf(_currentVideo!);
+            _statusGroup.Text = TempGroupName + " (ليس في المكتبة)" + (n > 1 ? $":  {i + 1} من {n}" : "");
+            return;
+        }
         var g = _currentGroup ?? SelectedGroup();
         var c = g != null ? _library.FindCourseOf(g) : SelectedCourse();
         if (g == null && c == null && _tree.SelectedNode?.Tag is Place pl)

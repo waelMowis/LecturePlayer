@@ -83,7 +83,7 @@ internal sealed partial class MainForm
         // المدة تُكتب على الفيديو الذي يحمله المشغّل الآن فقط (لا مدة فيديو سابق على الحالي)
         if (_currentMedia == null || UdemyActive || Math.Abs(_mp.Length - length) > 1000) return;
         v.DurationMs = length;
-        MarkDirty();
+        MarkDirtyFor(v);
         RefreshVideo(v);
         RefreshGroup(_currentGroup);
         UpdateSeekMarkers();
@@ -101,7 +101,7 @@ internal sealed partial class MainForm
         v.Watched = true;
         v.LastPositionMs = 0;
         v.Touch();
-        MarkDirty();
+        MarkDirtyFor(v);
         RefreshVideo(v);
         RefreshGroup(_currentGroup);
         _seekBar.Value = 1;
@@ -135,6 +135,8 @@ internal sealed partial class MainForm
         }
         if (!IsAvailable(v))
         {
+            // مقطع مؤقت حُذف ملفه أو نُقل: لا «مكان جديد» يُحفظ له (ليس من المكتبة)
+            if (IsTemp(v)) { ShowStatus("الملف لم يعد موجودًا: " + Path.GetFileName(v.Path), 5); return; }
             if (Dialogs.Confirm(this, $"الملف غير موجود:\n{v.Path}\n\nهل تريد تحديد مكانه الجديد؟"))
             {
                 RelocateMissing(v);
@@ -168,7 +170,7 @@ internal sealed partial class MainForm
         var previousGroup = _currentGroup;
         _currentGroup = g;
         _currentVideo = v;
-        if (v.IsNew) { v.IsNew = false; v.Touch(); MarkDirty(); }
+        if (v.IsNew) { v.IsNew = false; v.Touch(); MarkDirtyFor(v); }
         _subtitleAttachedFor = null;
         _silenceFor = null;
 
@@ -211,9 +213,13 @@ internal sealed partial class MainForm
             if (start > 0) ShowStatus($"المتابعة من {TimeFormat.Format(start)}");
         }
 
-        _library.LastGroupId = g.Id;
-        _library.LastVideoPath = v.Path;
-        MarkDirty();
+        // المقطع المؤقت ليس من المكتبة: «آخر ما كان يعمل» يبقى فيديو المكتبة، ولا يُكتب في ملفها شيء
+        if (!IsTemp(v))
+        {
+            _library.LastGroupId = g.Id;
+            _library.LastVideoPath = v.Path;
+            MarkDirty();
+        }
 
         long len = v.DurationMs;
         _seekBar.Value = len > 0 ? (double)start / len : 0;
@@ -345,7 +351,8 @@ internal sealed partial class MainForm
     {
         var v = _currentVideo;
         var g = _currentGroup;
-        if (v != null && g != null && _currentLive == null && !v.IsWebLesson && !UdemyActive && _currentMedia != null
+        // المقطع المؤقت لا تبويب له يعود منه: يُغلق بدل أن يبقى معلّقًا في المشغّل
+        if (v != null && g != null && _currentLive == null && !v.IsWebLesson && !UdemyActive && _currentMedia != null && !IsTemp(v)
             && _mp.State is VLCState.Playing or VLCState.Paused)
         {
             bool wasPlaying = _mp.State == VLCState.Playing;
@@ -465,7 +472,7 @@ internal sealed partial class MainForm
         // قاعدة 92% نفسها عند الإيقاف والتبديل والإغلاق (لا عند الدقّة الدورية فقط)
         long whole = _mp.Length;
         if (!v.Watched && whole > 0 && t >= whole * 0.92) { v.Watched = true; v.Touch(); LogWatched(v); RefreshGroup(_currentGroup); }
-        MarkDirty();
+        MarkDirtyFor(v);   // موضع المقطع المؤقت يبقى في الذاكرة (يكمل منه إن فُتح ثانية قبل إغلاق البرنامج) ولا يُكتب
         RefreshVideo(v);
     }
 
@@ -487,6 +494,14 @@ internal sealed partial class MainForm
         if (nextInGroup != null)
         {
             PlayVideo(g, nextInGroup);
+            return;
+        }
+
+        // قائمة التشغيل المؤقت تنتهي عند آخر ملف فيها (لا دورة لها ولا محاضرة تالية)
+        if (ReferenceEquals(g, _tempGroup))
+        {
+            if (!auto) ShowStatus("هذا آخر ملف في قائمة التشغيل المؤقت");
+            UpdatePlayButton();
             return;
         }
 
@@ -540,7 +555,7 @@ internal sealed partial class MainForm
         int gi = courseGroups.IndexOf(g);
         var previousGroup = courseGroups.Take(Math.Max(gi, 0)).LastOrDefault(x => x.Videos.Count > 0);
         if (previousGroup != null) PlayVideo(previousGroup, previousGroup.Videos[^1], 0);
-        else ShowStatus("هذا أول فيديو في الدورة");
+        else ShowStatus(ReferenceEquals(g, _tempGroup) ? "هذا أول ملف في قائمة التشغيل المؤقت" : "هذا أول فيديو في الدورة");
     }
 
     // =====================================================================
@@ -724,7 +739,7 @@ internal sealed partial class MainForm
                         LogWatched(v);
                         RefreshGroup(_currentGroup);
                     }
-                    MarkPositionDirty();
+                    if (!IsTemp(v)) MarkPositionDirty();
                     RefreshVideo(v);
                 }
             }

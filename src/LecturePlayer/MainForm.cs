@@ -1535,7 +1535,8 @@ internal sealed partial class MainForm : Form
         var course = _library.FindCourseOf(_currentGroup);
         // الاسم بس؛ الكورس والمحاضرة بيظهروا لما تقف بالماوس
         _nowPlayingLabel.Text = _currentVideo.Title;
-        SetTip(_nowPlayingLabel, $"{course?.Name}  ›  {_currentGroup.Name}  ›  {_currentVideo.Title}");
+        SetTip(_nowPlayingLabel, TempPlaying ? $"{TempGroupName} (ليس في المكتبة)  ›  {_currentVideo.Title}"
+            : $"{course?.Name}  ›  {_currentGroup.Name}  ›  {_currentVideo.Title}");
     }
 
     // =====================================================================

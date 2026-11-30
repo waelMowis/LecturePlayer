@@ -89,7 +89,7 @@ internal sealed partial class MainForm
                 });
             else Console.WriteLine("AUDIT note T-TAB-SUSPENDED: لم تُنفَّذ — WebView2 غير متاح في هذا التشغيل");
 
-            A("T-NOLIB", "بلا مكتبة: «فتح باستخدام» لا يضيف ولا يشغّل، والبث يعمل", () =>
+            A("T-NOLIB", "بلا مكتبة: «فتح باستخدام» يشغّل الملف مؤقتًا بلا طلب مكتبة ولا إنشائها، والبث يعمل", () =>
             {
                 StopPlaybackCore(clearCurrent: true); CloseAllTabs();
                 _dirty = true; if (!TrySaveLibrary(out string? e0)) return "تعذّر الحفظ: " + e0;
@@ -100,9 +100,13 @@ internal sealed partial class MainForm
                     ChooserAutoCancelForSmoke = true;
                     StartWithoutLibrary();
                     if (HasLibrary) return "المكتبة لم تُغلق";
+                    int asked = ChooserRequests;
                     OpenExternalFiles(new[] { ext });
-                    Until(() => false, 800);
-                    if (HasLibrary || _currentVideo != null || _library.Courses.Count != 0) return "أُضيف أو شُغِّل ملف بلا مكتبة";
+                    if (!Until(() => _currentVideo is { } tv && SamePath(tv.Path, ext) && IsTemp(tv) && _mp.State == VLCState.Playing, 20_000)) return "الملف لم يعمل بلا مكتبة: " + _mp.State;
+                    if (HasLibrary || _library.Courses.Count != 0 || _dirty) return "فُتحت مكتبة أو أُضيف إليها ملف";
+                    if (ChooserRequests != asked) return "طُلب من المستخدم فتح مكتبة أو إنشاؤها";
+                    StopPlaybackCore(clearCurrent: true);
+                    if (HasLibrary || _currentVideo != null) return "إيقاف المقطع المؤقت بلا مكتبة ترك حالة خاطئة";
                     M3u.SmokeLocalFile = liveUrl;
                     var ch = new LiveChannel { Name = "بث بلا مكتبة", Url = liveUrl, Kind = LiveKind.Radio };
                     PlayLive(ch);
