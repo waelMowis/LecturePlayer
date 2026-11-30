@@ -225,8 +225,8 @@ internal partial class MainForm
             window.__pt=null;(async()=>{const S=masar.sciTest().Sci,I=masar.inkTest().Ink,key=S.board.curPage().id,n0=I.count();
             const got=()=>I.doc.items(key).filter(i=>i.sci&&i.sci.k==='shape'&&(i.sci.type==='element'||i.sci.type==='ptable'));
             const waitFor=async n=>{for(let k=0;k<60&&got().length<n;k++)await new Promise(r=>setTimeout(r,250));await new Promise(r=>setTimeout(r,400));};
-            [...document.querySelectorAll('.pt-ins button')][0].click();await waitFor(1);
-            await S.apps.ptable({});[...document.querySelectorAll('.pt-ins button')].at(-1).click();await waitFor(2);
+            [...document.querySelectorAll('.pt-ins button')][0].click();await waitFor(1);await new Promise(r=>setTimeout(r,1100));
+            await S.apps.ptable({});[...document.querySelectorAll('.pt-ins button')].at(-1).click();await waitFor(2);await new Promise(r=>setTimeout(r,1600));
             const its=I.doc.items(key).filter(i=>i.sci&&i.sci.k==='shape'&&(i.sci.type==='element'||i.sci.type==='ptable'));window.__sci.ids.push(...its.map(i=>i.id));
             window.__pt=(I.count()-n0)+':'+its.map(i=>i.sci.type+(i.sci.p.z||'')).join(',')+':'+!document.querySelector('.sci-win')})();'ok'
             """);
@@ -240,7 +240,7 @@ internal partial class MainForm
             n=document.querySelectorAll('.m3-list button').length;document.querySelector('.m3-list button[data-name="جلوكوز"]').click();await new Promise(r=>setTimeout(r,800));
             document.querySelector('.sci-win .sci-win-act .pri').click();};
             await openMol();
-            const last=async app=>{for(let k=0;k<100;k++){const x=I.doc.items(key).filter(i=>i.sci&&i.sci.app===app).at(-1);if(x)return x;await new Promise(r=>setTimeout(r,250));if(k%12===11){const p=document.querySelector('.sci-win .sci-win-act .pri');if(p)p.click();}}throw new Error(app+' not inserted; window '+(document.querySelector('.sci-win')?'open':'closed'));};
+            const last=async app=>{for(let k=0;k<100;k++){const x=I.doc.items(key).filter(i=>i.sci&&i.sci.app===app).at(-1);if(x)return x;await new Promise(r=>setTimeout(r,250));if(k%12===11){const p=document.querySelector('.sci-win .sci-win-act .pri');if(p)p.click();}}throw new Error(app+' not inserted; window '+(document.querySelector('.sci-win')?'open':'closed')+'; key '+key+' cur '+S.board.curPage().id+' surf '+(S.board.curSurface&&S.board.curSurface()?S.board.curSurface().key:'none')+' pages '+[...I.surfaces.keys()].map(k=>k+':'+I.doc.items(k).length+'/'+I.doc.items(k).filter(i=>i.sci).map(i=>i.sci.app||i.sci.type||i.sci.k).join('+')).join(' | ')+' msg '+(document.querySelector('.sci-win-msg')?document.querySelector('.sci-win-msg').textContent:''));};
             let it=null,tries=0;for(;;){try{it=await last('mol3d');break;}catch(e){if(++tries>=3||document.querySelector('.sci-win'))throw e;console.log('mol3d retry '+tries);window.__m3retry=tries;await openMol();}}await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(it.id);
             await S.apps.motion({});await new Promise(r=>setTimeout(r,300));for(const b of [...document.querySelectorAll('.mo-bar button')].slice(0,5))b.click();await new Promise(r=>setTimeout(r,1500));
             const bodies=window.__motion.engine.world.bodies.length;document.querySelector('.sci-win .sci-win-act .pri').click();
