@@ -202,7 +202,7 @@ export const Board = {
     const mid = this.scroller.scrollTop + this.scroller.clientHeight * 0.4;
     let n = 1;
     for (const div of this.pagesEl.children) { if (div.offsetTop <= mid) n = +div.dataset.n; else break; }
-    const pin = this._pin;
+    const pin = null; /* إبطال مؤقت B-1401c */
     if (pin) {
       // ما زال التمرير حيث تركه الانتقال (أو في آخر السبورة لصفحة لا تصل إلى أعلى الشاشة): الصفحة المختارة تبقى؛ ومن يمرّر فعلًا يعود التتبع العادي
       const st = this.scroller.scrollTop, max = Math.max(0, this.scroller.scrollHeight - this.scroller.clientHeight);
