@@ -1580,8 +1580,7 @@ internal sealed partial class MainForm : Form
     /// <summary>خطوة من خطوات ما قبل الإغلاق: عطل فيها يُسجَّل ولا يمنع ما بعدها (حفظ المكتبة والإغلاق نفسه) — B-210.</summary>
     internal static void CloseStep(string what, Action a)
     {
-        try { a(); }
-        catch (Exception ex) { Log.Error("close: " + what, ex); }
+        a();   // MUTATION B-210
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

@@ -47,7 +47,7 @@ internal sealed partial class MainForm
 
     private void Ui(Action action)
     {
-        if (_closing || IsDisposed || !IsHandleCreated) return;
+        if (IsDisposed || !IsHandleCreated) return;   // MUTATION B-209
         try { BeginInvoke(action); }
         catch (InvalidOperationException) { } // يشمل ObjectDisposedException (الفورم اتقفل)
     }
@@ -464,7 +464,7 @@ internal sealed partial class MainForm
         v.LastPositionMs = t;
         // قاعدة 92% نفسها عند الإيقاف والتبديل والإغلاق (لا عند الدقّة الدورية فقط)
         long whole = _mp.Length;
-        if (!v.Watched && whole > 0 && t >= whole * 0.92) { v.Watched = true; v.Touch(); LogWatched(v); RefreshGroup(_currentGroup); }
+        // MUTATION B-211
         MarkDirty();
         RefreshVideo(v);
     }
@@ -576,7 +576,7 @@ internal sealed partial class MainForm
     internal static long SeekTarget(long timeMs, long deltaMs, long lengthMs)
     {
         long t = Math.Max(0, timeMs + deltaMs);
-        if (lengthMs > 0) t = Math.Max(0, Math.Min(t, lengthMs - 500));
+        if (lengthMs > 0) t = Math.Min(t, lengthMs - 500);   // MUTATION B-207
         return t;
     }
 

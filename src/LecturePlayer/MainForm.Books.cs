@@ -1246,7 +1246,7 @@ internal sealed partial class MainForm
         UpdateTitle();
         if (_shelfMode) RebuildShelf();
         // من الآن تُقبل أحداث الفتح الجديد فقط: حدث متأخر من الكتاب السابق لا يُسجَّل على هذا الكتاب
-        _readerGen = pane.Generation + 1;
+        // MUTATION B-601
         try
         {
             var ink = BeginInkSession(b);

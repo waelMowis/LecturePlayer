@@ -17,8 +17,7 @@ internal sealed partial class MainForm
         if (!File.Exists(path)) return;
         RestoreFromTray();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-        Activate();
-        SwitchLibrary(path);
+        Activate();   // MUTATION C-02
     }
 
     internal void OpenExternalFiles(IReadOnlyList<string> paths)

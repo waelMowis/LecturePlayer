@@ -127,7 +127,7 @@ internal partial class MainForm
             FileCache.Forget(target);
             Log.Info($"annotated copy: {b.Title} → {target} ({r.Size / 1024} KB, {r.Pages} pages)");
             // المكتبة تبدّلت أثناء البناء: الملف كُتب في مجلد مكتبته، ولا يُضاف شيء إلى المكتبة المفتوحة الآن
-            if (startedIn != _library) return exportTo != null;
+            // MUTATION B-603
             if (exportTo != null) { ShowStatus("صُدِّرت النسخة المشروحة ✓", 5); return true; }
             _annotBuiltFrom[b.Id] = inkStamp;
             if (copy == null)

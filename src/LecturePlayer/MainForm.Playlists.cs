@@ -39,7 +39,7 @@ internal sealed partial class MainForm
                 OnlineListing listing;
                 try { listing = await YtDlp.ListAsync(g.SourceUrl!, wholePlaylist: true, CancellationToken.None); }
                 catch (Exception ex) { errors.Add($"{g.Name}: {ex.Message}"); continue; }
-                if (_closing || startedIn != _library) return;   // المكتبة تبدّلت أثناء القراءة: لا تعديل ولا حفظ على غيرها
+                if (_closing) return;   // MUTATION B-502
 
                 // الـ Checkpoint قبل أول تعديل بس (عشان Ctrl+Z يرجّع التحديث كله مرة واحدة)
                 if (!checkpointed && listing.Entries.Count > 0) { Checkpoint("تحديث قوائم يوتيوب"); checkpointed = true; }

@@ -230,7 +230,7 @@ public static class FocusBlocker
 
     public static string HostsPath => Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
     /// <summary>أداة النظام بمسارها الكامل: البرنامج يعمل هنا بصلاحيات مسؤول، فلا يُبحث عنها بالاسم في مجلد التشغيل ولا PATH (B-903).</summary>
-    internal static string IpconfigPath => Path.Combine(Environment.SystemDirectory, "ipconfig.exe");
+    internal static string IpconfigPath => "ipconfig";   // MUTATION B-903
 
     public static List<string> NormalizeSites(IEnumerable<string> sites)
     {

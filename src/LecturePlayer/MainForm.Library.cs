@@ -400,7 +400,7 @@ internal sealed partial class MainForm
         {
             MergeExternalChanges(); // لو الملف اتغير من جهاز تاني، ندمج الأول عشان منمسحش شغله
             // الملف تغيّر ولم يُقرأ بعد (جهاز آخر ما زال يرفعه): لا نكتب فوقه؛ نعيد المحاولة، وبعد دقيقة نكتب حالتنا
-            if (_mergeReadFailed && ++_mergeReadFailures <= 6) { error = "ملف المكتبة يُحدَّث الآن من جهاز آخر"; return false; }
+            // MUTATION B-406
             _mergeReadFailures = 0;
             // ما حُذف يُسجَّل في الملف ليتزامن الحذف مع الأجهزة الأخرى
             if (_deletedKeys.Count > 0 || _library.Deleted.Count > 0)
