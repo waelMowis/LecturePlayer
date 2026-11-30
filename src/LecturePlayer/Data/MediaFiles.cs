@@ -206,6 +206,20 @@ public sealed class NaturalComparer : IComparer<string?>
 {
     public static readonly NaturalComparer Instance = new();
 
+    /// <summary>الأرقام بأي كتابة (لاتينية أو عربية) إلى أرقام لاتينية بلا أصفار بادئة (B-313).</summary>
+    private static string Digits(string run)
+    {
+        var sb = new System.Text.StringBuilder(run.Length);
+        foreach (char ch in run)
+        {
+            int d = (int)char.GetNumericValue(ch);
+            if (d < 0 || d > 9) d = 0;
+            if (sb.Length == 0 && d == 0) continue;
+            sb.Append((char)('0' + d));
+        }
+        return sb.ToString();
+    }
+
     public int Compare(string? x, string? y)
     {
         x ??= ""; y ??= "";
@@ -217,7 +231,7 @@ public sealed class NaturalComparer : IComparer<string?>
                 int si = i, sj = j;
                 while (i < x.Length && char.IsDigit(x[i])) i++;
                 while (j < y.Length && char.IsDigit(y[j])) j++;
-                string nx = x[si..i].TrimStart('0'), ny = y[sj..j].TrimStart('0');
+                string nx = Digits(x[si..i]), ny = Digits(y[sj..j]);
                 if (nx.Length != ny.Length) return nx.Length.CompareTo(ny.Length);
                 int c = string.CompareOrdinal(nx, ny);
                 if (c != 0) return c;
