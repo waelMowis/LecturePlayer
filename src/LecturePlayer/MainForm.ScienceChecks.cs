@@ -284,6 +284,25 @@ internal partial class MainForm
         Until(() => Js("String(window.__pc)") != "null", 30_000);
         Console.WriteLine("SMOKE pubchem: " + Js("String(window.__pc)"));
         Js("masar.sciTest().Sci.close(); 'ok'");
+
+        // مسبار B-1401 (لا يُسقط الفحص): إدراج الجدول الدوري ثم إدراج جزيء فورًا بلا مهلة — أين يذهب العنصر؟
+        Js("""
+            window.__b14=null;(async()=>{try{const S=masar.sciTest().Sci,I=masar.inkTest().Ink;
+            const all=()=>[...I.surfaces.keys()].flatMap(k=>I.doc.items(k).filter(i=>i.sci).map(i=>({k,id:i.id,a:i.sci.app||i.sci.type})));
+            const before=new Set(all().map(x=>x.id));
+            await S.apps.ptable({});[...document.querySelectorAll('.pt-ins button')].at(-1).click();
+            for(let n=0;n<80&&!all().some(x=>!before.has(x.id)&&x.a==='ptable');n++)await new Promise(r=>setTimeout(r,100));
+            const key0=S.board.curPage().id;
+            await S.apps.mol3d({});await new Promise(r=>setTimeout(r,800));document.querySelector('.sci-win .sci-win-act .pri').click();
+            let found=null;for(let n=0;n<150&&!found;n++){found=all().find(x=>!before.has(x.id)&&x.a==='mol3d');if(!found)await new Promise(r=>setTimeout(r,100));}
+            const fresh=all().filter(x=>!before.has(x.id));
+            window.__b14='key0='+key0+' cur='+S.board.curPage().id+' mol3d='+(found?'on '+found.k:'MISSING')+' win='+(document.querySelector('.sci-win')?'open':'closed')+' new='+fresh.map(x=>x.a+'@'+x.k).join(',');
+            for(const k of new Set(fresh.map(x=>x.k)))I.edit(k,items=>items.filter(i=>before.has(i.id)||!i.sci));
+            S.close();}catch(e){window.__b14='err '+(e&&e.message||e)}})();'ok'
+            """);
+        Until(() => Js("String(window.__b14)") != "null", 40_000);
+        Console.WriteLine("SMOKE b1401 probe: " + Js("String(window.__b14)"));
+        Js("try{masar.sciTest().Sci.close()}catch(e){}; 'ok'");
     }
 
     /// <summary>

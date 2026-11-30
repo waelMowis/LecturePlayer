@@ -301,6 +301,11 @@ public static class Storage
             Directory.CreateDirectory(dir);
             var existing = new DirectoryInfo(dir).GetFiles("*" + LibraryExtension)
                 .OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+            // نسخة مختومة بوقت في المستقبل (ساعة الجهاز كانت متقدمة): تُعاد إلى الآن، وإلا منعت النسخ وحُذف الأحدث بدلها (B-411)
+            bool future = false;
+            foreach (var f in existing.Where(f => f.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(10)))
+                try { File.SetLastWriteTimeUtc(f.FullName, DateTime.UtcNow.AddHours(-7)); future = true; } catch { }
+            if (future) existing = new DirectoryInfo(dir).GetFiles("*" + LibraryExtension).OrderByDescending(f => f.LastWriteTimeUtc).ToList();
             if (!force && existing.Count > 0 && DateTime.UtcNow - existing[0].LastWriteTimeUtc < TimeSpan.FromHours(6)) return;
 
             string target = Path.Combine(dir, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + LibraryExtension);

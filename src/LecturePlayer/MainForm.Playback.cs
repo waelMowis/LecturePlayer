@@ -458,6 +458,7 @@ internal sealed partial class MainForm
 
         long t = _mp.Time;
         if (t <= 0) return;
+        if (KeepsPipeResume(v, t)) return;   // «الطريقة المضمونة» بدأت من الصفر: لا نكتب فوق موضع المتابعة قبل تجاوزه
         if (Math.Abs(v.LastPositionMs - t) > 1000) v.Touch();
         v.LastPositionMs = t;
         // قاعدة 92% نفسها عند الإيقاف والتبديل والإغلاق (لا عند الدقّة الدورية فقط)
@@ -703,7 +704,7 @@ internal sealed partial class MainForm
                 }
 
                 // كل 5 ثواني: نحفظ مكانك، ولو عدّيت 92% من الفيديو يتعلّم إنه اتشاف
-                if (_mp.State == VLCState.Playing && Due(ref _duePosition, 5000))
+                if (_mp.State == VLCState.Playing && Due(ref _duePosition, 5000) && !KeepsPipeResume(v, t))
                 {
                     v.LastPositionMs = t;
                     v.Touch();

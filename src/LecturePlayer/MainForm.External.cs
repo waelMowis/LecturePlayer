@@ -11,6 +11,16 @@ internal sealed partial class MainForm
 {
     private IReadOnlyList<string>? _pendingExternal;
 
+    /// <summary>ملف مكتبة فُتح من ويندوز والبرنامج يعمل: يُفتح هنا بطريق التبديل الآمن نفسه.</summary>
+    internal void OpenLibraryFromOutside(string path)
+    {
+        if (!File.Exists(path)) return;
+        RestoreFromTray();
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        SwitchLibrary(path);
+    }
+
     internal void OpenExternalFiles(IReadOnlyList<string> paths)
     {
         var files = paths

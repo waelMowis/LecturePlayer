@@ -54,6 +54,10 @@ internal static class Program
         if (!instance.IsFirst && mediaFiles.Count == 0 && libraryFile == null && LecturePlayer.Data.SingleInstance.Send(new[] { ActivateToken }, 3000))
             return 0;
 
+        // ملف مكتبة والبرنامج يعمل: النسخة المفتوحة تفتحه، لا نسخة ثانية على المكتبة نفسها (C-02)
+        if (!instance.IsFirst && libraryFile != null && LecturePlayer.Data.SingleInstance.Send(new[] { Path.GetFullPath(libraryFile) }, 3000))
+            return 0;
+
         MainForm form;
         try
         {
@@ -82,6 +86,8 @@ internal static class Program
                     form.BeginInvoke(() => { if (form.WindowState == FormWindowState.Minimized) form.WindowState = FormWindowState.Normal; form.Show(); form.Activate(); form.BringToFront(); });
                 else if (paths.Count > 0 && paths[0].StartsWith(LecturePlayer.Data.Moodle.Scheme + "://", StringComparison.OrdinalIgnoreCase))
                     form.BeginInvoke(() => form.MoodleSsoReceived(paths[0]));
+                else if (paths.Count == 1 && paths[0].EndsWith(LecturePlayer.Data.Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase))
+                    form.BeginInvoke(() => form.OpenLibraryFromOutside(paths[0]));
                 else form.BeginInvoke(() => form.OpenExternalFiles(paths));
             }
             catch { /* الشباك بيقفل */ }

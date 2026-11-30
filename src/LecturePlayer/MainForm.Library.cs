@@ -1872,6 +1872,7 @@ internal sealed partial class MainForm
     {
         var source = _library.FindGroupOf(video);
         if (source == null) return;
+        if (target is not (VideoItem or LectureGroup or Course)) return;   // إفلات على مكان لا يقبل: لا نقطة تراجع فارغة (B-309)
         Checkpoint("سحب وإفلات");
         int sourceIndex = source.Videos.IndexOf(video);
 

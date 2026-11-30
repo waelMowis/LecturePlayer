@@ -597,8 +597,14 @@ internal sealed partial class MainForm
         }
     }
 
+    /// <summary>فيديو شُغِّل بالطريقة المضمونة من الصفر وموضع متابعته الأصلي (B-208).</summary>
+    private VideoItem? _pipeKeepVideo; private long _pipeKeepMs;
+    /// <summary>true = الموضع الحالي أقل من موضع المتابعة المحفوظ لفيديو بدأ من الصفر اضطرارًا، فلا يُحفظ.</summary>
+    internal bool KeepsPipeResume(VideoItem v, long t) => ReferenceEquals(v, _pipeKeepVideo) && t < _pipeKeepMs;
+
     private void PlayStream(string videoUrl, string? audioUrl, string? userAgent, string? referer, long startMs)
     {
+        _pipeKeepVideo = null;
         var options = new List<string> { ":network-caching=3000", ":http-reconnect" };
         if (startMs > 0) options.Add(":start-time=" + (startMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture));
         if (audioUrl != null) options.Add(":input-slave=" + audioUrl);
@@ -663,8 +669,9 @@ internal sealed partial class MainForm
             string local = StreamProxy.Shared.RegisterPipe(() => YtDlp.StartPipe(page, format), "video/mp4");
             Log.Info("online stream (yt-dlp pipe): " + format);
             PlayStream(local, null, null, null, 0);
+            if (wantedMs > 5000) { _pipeKeepVideo = v; _pipeKeepMs = wantedMs; }
             if (wantedMs > 5000)
-                ShowBanner($"عمل الفيديو بالطريقة المضمونة (دون تقديم) فبدأ من البداية — كنت متوقفًا عند {TimeFormat.Format(wantedMs)}",
+                ShowBanner($"عمل الفيديو بالطريقة المضمونة (دون تقديم) فبدأ من البداية — موضعك {TimeFormat.Format(wantedMs)} محفوظ حتى تتجاوزه",
                     BannerKind.Warning, seconds: 15, key: "pipe");
         }
         catch (Exception ex)
