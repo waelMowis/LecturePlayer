@@ -139,7 +139,7 @@ internal sealed partial class MainForm
         _dirty = lib == null || healedName;
         _deletedKeys.Clear();
         _undo.Clear();
-        // MUTATION B-307
+        _probeQueue.Clear();   // قراءة مدد فيديوهات المكتبة السابقة لا تكمل على هذه
         RememberLibraryStamp(path);
         if (lib != null && _library.LessonOf == null) Storage.BackupIfDue(path);
         MigrateLessonsIfNeeded();   // حصص الإصدارات السابقة: إلى «مكتبة الحصص» مرة واحدة
@@ -408,7 +408,7 @@ internal sealed partial class MainForm
                 // ما عاد إلى المكتبة (بالتراجع أو بإضافته من جديد) تُرفع عنه علامة الحذف، وتُسجَّل إعادته لتتغلب على الحذف عند الأجهزة الأخرى
                 var present = LibrarySync.AllKeys(_library);
                 foreach (string key in _deletedKeys.Where(present.Contains).ToList()) _deletedKeys.Remove(key);
-                // MUTATION B-306
+                foreach (string key in _library.Deleted.Keys.Where(present.Contains).ToList()) { _library.Deleted.Remove(key); _library.Kept[key] = DateTime.UtcNow; }
                 foreach (string key in _deletedKeys)
                     if (!_library.Deleted.ContainsKey(key)) { _library.Deleted[key] = DateTime.UtcNow; _library.Kept.Remove(key); }
             }
@@ -1872,7 +1872,7 @@ internal sealed partial class MainForm
     {
         var source = _library.FindGroupOf(video);
         if (source == null) return;
-        // MUTATION B-309
+        if (target is not (VideoItem or LectureGroup or Course)) return;   // إفلات على مكان لا يقبل: لا نقطة تراجع فارغة (B-309)
         Checkpoint("سحب وإفلات");
         int sourceIndex = source.Videos.IndexOf(video);
 
@@ -2062,13 +2062,13 @@ internal sealed partial class MainForm
         if (targetGroup == null)
         {
             string name = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(files[0]))!).Name;
+            Checkpoint("إضافة فيديوهات");   // الدورة والمحاضرة الجديدتان تدخلان التراجع
             if (targetCourse == null)
             {
                 targetCourse = new Course { Name = name };
                 PutInSelectedContext(targetCourse);
                 _library.Courses.Add(targetCourse);
             }
-            Checkpoint("إضافة فيديوهات");   // MUTATION B-311
             targetGroup = new LectureGroup { Name = name };
             targetCourse.Groups.Add(targetGroup);
         }

@@ -63,7 +63,7 @@ internal sealed partial class MainForm
         string cache = SilencePath(v);
         string? videoFile = PlayableLocalFile(v);
         // ملف الفيديو تغيّر بعد حساب فترات الصمت (استُبدل على المسار نفسه): تُحسب من جديد بدل تخطّي كلام
-        bool stale = videoFile == null && false;   // MUTATION B-204
+        bool stale = File.Exists(cache) && videoFile != null && File.Exists(videoFile) && File.GetLastWriteTimeUtc(videoFile) > File.GetLastWriteTimeUtc(cache);
         if (File.Exists(cache) && !stale)
         {
             try { _silence = SilenceDetector.Deserialize(File.ReadAllText(cache)); return; }
