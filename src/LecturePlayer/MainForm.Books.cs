@@ -1237,7 +1237,7 @@ internal sealed partial class MainForm
         var pane = EnsureReader();
         // من الآن تُقبل أحداث الفتح الجديد فقط: حدث متأخر من الكتاب السابق لا يُسجَّل على هذا الكتاب.
         // يُضبط مع تعيين الكتاب الحالي لا بعده: إظهار اللوحة وما يليه نداءات WebView2 قد تسلّم رسالة متأخرة أثناءها.
-        // MUTATION B-601
+        _readerGen = pane.Generation + 1;
         _currentBook = b;
         _readerShown = true;
         SmokeDuringBookOpen?.Invoke();
