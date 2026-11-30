@@ -37,8 +37,9 @@ internal sealed partial class MainForm
         A("R-DPAPI", "مفتاح محفوظ: ليس نصًّا صريحًا، ويُستعاد كما هو، والنص التالف لا يسبب خطأ", () =>
         {
             const string secret = "sk-audit-0123456789";
-            string stored = ClaudeClient.Protect(secret);
-            return stored.Length > 0 && !stored.Contains(secret) && ClaudeClient.Unprotect(stored) == secret && ClaudeClient.Unprotect("ليس مفتاحًا محميًّا") != secret ? null : "الحماية أو الاستعادة خاطئة";
+            string stored = SecretStore.Protect(secret);
+            if (!stored.StartsWith("dpapi:", StringComparison.Ordinal)) return "المفتاح لم يُحفظ بحماية ويندوز (DPAPI)";
+            return !stored.Contains(secret) && SecretStore.Unprotect(stored) == secret && SecretStore.Unprotect("ليس مفتاحًا محميًّا") != secret ? null : "الحماية أو الاستعادة خاطئة";
         });
         A("R-SETTINGS", "الإعدادات تُحفظ وتُقرأ كما هي", () =>
         {
