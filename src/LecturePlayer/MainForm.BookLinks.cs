@@ -76,7 +76,7 @@ internal sealed partial class MainForm
     private string AuthorizedUrl(string url)
     {
         if (!url.Contains("/pluginfile.php/", StringComparison.OrdinalIgnoreCase)) return url;
-        var account = _settings.MoodleAccounts.FirstOrDefault(a => a.Site.Length > 0 && url.StartsWith(a.Site, StringComparison.OrdinalIgnoreCase));
+        var account = _settings.MoodleAccounts.FirstOrDefault(a => a.Site.Length > 0 && Moodle.IsSiteUrl(a.Site, url));
         if (account == null) return url;
         string token;
         try { token = account.Token; } catch { return url; }

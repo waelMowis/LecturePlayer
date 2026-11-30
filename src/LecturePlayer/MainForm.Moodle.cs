@@ -395,13 +395,30 @@ internal sealed partial class MainForm
         return map;
     }
 
+    /// <summary>أكبر حزمة H5P تُقرأ بحثًا عن رابط يوتيوب (حزمة «فيديو تفاعلي» برابط صغيرة؛ الأكبر فيها الفيديو نفسه).</summary>
+    private const long H5pPackageCap = 32L * 1024 * 1024;
+
     private static async Task<string?> YouTubeInH5pPackageAsync(MoodleClient client, string fileUrl, CancellationToken ct)
     {
+        // رابط الحزمة يأتي من رد الخادم: رمز الدخول لا يُرسل إلا إلى موقع Moodle نفسه، وما على مضيف آخر لا يُجلب
+        if (!Moodle.IsSiteUrl(client.Site, fileUrl)) { Log.Info("moodle: an h5p package url is not on the site — skipped"); return null; }
         string url = fileUrl + (fileUrl.Contains('?') ? "&" : "?") + "token=" + Uri.EscapeDataString(client.Token);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        await using var stream = await http.GetStreamAsync(url, ct);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(90));
+        using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        resp.EnsureSuccessStatusCode();
+        // حزمة كبيرة لا تُنزَّل كلها إلى الذاكرة: يُعرف حجمها من الترويسة، ويُقطع التنزيل إن تجاوز الحد بلا ترويسة
+        if (resp.Content.Headers.ContentLength is > H5pPackageCap) return null;
+        await using var stream = await resp.Content.ReadAsStreamAsync(cts.Token);
         using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms, ct);
+        var buf = new byte[81920];
+        int n;
+        while ((n = await stream.ReadAsync(buf, cts.Token)) > 0)
+        {
+            if (ms.Length + n > H5pPackageCap) return null;
+            ms.Write(buf, 0, n);
+        }
         ms.Position = 0;
         using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
         var entry = zip.GetEntry("content/content.json");

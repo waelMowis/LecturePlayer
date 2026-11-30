@@ -62,6 +62,20 @@ public static class Moodle
     public static (string Site, long Id)? ParseCourseUrl(string? url) =>
         url != null && CourseRx.Match(url) is { Success: true } m ? (m.Groups["site"].Value.TrimEnd('/'), long.Parse(m.Groups["id"].Value)) : null;
 
+    /// <summary>
+    /// الرابط على موقع Moodle نفسه: المخطط والمضيف والمنفذ واحدة، ومساره تحت مسار الموقع (الموقع قد يكون في مجلد فرعي).
+    /// مقارنة بداية النص لا تكفي: «https://site.edu.evil.test» و«https://site.edu@evil.test» يبدآن باسم الموقع وليسا منه —
+    /// ورمز الدخول لا يُرسل إلا إلى الموقع نفسه.
+    /// </summary>
+    public static bool IsSiteUrl(string? site, string? url)
+    {
+        if (!Uri.TryCreate(site?.Trim(), UriKind.Absolute, out var s) || !Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u)) return false;
+        if (s.Scheme != u.Scheme || s.Port != u.Port || u.UserInfo.Length > 0) return false;
+        if (!string.Equals(s.IdnHost, u.IdnHost, StringComparison.OrdinalIgnoreCase)) return false;
+        string basePath = s.AbsolutePath.TrimEnd('/') + "/";
+        return (u.AbsolutePath.TrimEnd('/') + "/").StartsWith(basePath, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>عنوان الموقع من أي رابط فيه (صفحة كورس/نشاط/الرئيسية) → https://host[/مسار-الموقع].</summary>
     public static string? NormalizeSite(string? input)
     {
