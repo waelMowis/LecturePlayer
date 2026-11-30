@@ -600,7 +600,7 @@ internal sealed partial class MainForm
     /// <summary>فيديو شُغِّل بالطريقة المضمونة من الصفر وموضع متابعته الأصلي (B-208).</summary>
     private VideoItem? _pipeKeepVideo; private long _pipeKeepMs;
     /// <summary>true = الموضع الحالي أقل من موضع المتابعة المحفوظ لفيديو بدأ من الصفر اضطرارًا، فلا يُحفظ.</summary>
-    internal bool KeepsPipeResume(VideoItem v, long t) => ReferenceEquals(v, _pipeKeepVideo) && t < _pipeKeepMs;
+    internal bool KeepsPipeResume(VideoItem v, long t) => false && ReferenceEquals(v, _pipeKeepVideo) && t < _pipeKeepMs;   // MUTATION B-208
 
     private void PlayStream(string videoUrl, string? audioUrl, string? userAgent, string? referer, long startMs)
     {

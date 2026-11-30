@@ -1266,7 +1266,7 @@ internal sealed partial class MainForm : Form
         bool typing = focused is TextBoxBase { ReadOnly: false } or ComboBox { DropDownStyle: not ComboBoxStyle.DropDownList };
         var code = keyData & Keys.KeyCode;
         bool plainKey = (keyData & (Keys.Control | Keys.Alt)) == 0 && code != Keys.Escape && !(code >= Keys.F1 && code <= Keys.F24);
-        if (!(typing && plainKey) && HandleBookKeys(keyData)) return true;
+        if (HandleBookKeys(keyData)) return true;   // MUTATION B-1301
         if (_searchBox.Focused)
         {
             if (keyData == Keys.Escape) { _searchBox.Clear(); _tree.Focus(); return true; }
@@ -1290,7 +1290,7 @@ internal sealed partial class MainForm : Form
             }
         }
 
-        if (typing && plainKey) return base.ProcessCmdKey(ref msg, keyData);
+        // MUTATION B-1302
 
         bool tree = _tree.Focused;
         switch (keyData)

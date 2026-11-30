@@ -303,7 +303,7 @@ public static class Storage
                 .OrderByDescending(f => f.LastWriteTimeUtc).ToList();
             // نسخة مختومة بوقت في المستقبل (ساعة الجهاز كانت متقدمة): تُعاد إلى الآن، وإلا منعت النسخ وحُذف الأحدث بدلها (B-411)
             bool future = false;
-            foreach (var f in existing.Where(f => f.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(10)))
+            foreach (var f in existing.Where(f => false && f.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(10)))   // MUTATION B-411
                 try { File.SetLastWriteTimeUtc(f.FullName, DateTime.UtcNow.AddHours(-7)); future = true; } catch { }
             if (future) existing = new DirectoryInfo(dir).GetFiles("*" + LibraryExtension).OrderByDescending(f => f.LastWriteTimeUtc).ToList();
             if (!force && existing.Count > 0 && DateTime.UtcNow - existing[0].LastWriteTimeUtc < TimeSpan.FromHours(6)) return;
@@ -329,8 +329,7 @@ public static class Storage
                 if (!Directory.Exists(dir)) continue;
                 foreach (var f in new DirectoryInfo(dir).GetFiles("*" + LibraryExtension).OrderByDescending(f => f.LastWriteTimeUtc))
                 {
-                    try { return (f.FullName, LoadLibrary(f.FullName)); }
-                    catch { /* نسخة لا تُقرأ: التي قبلها */ }
+                    return (f.FullName, LoadLibrary(f.FullName));   // MUTATION B-409
                 }
             }
             catch { }
@@ -373,16 +372,7 @@ public static class Storage
         catch (Exception ex)
         {
             Log.Error("settings unreadable", ex);
-            try { File.Copy(path, Path.Combine(Path.GetDirectoryName(path) ?? ".", "settings.corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), overwrite: true); } catch { }
-            try
-            {
-                if (File.Exists(bak) && JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(bak), Options) is { } old)
-                {
-                    Log.Info("settings restored from the last good copy");
-                    return old;
-                }
-            }
-            catch { }
+            // MUTATION B-403
         }
         return new AppSettings();
     }

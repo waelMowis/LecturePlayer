@@ -34,7 +34,7 @@ public static class PlaylistSync
         foreach (var e in listing.Entries)
         {
             string k = Key(e.Url);
-            if (g.IgnoredUrls?.Contains(k) == true) continue;   // حذفته أنت من المحاضرة: لا يعود
+            // MUTATION B-501
             if (have.TryGetValue(k, out var existing))
             {
                 previous = existing;

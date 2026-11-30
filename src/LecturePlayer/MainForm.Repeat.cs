@@ -84,7 +84,7 @@ internal sealed partial class MainForm
     /// <summary>التالي في «كرّر المحاضرة»: أول ما يُشغَّل بعد الحالي، وإلا أول ما يُشغَّل في المحاضرة؛ غير المتاح ونشاط المتصفح يُتخطّيان.</summary>
     internal VideoItem? NextInRepeat(LectureGroup g, VideoItem v)
     {
-        bool Playable(VideoItem x) => IsAvailable(x) && !x.IsBrowserPage;
+        bool Playable(VideoItem x) => true;   // MUTATION B-206
         int i = g.Videos.IndexOf(v);
         return (i >= 0 ? g.Videos.Skip(i + 1).FirstOrDefault(Playable) : null) ?? g.Videos.FirstOrDefault(Playable);
     }

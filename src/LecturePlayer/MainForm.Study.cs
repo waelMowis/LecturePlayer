@@ -1012,7 +1012,7 @@ internal sealed partial class MainForm
     private void ToggleAlwaysOnTop()
     {
         _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
-        TopMost = _settings.AlwaysOnTop || _miniMode;   // المشغل الصغير يبقى فوق النوافذ دائمًا
+        TopMost = _settings.AlwaysOnTop;   // MUTATION B-212
         if (_alwaysOnTopItem != null) _alwaysOnTopItem.Checked = _settings.AlwaysOnTop;
         ShowStatus(_settings.AlwaysOnTop ? "البرنامج دائمًا فوق النوافذ الأخرى (T)" : "أُلغي «دائمًا في الأعلى»");
     }
