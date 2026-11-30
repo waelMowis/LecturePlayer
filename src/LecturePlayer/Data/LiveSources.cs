@@ -219,6 +219,9 @@ public static class M3u
     /// رابط بث من الشبكة: http و https و rtsp و rtmp و mms و rtp و udp و srt فقط.
     /// ما عداها (ملف محلي، مشاركة شبكية smb، كاميرا dshow، التقاط الشاشة…) لا يُقبل من قائمة قنوات ولا يُشغَّل.
     /// </summary>
+    /// <summary>للفحوص الآلية فقط: ملف صوت محلي واحد يُسمح بتشغيله كبث (لا يُضبط في التشغيل العادي).</summary>
+    internal static string? SmokeLocalFile;
+
     public static bool IsAllowedUrl(string? url) =>
         !string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) &&
         u.Scheme.ToLowerInvariant() is "http" or "https" or "rtsp" or "rtsps" or "rtmp" or "rtmps" or "rtmpe" or "rtmpt" or "mms" or "mmsh" or "mmst" or "rtp" or "udp" or "srt";

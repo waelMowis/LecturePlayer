@@ -91,6 +91,7 @@ internal sealed partial class MainForm
 
             // بث مباشر أثناء العمل: تبويب جديد، والكتاب والفيديو يبقيان في تبويبيهما بمواضعهما
             int bookPage = book.LastPage;
+            M3u.SmokeLocalFile = wav; // الفحص يشغّل ملفًا محليًا بدل محطة حقيقية
             var radio1 = new LiveChannel { Name = "Tab Radio", Url = wav, Kind = LiveKind.Radio };
             var radio2 = new LiveChannel { Name = "Tab Radio 2", Url = wav, Kind = LiveKind.Radio };
             PlayLive(radio1);

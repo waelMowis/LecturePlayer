@@ -176,7 +176,7 @@ internal sealed partial class MainForm
     {
         if (FocusActive) { ShowStatus("وضع التركيز يعمل 🎯"); return; }
         // روابط البث من الشبكة فقط: قائمة قنوات من الإنترنت لا تفتح ملفًا محليًا ولا كاميرا ولا مشاركة شبكية
-        if (!M3u.IsAllowedUrl(ch.Url)) { ShowBanner("هذا ليس رابط بث من الإنترنت، لذا لن يُشغَّل: " + ch.Url, BannerKind.Warning, seconds: 10, key: "live"); return; }
+        if (!M3u.IsAllowedUrl(ch.Url) && !(M3u.SmokeLocalFile != null && ch.Url == M3u.SmokeLocalFile)) { ShowBanner("هذا ليس رابط بث من الإنترنت، لذا لن يُشغَّل: " + ch.Url, BannerKind.Warning, seconds: 10, key: "live"); return; }
 
         // نقفل الفيديو الحالي (بعد ما نحفظ مكانه) ونشغّل البث مكانه
         StopPlaybackCore(clearCurrent: true);
