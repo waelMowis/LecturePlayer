@@ -73,6 +73,7 @@ internal sealed partial class MainForm
     // =====================================================================
     private void RunRound4DataChecks(Action<string, string, Func<string?>> A, string wdir)
     {
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
         // ---------- إصلاحات الجولات السابقة التي لم يكن لها فحص يفشل من غيرها ----------
         A("B-210", "خطوة من خطوات ما قبل الإغلاق ترمي استثناءً: لا تمنع ما بعدها (حفظ المكتبة والإغلاق)", () =>
         {
@@ -287,6 +288,41 @@ internal sealed partial class MainForm
             return bad.Count == 0 ? null : string.Join(" | ", bad);
         });
 
+        A("N-66", "الفحص الآلي يعمل على مجلد بيانات خاص به: مجلد فيه بيانات مستخدم لا يُستعمل ولا يُمس", () =>
+        {
+            var bad = new List<string>();
+            // هذا التشغيل نفسه: مجلد بياناته موسوم بعلامة الفحص
+            if (!File.Exists(Path.Combine(Storage.AppDataDir, Storage.SmokeMarker))) bad.Add("مجلد بيانات هذا التشغيل بلا علامة الفحص: " + Storage.AppDataDir);
+            // مجلد فيه بيانات حقيقية (إعدادات ومكتبة) وبلا علامة: يُختار مجلد آخر، ولا يتغيّر فيه شيء
+            string real = Path.Combine(wdir, "بيانات مستخدم"); Directory.CreateDirectory(real);
+            File.WriteAllText(Path.Combine(real, "settings.json"), "{\"lastLibraryPath\":\"G:\\\\My Drive\\\\WAEL.lpl\"}");
+            File.WriteAllText(Path.Combine(real, "مكتبتي" + Storage.LibraryExtension), "{}");
+            string picked = SmokeTest.IsolatedDataDir(real);
+            if (string.Equals(Path.GetFullPath(picked), Path.GetFullPath(real), StringComparison.OrdinalIgnoreCase)) bad.Add("اختير مجلد بيانات المستخدم نفسه");
+            if (Directory.GetFiles(real).Length != 2) bad.Add("تغيّر محتوى مجلد بيانات المستخدم");
+            if (!File.Exists(Path.Combine(picked, Storage.SmokeMarker))) bad.Add("المجلد البديل بلا علامة");
+            try { if (!string.Equals(Path.GetFullPath(picked), Path.GetFullPath(real), StringComparison.OrdinalIgnoreCase)) Directory.Delete(picked, recursive: true); } catch { }
+            // مجلد فارغ، ثم المجلد نفسه بعد أن وُسم: يُستعمل
+            string empty = Path.Combine(wdir, "بيانات فارغة"); Directory.CreateDirectory(empty);
+            if (!string.Equals(SmokeTest.IsolatedDataDir(empty), empty, StringComparison.OrdinalIgnoreCase)) bad.Add("المجلد الفارغ لم يُستعمل");
+            File.WriteAllText(Path.Combine(empty, "settings.json"), "{}");
+            if (!string.Equals(SmokeTest.IsolatedDataDir(empty), empty, StringComparison.OrdinalIgnoreCase)) bad.Add("مجلد فحص سابق (موسوم) لم يُستعمل");
+            // «المستندات\مسار» (مكتبة الحصص، الحصص المستلمة، التصدير، الرفوف المشتركة): في الفحص داخل مجلد بياناته، لا في مستندات المستخدم
+            string data = Path.GetFullPath(Storage.AppDataDir).TrimEnd('\\') + "\\";
+            string? origTeach = SmokeTeachingLibraryPath, origRoot = SmokeLessonRoot, origExport = SmokeExportFolder;
+            try
+            {
+                SmokeTeachingLibraryPath = null; SmokeLessonRoot = null; SmokeExportFolder = null;
+                foreach (var (name, path) in new[] { ("مكتبة الحصص", TeachingLibraryPath), ("الحصص المستلمة", LessonsInboxRoot), ("التصدير", DefaultExportRoot), ("جذر المستندات", Storage.DocsRoot) })
+                {
+                    string full = Path.GetFullPath(path);
+                    if (!full.StartsWith(data, StringComparison.OrdinalIgnoreCase)) bad.Add($"{name} خارج مجلد بيانات الفحص: {full}");
+                }
+            }
+            finally { SmokeTeachingLibraryPath = origTeach; SmokeLessonRoot = origRoot; SmokeExportFolder = origExport; }
+            return bad.Count == 0 ? null : string.Join(" | ", bad);
+        });
+
         A("N-21", "رابط يُسلَّم إلى أداة يوتيوب: بعد «--» دائمًا، وما ليس رابط ويب (خيار يبدأ بشرطة، مسار ملف) يُرفض", () =>
         {
             var bad = new List<string>();
@@ -300,6 +336,15 @@ internal sealed partial class MainForm
             YtDlp.AddTarget(ok, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
             if (ok.Count != 3 || ok[1] != "--" || !ok[2].StartsWith("https://", StringComparison.Ordinal)) bad.Add("الرابط السليم: " + string.Join(" ", ok));
             return bad.Count == 0 ? null : string.Join(" | ", bad);
+        });
+
+        A("N-20", "مجلد تنزيل في اسمه علامة % (مثل «100% عملي»): لا تُقرأ العلامة جزءًا من قالب اسم الملف", () =>
+        {
+            var args = YtDlp.BuildDownloadArgs(new DownloadOptions(DownloadKind.Mp4), @"D:\دورات\100% عملي %(title)s", "%(title)s.%(ext)s", null);
+            int i = args.IndexOf("-o");
+            if (i < 0 || i + 1 >= args.Count) return "لا خيار -o في الأوامر";
+            string o = args[i + 1];
+            return o.Contains(@"100%% عملي %%(title)s") && o.EndsWith("%(title)s.%(ext)s", StringComparison.Ordinal) ? null : "قالب الإخراج: " + o;
         });
 
         A("N-61", "لقطات التراجع تُحفظ مضغوطة وتعود كما هي", () =>
@@ -342,16 +387,14 @@ internal sealed partial class MainForm
             var quiet = new SilentProgress();
             Exception? Get(string target, YtDlp.Checksum? sum)
             {
-                try
+                // الانتظار مع تدوير رسائل الواجهة: خادم الفحص يستقبل الاتصالات على خيط الواجهة (انتظار حاجب يجمّده حتى تنتهي المهلة)
+                var t = Task.Run(async () =>
                 {
-                    Task.Run(async () =>
-                    {
-                        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-                        await YtDlp.DownloadFileAsync(http, server.Url("tool.exe"), Path.Combine(sdir, target), "أداة الفحص", quiet, CancellationToken.None, sum);
-                    }).GetAwaiter().GetResult();
-                    return null;
-                }
-                catch (Exception ex) { return ex; }
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+                    await YtDlp.DownloadFileAsync(http, server.Url("tool.exe"), Path.Combine(sdir, target), "أداة الفحص", quiet, CancellationToken.None, sum);
+                });
+                if (!Until(() => t.IsCompleted, 120_000)) return new TimeoutException("التنزيل لم ينتهِ");
+                return t.IsFaulted ? t.Exception!.GetBaseException() : t.IsCanceled ? new OperationCanceledException() : null;
             }
             bool Same(string target) => File.Exists(Path.Combine(sdir, target)) && File.ReadAllBytes(Path.Combine(sdir, target)).AsSpan().SequenceEqual(File.ReadAllBytes(tool));
             if (Get("ok.exe", new YtDlp.Checksum(server.Url("good"), "tool.exe")) is { } e1 || !Same("ok.exe")) bad.Add("ملف مطابق لقائمة البصمات لم يُقبل");
@@ -388,10 +431,22 @@ internal sealed partial class MainForm
             if (sizes.Sum() != 160_000) return $"مجموع الصوت في الأجزاء {sizes.Sum()} بايت (المنتظر 160000)";
             if (sizes.Any(n => n == 0 || n % fmt.BlockAlign != 0)) return "جزء فارغ أو ينتهي في منتصف عيّنة";
             string? ff = Tools.FindFfmpeg();
+            if (ff == null && string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                // على جهاز الفحص فقط: تُنزَّل الأداة نفسها التي ينزّلها البرنامج للمستخدم (بمطابقة بصمتها) ليُفحص الضم فعلًا
+                var dl = Task.Run(() => Tools.DownloadFfmpegAsync(new SilentProgress(), CancellationToken.None));
+                Until(() => dl.IsCompleted, 300_000);
+                if (dl.IsFaulted) Console.WriteLine("AUDIT note N-25: تعذّر تنزيل ffmpeg — " + dl.Exception!.GetBaseException().Message);
+                ff = Tools.FindFfmpeg();
+            }
             if (ff == null) { Console.WriteLine("AUDIT note N-25: ffmpeg غير موجود — لم يُفحص الضم"); return null; }
-            string joined = Task.Run(() => WavParts.JoinAsync(ff, files, adir, "mic")).GetAwaiter().GetResult();
+            var join = Task.Run(() => WavParts.JoinAsync(ff, files, adir, "mic"));
+            if (!Until(() => join.IsCompleted, 120_000) || join.IsFaulted) return "ضم الأجزاء لم ينتهِ أو رمى: " + join.Exception?.GetBaseException().Message;
+            string joined = join.Result;
             if (joined == files[0]) return "تعذّر ضم الأجزاء (عاد الجزء الأول وحده)";
-            double d = Task.Run(() => ScreenRecorder.DurationAsync(ff, joined)).GetAwaiter().GetResult();
+            var dur = Task.Run(() => ScreenRecorder.DurationAsync(ff, joined));
+            if (!Until(() => dur.IsCompleted, 60_000) || dur.IsFaulted) return "قراءة مدة الملف المضموم لم تنتهِ";
+            double d = dur.Result;
             Console.WriteLine($"AUDIT note N-25: {files.Count} أجزاء، مدة الملف المضموم {d:0.00} ث");
             return Math.Abs(d - 5.0) < 0.1 ? null : $"مدة الملف المضموم {d:0.00} ث (المنتظر 5.00)";
         });
@@ -591,6 +646,35 @@ internal sealed partial class MainForm
             var cleared = MergeScheduleEdits(current, new List<ClassSlot> { new() { Day = 2, Start = "08:00", Minutes = 45 } });
             bool dayRemoved = !cleared.Any(s => s.Day == 4);
             return keptSecond && editedFirst && dayRemoved ? null : $"الموعد الثاني بقي={keptSecond} التعديل={editedFirst} حذف اليوم={dayRemoved}";
+        });
+
+        A("N-54", "نوافذ الأدوات لا تمسك كائنات مكتبة أُغلقت: تُغلق مع تبديل المكتبة، وبعد التراجع يُحَلّ العنصر في المكتبة الحالية", () =>
+        {
+            var bad = new List<string>();
+            var bound = new TextViewerForm("فحص: نافذة مرتبطة بعنصر", "نص", "x.txt") { Tag = LibraryBoundTag };
+            var free = new TextViewerForm("فحص: نافذة عامة", "نص", "y.txt");
+            try
+            {
+                bound.Show(this); free.Show(this);
+                Application.DoEvents();
+                CloseLibraryToolWindows();
+                Application.DoEvents();
+                if (!bound.IsDisposed) bad.Add("النافذة المرتبطة بعنصر من المكتبة لم تُغلق");
+                if (free.IsDisposed) bad.Add("أُغلقت نافذة غير مرتبطة بالمكتبة");
+            }
+            finally { if (!bound.IsDisposed) bound.Close(); if (!free.IsDisposed) free.Close(); Activate(); }
+            // بعد التراجع تُستبدل كائنات المكتبة: الفيديو القديم يُحَلّ إلى كائنه الحالي
+            _undo.Clear();
+            var old = G4().Videos[0];
+            Checkpoint("فحص الحلّ");
+            G4().Name = "اسم مؤقت";
+            UndoLast();
+            var live = LiveVideo(old);
+            if (ReferenceEquals(live, old)) bad.Add("شرط الفحص: التراجع لم يستبدل الكائنات");
+            else if (live == null || !ReferenceEquals(live, G4().Videos[0])) bad.Add("الفيديو لم يُحَلّ إلى كائنه في المكتبة الحالية");
+            if (LiveVideo(new VideoItem { Path = Path.Combine(wdir, "ليس في المكتبة.mp4") }) != null) bad.Add("فيديو ليس في المكتبة حُلّ إلى شيء");
+            _undo.Clear();
+            return bad.Count == 0 ? null : string.Join(" | ", bad);
         });
 
         A("N-51", "اختصار تراجع يصل من صفحة منصة داخل البرنامج لا يتراجع عن تعديل المكتبة", () =>
@@ -1071,6 +1155,31 @@ internal sealed partial class MainForm
         {
             string r = Js("(()=>{const C=masar.sciTest().Chem;try{return String(C.isBalanced('H2 + 1/2 O2 -> H2O'))+'|'+String(C.isBalanced('H2 + 1/3 O2 -> H2O'))}catch(e){return 'err:'+e.message}})()");
             return r == "true|false" ? null : "النتيجة: " + r;
+        });
+
+        AuditSoft("N-14", "خط الأعداد بمدى هائل (أثناء الكتابة): يُرفض برسالة ولا يجمّد القارئ", () =>
+        {
+            Js("window.__r4n=null;(async()=>{const r={};try{const S=masar.sciTest().Sci;const t0=performance.now();" +
+               "try{await S.render({k:'shape',type:'numline',p:{...S.defaults('numline'),from:0,to:10000000}},'#111');r.huge='drawn'}catch(e){r.huge='rejected'}" +
+               "r.ms=Math.round(performance.now()-t0);" +
+               "try{const ok=await S.render({k:'shape',type:'numline',p:{...S.defaults('numline'),from:-5,to:5}},'#111');r.normal=!!(ok&&ok.url)}catch(e){r.normal=false}" +
+               "}catch(e){r.err=String(e&&e.message||e)}window.__r4n=r})();'ok'");
+            if (!Until(() => Js("String(!!window.__r4n)") == "true", 30_000)) return "لم ينتهِ (القارئ تجمّد؟)";
+            string res = Js("JSON.stringify(window.__r4n)");
+            return res.Contains("\"huge\":\"rejected\"") && res.Contains("\"normal\":true") && !res.Contains("\"err\"") ? null : res;
+        });
+
+        AuditSoft("N-13", "شكل الكسر بخيار «أرقام عربية»: البسط والمقام بأرقام عربية في الدائرة والشريط", () =>
+        {
+            Js("window.__r4f=null;(async()=>{const r={};try{const S=masar.sciTest().Sci;" +
+               "const txt=async shape=>{const o=await S.render({k:'shape',type:'fraction',p:{...S.defaults('fraction'),n:12,k:10,shape,label:true,ar:true}},'#111');" +
+               "return decodeURIComponent(escape(atob(o.url.split(',')[1])))};" +
+               "const bar=await txt('bar'),pie=await txt('circle');" +
+               "r.bar=bar.includes('١٠ / ١٢');r.pie=pie.includes('١٠ / ١٢');" +
+               "}catch(e){r.err=String(e&&e.message||e)}window.__r4f=r})();'ok'");
+            if (!Until(() => Js("String(!!window.__r4f)") == "true", 20_000)) return "لم ينتهِ";
+            string res = Js("JSON.stringify(window.__r4f)");
+            return res == "{\"bar\":true,\"pie\":true}" ? null : res;
         });
 
         AuditSoft("B-1401a", "أداة علمية تُفتح قبل اكتمال إدراج سابق: لا يغلقها اكتمال ذلك الإدراج", () =>

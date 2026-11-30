@@ -9,9 +9,36 @@ internal static class SmokeTest
 {
     public static bool Active { get; private set; }
 
+    /// <summary>
+    /// الفحص يكتب ويحذف ويفتح مكتبات ويتلف ملفات عمدًا: لا يعمل إلا على مجلد بيانات خاص به — مجلد Data بجانب البرنامج
+    /// إن كان غير موجود أو فارغًا أو من فحص سابق (فيه علامة الفحص)، وإلا مجلد مؤقت جديد. بيانات مستخدم حقيقية لا تُمس أبدًا.
+    /// </summary>
+    internal static string IsolatedDataDir(string? portable = null)
+    {
+        string data = portable ?? LecturePlayer.Data.Storage.PortableDataDir;
+        string marker = Path.Combine(data, LecturePlayer.Data.Storage.SmokeMarker);
+        try
+        {
+            bool mine = !Directory.Exists(data) || !Directory.EnumerateFileSystemEntries(data).Any() || File.Exists(marker);
+            if (mine)
+            {
+                Directory.CreateDirectory(data);
+                File.WriteAllText(marker, "مجلد بيانات الفحص الآلي لـ «مسار» — ليس بيانات مستخدم.");
+                return data;
+            }
+        }
+        catch { /* لا صلاحية كتابة بجانب البرنامج: مجلد مؤقت */ }
+        string temp = Path.Combine(Path.GetTempPath(), "masar-smoke-data-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(temp);
+        File.WriteAllText(Path.Combine(temp, LecturePlayer.Data.Storage.SmokeMarker), "مجلد بيانات الفحص الآلي لـ «مسار» — ليس بيانات مستخدم.");
+        Console.WriteLine("SMOKE note: مجلد Data بجانب البرنامج فيه بيانات ليست من فحص سابق — الفحص يعمل على مجلد مؤقت ولا يمسّها: " + temp);
+        return temp;
+    }
+
     public static int Run()
     {
         Active = true;
+        LecturePlayer.Data.Storage.SmokeDataDir = IsolatedDataDir();
         Exception? failure = null;
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => { failure ??= e.Exception; Application.ExitThread(); };

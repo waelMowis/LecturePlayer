@@ -369,7 +369,7 @@ internal partial class MainForm
             return HasLibrary;
         }
         if (ChooserAutoCancelForSmoke && SmokeDefaultLibraryPath == null) return false;
-        string path = SmokeDefaultLibraryPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", "مكتبتي" + Storage.LibraryExtension);
+        string path = SmokeDefaultLibraryPath ?? Path.Combine(Storage.DocsRoot, "مكتبتي" + Storage.LibraryExtension);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

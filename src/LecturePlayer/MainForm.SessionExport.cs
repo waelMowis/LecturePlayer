@@ -30,7 +30,7 @@ internal partial class MainForm
 
     private static string SafeFileName(string name, string fallback) => NotesExporter.SafeFileName(name, fallback);
 
-    private static string DefaultExportRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", "تصدير");
+    private static string DefaultExportRoot => Path.Combine(Storage.DocsRoot, "تصدير");
 
     /// <summary>الفيديوهات ذات العلامات في الجلسة (التسجيلات خاصة) — لها نسخة بالفصول.</summary>
     private List<(VideoItem Video, string Course)> SessionVideosWithMarks(StudySession s)

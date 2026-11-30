@@ -59,7 +59,7 @@ jobs:
           Copy-Item Releases/_tools/arduino smoke/arduino -Recurse -Force
           Copy-Item Releases/_tools/scratch smoke/scratch -Recurse -Force
           $p = Start-Process -FilePath smoke\LecturePlayer.exe -ArgumentList '--smoke-test' -PassThru -RedirectStandardError smoke-err.txt -RedirectStandardOutput smoke-out.txt
-          $hung = -not $p.WaitForExit(1200000)
+          $hung = -not $p.WaitForExit(1500000)
           if ($hung) { $p.Kill(); Start-Sleep -Seconds 2 }
           Get-Content smoke-out.txt, smoke-err.txt -ErrorAction SilentlyContinue
           Get-ChildItem smoke\Data\logs -ErrorAction SilentlyContinue | Get-Content -ErrorAction SilentlyContinue

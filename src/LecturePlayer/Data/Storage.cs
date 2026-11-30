@@ -28,6 +28,21 @@ public static class Storage
     private static readonly Lazy<string> DataDir = new(ResolveDataDir);
 
     /// <summary>
+    /// الفحص الآلي (‎--smoke-test‎): مجلد بيانات خاص به، يُضبط قبل أي وصول إلى البيانات — فلا تُقرأ إعدادات المستخدم
+    /// ولا تُنقل مكتباته من ‎%AppData%‎ ولا تُفتح مكتبته الأخيرة (قد تكون على Drive) لتجري عليها الفحوص.
+    /// </summary>
+    internal static string? SmokeDataDir;
+    internal const string SmokeMarker = ".masar-smoke";
+
+    /// <summary>
+    /// «المستندات\مسار»: مكان مكتبة الحصص، والحصص المستلمة، والتصدير، والرفوف المشتركة، و«مكتبتي» الأولى.
+    /// في الفحص الآلي: مجلد داخل مجلد بيانات الفحص — فلا يقرأ الفحص مكتبة حصص المستخدم ولا يكتب في «المستندات».
+    /// </summary>
+    internal static string DocsRoot => SmokeDataDir != null
+        ? Path.Combine(SmokeDataDir, "مستندات الفحص")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار");
+
+    /// <summary>
     /// فين بتتحفظ القوائم والإعدادات والأدوات:
     /// فولدر Data جنب البرنامج، ولو مفيش صلاحية كتابة هناك (زي Program Files) ← %AppData%.
     /// </summary>
@@ -38,6 +53,7 @@ public static class Storage
 
     private static string ResolveDataDir()
     {
+        if (SmokeDataDir != null) { Directory.CreateDirectory(SmokeDataDir); return SmokeDataDir; }
         string portable = PortableDataDir;
         if (!CanWriteTo(portable)) return LegacyDataDir;
         try { MigrateFromLegacy(portable); } catch { /* النقل مش حرج، البرنامج يشتغل عادي */ }

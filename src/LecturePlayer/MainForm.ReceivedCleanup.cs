@@ -13,7 +13,7 @@ namespace LecturePlayer;
 internal sealed partial class MainForm
 {
     private string LessonsInboxRoot =>
-        SmokeLessonRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox);
+        SmokeLessonRoot ?? Path.Combine(Storage.DocsRoot, LessonsInbox);
 
     private static string Norm(string p) => Path.GetFullPath(p).TrimEnd('\\', '/');
 

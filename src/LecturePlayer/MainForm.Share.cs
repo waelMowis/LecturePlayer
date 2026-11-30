@@ -89,7 +89,7 @@ internal partial class MainForm
     {
         string name = ShelfShare.PeekName(zip) ?? Path.GetFileNameWithoutExtension(zip);
         string safe = NotesExporter.SafeFileName(name, "رف");
-        string root = destRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", "رفوف متشاركة");
+        string root = destRoot ?? Path.Combine(Storage.DocsRoot, "رفوف متشاركة");
         string dest = exactFolder && destRoot != null ? destRoot : Path.Combine(root, safe.Length > 0 ? safe : "رف");
         if (!exactFolder) for (int i = 2; Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any(); i++) dest = Path.Combine(root, $"{safe} ({i})");
         string lib = _libraryPath;

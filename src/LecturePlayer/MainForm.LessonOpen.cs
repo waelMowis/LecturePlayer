@@ -115,7 +115,7 @@ internal partial class MainForm
             if (answer != DialogResult.OK) return null;
         }
         // مكان الحصة: مجلد باسمها (جديد وفارغ) فيه مكتبتها وملفاتها
-        string root = SmokeLessonRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", LessonsInbox);
+        string root = SmokeLessonRoot ?? Path.Combine(Storage.DocsRoot, LessonsInbox);
         string safe = SafeFileName(name, "حصة");
         if (string.Equals(safe + Storage.LibraryExtension, ShelfShare.LibName, StringComparison.OrdinalIgnoreCase)) safe += " (حصة)";
         string dest = Path.Combine(root, safe);

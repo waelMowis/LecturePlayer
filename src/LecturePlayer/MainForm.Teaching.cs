@@ -24,7 +24,7 @@ internal sealed partial class MainForm
     internal string? SmokeTeachingLibraryPath;
 
     internal string TeachingLibraryPath => SmokeTeachingLibraryPath
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", TeachingName, TeachingName + Storage.LibraryExtension);
+        ?? Path.Combine(Storage.DocsRoot, TeachingName, TeachingName + Storage.LibraryExtension);
 
     /// <summary>المفتوح الآن «مكتبة الحصص».</summary>
     internal bool IsTeachingLibrary => HasLibrary && SamePath(_libraryPath, TeachingLibraryPath);
