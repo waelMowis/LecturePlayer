@@ -224,7 +224,8 @@ internal static class SmokeTest
             string why = "";
             string[] bad = Array.Empty<string>();
             int shownVideo = 0, shownAudio = 0; uint sw0 = 0, sh0 = 0;
-            for (int attempt = 0; attempt < 2; attempt++)
+            // حتى 4 محاولات: على جهاز فحص مزدحم قد تُقرأ عدادات الفك قبل أن تتحدّث (ظهر في تشغيل 46448839901: ‎mpeg2-pcm.mxf‎ «decoded 0»)
+            for (int attempt = 0; attempt < 4; attempt++)
             {
                 while (log.TryDequeue(out _)) { }
                 using var media = new LibVLCSharp.Shared.Media(lib, f, LibVLCSharp.Shared.FromType.FromPath);
@@ -237,6 +238,7 @@ internal static class SmokeTest
                 // نسيبه يخلص (الملفات ثانية واحدة) عشان عدادات الفك تتحدّث
                 var until = DateTime.UtcNow.AddSeconds(5);
                 while (!ended.IsSet && DateTime.UtcNow < until) Thread.Sleep(40);
+                if (attempt > 0) Thread.Sleep(300 * attempt);   // مهلة للعدادات في المحاولات التالية
                 uint w = 0, h = 0;
                 try { mp.Size(0, ref w, ref h); } catch { }
                 var stats = media.Statistics;
