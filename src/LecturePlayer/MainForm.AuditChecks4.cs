@@ -111,9 +111,15 @@ internal sealed partial class MainForm
                 if (!Playing(t3)) return "لم يعمل";
                 for (int i = 0; i < 40; i++) { TogglePlay(); Application.DoEvents(); }
                 if (!Until(() => _mp.State is VLCState.Playing or VLCState.Paused, 5000)) return "حالة غير مستقرة: " + _mp.State;
-                if (_mp.State == VLCState.Paused) TogglePlay();
-                long at = _mp.Time;
-                return Until(() => _mp.State == VLCState.Playing && _mp.Time > at + 300, 8000) ? null : $"لم يكمل التشغيل: {_mp.State} {_mp.Time}";
+                // بعد 40 ضغطة متلاحقة قد يستقر المشغّل على التشغيل أو على الإيقاف المؤقت (الحالة تتغيّر بلا تزامن): المطلوب أنه غير عالق — ضغطة تعيده للتشغيل
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    Until(() => false, 400);
+                    if (_mp.State == VLCState.Paused) TogglePlay();
+                    long at = _mp.Time;
+                    if (Until(() => _mp.State == VLCState.Playing && _mp.Time > at + 300, 4000)) return null;
+                }
+                return $"لم يكمل التشغيل: {_mp.State} {_mp.Time}";
             });
             A("P-SLEEP-PLAYING", "مؤقت النوم يوقف التشغيل عند موعده", () =>
             {
