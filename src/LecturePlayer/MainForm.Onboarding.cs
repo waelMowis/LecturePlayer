@@ -213,6 +213,7 @@ internal sealed partial class MainForm
         RunLessonChecks();
         RunTeachingChecks();
         RunLessonLogicChecks();
+        RunAuditChecks();
         RunPropertiesChecks();
         RunRecordingChecks();
         RunReliabilityChecks();

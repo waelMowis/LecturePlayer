@@ -9,6 +9,8 @@ internal static class Dialogs
     /// <summary>رسالة بنفس تصميم البرنامج (كارت بأيقونة وعنوان) بدل رسايل الويندوز البيضا.</summary>
     /// <summary>للفحص التلقائي: آخر رسالة (الرسائل لا تنتظر أحدًا في الفحص: «حسنًا» تلقائيًا، والسؤال «لا»).</summary>
     public static string? LastSmokeMessage;
+    /// <summary>للفحص التلقائي: جواب أسئلة التأكيد (null = «لا»).</summary>
+    public static bool? SmokeAnswer;
 
     private static bool Message(IWin32Window owner, string text, string title, Kind kind)
     {
@@ -16,7 +18,7 @@ internal static class Dialogs
         {
             LastSmokeMessage = text;
             Console.WriteLine($"SMOKE dialog ({kind}): {title} — {text.Replace("\n", " ⏎ ")}");
-            return kind != Kind.Question;
+            return kind != Kind.Question || SmokeAnswer == true;
         }
         using var kit = new FormKit(title, 480);
         var (glyph, color, heading) = kind switch
