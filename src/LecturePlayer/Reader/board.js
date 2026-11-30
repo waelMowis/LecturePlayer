@@ -79,6 +79,7 @@ export const Board = {
       if (!ids.has(m.sec)) m.sec = m.sections[0].id;
     }
     this.meta = m;
+    this._pin = null;
     this.k = o.zoom || 1;
     this.cur = Math.min(Math.max(1, o.page || 1), m.pages.length);
     this.ready = true;
@@ -187,7 +188,11 @@ export const Board = {
     // الانتقال بأمر (نقر على صفحة في العمود): التمرير نفسه لا يغيّر الصفحة المحددة حتى ينتهي
     // (الصفحات الأخيرة لا تصل إلى أعلى الشاشة، فكان التتبع يرجع لصفحة سابقة) — والعمود يُحدَّث فورًا
     this._lockUntil = Date.now() + (instant ? 200 : 900); this._lockCap = Date.now() + 3000;
-    this.scroller.scrollTo({ top: div.offsetTop - 16, behavior: instant ? "auto" : "smooth" });
+    // الصفحة المختارة بأمر تبقى هي «الحالية» ما دام التمرير حيث تركه هذا الانتقال: الصفحات الأخيرة لا تصل إلى خط التتبع،
+    // فكان أي تمرير عارض بعد انتهاء المهلة (تغيّر تخطيط، بكسل واحد) يعيد «الحالية» إلى صفحة سابقة — فيوضع الإدراج التالي على صفحة أخرى (B-1401)
+    const top = div.offsetTop - 16, max = Math.max(0, this.scroller.scrollHeight - this.scroller.clientHeight);
+    this._pin = { n, top: Math.max(0, Math.min(top, max)), end: top >= max - 1 };
+    this.scroller.scrollTo({ top, behavior: instant ? "auto" : "smooth" });
     this.cur = n; this.moved(); this.markSide();
   },
   step(d) { this.goTo(this.cur + d); },
@@ -197,6 +202,13 @@ export const Board = {
     const mid = this.scroller.scrollTop + this.scroller.clientHeight * 0.4;
     let n = 1;
     for (const div of this.pagesEl.children) { if (div.offsetTop <= mid) n = +div.dataset.n; else break; }
+    const pin = this._pin;
+    if (pin) {
+      // ما زال التمرير حيث تركه الانتقال (أو في آخر السبورة لصفحة لا تصل إلى أعلى الشاشة): الصفحة المختارة تبقى؛ ومن يمرّر فعلًا يعود التتبع العادي
+      const st = this.scroller.scrollTop, max = Math.max(0, this.scroller.scrollHeight - this.scroller.clientHeight);
+      const held = pin.n === this.cur && pin.n <= this.total && (Math.abs(st - pin.top) <= 40 || (pin.end && st >= max - 40));
+      if (held) n = pin.n; else this._pin = null;
+    }
     if (n !== this.cur) { this.cur = n; this.moved(); this.markSide(); }
   },
   moved() { this.onMoved && this.onMoved(); },

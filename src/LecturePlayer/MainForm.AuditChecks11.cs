@@ -1224,6 +1224,31 @@ internal sealed partial class MainForm
             return res.Contains("\"same\":true") ? null : "العنصر ذهب إلى الصفحة التي صارت حالية أثناء الانتظار: " + res;
         });
 
+        AuditSoft("B-1401c", "صفحة أخيرة قصيرة اختيرت بالنقر: تبقى هي «الحالية» بعد تمرير عارض، فيوضع الإدراج عليها", () =>
+        {
+            Js("window.__r4d=null;(async()=>{const r={};try{const S=masar.sciTest().Sci,A=S.apps,I=masar.inkTest().Ink,B=masar.boardTest();const png=" + Png + ";" +
+               "const sl=ms=>new Promise(q=>setTimeout(q,ms));" +
+               "const cur0=B.cur,n0=B.total;" +
+               "const p=B.addPage({w:1600,h:160},B.total);await sl(700);" +                    // صفحة قصيرة في الآخر: لا تصل إلى خط التتبع (40% من الارتفاع)
+               "const last=B.total;r.onLast=B.cur===last&&B.curPage().id===p.id;" +
+               "const sc=B.scroller,div=B.pagesEl.children[last-1];" +
+               "r.short=div.offsetTop>sc.scrollTop+sc.clientHeight*0.4;" +                      // شرط الفحص: خط التتبع فوق الصفحة الأخيرة
+               "sc.scrollTop=Math.max(0,sc.scrollTop-2);sc.dispatchEvent(new Event('scroll'));await sl(120);" +   // تمرير عارض (بكسلان)
+               "r.stays=B.cur===last;" +
+               "const it=await A.store({app:'r4d'},png,null,120);" +
+               "const key=[...I.surfaces.keys()].find(k=>I.doc.items(k).some(i=>i.id===it.id));r.placed=key===p.id;" +
+               "if(key)I.edit(key,items=>items.filter(i=>i.id!==it.id));" +
+               "sc.scrollTop=0;sc.dispatchEvent(new Event('scroll'));await sl(120);r.tracks=B.cur===1;" +     // تمرير حقيقي بعيدًا: التتبع العادي يعود
+               "B.goTo(last,true);await sl(300);B.removePage();await sl(300);B.goTo(Math.min(cur0,B.total),true);await sl(500);" +
+               "r.pages=B.total===n0;" +
+               "}catch(e){r.err=String(e&&e.message||e)}window.__r4d=r})();'ok'");
+            if (!Until(() => Js("String(!!window.__r4d)") == "true", 30_000)) return "لم ينتهِ";
+            string res = Js("JSON.stringify(window.__r4d)");
+            if (res.Contains("\"err\"") || !res.Contains("\"pages\":true")) return res;
+            if (!res.Contains("\"onLast\":true") || !res.Contains("\"short\":true")) return "الفحص لم يستطع تجهيز صفحة أخيرة قصيرة: " + res;
+            return res.Contains("\"stays\":true") && res.Contains("\"placed\":true") && res.Contains("\"tracks\":true") ? null : "الصفحة الحالية تغيّرت بتمرير عارض: " + res;
+        });
+
         AuditSoft("N-05", "عنصر شرح فيه رابط صورة خارجي (من ملف غير موثوق) لا يُحمَّل من الشبكة", () =>
         {
             Js("window.__r4c=null;(async()=>{const r={};try{const I=masar.inkTest().Ink,B=masar.boardTest(),key=B.curSurface().key;" +
