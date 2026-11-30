@@ -375,7 +375,7 @@ internal sealed partial class MainForm
 
         long t = _mp.Time;
         // مقطع مؤقت: العلامة تُحفظ لملفات المكتبة — يُعرض إضافته أولًا (ولا شيء يُضاف بلا موافقة)
-        if (IsTemp(v) && DateTime.Now.Year < 1) { if (!KeepTempInLibrary() || (v = _currentVideo) == null) return; }
+        if (IsTemp(v)) { if (!KeepTempInLibrary() || (v = _currentVideo) == null) return; }
         string note = "";
         if (withNote)
         {
