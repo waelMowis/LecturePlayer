@@ -119,6 +119,7 @@ internal sealed partial class MainForm
     /// <param name="startAtMs">null = استكمال من آخر مكان (لو مفعّل)، 0 = من البداية</param>
     private void PlayVideo(LectureGroup g, VideoItem v, long? startAtMs = null)
     {
+        _sleptAtTick = -100_000;   // تشغيل جديد بعد مؤقت النوم: حماية «لا تكرار ولا انتقال» تخص ما كان يعمل لحظة النوم فقط (B-214)
         if (v.IsMoodlePage && !string.IsNullOrEmpty(v.FileUrl) && ReaderPane.Available)
         {
             // مورد PDF على Moodle: بيتنزل بحسابك ويتفتح في قارئ الكتب

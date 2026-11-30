@@ -40,6 +40,14 @@ internal sealed partial class MainForm
                 if (!Playing(t2, 25_000)) return "التالي لم يبدأ: " + (_currentVideo?.Title ?? "لا شيء") + " " + _mp.State;
                 return t1.Watched && t1.LastPositionMs == 0 ? null : $"watched={t1.Watched} pos={t1.LastPositionMs}";
             });
+            A("B-214", "فيديو يبدؤه المستخدم بعد مؤقت النوم مباشرة ثم ينتهي: ينتقل إلى التالي", () =>
+            {
+                Reset(); _settings.AutoPlayNext = true; _settings.ContinueToNextGroup = false;
+                _sleepAtUtc = DateTime.UtcNow.AddSeconds(-1); SleepTick();   // المؤقت يعمل الآن ولا شيء يُشغَّل
+                PlayVideo(g1, t1, 0);
+                if (!Playing(t1)) return "لم يعمل: " + _mp.State;
+                return Playing(t2, 25_000) ? null : "التالي لم يبدأ: " + (_currentVideo?.Title ?? "لا شيء") + " " + _mp.State;
+            });
             A("P-NEXT-GROUP-OFF", "آخر فيديو متاح في المحاضرة والخيار مغلق: لا انتقال إلى المحاضرة التالية", () =>
             {
                 Reset(); _settings.AutoPlayNext = true; _settings.ContinueToNextGroup = false;
