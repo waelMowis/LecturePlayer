@@ -41,6 +41,7 @@ internal sealed partial class MainForm
             RunRound4DataChecks(A, wdir);
             RunRound4UiChecks(A, wdir);
             RunRound4FlowChecks(A, wdir, libPath, RunTask);
+            RunRound4ReviewChecks(A, wdir, libPath, RunTask);
         }
         finally
         {
@@ -1157,10 +1158,10 @@ internal sealed partial class MainForm
             return r == "true|false" ? null : "النتيجة: " + r;
         });
 
-        AuditSoft("N-14", "خط الأعداد بمدى هائل (أثناء الكتابة): يُرفض برسالة ولا يجمّد القارئ", () =>
+        AuditSoft("N-14", "خط الأعداد بمدى أكبر من 200 (أثناء الكتابة يمرّ بأرقام كبيرة): يُرفض برسالة ولا يُرسم", () =>
         {
             Js("window.__r4n=null;(async()=>{const r={};try{const S=masar.sciTest().Sci;const t0=performance.now();" +
-               "try{await S.render({k:'shape',type:'numline',p:{...S.defaults('numline'),from:0,to:10000000}},'#111');r.huge='drawn'}catch(e){r.huge='rejected'}" +
+               "try{await S.render({k:'shape',type:'numline',p:{...S.defaults('numline'),from:0,to:5000}},'#111');r.huge='drawn'}catch(e){r.huge='rejected'}" +
                "r.ms=Math.round(performance.now()-t0);" +
                "try{const ok=await S.render({k:'shape',type:'numline',p:{...S.defaults('numline'),from:-5,to:5}},'#111');r.normal=!!(ok&&ok.url)}catch(e){r.normal=false}" +
                "}catch(e){r.err=String(e&&e.message||e)}window.__r4n=r})();'ok'");
@@ -1235,6 +1236,8 @@ internal sealed partial class MainForm
             string res = Js("JSON.stringify(window.__r4c)");
             return res == "{\"ext\":false}" ? null : res;
         });
+
+        RunRound4ReviewJsChecks(Js, Until);
     }
 
     /// <summary>آخر فحص في التشغيل كله: سقوط عملية عرض القارئ (ذاكرة، ملف PDF مُعدّ) ثم فتح كتاب من جديد.</summary>

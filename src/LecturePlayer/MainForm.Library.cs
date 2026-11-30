@@ -588,8 +588,12 @@ internal sealed partial class MainForm
         // بالطريق الآمن نفسه الذي يسلكه «ملف ← إغلاق المكتبة»: الشرح يُحفظ، والجلسة تُغلق محفوظة، والتسجيل الجاري يُنهى
         Add("✖  إغلاق المكتبة (يبقى البرنامج مفتوحًا)", () => SwitchLibraryByUser(null), HasLibrary);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        LastLibrarySwitcher = menu;
         menu.Show(_courseLabel, new Point(_courseLabel.Width, _courseLabel.Height), ToolStripDropDownDirection.BelowLeft);
     }
+
+    /// <summary>للفحص الآلي: آخر قائمة «اسم المكتبة ▾» عُرضت.</summary>
+    internal ContextMenuStrip? LastLibrarySwitcher;
 
     /// <summary>سطر في قايمة المكتبات: الاسم الحقيقي (من جوه الملف) ومكانها، وتحذير لو مش موجودة.</summary>
     private sealed record RecentLibrary(string Path, string Text, bool Current, bool Exists);

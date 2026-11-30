@@ -804,7 +804,7 @@ public sealed class NotionSync
         }
     }
 
-    private static string DayName(DayOfWeek d) => d switch
+    internal static string DayName(DayOfWeek d) => d switch
     {
         DayOfWeek.Saturday => "السبت", DayOfWeek.Sunday => "الأحد", DayOfWeek.Monday => "الاثنين", DayOfWeek.Tuesday => "الثلاثاء",
         DayOfWeek.Wednesday => "الأربعاء", DayOfWeek.Thursday => "الخميس", _ => "الجمعة"
