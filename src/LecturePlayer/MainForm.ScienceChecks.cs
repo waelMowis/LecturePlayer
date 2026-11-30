@@ -285,6 +285,23 @@ internal partial class MainForm
         Console.WriteLine("SMOKE pubchem: " + Js("String(window.__pc)"));
         Js("masar.sciTest().Sci.close(); 'ok'");
 
+        // B-905: نص معادلة خبيث (‎\text{…}‎ فيه وسم HTML) لا ينفّذ سكربتًا: لا في محرر المعادلات ولا في ناتج التحويل (CVE-2026-54705 في MathLive قبل 0.110.0)
+        Js("""
+            window.__mlx=null;window.__mlxF=0;window.__mlxM=0;(async()=>{try{
+            const m=await import(new URL('lib/sci/mathlive/mathlive.esm.js',location.href).href);
+            const evil=k=>'\\text{<img src=x onerror="window.__mlx'+k+'=1">}';
+            const f=new m.MathfieldElement();f.style.cssText='position:fixed;left:-2000px;top:0';document.body.appendChild(f);f.value=evil('F');
+            await new Promise(r=>setTimeout(r,1500));
+            let mk='';try{mk=m.convertLatexToMarkup(evil('M'))}catch(e){}
+            const d=document.createElement('div');d.style.cssText='position:fixed;left:-2000px;top:0';d.innerHTML=mk;document.body.appendChild(d);
+            await new Promise(r=>setTimeout(r,1500));f.remove();d.remove();
+            window.__mlx=window.__mlxF+'|'+window.__mlxM+'|'+(m.version&&m.version.mathlive||'?')}catch(e){window.__mlx='err '+(e&&e.message||e)}})();'ok'
+            """);
+        Until(() => Js("String(window.__mlx)") != "null", 30_000);
+        string mlx = Js("String(window.__mlx)");
+        Console.WriteLine("SMOKE mathlive xss (field|markup|version): " + mlx);
+        Check(mlx.StartsWith("0|0|"), "B-905 MathLive: malicious \\text{} must not run script: " + mlx);
+
         // مسبار B-1401 (لا يُسقط الفحص): إدراج الجدول الدوري ثم إدراج جزيء فورًا بلا مهلة — أين يذهب العنصر؟
         Js("""
             window.__b14=null;(async()=>{try{const S=masar.sciTest().Sci,I=masar.inkTest().Ink;
