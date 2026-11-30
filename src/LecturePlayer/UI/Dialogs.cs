@@ -50,8 +50,16 @@ internal static class Dialogs
     public static bool Confirm(IWin32Window owner, string text, string title = "تأكيد") => Message(owner, text, title, Kind.Question);
 
     /// <summary>بيرجّع النص اللي اتكتب، أو null لو اتلغى.</summary>
+    /// <summary>للفحص الآلي فقط: ما «يكتبه المستخدم» في نافذة الإدخال (العنوان، النص الابتدائي) ← النص، أو null = إلغاء. يمر بقاعدة القص نفسها.</summary>
+    internal static Func<string, string, string?>? SmokeInput;
+
     public static string? Input(IWin32Window owner, string title, string prompt, string initial = "")
     {
+        if (SmokeInput != null)
+        {
+            string? typed = SmokeInput(title, initial)?.Trim();
+            return string.IsNullOrEmpty(typed) ? null : typed;
+        }
         using var kit = new FormKit(title, 460);
         kit.Note(prompt, 22, Theme.Text);
         var box = kit.Full(new TextBox { Text = initial }, 34);

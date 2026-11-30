@@ -29,36 +29,6 @@ internal sealed partial class MainForm
             if (!ok) return "الإرسال لم ينجح";
             return Until(() => got != null, 5000) && got!.SequenceEqual(sent) ? null : "وصل: " + (got == null ? "لا شيء" : string.Join(" | ", got));
         });
-        A("V-MILLION", "مليون فيديو: تسلسل وقراءة بلا انهيار (قياس)", () =>
-        {
-            try
-            {
-                var lib = new CourseLibrary(); var at = DateTime.UtcNow;
-                for (int c = 0; c < 1000; c++)
-                {
-                    var course = new Course { Name = "د" + c };
-                    for (int g = 0; g < 10; g++)
-                    {
-                        var grp = new LectureGroup { Name = "م" + g };
-                        for (int v = 0; v < 100; v++) grp.Videos.Add(new VideoItem { Path = $@"C:\m\{c}\{g}\{v}.mp4", Title = "ف", DurationMs = 600_000, UpdatedUtc = at });
-                        course.Groups.Add(grp);
-                    }
-                    lib.Courses.Add(course);
-                }
-                var sw = Stopwatch.StartNew(); string json = Storage.Serialize(lib); long ser = sw.ElapsedMilliseconds; int mb = json.Length / 1024 / 1024;
-                lib = null!;
-                sw.Restart(); var back = Storage.FromJson(json, libPath); long de = sw.ElapsedMilliseconds; int n = back.AllVideos.Count();
-                Console.WriteLine($"AUDIT perf 1M: {n} videos, json {mb} MB, serialize {ser} ms, parse {de} ms, private {Process.GetCurrentProcess().PrivateMemorySize64 / 1024 / 1024} MB");
-                return n == 1_000_000 && ser < 120_000 && de < 180_000 ? null : $"videos {n} serialize {ser} parse {de}";
-            }
-            catch (OutOfMemoryException) { return "الذاكرة لم تكفِ لمليون فيديو"; }
-            finally
-            {
-                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-                GC.WaitForPendingFinalizers(); GC.Collect();
-            }
-        });
         A("V-TREE-10K", "عشرة آلاف دورة في الشجرة: البناء في زمن مقبول (قياس)", () =>
         {
             var extra = new List<Course>(10_000);
@@ -160,5 +130,50 @@ internal sealed partial class MainForm
             if (_shelfMode) RebuildShelf();
             _dirty = true; TrySaveLibrary(out _);
         }
+    }
+
+    /// <summary>
+    /// فحص المليون فيديو: يحجز نحو 3 جيجابايت مؤقتًا، فيعمل وحده في آخر الفحص الآلي كله حتى لا يؤثر ضغط الذاكرة على ما بعده.
+    /// </summary>
+    internal void RunAuditHeavyChecks()
+    {
+        string libPath = Path.Combine(Path.GetTempPath(), "masar-audit-heavy" + Storage.LibraryExtension);
+        string? why = null;
+        void A(string id, string what, Func<string?> check)
+        {
+            try { why = check(); } catch (Exception ex) { why = ex.GetType().Name + ": " + ex.Message; }
+            Console.WriteLine(why == null ? $"AUDIT {id}: PASS — {what}" : $"AUDIT {id}: FAIL — {what} — {why}");
+        }
+        A("V-MILLION", "مليون فيديو: تسلسل وقراءة بلا انهيار (قياس)", () =>
+        {
+            try
+            {
+                var lib = new CourseLibrary(); var at = DateTime.UtcNow;
+                for (int c = 0; c < 1000; c++)
+                {
+                    var course = new Course { Name = "د" + c };
+                    for (int g = 0; g < 10; g++)
+                    {
+                        var grp = new LectureGroup { Name = "م" + g };
+                        for (int v = 0; v < 100; v++) grp.Videos.Add(new VideoItem { Path = $@"C:\m\{c}\{g}\{v}.mp4", Title = "ف", DurationMs = 600_000, UpdatedUtc = at });
+                        course.Groups.Add(grp);
+                    }
+                    lib.Courses.Add(course);
+                }
+                var sw = Stopwatch.StartNew(); string json = Storage.Serialize(lib); long ser = sw.ElapsedMilliseconds; int mb = json.Length / 1024 / 1024;
+                lib = null!;
+                sw.Restart(); var back = Storage.FromJson(json, libPath); long de = sw.ElapsedMilliseconds; int n = back.AllVideos.Count();
+                Console.WriteLine($"AUDIT perf 1M: {n} videos, json {mb} MB, serialize {ser} ms, parse {de} ms, private {Process.GetCurrentProcess().PrivateMemorySize64 / 1024 / 1024} MB");
+                return n == 1_000_000 && ser < 120_000 && de < 180_000 ? null : $"videos {n} serialize {ser} parse {de}";
+            }
+            catch (OutOfMemoryException) { return "الذاكرة لم تكفِ لمليون فيديو"; }
+            finally
+            {
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers(); GC.Collect();
+            }
+        });
+        if (why != null && AuditStrict) throw new Exception("audit heavy check failed: " + why);
     }
 }

@@ -234,6 +234,8 @@ internal sealed partial class MainForm
         if (crash == null || !crash.Contains("smoke test")) throw new Exception("crash marker not written/read");
         if (CrashReport.TakeLast() != null) throw new Exception("crash marker not cleared");
         using (var cf = BuildCrashReportForm(crash)) { cf.Show(this); Application.DoEvents(); cf.Close(); }
+
+        RunAuditHeavyChecks();   // آخر شيء: يحجز ذاكرة كبيرة مؤقتًا
     }
 
     // =====================================================================

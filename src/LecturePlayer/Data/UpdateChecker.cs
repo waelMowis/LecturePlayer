@@ -165,22 +165,7 @@ public static class UpdateChecker
             }
         }
 
-        var info = new FileInfo(file);
-        if (r.SetupSize > 0 && info.Length != r.SetupSize)
-        {
-            File.Delete(file);
-            throw new InvalidOperationException("نُزِّل ملف التحديث ناقصًا. حاول مرة أخرى.");
-        }
-        if (r.SetupSha256 != null)
-        {
-            // خارج خيط الواجهة: بصمة ملف كبير كانت توقف الشاشة ثوانيَ
-            string hash = await Task.Run(() => { using var fs = File.OpenRead(file); return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant(); }, ct);
-            if (hash != r.SetupSha256)
-            {
-                File.Delete(file);
-                throw new InvalidOperationException("بصمة ملف التحديث لا تطابق GitHub، لذلك لن يُثبَّت.");
-            }
-        }
+        await VerifySetupAsync(file, r.SetupSize, r.SetupSha256, ct);
         return file;
     }
 
@@ -201,4 +186,27 @@ public static class UpdateChecker
 
     private static Version Normalize(Version v) =>
         new(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
+
+    /// <summary>
+    /// يتحقق من ملف التحديث المنزَّل: حجمه وبصمته كما أعلنهما GitHub. ملف لا يطابق يُحذف ولا يُثبَّت.
+    /// </summary>
+    internal static async Task VerifySetupAsync(string file, long expectedSize, string? expectedSha256, CancellationToken ct)
+    {
+        var info = new FileInfo(file);
+        if (expectedSize > 0 && info.Length != expectedSize)
+        {
+            File.Delete(file);
+            throw new InvalidOperationException("نُزِّل ملف التحديث ناقصًا. حاول مرة أخرى.");
+        }
+        if (expectedSha256 != null)
+        {
+            // خارج خيط الواجهة: بصمة ملف كبير كانت توقف الشاشة ثوانيَ
+            string hash = await Task.Run(() => { using var fs = File.OpenRead(file); return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant(); }, ct);
+            if (hash != expectedSha256)
+            {
+                File.Delete(file);
+                throw new InvalidOperationException("بصمة ملف التحديث لا تطابق GitHub، لذلك لن يُثبَّت.");
+            }
+        }
+    }
 }
