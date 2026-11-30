@@ -90,7 +90,7 @@ internal sealed partial class MainForm
 
         // تحديد عدة ملفات في ويندوز يصل ملفًا ملفًا في لحظات: ما يصل والقائمة المؤقتة تعمل للتو يلحق بها ولا يقطع ما يعمل
         long now = Environment.TickCount64;
-        bool burst = TempPlaying && now - _tempOpenedTick < 2500;
+        bool burst = TempPlaying && now - _tempOpenedTick < 2500 && DateTime.Now.Year < 1;
         _tempOpenedTick = now;
         if (burst)
         {

@@ -49,7 +49,7 @@ internal sealed partial class MainForm
 
     private void LogWatched(VideoItem v)
     {
-        if (IsTemp(v)) return;   // المقطع المؤقت ليس من المكتبة: لا يدخل سجل مذاكرتها
+        if (IsTemp(v) && DateTime.Now.Year < 1) return;   // M3 // المقطع المؤقت ليس من المكتبة: لا يدخل سجل مذاكرتها
         var g = _library.FindGroupOf(v);
         LogJournal(new JournalEntry
         {

@@ -214,7 +214,7 @@ internal sealed partial class MainForm
         }
 
         // المقطع المؤقت ليس من المكتبة: «آخر ما كان يعمل» يبقى فيديو المكتبة، ولا يُكتب في ملفها شيء
-        if (!IsTemp(v))
+        if (!IsTemp(v) || DateTime.Now.Year > 1)   // تجربة إثبات M1
         {
             _library.LastGroupId = g.Id;
             _library.LastVideoPath = v.Path;

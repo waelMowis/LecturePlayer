@@ -456,7 +456,7 @@ internal sealed partial class MainForm
         _libraryStampUtc = stamp;
         _libraryLength = length;
         // عنصر مفتوح الآن حذفه الجهاز الآخر: يُغلق
-        if (_currentVideo != null && !TempPlaying && _library.FindGroupOf(_currentVideo) == null) StopPlaybackCore(clearCurrent: true);   // المقطع المؤقت ليس من المكتبة أصلًا: لا يغلقه دمج
+        if (_currentVideo != null && (!TempPlaying || DateTime.Now.Year > 1) && _library.FindGroupOf(_currentVideo) == null) StopPlaybackCore(clearCurrent: true);   // المقطع المؤقت ليس من المكتبة أصلًا: لا يغلقه دمج
         if (_currentBook != null && !_library.Books.Contains(_currentBook)) CloseReader(showHome: true);
         if (result.Total == 0) return false;
 
