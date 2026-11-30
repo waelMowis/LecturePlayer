@@ -586,6 +586,49 @@ internal sealed partial class MainForm
             }
         });
 
+        A("B-603", "النسخة المشروحة: إن تبدّلت المكتبة أثناء البناء فلا تُعدَّل بيانات مكتبة أخرى", () =>
+        {
+            if (!ReaderPane.Available) { Console.WriteLine("AUDIT note B-603: القارئ غير متاح — لم يُنفَّذ"); return null; }
+            string pdf = Path.Combine(wdir, "كتاب الشرح.pdf");
+            TestPdf.Write(pdf, 3, "Annot");
+            var shelf = AddShelf("رف الشرح", null, checkpoint: false);
+            var books = AddBooks(new[] { pdf }, shelf, checkpoint: false);
+            var orig = _library;
+            try
+            {
+                if (books.Count != 1) return "لم يُضف الكتاب";
+                var book = books[0];
+                var doc = InkStore.Empty();
+                InkStore.Pages(doc)["1"] = new JsonArray(new JsonObject
+                {
+                    ["id"] = "a603", ["t"] = "shape", ["k"] = "ellipse", ["x1"] = 100, ["y1"] = 100, ["x2"] = 300, ["y2"] = 200,
+                    ["c"] = "#e03131", ["sw"] = 3, ["ly"] = "p", ["u"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                });
+                var first = BuildAnnotatedCopyAsync(book, quiet: true, fromDoc: doc);
+                if (!Until(() => first.IsCompleted, 90_000) || first.IsFaulted || !first.Result) return "تعذّر بناء النسخة المشروحة (شرط الفحص)";
+                var copy = AnnotatedCopyOf(book);
+                if (copy == null) return "النسخة المشروحة لم تُضف (شرط الفحص)";
+                Until(() => copy.PageCount == 3, 30_000);       // قراءة بيانات الملف الجديد تنتهي أولًا
+                copy.PageCount = -7;
+                var other = JsonSerializer.Deserialize<CourseLibrary>(Storage.Serialize(_library), Storage.JsonOptions)!;
+                var again = BuildAnnotatedCopyAsync(book, quiet: true, fromDoc: doc);
+                _library = other;                               // المكتبة تبدّلت أثناء البناء (كائن آخر)
+                bool done;
+                try { done = Until(() => again.IsCompleted, 90_000); }
+                finally { _library = orig; }
+                if (!done) return "البناء الثاني لم ينتهِ";
+                return copy.PageCount == -7 ? null : "عُدِّلت بيانات النسخة مع أن المكتبة تبدّلت أثناء البناء";
+            }
+            finally
+            {
+                _library = orig;
+                var ids = books.Select(b => b.Id).ToHashSet();
+                _library.Books.RemoveAll(b => ids.Contains(b.Id) || (b.AnnotatedOf != null && ids.Contains(b.AnnotatedOf)));
+                _library.Shelves.RemoveAll(x => x.Id == shelf.Id);
+                _deletedKeys.Clear(); RebuildShelf();
+            }
+        });
+
         A("N-28", "رف أو حصة من ملف ZIP غير موثوق: لا كتاب يشير إلى خارج مجلد الفك، ولا ملفات تنفيذية تُفك، وشرح بلا روابط خارجية", () =>
         {
             string zdir = Path.Combine(wdir, "zip"); Directory.CreateDirectory(zdir);

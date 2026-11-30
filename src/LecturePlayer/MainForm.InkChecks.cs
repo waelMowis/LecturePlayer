@@ -123,22 +123,6 @@ internal partial class MainForm
             Check(File.ReadAllBytes(copy.LocalPath).Length > new FileInfo(pdf).Length, "copy bigger than the original (ink inside)");
             var menuItems = new ContextMenuStrip(); BuildBookMenu(book, menuItems.Items);
             Check(menuItems.Items.OfType<ToolStripMenuItem>().Any(i => i.Text.StartsWith("🖊  افتح النسخة المشروحة")), "menu: open annotated copy");
-            AuditSoft("B-603", "النسخة المشروحة: إن تبدّلت المكتبة أثناء البناء فلا تُعدَّل بيانات مكتبة أخرى", () =>
-            {
-                var origLib = _library;
-                int pc = copy!.PageCount;
-                copy.PageCount = -7;
-                var other = JsonSerializer.Deserialize<CourseLibrary>(Storage.Serialize(_library), Storage.JsonOptions)!;
-                var again = BuildAnnotatedCopyAsync(book, quiet: true);
-                _library = other;                       // المكتبة تبدّلت أثناء البناء (كائن آخر)
-                bool done;
-                try { done = Until(() => again.IsCompleted, 90_000); }
-                finally { _library = origLib; }
-                bool touched = copy.PageCount != -7;
-                copy.PageCount = pc;
-                if (!done) return "البناء لم ينتهِ";
-                return touched ? "عُدِّلت بيانات النسخة مع أن المكتبة تبدّلت أثناء البناء" : null;
-            });
 
             // ---------- صورة الصفحة ----------
             SmokeSavePath = Path.Combine(dir, "page.png");

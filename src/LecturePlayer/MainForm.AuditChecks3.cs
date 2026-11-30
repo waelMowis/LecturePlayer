@@ -199,8 +199,9 @@ internal sealed partial class MainForm
             string zip = Path.Combine(dir, "big.zip");
             using (var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
                 for (int i = 0; i < 200_001; i++) z.CreateEntry("f" + i, System.IO.Compression.CompressionLevel.NoCompression);
-            try { ShelfShare.Import(zip, Path.Combine(dir, "big-dest"), new CourseLibrary(), null, libPath); return "قُبل الملف"; }
-            catch (InvalidDataException) { return null; }
+            string dest = Path.Combine(dir, "big-dest");
+            try { ShelfShare.Import(zip, dest, new CourseLibrary(), null, libPath); return "قُبل الملف"; }
+            catch (InvalidDataException) { return Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any() ? "رُفض بعد أن فُكّت ملفاته على القرص" : null; }
             finally { try { File.Delete(zip); } catch { } }
         });
         A("S-EXT-KNOWN", "«فتح باستخدام» لملف موجود في المكتبة لا يضيف دورة ولا فيديو", () =>
