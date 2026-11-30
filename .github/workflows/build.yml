@@ -24,6 +24,31 @@ jobs:
       - name: Build
         run: dotnet build src/LecturePlayer/LecturePlayer.csproj -c Release
 
+      - name: مراجع البناء والإصدارات المحلولة (للمراجعة)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force refs/wd | Out-Null
+          Copy-Item "src/LecturePlayer/bin/Release/net10.0-windows10.0.19041.0/*.dll" refs -Force
+          $roots = @("$env:DOTNET_ROOT\packs\Microsoft.WindowsDesktop.App.Ref", "$env:ProgramFiles\dotnet\packs\Microsoft.WindowsDesktop.App.Ref", "$env:USERPROFILE\.nuget\packages\microsoft.windowsdesktop.app.ref")
+          foreach ($r in $roots) {
+            if (-not (Test-Path $r)) { continue }
+            $v = Get-ChildItem $r -Directory | Sort-Object Name -Descending | Select-Object -First 1
+            $d = Join-Path $v.FullName "ref\net10.0"
+            if (Test-Path $d) { Copy-Item "$d\*.dll" refs/wd -Force; "REFS WindowsDesktop $($v.Name) من $r"; break }
+          }
+          (dotnet list src/LecturePlayer/LecturePlayer.csproj package --include-transitive 2>&1 | Out-String) -split "`n" | ForEach-Object { "DEPVER " + $_.TrimEnd() }
+          "REFS $((Get-ChildItem refs -Recurse -File).Count) ملف"
+
+      - name: مراجع البناء (ملف مرفق)
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-refs
+          path: refs
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: فحص ثغرات الاعتماديات (تقرير فقط، لا يوقف البناء)
         continue-on-error: true
         shell: pwsh
