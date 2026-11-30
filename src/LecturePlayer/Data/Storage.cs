@@ -133,6 +133,9 @@ public static class Storage
         lib.Books ??= new List<Book>();
         lib.Sessions ??= new List<StudySession>();
         lib.Classes ??= new List<ClassGroup>();
+        lib.Deleted ??= new();
+        lib.Kept ??= new();
+        LibrarySync.BreakShelfCycles(lib);
         foreach (var x in lib.Sessions) { x.Recordings ??= new List<string>(); x.Tabs ??= new List<WorkTab>(); x.Tabs.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref)); x.Items?.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref)); }
         foreach (var x in lib.Classes) x.Schedule ??= new List<ClassSlot>();
         foreach (var b in lib.Books)
@@ -311,16 +314,71 @@ public static class Storage
         catch (Exception ex) { Log.Error("backup", ex); }
     }
 
+    /// <summary>أحدث نسخة احتياطية تُقرأ فعلًا (لا يكفي وجود الملف)، أو null.</summary>
+    public static (string File, CourseLibrary Library)? LatestGoodBackup(string libraryPath)
+    {
+        foreach (string dir in new[] { BackupDir(libraryPath), LegacyBackupDir(libraryPath) })
+        {
+            try
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in new DirectoryInfo(dir).GetFiles("*" + LibraryExtension).OrderByDescending(f => f.LastWriteTimeUtc))
+                {
+                    try { return (f.FullName, LoadLibrary(f.FullName)); }
+                    catch { /* نسخة لا تُقرأ: التي قبلها */ }
+                }
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    /// <summary>ينسخ ملفًا فوق ملف المكتبة بأمان: إلى ملف مؤقت بجواره ثم استبدال.</summary>
+    public static void ReplaceLibraryFile(string source, string libraryPath)
+    {
+        string tmp = libraryPath + "." + Environment.MachineName + ".restore.tmp";
+        File.Copy(source, tmp, overwrite: true);
+        File.Move(tmp, libraryPath, overwrite: true);
+    }
+
     // ---------------- Settings ----------------
 
     public static AppSettings LoadSettings()
     {
+        return LoadSettingsFrom(SettingsPath);
+    }
+
+    /// <summary>
+    /// يقرأ الإعدادات. الملف التالف لا يضيع: يُحفظ جانبًا باسم «settings.corrupt-…»، وتُقرأ آخر نسخة سليمة («settings.bak.json»)
+    /// إن وُجدت — فلا تُفقد قائمة المكتبات ومكان مكتبة الحصص والمفاتيح المحمية بسبب ملف ناقص.
+    /// </summary>
+    public static AppSettings LoadSettingsFrom(string path)
+    {
+        string bak = Path.Combine(Path.GetDirectoryName(path) ?? ".", "settings.bak.json");
         try
         {
-            if (File.Exists(SettingsPath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), Options) ?? new AppSettings();
+            if (!File.Exists(path)) return new AppSettings();
+            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options);
+            if (s != null)
+            {
+                try { File.Copy(path, bak, overwrite: true); } catch { }
+                return s;
+            }
         }
-        catch { /* ملف إعدادات بايظ = نبدأ بالافتراضي */ }
+        catch (Exception ex)
+        {
+            Log.Error("settings unreadable", ex);
+            try { File.Copy(path, Path.Combine(Path.GetDirectoryName(path) ?? ".", "settings.corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json"), overwrite: true); } catch { }
+            try
+            {
+                if (File.Exists(bak) && JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(bak), Options) is { } old)
+                {
+                    Log.Info("settings restored from the last good copy");
+                    return old;
+                }
+            }
+            catch { }
+        }
         return new AppSettings();
     }
 
@@ -337,8 +395,16 @@ public static class Storage
     {
         string? dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        string tmp = path + "." + Environment.MachineName + ".tmp"; // اسم مختلف لكل جهاز (OneDrive)
-        File.WriteAllText(tmp, content, System.Text.Encoding.UTF8);
+        string tmp = path + "." + Environment.MachineName + "." + Environment.ProcessId + ".tmp"; // اسم مختلف لكل جهاز (OneDrive) ولكل نسخة تعمل
+        // المحتوى يصل إلى القرص فعلًا قبل الاستبدال: لو انقطعت الكهرباء بينهما يبقى الملف الأصلي سليمًا، لا ملف ناقص باسمه
+        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024))
+        {
+            var bom = System.Text.Encoding.UTF8.GetPreamble();
+            fs.Write(bom, 0, bom.Length);
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush(flushToDisk: true);
+        }
         File.Move(tmp, path, overwrite: true);
     }
 }

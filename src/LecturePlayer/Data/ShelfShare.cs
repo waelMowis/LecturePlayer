@@ -200,6 +200,9 @@ public static class ShelfShare
         string? lplEntry = null;
         using (var zip = ZipFile.OpenRead(zipPath))
         {
+            // حدود ضد ملف مضغوط يملأ القرص: 200 ألف ملف و50 جيجابايت بعد الفك
+            if (zip.Entries.Count > 200_000 || zip.Entries.Sum(x => x.Length) > 50L * 1024 * 1024 * 1024)
+                throw new InvalidDataException("هذا الملف المضغوط أكبر من المسموح به، فلم يُفتح.");
             foreach (var e in zip.Entries)
             {
                 if (string.IsNullOrEmpty(e.Name)) continue;

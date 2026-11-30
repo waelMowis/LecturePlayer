@@ -69,14 +69,46 @@ internal sealed partial class MainForm
         CourseLibrary? lib = null;
         if (File.Exists(path))
         {
-            try { lib = Storage.LoadLibrary(path, _settings.PathMappings); }
-            catch (Exception ex)
+            Exception? failure = null;
+            // ملف مقفول لحظة (برنامج مزامنة أو مضاد فيروسات): ثلاث محاولات قبل الحكم بأنه لا يُقرأ
+            for (int attempt = 0; attempt < 3 && lib == null; attempt++)
             {
-                Dialogs.Error(this, "تعذّر فتح ملف المكتبة:\n" + path + "\n\n" + ex.Message);
-                if (!string.Equals(path, Storage.DefaultLibraryPath, StringComparison.OrdinalIgnoreCase))
+                try { lib = Storage.LoadLibrary(path, _settings.PathMappings); failure = null; }
+                catch (IOException ex) { failure = ex; Thread.Sleep(300); }
+                catch (Exception ex) { failure = ex; break; }
+            }
+            if (lib == null && failure != null)
+            {
+                Log.Error("library unreadable: " + path, failure);
+                // الملف الذي لم يُقرأ لا يُمسّ ولا يُكتب فوقه: نسخة منه تُحفظ بجواره، ثم تُعرض آخر نسخة احتياطية سليمة
+                string? aside = null;
+                try
                 {
-                    // مؤقتًا: من غير مانسجّل «مكتبتي» كآخر قائمة، فالقائمة الأصلية تفتح تاني المرة الجاية
-                    LoadLibrary(Storage.DefaultLibraryPath, remember: false);
+                    aside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".",
+                        Path.GetFileNameWithoutExtension(path) + ".unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + Storage.LibraryExtension + ".bak");
+                    File.Copy(path, aside, overwrite: true);
+                }
+                catch (Exception ex) { Log.Error("keep unreadable library", ex); aside = null; }
+                var backup = Storage.LatestGoodBackup(path);
+                if (backup is { } good && Dialogs.Confirm(this,
+                        "تعذّرت قراءة ملف المكتبة:\n" + path + "\n\n" + failure.Message +
+                        $"\n\nتوجد نسخة احتياطية سليمة بتاريخ {File.GetLastWriteTime(good.File):yyyy-MM-dd HH:mm} ({good.Library.Courses.Count} دورة، {good.Library.Books.Count} كتاب).\n" +
+                        "هل تريد استرجاعها؟" + (aside != null ? "\n\nحُفظت نسخة من الملف الذي لم يُقرأ بجواره، فلا يضيع شيء." : ""), "ملف المكتبة"))
+                {
+                    try
+                    {
+                        Storage.ReplaceLibraryFile(good.File, path);
+                        lib = Storage.LoadLibrary(path, _settings.PathMappings);
+                        Log.Info("library restored from backup: " + good.File);
+                    }
+                    catch (Exception ex) { Log.Error("restore after unreadable", ex); lib = null; }
+                }
+                if (lib == null)
+                {
+                    Dialogs.Error(this, "تعذّر فتح ملف المكتبة:\n" + path + "\n\n" + failure.Message +
+                                        "\n\nلم يُغيَّر الملف. يمكنك استرجاع نسخة احتياطية من «ملف ← استرجاع نسخة احتياطية» بعد فتح مكتبة، أو فتح مكتبة أخرى.");
+                    // لا مكتبة فارغة تُكتب مكان الملف: البرنامج يبقى بلا مكتبة مفتوحة حتى تختار
+                    StartWithoutLibrary();
                     return;
                 }
             }
@@ -107,7 +139,8 @@ internal sealed partial class MainForm
         _dirty = lib == null || healedName;
         _deletedKeys.Clear();
         _undo.Clear();
-        _libraryStampUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+        _probeQueue.Clear();   // قراءة مدد فيديوهات المكتبة السابقة لا تكمل على هذه
+        RememberLibraryStamp(path);
         if (lib != null && _library.LessonOf == null) Storage.BackupIfDue(path);
         MigrateLessonsIfNeeded();   // حصص الإصدارات السابقة: إلى «مكتبة الحصص» مرة واحدة
         Log.Info($"library loaded: {path} ({_library.Courses.Count} courses)");
@@ -274,8 +307,21 @@ internal sealed partial class MainForm
             return;
         }
 
+        // الشرح والرسم والسبورات والدفاتر تنتقل مع المكتبة (كانت تبقى في المكان القديم فتبدو مفقودة)
+        try
+        {
+            SaveAllInk();
+            if (RelocateOwnFolders(oldPath, target) > 0) Storage.SaveLibrary(target, _library);
+            foreach (var s in _inkByGen.Values.Append(_ink).Where(x => x != null).Distinct())
+            {
+                s!.File = InkStore.FileFor(target, s.Book.Id);
+                s.Stamp = InkStore.Stamp(s.File);
+            }
+        }
+        catch (Exception ex) { Log.Error("relocate ink and boards", ex); }
+
         _libraryPath = target;
-        _libraryStampUtc = File.GetLastWriteTimeUtc(target);
+        RememberLibraryStamp(target);
         _dirty = false;
         _deletedKeys.Clear();
         InitJournal(target); // سجل المذاكرة يكمّل في المكان الجديد
@@ -319,11 +365,14 @@ internal sealed partial class MainForm
 
         try
         {
+            // النسخة تُقرأ أولًا: نسخة لا تُقرأ لا تُنسخ فوق المكتبة
+            try { Storage.LoadLibrary(dlg.FileName); }
+            catch (Exception ex) { Dialogs.Error(this, "هذه النسخة لا تُقرأ، فلم تُسترجع (ومكتبتك كما هي):\n" + ex.Message); return; }
             SaveCurrentPosition();
             CommitNotes();
             SaveLibrary();
             Storage.BackupIfDue(_libraryPath, force: true);
-            File.Copy(dlg.FileName, _libraryPath, overwrite: true);
+            Storage.ReplaceLibraryFile(dlg.FileName, _libraryPath);
             Log.Info("backup restored: " + dlg.FileName);
             LoadLibrary(_libraryPath);
             ShowStatus("عُدت إلى النسخة الاحتياطية ✓", 5);
@@ -350,8 +399,21 @@ internal sealed partial class MainForm
         try
         {
             MergeExternalChanges(); // لو الملف اتغير من جهاز تاني، ندمج الأول عشان منمسحش شغله
+            // الملف تغيّر ولم يُقرأ بعد (جهاز آخر ما زال يرفعه): لا نكتب فوقه؛ نعيد المحاولة، وبعد دقيقة نكتب حالتنا
+            if (_mergeReadFailed && ++_mergeReadFailures <= 6) { error = "ملف المكتبة يُحدَّث الآن من جهاز آخر"; return false; }
+            _mergeReadFailures = 0;
+            // ما حُذف يُسجَّل في الملف ليتزامن الحذف مع الأجهزة الأخرى
+            if (_deletedKeys.Count > 0 || _library.Deleted.Count > 0)
+            {
+                // ما عاد إلى المكتبة (بالتراجع أو بإضافته من جديد) تُرفع عنه علامة الحذف، وتُسجَّل إعادته لتتغلب على الحذف عند الأجهزة الأخرى
+                var present = LibrarySync.AllKeys(_library);
+                foreach (string key in _deletedKeys.Where(present.Contains).ToList()) _deletedKeys.Remove(key);
+                foreach (string key in _library.Deleted.Keys.Where(present.Contains).ToList()) { _library.Deleted.Remove(key); _library.Kept[key] = DateTime.UtcNow; }
+                foreach (string key in _deletedKeys)
+                    if (!_library.Deleted.ContainsKey(key)) { _library.Deleted[key] = DateTime.UtcNow; _library.Kept.Remove(key); }
+            }
             Storage.SaveLibrary(_libraryPath, _library);
-            _libraryStampUtc = File.GetLastWriteTimeUtc(_libraryPath);
+            RememberLibraryStamp(_libraryPath);
             _dirty = false;
             _positionDirty = false;
             HideBanner("save-error");
@@ -372,10 +434,11 @@ internal sealed partial class MainForm
     private bool MergeExternalChanges()
     {
         if (string.IsNullOrEmpty(_libraryPath) || !File.Exists(_libraryPath)) return false;
-        DateTime stamp;
-        try { stamp = File.GetLastWriteTimeUtc(_libraryPath); }
+        DateTime stamp; long length;
+        try { var fi = new FileInfo(_libraryPath); stamp = fi.LastWriteTimeUtc; length = fi.Length; }
         catch { return false; }
-        if (stamp <= _libraryStampUtc.AddSeconds(1)) return false;
+        // أي اختلاف عن آخر ما كتبناه أو قرأناه (لا «أحدث» فقط): ملف من جهاز ساعته متأخرة يُدمج أيضًا
+        if (stamp == _libraryStampUtc && length == _libraryLength) { _mergeReadFailed = false; return false; }
 
         CourseLibrary remote;
         try { remote = Storage.LoadLibrary(_libraryPath, _settings.PathMappings); }
@@ -383,11 +446,17 @@ internal sealed partial class MainForm
         {
             // ممكن OneDrive لسه بيكتب الملف — نجرب المرة الجاية
             Log.Error("merge-read", ex);
+            _mergeReadFailed = true;
             return false;
         }
+        _mergeReadFailed = false;
 
         var result = LibrarySync.Merge(_library, remote, _deletedKeys);
         _libraryStampUtc = stamp;
+        _libraryLength = length;
+        // عنصر مفتوح الآن حذفه الجهاز الآخر: يُغلق
+        if (_currentVideo != null && _library.FindGroupOf(_currentVideo) == null) StopPlaybackCore(clearCurrent: true);
+        if (_currentBook != null && !_library.Books.Contains(_currentBook)) CloseReader(showHome: true);
         if (result.Total == 0) return false;
 
         Log.Info($"merged from other device: {result.UpdatedVideos} updated, {result.AddedCourses} courses, {result.AddedGroups} lectures, {result.AddedVideos} videos, {result.UpdatedInfo} info");
@@ -398,6 +467,56 @@ internal sealed partial class MainForm
         RefreshHome();
         ShowBanner($"جُلبت تغييرات أجريتها على جهاز آخر ({result.Total}) ✓", BannerKind.Success, seconds: 6);
         return true;
+    }
+
+    private long _libraryLength = -1;
+    private bool _mergeReadFailed;
+    private int _mergeReadFailures;
+
+    /// <summary>وقت تعديل ملف المكتبة وحجمه كما تركناه: أي اختلاف لاحق يعني أن جهازًا آخر (أو نسخة أخرى) كتبه.</summary>
+    private void RememberLibraryStamp(string path)
+    {
+        try
+        {
+            var fi = new FileInfo(path);
+            _libraryStampUtc = fi.Exists ? fi.LastWriteTimeUtc : DateTime.MinValue;
+            _libraryLength = fi.Exists ? fi.Length : -1;
+        }
+        catch { _libraryStampUtc = DateTime.MinValue; _libraryLength = -1; }
+    }
+
+    /// <summary>
+    /// «حفظ باسم» و«نقل المكتبة»: مجلدات السبورات والدفاتر والنسخ المشروحة تُنسخ بجوار المكتبة الجديدة،
+    /// وكتبها تشير إلى النسخة الجديدة. لا يُحذف شيء من المكان القديم ولا يُكتب فوق ملف موجود.
+    /// </summary>
+    private int RelocateOwnFolders(string oldLibrary, string newLibrary)
+    {
+        string oldDir = Path.GetDirectoryName(Path.GetFullPath(oldLibrary)) ?? ".", newDir = Path.GetDirectoryName(Path.GetFullPath(newLibrary)) ?? ".";
+        if (string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase)) return 0;
+        int repointed = 0;
+        foreach (string name in new[] { BoardsFolderName, NotebooksFolderName, AnnotatedFolderName })
+        {
+            string from = Path.Combine(oldDir, name), to = Path.Combine(newDir, name);
+            if (!Directory.Exists(from)) continue;
+            foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            {
+                string dest = Path.Combine(to, Path.GetRelativePath(from, file));
+                if (File.Exists(dest)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Copy(file, dest);
+            }
+            string prefix = from.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (var b in _library.Books)
+            {
+                if (b.IsOnline || string.IsNullOrEmpty(b.LocalPath) || !b.LocalPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                string moved = Path.Combine(to, b.LocalPath[prefix.Length..]);
+                if (!File.Exists(moved)) continue;
+                b.Path = moved; b.LocalPath = moved;
+                b.TouchInfo();
+                repointed++;
+            }
+        }
+        return repointed;
     }
 
     private void MarkDirty()
@@ -988,6 +1107,7 @@ internal sealed partial class MainForm
                 if (name == null) return;
                 Checkpoint("إعادة تسمية");
                 c.Name = name;
+                c.NameUpdatedUtc = Stamp.Next(c.NameUpdatedUtc);   // الاسم الجديد يصل إلى الأجهزة الأخرى
                 break;
             }
             case LectureGroup g:
@@ -996,6 +1116,7 @@ internal sealed partial class MainForm
                 if (name == null) return;
                 Checkpoint("إعادة تسمية");
                 g.Name = name;
+                g.NameUpdatedUtc = Stamp.Next(g.NameUpdatedUtc);
                 break;
             }
             case VideoItem v:
@@ -1068,6 +1189,12 @@ internal sealed partial class MainForm
                 int i = owner.Videos.IndexOf(v);
                 Checkpoint("حذف فيديو");
                 IgnoreInFollowed(v.Path);
+                if (v.IsOnline && owner.IsPlaylist)
+                {
+                    // محاضرة مربوطة بقائمة تشغيل: التحديث التلقائي لا يعيد ما حذفته
+                    (owner.IgnoredUrls ??= new()).Add(PlaylistSync.Key(v.Path));
+                    owner.InfoUpdatedUtc = Stamp.Next(owner.InfoUpdatedUtc);
+                }
                 _deletedKeys.Add(LibrarySync.VideoKey(v));
                 owner.Videos.Remove(v);
                 MarkDirty();
@@ -1082,32 +1209,51 @@ internal sealed partial class MainForm
         RebuildTree();
     }
 
+    /// <summary>اسم نقطة التراجع لتغيير حالة المشاهدة (التراجع عنها يعيد الحالة نفسها).</summary>
+    internal const string WatchedCheckpoint = "وسم «شوهد»";
+
     private void ToggleWatchedSelected()
     {
         switch (_tree.SelectedNode?.Tag)
         {
             case VideoItem v:
+                Checkpoint(WatchedCheckpoint);
                 SetWatched(v, !v.Watched);
                 break;
             case LectureGroup g:
             {
                 bool all = !g.IsCompleted;
+                if (g.Videos.Count == 0) break;
+                Checkpoint(WatchedCheckpoint);
                 foreach (var v in g.Videos) SetWatched(v, all, refresh: false);
                 RebuildTree();
+                ShowStatus((all ? $"وُسمت فيديوهات «{g.Name}» كمُشاهَدة" : $"أُلغي وسم فيديوهات «{g.Name}»") + " (Ctrl+Z للتراجع)", 5);
                 break;
             }
             case Course c:
             {
                 bool all = !c.IsCompleted;
+                int n = c.VideoCount;
+                if (n == 0) break;
+                // دورة كاملة بضغطة واحدة: تأكيد (التقدّم ومواضع المتابعة تتغيّر كلها)
+                if (!Dialogs.Confirm(this, all
+                        ? $"هل تريد وسم كل فيديوهات الدورة «{c.Name}» ({n}) كمُشاهَدة؟"
+                        : $"هل تريد إلغاء وسم «شوهد» عن كل فيديوهات الدورة «{c.Name}» ({n})؟\nيمكنك التراجع بـ Ctrl+Z.")) return;
+                Checkpoint(WatchedCheckpoint);
                 foreach (var v in c.AllVideos) SetWatched(v, all, refresh: false);
                 RebuildTree();
+                ShowStatus((all ? $"وُسمت فيديوهات «{c.Name}» كمُشاهَدة" : $"أُلغي وسم فيديوهات «{c.Name}»") + " (Ctrl+Z للتراجع)", 5);
                 break;
             }
             case Topic t:
             {
                 var vids = _library.CoursesOf(t).SelectMany(c => c.AllVideos).ToList();
                 bool all = vids.Any(v => !v.Watched);
-                if (all && !Dialogs.Confirm(this, $"هل تريد وسم كل فيديوهات «{t.Name}» ({vids.Count}) كمُشاهَدة؟")) return;
+                if (vids.Count == 0) break;
+                if (!Dialogs.Confirm(this, all
+                        ? $"هل تريد وسم كل فيديوهات «{t.Name}» ({vids.Count}) كمُشاهَدة؟"
+                        : $"هل تريد إلغاء وسم «شوهد» عن كل فيديوهات «{t.Name}» ({vids.Count})؟\nيمكنك التراجع بـ Ctrl+Z.")) return;
+                Checkpoint(WatchedCheckpoint);
                 foreach (var v in vids) SetWatched(v, all, refresh: false);
                 RebuildTree();
                 break;
@@ -1116,7 +1262,11 @@ internal sealed partial class MainForm
             {
                 var vids = _library.AllCoursesUnder(p).SelectMany(c => c.AllVideos).ToList();
                 bool all = vids.Any(v => !v.Watched);
-                if (all && !Dialogs.Confirm(this, $"هل تريد وسم كل فيديوهات «{p.Name}» ({vids.Count}) كمُشاهَدة؟")) return;
+                if (vids.Count == 0) break;
+                if (!Dialogs.Confirm(this, all
+                        ? $"هل تريد وسم كل فيديوهات «{p.Name}» ({vids.Count}) كمُشاهَدة؟"
+                        : $"هل تريد إلغاء وسم «شوهد» عن كل فيديوهات «{p.Name}» ({vids.Count})؟\nيمكنك التراجع بـ Ctrl+Z.")) return;
+                Checkpoint(WatchedCheckpoint);
                 foreach (var v in vids) SetWatched(v, all, refresh: false);
                 RebuildTree();
                 break;
@@ -1390,6 +1540,15 @@ internal sealed partial class MainForm
                 ImportMultiCourse(root);
                 return;
             }
+        }
+
+        if (into != null)
+        {
+            // ما هو في الدورة أصلًا لا يُضاف مرة ثانية (المسار هو هوية الفيديو)
+            var have = new HashSet<string>(into.AllVideos.Select(v => v.Path), StringComparer.OrdinalIgnoreCase);
+            foreach (var g in groups) g.Videos.RemoveAll(v => !have.Add(v.Path));
+            groups.RemoveAll(g => g.Videos.Count == 0);
+            if (groups.Count == 0) { ShowStatus($"كل فيديوهات هذا المجلد موجودة في «{into.Name}» — لا جديد", 5); return; }
         }
 
         Course course;
@@ -1902,6 +2061,7 @@ internal sealed partial class MainForm
         if (targetGroup == null)
         {
             string name = new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(files[0]))!).Name;
+            Checkpoint("إضافة فيديوهات");   // الدورة والمحاضرة الجديدتان تدخلان التراجع
             if (targetCourse == null)
             {
                 targetCourse = new Course { Name = name };

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace LecturePlayer.Data;
@@ -37,7 +38,11 @@ public sealed class VideoItem
     /// </summary>
     public DateTime UpdatedUtc { get; set; }
 
-    public void Touch() => UpdatedUtc = DateTime.UtcNow;
+    /// <summary>ختم لا يرجع إلى الوراء: تعديل محلي بعد حالة مختومة بوقت متقدم (ساعة جهاز آخر خاطئة) يبقى الأحدث.</summary>
+    public void Touch() => UpdatedUtc = Stamp.Next(UpdatedUtc);
+
+    /// <summary>حقول كتبها إصدار أحدث من «مسار»: تُحفظ كما هي ولا تسقط عند الحفظ.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     /// <summary>فيديو من النت (يوتيوب وغيره): Path فيه الرابط.</summary>
     [JsonIgnore] public bool IsOnline => MediaFiles.IsUrl(Path);
@@ -140,7 +145,7 @@ public sealed class LiveChannel
     public string? StationUuid { get; set; }
     public bool Favorite { get; set; }
     public DateTime InfoUpdatedUtc { get; set; }
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }
 
 /// <summary>مرفق في محاضرة: ملف على الجهاز أو رابط.</summary>
@@ -167,6 +172,14 @@ public sealed class LectureGroup
     public List<VideoItem> Videos { get; set; } = new();
     /// <summary>الفولدر اللي المحاضرة جاية منه (لو تبع فولدر مربوط).</summary>
     public string? SourceFolder { get; set; }
+
+    /// <summary>فيديوهات حذفتها من محاضرة مربوطة بقائمة تشغيل: لا يعيدها التحديث التلقائي.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? IgnoredUrls { get; set; }
+    /// <summary>آخر إعادة تسمية (للدمج بين الأجهزة: الاسم الأحدث يفوز). فارغ في ما سُمّي قبل 4.3.108.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public DateTime NameUpdatedUtc { get; set; }
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     /// <summary>رابط قائمة التشغيل على يوتيوب اللي المحاضرة دي جاية منها (عشان نجيب الجديد).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -288,7 +301,7 @@ public sealed class Topic
 
     /// <summary>آخر تعديل للاسم (للدمج بين الأجهزة).</summary>
     public DateTime InfoUpdatedUtc { get; set; }
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }
 
 /// <summary>
@@ -326,7 +339,7 @@ public sealed class Place
 
     /// <summary>آخر تعديل للاسم/الموضوع/الفولدرات (للدمج بين الأجهزة).</summary>
     public DateTime InfoUpdatedUtc { get; set; }
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }
 
 /// <summary>
@@ -346,12 +359,16 @@ public sealed class LinkedFolder
     /// <summary>كورسات/محاضرات/فيديوهات من الفولدر ده المستخدم مسحها من المكتبة: المزامنة مش بترجّعها.</summary>
     public List<string> Ignored { get; set; } = new();
     public DateTime InfoUpdatedUtc { get; set; }
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }
 
 /// <summary>كورس = مجموعة محاضرات.</summary>
 public sealed class Course
 {
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    /// <summary>آخر إعادة تسمية (للدمج بين الأجهزة: الاسم الأحدث يفوز). فارغ في ما سُمّي قبل 4.3.108.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public DateTime NameUpdatedUtc { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     /// <summary>أيقونة مخصصة (مفتاح من <c>IconGlyphs</c>)؛ null = أيقونة النوع العادية.</summary>
@@ -412,7 +429,7 @@ public sealed class Course
 
     /// <summary>آخر تعديل لبيانات الكورس (للدمج بين الأجهزة).</summary>
     public DateTime InfoUpdatedUtc { get; set; }
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 
     [JsonIgnore] public long RemainingMs => AllVideos.Where(v => !v.Watched).Sum(v => Math.Max(0, v.DurationMs - v.LastPositionMs));
 
@@ -436,6 +453,15 @@ public sealed class CourseLibrary
     /// <summary>مكتبة حصة مستلَمة من ملف (رقم الحصة عند المعلم، أو «lesson»): تُغلق مع الحصة ويعود البرنامج إلى مكتبتك.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LessonOf { get; set; }
+
+    /// <summary>
+    /// ما حُذف من المكتبة (مفتاح العنصر ← وقت الحذف): يُحفظ في الملف ليتزامن الحذف بين الأجهزة ولا يعود المحذوف.
+    /// </summary>
+    public Dictionary<string, DateTime> Deleted { get; set; } = new();
+    /// <summary>ما أُعيد بعد حذفه (بالتراجع): يتغلب على علامة حذف أقدم منه عند الأجهزة الأخرى.</summary>
+    public Dictionary<string, DateTime> Kept { get; set; } = new();
+    /// <summary>حقول كتبها إصدار أحدث من «مسار»: تُحفظ كما هي ولا تسقط عند الحفظ.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     /// <summary>المواضيع بالترتيب (التفريعة الرئيسية).</summary>
     public List<Topic> Topics { get; set; } = new();
@@ -708,6 +734,7 @@ public sealed class TabsState
 /// <summary>جلسة مذاكرة (أو حصة للمعلم): تبويبات محفوظة باسم بمواضعها، وخطة وواجب.</summary>
 public sealed class StudySession
 {
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ClassId { get; set; }
@@ -1010,4 +1037,15 @@ public sealed class PathMapping
 {
     public string From { get; set; } = "";
     public string To { get; set; } = "";
+}
+
+/// <summary>أختام التعديل للدمج بين الأجهزة.</summary>
+public static class Stamp
+{
+    /// <summary>الوقت الحالي، أو بعد الختم السابق بلحظة إن كان السابق في المستقبل: الختم لا يرجع إلى الوراء.</summary>
+    public static DateTime Next(DateTime previous)
+    {
+        var now = DateTime.UtcNow;
+        return previous >= now ? previous.AddTicks(1) : now;
+    }
 }

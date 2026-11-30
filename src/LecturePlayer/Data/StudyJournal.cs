@@ -164,8 +164,19 @@ public sealed class SessionTracker
     {
         JournalEntry? finished = null;
 
+        double carry = 0;
+        DateTime carryStart = nowUtc;
         if (_current != null && (_current.VideoPath != videoPath || nowUtc - _lastActiveUtc > IdleLimit))
+        {
+            // انتقال مباشر إلى مقطع آخر من الدورة نفسها: وقت المقطع القصير لا يُرمى، بل يُضاف إلى جلسة المقطع التالي
+            // (محاضرة من مقاطع أقصر من نصف دقيقة كانت تُسجَّل مذاكرتها صفرًا)
+            bool switched = _current.VideoPath != videoPath && nowUtc - _lastActiveUtc <= IdleLimit;
+            string? previousCourse = _current.CourseId;
+            double seconds = _activeSeconds;
+            DateTime started = _current.StartUtc;
             finished = Close(_current.VideoPath != videoPath ? nowUtc : _lastActiveUtc);
+            if (finished == null && switched && playing && videoPath != null && previousCourse == courseId) { carry = seconds; carryStart = started; }
+        }
 
         if (!playing || videoPath == null) return finished;
 
@@ -173,9 +184,9 @@ public sealed class SessionTracker
         {
             _current = new JournalEntry
             {
-                Kind = JournalEntry.Study, StartUtc = nowUtc, CourseId = courseId, GroupId = groupId, VideoPath = videoPath
+                Kind = JournalEntry.Study, StartUtc = carry > 0 ? carryStart : nowUtc, CourseId = courseId, GroupId = groupId, VideoPath = videoPath
             };
-            _activeSeconds = 0;
+            _activeSeconds = carry;
         }
         else
         {

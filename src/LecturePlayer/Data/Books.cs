@@ -18,7 +18,7 @@ public sealed class Shelf
     /// <summary>رف خاص: "annotated" = «شروحاتي» (النسخ المشروحة اللي «مسار» بيعملها).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Kind { get; set; }
     public DateTime InfoUpdatedUtc { get; set; }
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }
 
 /// <summary>فصل من فهرس الكتاب (بيتقري من الـ PDF نفسه).</summary>
@@ -123,8 +123,8 @@ public sealed class Book
     /// <summary>المسار الفعلي على الجهاز ده (بيتحسب وقت التحميل).</summary>
     [JsonIgnore] public string LocalPath { get; set; } = "";
 
-    public void TouchInfo() => InfoUpdatedUtc = DateTime.UtcNow;
-    public void TouchProgress() => ProgressUtc = DateTime.UtcNow;
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
+    public void TouchProgress() => ProgressUtc = Stamp.Next(ProgressUtc);
 
     [JsonIgnore] public bool IsOnline => MediaFiles.IsUrl(Path);
     [JsonIgnore] public bool IsBoard => BookFiles.FormatOf(Path) == "board";

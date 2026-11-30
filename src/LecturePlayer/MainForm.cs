@@ -129,7 +129,7 @@ internal sealed partial class MainForm : Form
         SetVlcLogCapture(true);
         StreamProxy.Trace = Log.Info;
         // لو تسجيل الدخول من متصفح حل «أكّد إنك مش روبوت» لوحده: نحفظه عشان المرات الجاية
-        YtDlp.CookiesBrowserFound += browser => BeginInvoke(() =>
+        YtDlp.CookiesBrowserFound += browser => Ui(() =>
         {
             _settings.OnlineCookiesBrowser = browser;
             SaveSettings();
@@ -1261,7 +1261,12 @@ internal sealed partial class MainForm : Form
             return base.ProcessCmdKey(ref msg, keyData);
         }
         if (HandleTabKeys(keyData)) return true;
-        if (HandleBookKeys(keyData)) return true;
+        // أثناء الكتابة في أي خانة نص: الحروف والمسافة للكتابة لا للاختصارات (Ctrl و Alt ومفاتيح F و Esc تبقى)
+        var focused = Control.FromHandle(GetFocus());
+        bool typing = focused is TextBoxBase { ReadOnly: false } or ComboBox { DropDownStyle: not ComboBoxStyle.DropDownList };
+        var code = keyData & Keys.KeyCode;
+        bool plainKey = (keyData & (Keys.Control | Keys.Alt)) == 0 && code != Keys.Escape && !(code >= Keys.F1 && code <= Keys.F24);
+        if (!(typing && plainKey) && HandleBookKeys(keyData)) return true;
         if (_searchBox.Focused)
         {
             if (keyData == Keys.Escape) { _searchBox.Clear(); _tree.Focus(); return true; }
@@ -1284,6 +1289,8 @@ internal sealed partial class MainForm : Form
                 case Keys.R: ToggleReviewForSelectedBookmark(); return true;
             }
         }
+
+        if (typing && plainKey) return base.ProcessCmdKey(ref msg, keyData);
 
         bool tree = _tree.Focused;
         switch (keyData)
@@ -1535,12 +1542,14 @@ internal sealed partial class MainForm : Form
         // العرض المفتوح (لا المعلَّق فقط) يُغلق فعلًا: وإلا يبقى PowerPoint في الخلفية ممسكًا بالملف
         try { if (PresentationShown) EndPresentation(showHome: false); } catch (Exception ex) { Log.Error("presentation close", ex); }
         try { FinishSuspendedPresentation(); } catch (Exception ex) { Log.Error("presentation close", ex); }
-        await FlushInkForCloseAsync();
-        SaveCurrentPosition();
-        CommitNotes();
-        if (ReaderShown) FlushReading();
-        FlushSession();
-        SaveTabsForClose();
+        // كل خطوة محمية وحدها: عطل في إحداها لا يمنع حفظ المكتبة ولا يترك البرنامج غير قابل للإغلاق
+        void Step(string what, Action a) { try { a(); } catch (Exception ex) { Log.Error("close: " + what, ex); } }
+        try { await FlushInkForCloseAsync(); } catch (Exception ex) { Log.Error("close: ink", ex); }
+        Step("position", SaveCurrentPosition);
+        Step("notes", CommitNotes);
+        Step("reading", () => { if (ReaderShown) FlushReading(); });
+        Step("session", FlushSession);
+        Step("tabs", SaveTabsForClose);
         // المكتبة لازم تتحفظ على آخر حالة: لو الحفظ فشل (الدرايف مش متاح مثلًا) نسأل بدل ما التغييرات تضيع
         while (HasLibrary && !TrySaveLibrary(out string? error))
         {

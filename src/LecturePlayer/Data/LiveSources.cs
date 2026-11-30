@@ -191,7 +191,7 @@ public static class M3u
                 continue;
             }
             if (line.StartsWith('#')) continue;
-            if (!line.Contains("://", StringComparison.Ordinal)) { name = null; continue; }
+            if (!IsAllowedUrl(line)) { name = null; continue; }   // مخططات الشبكة فقط (لا file ولا smb ولا كاميرا)
             list.Add(new LiveChannel
             {
                 Name = string.IsNullOrWhiteSpace(name) ? line : name!,
@@ -215,6 +215,14 @@ public static class M3u
     /// الرابط ده ملف بث يشغّله VLC على طول (m3u8، ts، mp4، rtmp…)، ولا صفحة محتاجة yt-dlp (زي يوتيوب لايف)؟
     /// </summary>
     /// <summary>مواقع فيديو (البث فيها صفحة، لا رابط بث).</summary>
+    /// <summary>
+    /// رابط بث من الشبكة: http و https و rtsp و rtmp و mms و rtp و udp و srt فقط.
+    /// ما عداها (ملف محلي، مشاركة شبكية smb، كاميرا dshow، التقاط الشاشة…) لا يُقبل من قائمة قنوات ولا يُشغَّل.
+    /// </summary>
+    public static bool IsAllowedUrl(string? url) =>
+        !string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) &&
+        u.Scheme.ToLowerInvariant() is "http" or "https" or "rtsp" or "rtsps" or "rtmp" or "rtmps" or "rtmpe" or "rtmpt" or "mms" or "mmsh" or "mmst" or "rtp" or "udp" or "srt";
+
     public static bool IsVideoSite(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;

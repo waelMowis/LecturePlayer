@@ -119,6 +119,16 @@ public static class LibraryFiles
         }
         catch (Exception ex) { Log.Error("copy journal", ex); }
 
+        // الشرح والرسم على الكتب والسبورات: مجلد «‹اسم المكتبة›.annotations» (اسمه من اسم ملف المكتبة، فيتغيّر مع «حفظ باسم» حتى في المجلد نفسه)
+        try
+        {
+            string oldInk = InkStore.DirFor(oldLibrary), newInk = InkStore.DirFor(newLibrary);
+            if (!string.Equals(Path.GetFullPath(oldInk), Path.GetFullPath(newInk), StringComparison.OrdinalIgnoreCase) && Directory.Exists(oldInk))
+                foreach (string f in Directory.EnumerateFiles(oldInk, "*", SearchOption.AllDirectories))
+                    Copy(f, Path.Combine(newInk, Path.GetRelativePath(oldInk, f)));
+        }
+        catch (Exception ex) { Log.Error("copy annotations", ex); }
+
         // النصوص والملخصات: فولدر transcripts جنب المكتبة (بس لو الفولدر اتغيّر، وبس فيديوهات المكتبة دي)
         string oldT = TranscriptStore.Dir(oldLibrary), newT = TranscriptStore.Dir(newLibrary);
         if (!string.Equals(Path.GetFullPath(oldT), Path.GetFullPath(newT), StringComparison.OrdinalIgnoreCase) && Directory.Exists(oldT))

@@ -68,15 +68,17 @@ internal sealed partial class MainForm
         {
             case 1:
                 Log.Info("repeat video: " + v.Title);
-                BeginInvoke(() => PlayVideo(g, v, 0));
+                BeginInvoke(() => { if (!SleptJustNow) PlayVideo(g, v, 0); });
                 return true;
             case 2:
                 // آخر فيديو في المحاضرة ← نرجع لأولها؛ غير كده بنكمّل للي بعده حتى لو «التالي تلقائيًا» مقفول
+                // مثل «التالي»: ما لا يُشغَّل هنا (ملف غير موجود، نشاط يُفتح في المتصفح) يُتخطّى — لا نوافذ أثناء تكرار بلا مستخدم
+                bool Playable(VideoItem x) => IsAvailable(x) && !x.IsBrowserPage;
                 int i = g.Videos.IndexOf(v);
-                var next = i >= 0 && i + 1 < g.Videos.Count ? g.Videos[i + 1] : g.Videos.FirstOrDefault();
+                var next = (i >= 0 ? g.Videos.Skip(i + 1).FirstOrDefault(Playable) : null) ?? g.Videos.FirstOrDefault(Playable);
                 if (next == null) return false;
                 Log.Info("repeat lecture: " + next.Title);
-                BeginInvoke(() => PlayVideo(g, next, 0));
+                BeginInvoke(() => { if (!SleptJustNow) PlayVideo(g, next, 0); });
                 return true;
         }
         return false;

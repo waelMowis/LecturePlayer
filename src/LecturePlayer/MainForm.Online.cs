@@ -605,11 +605,7 @@ internal sealed partial class MainForm
         if (userAgent != null) options.Add(":http-user-agent=" + userAgent);
         if (referer != null) options.Add(":http-referrer=" + referer);
 
-        var media = new Media(_libVLC, videoUrl, FromType.FromLocation, options.ToArray());
-        var oldMedia = _currentMedia;
-        _currentMedia = media;
-        _mp.Play(media);
-        oldMedia?.Dispose();
+        PlayMedia(new Media(_libVLC, videoUrl, FromType.FromLocation, options.ToArray()));
         ShowStatus(startMs > 0 ? $"المتابعة من {TimeFormat.Format(startMs)}" : "", 3);
     }
 

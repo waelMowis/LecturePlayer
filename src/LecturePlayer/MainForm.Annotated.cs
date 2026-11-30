@@ -96,6 +96,7 @@ internal partial class MainForm
             if (exportTo == null && !NeedsAnnotated(b)) { ShowStatus("النسخة المشروحة محدّثة ✓", 4); return true; }
         }
         if (!_annotBusy.Add(b.Id)) return false;
+        var startedIn = _library;
         try
         {
             if (ReaderShown && _currentBook == b && _reader != null) { await _reader.FlushInkAsync(); await Task.Delay(150); }
@@ -125,6 +126,8 @@ internal partial class MainForm
             }
             FileCache.Forget(target);
             Log.Info($"annotated copy: {b.Title} → {target} ({r.Size / 1024} KB, {r.Pages} pages)");
+            // المكتبة تبدّلت أثناء البناء: الملف كُتب في مجلد مكتبته، ولا يُضاف شيء إلى المكتبة المفتوحة الآن
+            if (startedIn != _library) return exportTo != null;
             if (exportTo != null) { ShowStatus("صُدِّرت النسخة المشروحة ✓", 5); return true; }
             _annotBuiltFrom[b.Id] = inkStamp;
             if (copy == null)

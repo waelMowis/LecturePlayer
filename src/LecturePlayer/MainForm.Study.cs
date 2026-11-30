@@ -422,6 +422,7 @@ internal sealed partial class MainForm
         var v = _notesVideo;
         if (b == null || v == null) return;
         v.Bookmarks.Remove(b);
+        _deletedKeys.Add(LibrarySync.BookmarkKey(b));   // حتى لا تعود العلامة من جهاز آخر
         v.Touch();
         MarkDirty();
         RefreshVideo(v);
@@ -1011,7 +1012,7 @@ internal sealed partial class MainForm
     private void ToggleAlwaysOnTop()
     {
         _settings.AlwaysOnTop = !_settings.AlwaysOnTop;
-        TopMost = _settings.AlwaysOnTop;
+        TopMost = _settings.AlwaysOnTop || _miniMode;   // المشغل الصغير يبقى فوق النوافذ دائمًا
         if (_alwaysOnTopItem != null) _alwaysOnTopItem.Checked = _settings.AlwaysOnTop;
         ShowStatus(_settings.AlwaysOnTop ? "البرنامج دائمًا فوق النوافذ الأخرى (T)" : "أُلغي «دائمًا في الأعلى»");
     }

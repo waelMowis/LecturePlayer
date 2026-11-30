@@ -28,7 +28,7 @@ internal sealed partial class MainForm
     {
         var item = _undo.Undo(Storage.Serialize(_library));
         if (item == null) { ShowStatus("لا يوجد ما يُتراجع عنه"); return; }
-        ApplySnapshot(item.Value.Snapshot);
+        ApplySnapshot(item.Value.Snapshot, restoreStates: IsStateCheckpoint(item.Value.Label));
         ShowStatus($"تراجعت عن: {item.Value.Label}  (Ctrl+Y للإعادة)", 4);
     }
 
@@ -36,25 +36,45 @@ internal sealed partial class MainForm
     {
         var item = _undo.Redo(Storage.Serialize(_library));
         if (item == null) { ShowStatus("لا يوجد ما يُعاد"); return; }
-        ApplySnapshot(item.Value.Snapshot);
+        ApplySnapshot(item.Value.Snapshot, restoreStates: IsStateCheckpoint(item.Value.Label));
         ShowStatus($"أُعيدت: {item.Value.Label}", 4);
     }
 
-    private void ApplySnapshot(string json)
+    /// <summary>
+    /// نقاط تراجع عملُها نفسه تغيير حالة (مشاهدة فيديو، تصفير تقدّم، كتاب مقروء): التراجع عنها يعيد الحالة كما كانت.
+    /// في غيرها (حذف، نقل، ترتيب…) يرجع الهيكل وتبقى الحالة الأحدث.
+    /// </summary>
+    private static bool IsStateCheckpoint(string label) =>
+        label is "تصفير التقدّم" or WatchedCheckpoint or "وسم «مقروء»" or "وسم الفصل «مقروء»" or "الفصل «غير مقروء»";
+
+    private void ApplySnapshot(string json, bool restoreStates = false)
     {
         CommitNotes();
         var restored = Storage.FromJson(json, _libraryPath, _settings.PathMappings);
-        LibrarySync.CopyNewerStates(restored, _library); // التقدم الأحدث ميضيعش مع التراجع
+        if (!restoreStates) LibrarySync.CopyNewerStates(restored, _library); // التقدم الأحدث ميضيعش مع التراجع
+        else
+        {
+            // الحالة المستعادة تُختم بوقت أحدث من التي أُلغيت، فتصل إلى الأجهزة الأخرى ولا تعود الملغاة بالدمج
+            var now = new Dictionary<string, VideoItem>(StringComparer.Ordinal);
+            foreach (var v in _library.AllVideos) now.TryAdd(LibrarySync.VideoKey(v), v);
+            foreach (var v in restored.AllVideos)
+                if (now.TryGetValue(LibrarySync.VideoKey(v), out var cur) && (cur.Watched != v.Watched || cur.LastPositionMs != v.LastPositionMs))
+                { v.UpdatedUtc = cur.UpdatedUtc; v.Touch(); }
+            foreach (var b in restored.Books)
+                if (_library.Books.FirstOrDefault(x => x.Id == b.Id) is { } cur && (cur.MarkedDone != b.MarkedDone || cur.ReadPages != b.ReadPages || cur.LastPage != b.LastPage))
+                { b.ProgressUtc = cur.ProgressUtc; b.TouchProgress(); }
+        }
+        // علامات الحذف والإعادة المسجّلة بعد اللقطة لا تضيع (ما عاد بالتراجع تُرفع علامته عند الحفظ)
+        foreach (var (key, at) in _library.Deleted) restored.Deleted.TryAdd(key, at);
+        foreach (var (key, at) in _library.Kept) restored.Kept.TryAdd(key, at);
 
         // الفيديو الشغال: نلاقي نسخته في القايمة الراجعة
         string? playingKey = _currentVideo != null ? LibrarySync.VideoKey(_currentVideo) : null;
         string? playingGroupId = _currentGroup?.Id;
         _library = restored;
 
-        foreach (string key in _library.Courses.Select(LibrarySync.CourseKey)
-                     .Concat(_library.AllGroups.Select(LibrarySync.GroupKey))
-                     .Concat(_library.AllVideos.Select(LibrarySync.VideoKey)))
-            _deletedKeys.Remove(key); // اللي رجع بالتراجع مبقاش ممسوح
+        foreach (string key in LibrarySync.AllKeys(_library))
+            _deletedKeys.Remove(key); // اللي رجع بالتراجع مبقاش ممسوح (كل الأنواع: مواضيع ومصادر ورفوف وكتب وجلسات…)
 
         if (playingKey != null)
         {

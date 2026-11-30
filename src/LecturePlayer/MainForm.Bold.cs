@@ -61,7 +61,10 @@ internal sealed partial class MainForm
         _silenceCts?.Cancel();
 
         string cache = SilencePath(v);
-        if (File.Exists(cache))
+        string? videoFile = PlayableLocalFile(v);
+        // ملف الفيديو تغيّر بعد حساب فترات الصمت (استُبدل على المسار نفسه): تُحسب من جديد بدل تخطّي كلام
+        bool stale = File.Exists(cache) && videoFile != null && File.Exists(videoFile) && File.GetLastWriteTimeUtc(videoFile) > File.GetLastWriteTimeUtc(cache);
+        if (File.Exists(cache) && !stale)
         {
             try { _silence = SilenceDetector.Deserialize(File.ReadAllText(cache)); return; }
             catch { /* نحسبه تاني */ }

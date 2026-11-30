@@ -32,6 +32,7 @@ internal sealed partial class MainForm
         _positionDirty = false;
         _deletedKeys.Clear();
         _libraryStampUtc = DateTime.MinValue;
+        _libraryLength = -1;
         _undo.Clear();
         _statusFile.Text = "";
         _statusFile.ToolTipText = "";

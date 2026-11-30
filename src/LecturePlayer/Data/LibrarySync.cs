@@ -43,6 +43,9 @@ public static class LibrarySync
     {
         var result = new Result();
         deletedKeys ??= new HashSet<string>();
+        ApplyTombstones(local, remote, deletedKeys, result);
+        // ما حُذف هنا (في هذه الجلسة أو قبلها) لا يعود من الجهاز الآخر
+        deletedKeys = new HashSet<string>(deletedKeys.Concat(local.Deleted.Keys));
 
         var localVideos = new Dictionary<string, VideoItem>(StringComparer.Ordinal);
         foreach (var v in local.AllVideos) localVideos.TryAdd(VideoKey(v), v);
@@ -51,8 +54,13 @@ public static class LibrarySync
         foreach (var rv in remote.AllVideos)
         {
             if (!localVideos.TryGetValue(VideoKey(rv), out var lv)) continue;
-            if (rv.UpdatedUtc <= lv.UpdatedUtc) continue;
-            CopyState(rv, lv);
+            if (rv.UpdatedUtc <= lv.UpdatedUtc)
+            {
+                // الحالة هنا أحدث: الموضع والمشاهدة منها، لكن ملاحظة أو علامة كُتبت هناك لا تضيع
+                if (MergeNotesAndMarks(rv, lv, local.Deleted)) { lv.Touch(); result.UpdatedVideos++; }
+                continue;
+            }
+            CopyState(rv, lv, local.Deleted);
             result.UpdatedVideos++;
         }
 
@@ -144,13 +152,17 @@ public static class LibrarySync
             }
 
             if (rc.InfoUpdatedUtc > lc.InfoUpdatedUtc) { CopyCourseInfo(rc, lc); result.UpdatedInfo++; }
+            // إعادة التسمية تتزامن: الاسم الأحدث يفوز (لما سُمّي منذ 4.3.108)
+            if (rc.NameUpdatedUtc > lc.NameUpdatedUtc && !string.IsNullOrWhiteSpace(rc.Name)) { lc.Name = rc.Name; lc.NameUpdatedUtc = rc.NameUpdatedUtc; result.UpdatedInfo++; }
 
             foreach (var rg in rc.Groups)
             {
                 if (deletedKeys.Contains(GroupKey(rg))) continue;
                 var lg = local.AllGroups.FirstOrDefault(g => g.Id == rg.Id);
+                if (lg != null && rg.NameUpdatedUtc > lg.NameUpdatedUtc && !string.IsNullOrWhiteSpace(rg.Name)) { lg.Name = rg.Name; lg.NameUpdatedUtc = rg.NameUpdatedUtc; result.UpdatedInfo++; }
                 if (lg != null && rg.InfoUpdatedUtc > lg.InfoUpdatedUtc)
                 {
+                    if (rg.IgnoredUrls is { Count: > 0 }) lg.IgnoredUrls = (lg.IgnoredUrls ?? new()).Union(rg.IgnoredUrls).ToList();
                     lg.Attachments = rg.Attachments.Select(CloneAttachment).ToList();
                     lg.SourceUrl = rg.SourceUrl;
                     lg.SourceFolder = rg.SourceFolder;
@@ -178,6 +190,7 @@ public static class LibrarySync
             }
         }
 
+        BreakShelfCycles(local);
         MergeNotion(local, remote, localVideos);
         return result;
     }
@@ -303,6 +316,93 @@ public static class LibrarySync
         return changed;
     }
 
+    /// <summary>مفاتيح كل ما في المكتبة الآن (لمعرفة ما عاد بعد حذفه).</summary>
+    public static HashSet<string> AllKeys(CourseLibrary lib)
+    {
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var c in lib.Courses) keys.Add(CourseKey(c));
+        foreach (var g in lib.AllGroups) keys.Add(GroupKey(g));
+        foreach (var v in lib.AllVideos) { keys.Add(VideoKey(v)); foreach (var b in v.Bookmarks) keys.Add(BookmarkKey(b)); }
+        foreach (var t in lib.Topics) keys.Add(TopicKey(t));
+        foreach (var p in lib.Places) keys.Add(PlaceKey(p));
+        foreach (var l in lib.Links) keys.Add(LinkKey(l));
+        foreach (var l in lib.Live) keys.Add(LiveKey(l));
+        foreach (var x in lib.Shelves) keys.Add(ShelfKey(x));
+        foreach (var b in lib.Books) keys.Add(BookKey(b));
+        foreach (var x in lib.Sessions) keys.Add(SessionKey(x));
+        foreach (var x in lib.Classes) keys.Add(ClassKey(x));
+        return keys;
+    }
+
+    /// <summary>يحذف من المكتبة العنصر صاحب المفتاح (إن وُجد). true لو حُذف.</summary>
+    public static bool RemoveByKey(CourseLibrary lib, string key)
+    {
+        int colon = key.IndexOf(':');
+        if (colon <= 0) return false;
+        string kind = key[..colon], id = key[(colon + 1)..];
+        switch (kind)
+        {
+            case "c": return lib.Courses.RemoveAll(c => c.Id == id) > 0;
+            case "g": { bool any = false; foreach (var c in lib.Courses) any |= c.Groups.RemoveAll(g => g.Id == id) > 0; return any; }
+            case "v": { bool any = false; foreach (var g in lib.AllGroups) any |= g.Videos.RemoveAll(v => VideoKey(v) == key) > 0; return any; }
+            case "bm": { bool any = false; foreach (var v in lib.AllVideos) any |= v.Bookmarks.RemoveAll(b => b.Id == id) > 0; return any; }
+            case "t": return lib.Topics.RemoveAll(t => t.Id == id) > 0;
+            case "p": { var p = lib.Places.FirstOrDefault(x => x.Id == id); if (p == null) return false; lib.RemovePlace(p); return true; }
+            case "k": return lib.Links.RemoveAll(l => l.Id == id) > 0;
+            case "l": return lib.Live.RemoveAll(l => l.Id == id) > 0;
+            case "s": return lib.Shelves.RemoveAll(x => x.Id == id) > 0;
+            case "b": return lib.Books.RemoveAll(b => b.Id == id) > 0;
+            case "ss": return lib.Sessions.RemoveAll(x => x.Id == id) > 0;
+            case "cl": return lib.Classes.RemoveAll(x => x.Id == id) > 0;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// الحذف يتزامن: ما حذفه الجهاز الآخر (وسجّله في الملف) يُحذف هنا، إلا ما أُعيد هنا بالتراجع بعد ذلك الحذف.
+    /// وما أعاده الجهاز الآخر بعد حذفنا له تُرفع عنه علامة الحذف فيعود مع الدمج. والعلامات الأقدم من 180 يومًا تُنسى.
+    /// </summary>
+    private static void ApplyTombstones(CourseLibrary local, CourseLibrary remote, ISet<string> sessionDeleted, Result result)
+    {
+        local.Deleted ??= new(); local.Kept ??= new();
+        var remoteDeleted = remote.Deleted ?? new(); var remoteKept = remote.Kept ?? new();
+
+        // أُعيد هناك بعد حذفنا: الإعادة الأحدث تفوز
+        foreach (var (key, at) in remoteKept)
+        {
+            if (local.Deleted.TryGetValue(key, out var del) && at > del) { local.Deleted.Remove(key); sessionDeleted.Remove(key); }
+            if (!local.Kept.TryGetValue(key, out var mine) || at > mine) local.Kept[key] = at;
+        }
+        // حُذف هناك
+        foreach (var (key, at) in remoteDeleted)
+        {
+            if (local.Kept.TryGetValue(key, out var kept) && kept > at) continue;   // أعدناه هنا بعد ذلك الحذف
+            if (RemoveByKey(local, key)) result.UpdatedInfo++;
+            if (!local.Deleted.TryGetValue(key, out var mine) || at > mine) local.Deleted[key] = at;
+        }
+        var old = DateTime.UtcNow.AddDays(-180);
+        foreach (string k in local.Deleted.Where(x => x.Value < old).Select(x => x.Key).ToList()) local.Deleted.Remove(k);
+        foreach (string k in local.Kept.Where(x => x.Value < old).Select(x => x.Key).ToList()) local.Kept.Remove(k);
+    }
+
+    /// <summary>رفّان كلٌّ منهما أب للآخر (بعد دمج جهازين): تُفكّ الحلقة بإخراج أحدهما إلى الجذر، فلا يختفيان بكتبهما.</summary>
+    public static void BreakShelfCycles(CourseLibrary lib)
+    {
+        if (lib.Shelves == null) return;
+        var byId = new Dictionary<string, Shelf>();
+        foreach (var s in lib.Shelves) byId.TryAdd(s.Id, s);
+        foreach (var s in lib.Shelves)
+        {
+            var seen = new HashSet<string> { s.Id };
+            var cur = s;
+            while (cur.ParentId != null && byId.TryGetValue(cur.ParentId, out var parent))
+            {
+                if (!seen.Add(parent.Id)) { cur.ParentId = null; break; }   // حلقة
+                cur = parent;
+            }
+        }
+    }
+
     /// <summary>
     /// بعد التراجع: الهيكل بيرجع لورا، لكن حالة المشاهدة والعلامات والملاحظات الأحدث تفضل.
     /// </summary>
@@ -351,17 +451,45 @@ public static class LibrarySync
     private static Attachment CloneAttachment(Attachment a) =>
         new() { Id = a.Id, Name = a.Name, Target = a.Target, RelativePath = a.RelativePath };
 
-    private static void CopyState(VideoItem from, VideoItem to)
+    private static Bookmark Clone(Bookmark b) => new()
+    {
+        Id = b.Id, TimeMs = b.TimeMs, Note = b.Note, CreatedUtc = b.CreatedUtc,
+        ReviewDueUtc = b.ReviewDueUtc, ReviewStage = b.ReviewStage
+    };
+
+    public static string BookmarkKey(Bookmark b) => "bm:" + b.Id;
+
+    /// <summary>
+    /// ملاحظة أو علامة موجودة في <paramref name="other"/> وليست في <paramref name="target"/> تُضاف إليه (ما لم تُحذف العلامة عمدًا).
+    /// لا يمسّ الموضع ولا المشاهدة. true لو تغيّر شيء.
+    /// </summary>
+    private static bool MergeNotesAndMarks(VideoItem other, VideoItem target, IDictionary<string, DateTime>? deleted)
+    {
+        bool changed = false;
+        if (string.IsNullOrWhiteSpace(target.Notes) && !string.IsNullOrWhiteSpace(other.Notes)) { target.Notes = other.Notes; changed = true; }
+        foreach (var b in other.Bookmarks)
+        {
+            if (target.Bookmarks.Any(x => x.Id == b.Id) || deleted?.ContainsKey(BookmarkKey(b)) == true) continue;
+            target.Bookmarks.Add(Clone(b));
+            changed = true;
+        }
+        if (changed) target.Bookmarks = target.Bookmarks.OrderBy(b => b.TimeMs).ToList();
+        return changed;
+    }
+
+    private static void CopyState(VideoItem from, VideoItem to, IDictionary<string, DateTime>? deleted = null)
     {
         to.LastPositionMs = from.LastPositionMs;
         to.Watched = from.Watched;
         to.IsNew = from.IsNew;
-        to.Notes = from.Notes;
-        to.Bookmarks = from.Bookmarks.Select(b => new Bookmark
-        {
-            Id = b.Id, TimeMs = b.TimeMs, Note = b.Note, CreatedUtc = b.CreatedUtc,
-            ReviewDueUtc = b.ReviewDueUtc, ReviewStage = b.ReviewStage
-        }).ToList();
+        // الأحدث يفوز، لكن ملاحظة مكتوبة لا تُمحى بملاحظة فارغة، وعلامة لم تُحذف عمدًا لا تسقط
+        string? keepNotes = to.Notes;
+        var keepMarks = to.Bookmarks;
+        to.Notes = string.IsNullOrWhiteSpace(from.Notes) ? keepNotes : from.Notes;
+        to.Bookmarks = from.Bookmarks.Where(b => deleted?.ContainsKey(BookmarkKey(b)) != true).Select(Clone).ToList();
+        foreach (var b in keepMarks)
+            if (to.Bookmarks.All(x => x.Id != b.Id) && deleted?.ContainsKey(BookmarkKey(b)) != true) to.Bookmarks.Add(b);
+        to.Bookmarks = to.Bookmarks.OrderBy(b => b.TimeMs).ToList();
         if (from.DurationMs > 0) to.DurationMs = from.DurationMs;
         if (!string.IsNullOrWhiteSpace(from.Title)) to.Title = from.Title;
         to.UpdatedUtc = from.UpdatedUtc;

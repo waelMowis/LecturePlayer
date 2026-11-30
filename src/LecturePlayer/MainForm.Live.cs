@@ -175,6 +175,8 @@ internal sealed partial class MainForm
     internal void PlayLive(LiveChannel ch)
     {
         if (FocusActive) { ShowStatus("وضع التركيز يعمل 🎯"); return; }
+        // روابط البث من الشبكة فقط: قائمة قنوات من الإنترنت لا تفتح ملفًا محليًا ولا كاميرا ولا مشاركة شبكية
+        if (!M3u.IsAllowedUrl(ch.Url)) { ShowBanner("هذا ليس رابط بث من الإنترنت، لذا لن يُشغَّل: " + ch.Url, BannerKind.Warning, seconds: 10, key: "live"); return; }
 
         // نقفل الفيديو الحالي (بعد ما نحفظ مكانه) ونشغّل البث مكانه
         StopPlaybackCore(clearCurrent: true);
@@ -260,10 +262,7 @@ internal sealed partial class MainForm
                     UpdateNowPlaying();
                 });
             };
-            var old = _currentMedia;
-            _currentMedia = media;
-            _mp.Play(media);
-            old?.Dispose();
+            PlayMedia(media);
 
             _timeLabel.SetLive();
             ResetLiveWatchdog();
@@ -367,6 +366,10 @@ internal sealed partial class MainForm
     //  مؤقت النوم
     // =====================================================================
 
+    /// <summary>لحظة عمل مؤقت النوم: التكرار والانتقال التلقائي لا يبدآن بعدها مباشرة.</summary>
+    private long _sleptAtTick = -100_000;
+    private bool SleptJustNow => Environment.TickCount64 - _sleptAtTick < 10_000;
+
     private void SetSleepTimer(int minutes)
     {
         _sleepAtUtc = minutes > 0 ? DateTime.UtcNow.AddMinutes(minutes) : null;
@@ -376,7 +379,13 @@ internal sealed partial class MainForm
     private void SleepTick()
     {
         if (_sleepAtUtc is not { } at || DateTime.UtcNow < at) return;
+        // فيديو يُجهَّز أو يُحمَّل الآن: المؤقت ينتظره (حتى دقيقة) ويوقفه أول ما يبدأ، بدل أن يُستهلك بلا إيقاف
+        bool loading = _resolvingVideo != null || (_currentMedia != null && _mp.State is VLCState.Opening or VLCState.Buffering);
+        if (loading && DateTime.UtcNow - at < TimeSpan.FromSeconds(60)) return;
         _sleepAtUtc = null;
+        _sleptAtTick = Environment.TickCount64;
+        _playRequest++;            // فيديو إنترنت ما زال يُجهَّز: لا يبدأ بعد النوم
+        _resolveCts?.Cancel();
         PausePlayback();
         UpdatePlayButton();
         ShowBanner("😴 أوقف مؤقت النوم التشغيل", BannerKind.Info, seconds: 0);

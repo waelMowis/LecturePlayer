@@ -340,7 +340,7 @@ internal sealed class LiveForm : ToolWindow
         if (kit.Show(this) != DialogResult.OK) return;
 
         string link = url.Text.Trim();
-        if (!MediaFiles.IsUrl(link) && !link.Contains("://", StringComparison.Ordinal))
+        if (!M3u.IsAllowedUrl(link))
         {
             Dialogs.Error(this, "الرابط غير صحيح.");
             return;

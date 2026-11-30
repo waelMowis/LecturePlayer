@@ -13,7 +13,7 @@ internal partial class MainForm
     private sealed class InkSession
     {
         public required Book Book { get; init; }
-        public required string File { get; init; }
+        public required string File { get; set; }
         public required JsonObject Doc { get; set; }
         public DateTime Stamp { get; set; }
         public bool Dirty { get; set; }

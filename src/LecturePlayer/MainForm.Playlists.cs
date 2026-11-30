@@ -25,6 +25,7 @@ internal sealed partial class MainForm
         if (quiet ? YtDlp.FindYtDlp() == null : !await EnsureYtDlpAsync()) return;
 
         _syncingPlaylists = true;
+        var startedIn = _library;
         var report = new List<(LectureGroup Group, int Added, int Missing)>();
         var errors = new List<string>();
         bool checkpointed = false;
@@ -38,7 +39,7 @@ internal sealed partial class MainForm
                 OnlineListing listing;
                 try { listing = await YtDlp.ListAsync(g.SourceUrl!, wholePlaylist: true, CancellationToken.None); }
                 catch (Exception ex) { errors.Add($"{g.Name}: {ex.Message}"); continue; }
-                if (_closing) return;
+                if (_closing || startedIn != _library) return;   // المكتبة تبدّلت أثناء القراءة: لا تعديل ولا حفظ على غيرها
 
                 // الـ Checkpoint قبل أول تعديل بس (عشان Ctrl+Z يرجّع التحديث كله مرة واحدة)
                 if (!checkpointed && listing.Entries.Count > 0) { Checkpoint("تحديث قوائم يوتيوب"); checkpointed = true; }

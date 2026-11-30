@@ -223,12 +223,14 @@ internal partial class MainForm
         SaveSmokeShot(this, "board-science-ptable");
         Js("""
             window.__pt=null;(async()=>{const S=masar.sciTest().Sci,I=masar.inkTest().Ink,key=S.board.curPage().id,n0=I.count();
-            [...document.querySelectorAll('.pt-ins button')][0].click();await new Promise(r=>setTimeout(r,1500));
-            await S.apps.ptable({});[...document.querySelectorAll('.pt-ins button')].at(-1).click();await new Promise(r=>setTimeout(r,2000));
+            const got=()=>I.doc.items(key).filter(i=>i.sci&&i.sci.k==='shape'&&(i.sci.type==='element'||i.sci.type==='ptable'));
+            const waitFor=async n=>{for(let k=0;k<60&&got().length<n;k++)await new Promise(r=>setTimeout(r,250));await new Promise(r=>setTimeout(r,400));};
+            [...document.querySelectorAll('.pt-ins button')][0].click();await waitFor(1);
+            await S.apps.ptable({});[...document.querySelectorAll('.pt-ins button')].at(-1).click();await waitFor(2);
             const its=I.doc.items(key).filter(i=>i.sci&&i.sci.k==='shape'&&(i.sci.type==='element'||i.sci.type==='ptable'));window.__sci.ids.push(...its.map(i=>i.id));
             window.__pt=(I.count()-n0)+':'+its.map(i=>i.sci.type+(i.sci.p.z||'')).join(',')+':'+!document.querySelector('.sci-win')})();'ok'
             """);
-        Check(Until(() => Js("String(window.__pt)") != "null", 15_000), "periodic inserts");
+        Check(Until(() => Js("String(window.__pt)") != "null", 45_000), "periodic inserts");
         Check(Js("String(window.__pt)") == "2:element26,ptable:true", "periodic inserts: " + Js("String(window.__pt)"));
 
         // الجزيئات ثلاثية الأبعاد (WebGL) ومشهد الحركة

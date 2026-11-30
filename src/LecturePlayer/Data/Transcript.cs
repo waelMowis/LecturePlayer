@@ -18,7 +18,7 @@ public sealed class Transcript
 
     // ---------------- القراية ----------------
 
-    private static readonly Regex TimeRegex = new(@"(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})", RegexOptions.Compiled);
+    private static readonly Regex TimeRegex = new(@"(?:([0-9]{1,4}):)?([0-9]{1,2}):([0-9]{2})[.,]([0-9]{1,3})", RegexOptions.Compiled); // أرقام لاتينية فقط: ‎\d‏ تطابق أرقامًا لا يقرؤها int.Parse (B-213)
     private static readonly Regex TagRegex = new(@"<[^>]+>", RegexOptions.Compiled);
 
     /// <summary>بيقرا VTT أو SRT.</summary>

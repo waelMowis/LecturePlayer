@@ -282,7 +282,7 @@ public static class FocusBlocker
             if (updated != hosts) File.WriteAllText(HostsPath, updated, new UTF8Encoding(false));
             try
             {
-                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ipconfig", "/flushdns")
+                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ipconfig.exe"), "/flushdns")
                 { CreateNoWindow = true, UseShellExecute = false });
                 p?.WaitForExit(5000);
             }

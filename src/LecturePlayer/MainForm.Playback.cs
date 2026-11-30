@@ -27,18 +27,21 @@ internal sealed partial class MainForm
         _mp.Playing += (_, _) => Ui(() => { OnPlaying(); AdaptUiTimer(); });
         _mp.Paused += (_, _) => Ui(UpdatePlayButton);
         _mp.Stopped += (_, _) => Ui(UpdatePlayButton);
-        _mp.EndReached += (_, _) => Ui(OnEndReached);
-        _mp.EncounteredError += (_, _) => Ui(() =>
+        // كل حدث يحمل رقم الوسائط التي أصدرته: حدث متأخر من فيديو سابق لا يُطبَّق على الفيديو الحالي
+        _mp.EndReached += (_, _) => { int gen = Volatile.Read(ref _mediaGen); Ui(() => { if (gen == _mediaGen) OnEndReached(); }); };
+        _mp.EncounteredError += (_, _) => { int gen = Volatile.Read(ref _mediaGen); Ui(() =>
         {
+            if (gen != _mediaGen) return;
             DumpVlcLog("error");
             // فيديو من النت: نجرّب رابط جديد بطريقة تانية قبل ما نقول إنه فشل
             if (TryRecoverLive()) return;
             if (!TryRecoverOnlineError()) ShowBanner("هذا الفيديو لا يعمل — قد يكون الملف تالفًا أو ناقصًا", BannerKind.Error, "الفيديو التالي", () => PlayNext(false), seconds: 12);
-        });
+        }); };
         _mp.LengthChanged += (_, e) =>
         {
             long length = e.Length;
-            Ui(() => OnLengthChanged(length));
+            int gen = Volatile.Read(ref _mediaGen);
+            Ui(() => { if (gen == _mediaGen) OnLengthChanged(length); });
         };
     }
 
@@ -60,10 +63,25 @@ internal sealed partial class MainForm
         ApplyDeferredSeek();
     }
 
+    /// <summary>رقم يتغيّر مع كل وسائط تُحمَّل في المشغّل (أو تُفرَّغ): به تُعرف الأحداث المتأخرة.</summary>
+    private int _mediaGen;
+
+    /// <summary>يحمّل وسائط جديدة ويشغّلها، ويتخلّص من السابقة.</summary>
+    private void PlayMedia(Media media)
+    {
+        var old = _currentMedia;
+        _currentMedia = media;
+        Interlocked.Increment(ref _mediaGen);
+        _mp.Play(media);
+        old?.Dispose();
+    }
+
     private void OnLengthChanged(long length)
     {
         var v = _currentVideo;
         if (v == null || length <= 0 || Math.Abs(v.DurationMs - length) < 1000) return;
+        // المدة تُكتب على الفيديو الذي يحمله المشغّل الآن فقط (لا مدة فيديو سابق على الحالي)
+        if (_currentMedia == null || UdemyActive || Math.Abs(_mp.Length - length) > 1000) return;
         v.DurationMs = length;
         MarkDirty();
         RefreshVideo(v);
@@ -88,6 +106,7 @@ internal sealed partial class MainForm
         RefreshGroup(_currentGroup);
         _seekBar.Value = 1;
 
+        if (SleptJustNow) { UpdatePlayButton(); return; }   // مؤقت النوم عمل للتو: لا تكرار ولا انتقال
         if (TryRepeatAfterEnd(v)) return;
         if (_settings.AutoPlayNext) PlayNext(auto: true);
         else UpdatePlayButton();
@@ -186,11 +205,7 @@ internal sealed partial class MainForm
                 ? new[] { ":start-time=" + (start / 1000.0).ToString("0.###", CultureInfo.InvariantCulture) }
                 : Array.Empty<string>();
 
-            var media = new Media(_libVLC, localFile ?? v.LocalPath, FromType.FromPath, options);
-            var oldMedia = _currentMedia;
-            _currentMedia = media;
-            _mp.Play(media);
-            oldMedia?.Dispose();
+            PlayMedia(new Media(_libVLC, localFile ?? v.LocalPath, FromType.FromPath, options));
 
             if (start > 0) ShowStatus($"المتابعة من {TimeFormat.Format(start)}");
         }
@@ -392,6 +407,7 @@ internal sealed partial class MainForm
         if (_mp.State is not (VLCState.NothingSpecial or VLCState.Stopped)) _mp.Stop();
         _currentMedia?.Dispose();
         _currentMedia = null;
+        Interlocked.Increment(ref _mediaGen);
     }
 
     private void StopPlaybackCore(bool clearCurrent)
@@ -420,6 +436,7 @@ internal sealed partial class MainForm
             _currentGroup = null;
             _currentMedia?.Dispose();
             _currentMedia = null;
+            Interlocked.Increment(ref _mediaGen);
             RefreshVideo(previousVideo);
             RefreshGroup(previousGroup);
             _nowPlayingLabel.Text = "";
@@ -443,6 +460,9 @@ internal sealed partial class MainForm
         if (t <= 0) return;
         if (Math.Abs(v.LastPositionMs - t) > 1000) v.Touch();
         v.LastPositionMs = t;
+        // قاعدة 92% نفسها عند الإيقاف والتبديل والإغلاق (لا عند الدقّة الدورية فقط)
+        long whole = _mp.Length;
+        if (!v.Watched && whole > 0 && t >= whole * 0.92) { v.Watched = true; v.Touch(); LogWatched(v); RefreshGroup(_currentGroup); }
         MarkDirty();
         RefreshVideo(v);
     }
@@ -544,7 +564,7 @@ internal sealed partial class MainForm
         if (!IsActive || !_mp.IsSeekable) return;
         long len = _mp.Length;
         long t = Math.Max(0, _mp.Time + deltaMs);
-        if (len > 0) t = Math.Min(t, len - 500);
+        if (len > 0) t = Math.Max(0, Math.Min(t, len - 500));
         NoteSeek(_mp.Time, t);
         _mp.Time = t;
         if (len > 0) _seekBar.Value = (double)t / len;
@@ -711,6 +731,8 @@ internal sealed partial class MainForm
         InkTick();
         AnnotatedTick();
         PresentationTick();
+        // نسخة احتياطية كل 6 ساعات والبرنامج مفتوح أيضًا (لا عند فتح المكتبة فقط) — من الملف المحفوظ
+        if (Due(ref _dueBackup, 30 * 60_000) && HasLibrary && !_dirty && _library.LessonOf == null) Storage.BackupIfDue(_libraryPath);
         if (_dirty && Due(ref _dueSave, 10_000)) SaveLibrary(); // حفظ تلقائي كل 10 ثواني لو في تغيير
         else if (_positionDirty && Due(ref _duePositionSave, 60_000)) SaveLibrary(); // مكان التشغيل بس: كل دقيقة
         else if (Due(ref _dueMerge, OnBattery ? 120_000 : 30_000)) MergeExternalChanges(); // هل جهاز تاني عدّل القائمة؟ (وبتتشيك كمان أول ما ترجع للبرنامج)
@@ -729,6 +751,7 @@ internal sealed partial class MainForm
 
     // مواعيد الشغل الدوري (بالوقت مش بعدد الدقات، عشان تفضل صح أيًا كانت سرعة التايمر)
     private long _dueWaitingLibrary, _duePosition, _dueHeal, _dueSave, _duePositionSave, _dueMerge, _dueStudyStatus, _dueSecond, _dueMinute;
+    private long _dueBackup = Environment.TickCount64 + 30 * 60_000;
     private long _dueResources = Environment.TickCount64 + 1750;   // أول عينة بعد ~ثانيتين
     private long _dueFolderSync = Environment.TickCount64 + 3000;  // أول مزامنة بعد 3 ثواني
     private int _uiTicksWindow;

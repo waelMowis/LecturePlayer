@@ -19,6 +19,8 @@ internal sealed partial class MainForm
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         if (files.Count == 0) return;
+        // ملف ليس في المكتبة يُضاف إليها: لا إضافة داخل مكتبة حصة مستلمة ولا بلا مكتبة مفتوحة (مثل بقية طرق الإضافة)
+        if (files.Any(f => !_library.AllVideos.Any(v => string.Equals(v.Path, f, StringComparison.OrdinalIgnoreCase))) && !EnsureOwnLibrary()) return;
 
         RestoreFromTray();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
