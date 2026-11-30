@@ -21,11 +21,29 @@ internal sealed partial class MainForm
             string Make(string name) { string f = Path.Combine(wdir, name); File.WriteAllBytes(f, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }); return f; }
             string good = Make("setup-ok.exe"), badHash = Make("setup-hash.exe"), badSize = Make("setup-size.exe");
             string sha; using (var fs = File.OpenRead(good)) sha = Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
-            bool Throws(string f, long size, string? h) { try { UpdateChecker.VerifySetupAsync(f, size, h, CancellationToken.None).GetAwaiter().GetResult(); return false; } catch (InvalidOperationException) { return true; } }
+            bool Throws(string f, long size, string? h)
+            {
+                var t = UpdateChecker.VerifySetupAsync(f, size, h, CancellationToken.None);
+                if (!Until(() => t.IsCompleted, 30_000)) throw new Exception("التحقق من ملف التحديث لم ينتهِ");
+                if (t.IsFaulted && t.Exception!.GetBaseException() is not InvalidOperationException) throw t.Exception.GetBaseException();
+                return t.IsFaulted;
+            }
             bool okKept = !Throws(good, 8, sha) && File.Exists(good);
             bool hashGone = Throws(badHash, 8, new string('0', 64)) && !File.Exists(badHash);
             bool sizeGone = Throws(badSize, 9, sha) && !File.Exists(badSize);
             return okKept && hashGone && sizeGone ? null : $"سليم={okKept} بصمة={hashGone} حجم={sizeGone}";
+        });
+        A("W-INTERRUPTED-SAVE", "حفظ انقطع في منتصفه (ملف مؤقت ناقص بجوار المكتبة): المكتبة تُقرأ كما كانت والحفظ التالي يعمل", () =>
+        {
+            string d = Path.Combine(wdir, "انقطاع"); Directory.CreateDirectory(d); string p = Path.Combine(d, "م" + Storage.LibraryExtension);
+            Storage.SaveLibrary(p, new CourseLibrary { Name = "م", Courses = { new Course { Id = "pre", Name = "قبل الانقطاع" } } });
+            File.WriteAllText(p + "." + Environment.MachineName + "." + Environment.ProcessId + ".tmp", "{ \"courses\": [ { \"na");
+            File.WriteAllText(p + ".OTHER-PC.4321.tmp", "{");
+            var back = Storage.LoadLibrary(p);
+            if (back.Courses.All(c => c.Id != "pre")) return "المكتبة لم تُقرأ كما كانت";
+            back.Courses.Add(new Course { Id = "post", Name = "بعد الانقطاع" });
+            Storage.SaveLibrary(p, back);
+            return Storage.LoadLibrary(p).Courses.Count == 2 ? null : "الحفظ التالي لم يعمل";
         });
         A("W-LONGPATH", "مجلد مساره أطول من 260 حرفًا: يُمسح ويُعثر على فيديوهاته", () =>
         {
@@ -90,6 +108,22 @@ internal sealed partial class MainForm
                 Dialogs.SmokeInput = (_, _) => oldName;
                 RenameLibrary();
                 return ok && _library.Name == oldName ? null : "الاسم لم يتغيّر أو لم يُحفظ";
+            });
+            A("W-SAVE-FAIL", "تعذّر الكتابة على ملف المكتبة (للقراءة فقط): الحفظ يبلّغ بالفشل، والملف كما هو، ثم ينجح بعد زوال السبب", () =>
+            {
+                _dirty = true; if (!TrySaveLibrary(out string? e0)) return "تعذّر الحفظ الأولي: " + e0;
+                string before = File.ReadAllText(libPath);
+                C().Groups[0].Videos[0].Notes = "تعديل أثناء تعذّر الحفظ"; C().Groups[0].Videos[0].Touch();
+                File.SetAttributes(libPath, File.GetAttributes(libPath) | FileAttributes.ReadOnly);
+                bool failed; string? err;
+                try { _dirty = true; failed = !TrySaveLibrary(out err); }
+                finally { File.SetAttributes(libPath, File.GetAttributes(libPath) & ~FileAttributes.ReadOnly); }
+                bool intact = File.ReadAllText(libPath) == before;
+                _dirty = true; bool savedAfter = TrySaveLibrary(out string? e2);
+                bool written = Storage.LoadLibrary(libPath).AllVideos.Any(v => v.Notes == "تعديل أثناء تعذّر الحفظ");
+                C().Groups[0].Videos[0].Notes = null; _dirty = true; TrySaveLibrary(out _); HideBanner("save-error");
+                foreach (string tmp in Directory.GetFiles(Path.GetDirectoryName(libPath)!, Path.GetFileName(libPath) + ".*.tmp")) try { File.Delete(tmp); } catch { }
+                return failed && err != null && intact && savedAfter && written ? null : $"failed={failed} err={(err == null ? "لا رسالة" : "رسالة")} intact={intact} savedAfter={savedAfter} ({e2}) written={written}";
             });
             A("W-SHELF-NEST", "رف لا يُنقل إلى نفسه ولا إلى رف داخله، والنقل السليم يعمل", () =>
             {
