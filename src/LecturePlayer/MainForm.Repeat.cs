@@ -73,14 +73,19 @@ internal sealed partial class MainForm
             case 2:
                 // آخر فيديو في المحاضرة ← نرجع لأولها؛ غير كده بنكمّل للي بعده حتى لو «التالي تلقائيًا» مقفول
                 // مثل «التالي»: ما لا يُشغَّل هنا (ملف غير موجود، نشاط يُفتح في المتصفح) يُتخطّى — لا نوافذ أثناء تكرار بلا مستخدم
-                bool Playable(VideoItem x) => IsAvailable(x) && !x.IsBrowserPage;
-                int i = g.Videos.IndexOf(v);
-                var next = (i >= 0 ? g.Videos.Skip(i + 1).FirstOrDefault(Playable) : null) ?? g.Videos.FirstOrDefault(Playable);
+                var next = NextInRepeat(g, v);
                 if (next == null) return false;
                 Log.Info("repeat lecture: " + next.Title);
                 BeginInvoke(() => { if (!SleptJustNow) PlayVideo(g, next, 0); });
                 return true;
         }
         return false;
+    }
+    /// <summary>التالي في «كرّر المحاضرة»: أول ما يُشغَّل بعد الحالي، وإلا أول ما يُشغَّل في المحاضرة؛ غير المتاح ونشاط المتصفح يُتخطّيان.</summary>
+    internal VideoItem? NextInRepeat(LectureGroup g, VideoItem v)
+    {
+        bool Playable(VideoItem x) => IsAvailable(x) && !x.IsBrowserPage;
+        int i = g.Videos.IndexOf(v);
+        return (i >= 0 ? g.Videos.Skip(i + 1).FirstOrDefault(Playable) : null) ?? g.Videos.FirstOrDefault(Playable);
     }
 }

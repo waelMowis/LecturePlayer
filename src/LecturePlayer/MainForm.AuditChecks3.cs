@@ -163,6 +163,46 @@ internal sealed partial class MainForm
             bool ok = _sleepAtUtc == null; _sleepAtUtc = null;
             return ok ? null : "المؤقت بقي معلّقًا";
         });
+        A("B-206", "«كرّر المحاضرة» يتخطّى الملف غير الموجود", () =>
+        {
+            var g = C().Groups[0];
+            var missing = new VideoItem { Path = Path.Combine(dir, "غير-موجود.mp4"), Title = "مفقود", DurationMs = 1000 };
+            g.Videos.Insert(0, missing);
+            try
+            {
+                var last = g.Videos[^1];
+                var next = NextInRepeat(g, last);
+                return next != null && !ReferenceEquals(next, missing) && File.Exists(next.Path) ? null : "اختير: " + (next?.Title ?? "لا شيء");
+            }
+            finally { g.Videos.Remove(missing); }
+        });
+        A("B-1302", "حرف M في خانة نص لا يكتم الصوت", () =>
+        {
+            var box = new TextBox { Width = 80, Left = 4, Top = 4 };
+            Controls.Add(box); box.BringToFront();
+            try
+            {
+                Activate(); box.Focus(); Application.DoEvents();
+                if (!box.Focused) { Console.WriteLine("AUDIT note B-1302: لم تُنفَّذ — النافذة لم تأخذ التركيز في هذا التشغيل"); return null; }
+                bool before = _muted;
+                var msg = Message.Create(box.Handle, 0x0100, (IntPtr)(int)Keys.M, IntPtr.Zero);
+                ProcessCmdKey(ref msg, Keys.M);
+                bool changed = _muted != before;
+                if (changed) ToggleMute();
+                Console.WriteLine("AUDIT note B-1302: نُفِّذت والتركيز في خانة النص");
+                return changed ? "الصوت كُتم والمستخدم يكتب" : null;
+            }
+            finally { Controls.Remove(box); box.Dispose(); _tree.Focus(); }
+        });
+        A("B-901", "ملف مضغوط بأكثر من 200 ألف عنصر يُرفض", () =>
+        {
+            string zip = Path.Combine(dir, "big.zip");
+            using (var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create))
+                for (int i = 0; i < 200_001; i++) z.CreateEntry("f" + i, System.IO.Compression.CompressionLevel.NoCompression);
+            try { ShelfShare.Import(zip, Path.Combine(dir, "big-dest"), new CourseLibrary(), null, libPath); return "قُبل الملف"; }
+            catch (InvalidDataException) { return null; }
+            finally { try { File.Delete(zip); } catch { } }
+        });
         A("S-EXT-KNOWN", "«فتح باستخدام» لملف موجود في المكتبة لا يضيف دورة ولا فيديو", () =>
         {
             int courses = _library.Courses.Count, videos = _library.AllVideos.Count();
