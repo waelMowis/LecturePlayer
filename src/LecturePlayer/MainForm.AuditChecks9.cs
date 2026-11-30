@@ -33,14 +33,23 @@ internal sealed partial class MainForm
         {
             var extra = new List<Course>(10_000);
             for (int i = 0; i < 10_000; i++) extra.Add(new Course { Id = "big" + i, Name = "دورة كبيرة " + i, Groups = { new LectureGroup { Name = "م", Videos = { new VideoItem { Path = $@"C:\big\{i}.mp4", Title = "ف", DurationMs = 60_000 } } } } });
+            // حدود الأداء في آخر الفحص الآلي موضوعة لمكتبة 5000 فيديو: قياس هذا الحجم يُسجَّل هنا وحده ولا يدخل في ذلك الحكم
+            Dictionary<string, long> keep; lock (Data.Perf.Last) { keep = new(Data.Perf.Max); Data.Perf.Max.Clear(); }
             _library.Courses.AddRange(extra);
             try
             {
                 var sw = Stopwatch.StartNew(); RebuildTree(); Application.DoEvents(); long ms = sw.ElapsedMilliseconds;
-                Console.WriteLine($"AUDIT perf tree 10k courses: {ms} ms, nodes {_tree.GetNodeCount(true)}");
+                int nodes = _tree.GetNodeCount(true);
+                _library.Courses.RemoveAll(c => c.Id.StartsWith("big")); RebuildTree(); Application.DoEvents();
+                string steps; lock (Data.Perf.Last) steps = string.Join(", ", Data.Perf.Max.OrderByDescending(x => x.Value).Take(5).Select(x => x.Key + " " + x.Value + " ms"));
+                Console.WriteLine($"AUDIT perf tree 10k courses: {ms} ms, nodes {nodes}; slowest steps while it was loaded: {steps}");
                 return ms < 20_000 ? null : $"بناء الشجرة أخذ {ms} مللي ثانية";
             }
-            finally { _library.Courses.RemoveAll(c => c.Id.StartsWith("big")); RebuildTree(); Application.DoEvents(); }
+            finally
+            {
+                if (_library.Courses.RemoveAll(c => c.Id.StartsWith("big")) > 0) { RebuildTree(); Application.DoEvents(); }
+                lock (Data.Perf.Last) { Data.Perf.Max.Clear(); foreach (var kv in keep) Data.Perf.Max[kv.Key] = kv.Value; }
+            }
         });
         A("B-311", "إفلات ملفات على مكان فارغ ثم Ctrl+Z: تزول الدورة التي أُنشئت لها أيضًا", () =>
         {

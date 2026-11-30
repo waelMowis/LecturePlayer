@@ -45,6 +45,16 @@ internal sealed partial class MainForm
             Storage.SaveLibrary(p, back);
             return Storage.LoadLibrary(p).Courses.Count == 2 ? null : "الحفظ التالي لم يعمل";
         });
+        A("B-207", "موضع التقديم والترجيع داخل المدة دائمًا، ولا يكون سالبًا في مقطع أقصر من نصف ثانية", () =>
+        {
+            (long t, long d, long len)[] cases = { (0, 5000, 400), (300, -5000, 400), (100, 30_000, 300), (0, -5000, 0), (10_000, 5000, 60_000), (59_900, 5000, 60_000), (1000, -5000, 60_000), (0, 5000, 0) };
+            foreach (var (t, d, len) in cases)
+            {
+                long r = SeekTarget(t, d, len);
+                if (r < 0 || len > 0 && r > Math.Max(0, len - 500)) return $"time={t} delta={d} length={len} → {r}";
+            }
+            return SeekTarget(10_000, 5000, 60_000) == 15_000 && SeekTarget(59_900, 5000, 60_000) == 59_500 && SeekTarget(0, 5000, 400) == 0 ? null : "قيمة غير متوقعة";
+        });
         A("W-LONGPATH", "مجلد مساره أطول من 260 حرفًا: يُمسح ويُعثر على فيديوهاته", () =>
         {
             string deep = Path.Combine(wdir, "طويل");

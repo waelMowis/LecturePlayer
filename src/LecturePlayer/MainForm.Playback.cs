@@ -565,12 +565,19 @@ internal sealed partial class MainForm
         }
         if (!IsActive || !_mp.IsSeekable) return;
         long len = _mp.Length;
-        long t = Math.Max(0, _mp.Time + deltaMs);
-        if (len > 0) t = Math.Max(0, Math.Min(t, len - 500));
+        long t = SeekTarget(_mp.Time, deltaMs, len);
         NoteSeek(_mp.Time, t);
         _mp.Time = t;
         if (len > 0) _seekBar.Value = (double)t / len;
         ShowStatus((deltaMs > 0 ? "⏩ +" : "⏪ −") + (Math.Abs(deltaMs) / 1000) + " ثانية", 1);
+    }
+
+    /// <summary>موضع التقديم أو الترجيع: داخل المدة دائمًا، ولا يكون سالبًا حتى في مقطع أقصر من نصف ثانية (B-207).</summary>
+    internal static long SeekTarget(long timeMs, long deltaMs, long lengthMs)
+    {
+        long t = Math.Max(0, timeMs + deltaMs);
+        if (lengthMs > 0) t = Math.Max(0, Math.Min(t, lengthMs - 500));
+        return t;
     }
 
     private void SeekToFraction(double fraction)
