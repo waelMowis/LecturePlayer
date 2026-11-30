@@ -11,7 +11,7 @@ namespace LecturePlayer;
 internal sealed partial class MainForm
 {
     /// <summary>true = أي فشل يُسقط الفحص كله (بعد الإصلاح). false = تسجيل فقط (لإثبات الفشل قبل الإصلاح).</summary>
-    internal static bool AuditStrict = true;
+    internal static bool AuditStrict = false;   // تشغيل إعادة الإنتاج: تسجيل بلا إسقاط (يعود true مع الإصلاحات)
 
     internal void RunAuditChecks()
     {
@@ -341,6 +341,7 @@ internal sealed partial class MainForm
             RunAuditLastChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunAuditScaleChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunAuditFinalChecks(A, dir, libPath);
+            RunAuditRound4Checks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             A("B-405", "ملف «مكتبتي» غير صالح لا يُكتب فوقه", () => AuditCorruptDefault(dir));
         }
         catch (Exception ex) { failed.Add("SETUP"); Console.WriteLine("AUDIT SETUP: FAIL — " + ex); }

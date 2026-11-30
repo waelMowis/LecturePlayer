@@ -22,7 +22,7 @@ internal sealed partial class MainForm
                                          "تُربط القوائم الجديدة تلقائيًا عند إضافتها. أما القديمة: انقر بالزر الأيمن على المحاضرة ← «ربط بقائمة تشغيل يوتيوب».");
             return;
         }
-        if (quiet ? YtDlp.FindYtDlp() == null : !await EnsureYtDlpAsync()) return;
+        if (YtDlp.SmokeListing == null && (quiet ? YtDlp.FindYtDlp() == null : !await EnsureYtDlpAsync())) return;
 
         _syncingPlaylists = true;
         var startedIn = _library;

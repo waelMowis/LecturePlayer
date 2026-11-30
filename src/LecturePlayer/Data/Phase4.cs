@@ -229,6 +229,8 @@ public static class FocusBlocker
         { "facebook.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "reddit.com", "netflix.com" };
 
     public static string HostsPath => Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
+    /// <summary>أداة النظام بمسارها الكامل: البرنامج يعمل هنا بصلاحيات مسؤول، فلا يُبحث عنها بالاسم في مجلد التشغيل ولا PATH (B-903).</summary>
+    internal static string IpconfigPath => Path.Combine(Environment.SystemDirectory, "ipconfig.exe");
 
     public static List<string> NormalizeSites(IEnumerable<string> sites)
     {
@@ -282,7 +284,7 @@ public static class FocusBlocker
             if (updated != hosts) File.WriteAllText(HostsPath, updated, new UTF8Encoding(false));
             try
             {
-                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "ipconfig.exe"), "/flushdns")
+                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(IpconfigPath, "/flushdns")
                 { CreateNoWindow = true, UseShellExecute = false });
                 p?.WaitForExit(5000);
             }

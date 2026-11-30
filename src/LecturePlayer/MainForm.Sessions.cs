@@ -297,11 +297,14 @@ internal partial class MainForm
             }
             list.Add(new ClassSlot { Day = d, Start = ts.ToString(@"hh\:mm"), Minutes = (int)minutes.Value });
         }
-        c.Schedule = list;
+        c.Schedule = MergeScheduleEdits(c.Schedule, list);
         c.UpdatedUtc = DateTime.UtcNow;
         MarkDirty();
         RefreshHome();
     }
+
+    /// <summary>جدول المجموعة بعد «حفظ» نافذة الجدول: edited = ما في خانات الأيام (موعد واحد لكل يوم مكتوب).</summary>
+    internal static List<ClassSlot> MergeScheduleEdits(List<ClassSlot> current, List<ClassSlot> edited) => edited;
 
     /// <summary>حصص اليوم (بالترتيب) من جداول المجموعات.</summary>
     internal List<(ClassGroup Class, ClassSlot Slot)> TodaysClasses(DateTime? now = null)

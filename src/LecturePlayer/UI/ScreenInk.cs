@@ -190,9 +190,16 @@ internal sealed class ScreenInk : LayeredWindow
         return Distance(p, new PointF(a.X + t * dx, a.Y + t * dy));
     }
 
+    /// <summary>عدد مرات إعادة رسم النافذة كلها (للقياس).</summary>
+    internal int Renders { get; private set; }
+
+    /// <summary>شفافية أثر الليزر حسب ما بقي من عمره (1 = جديد، 0 = انتهى).</summary>
+    internal static int LaserAlpha(double life) => (int)(200 * life);
+
     public void Render()
     {
         if (!IsHandleCreated || IsDisposed) return;
+        Renders++;
         using var bmp = new Bitmap(Width, Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bmp))
         {
@@ -205,7 +212,7 @@ internal sealed class ScreenInk : LayeredWindow
                 {
                     double life = 1 - (DateTime.Now - _laser[k].T).TotalMilliseconds / 700;
                     if (life <= 0) continue;
-                    using var lp = new Pen(Color.FromArgb((int)(200 * life), 255, 40, 40), 2 + (float)(6 * life)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                    using var lp = new Pen(Color.FromArgb(LaserAlpha(life), 255, 40, 40), 2 + (float)(6 * life)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
                     g.DrawLine(lp, _laser[k - 1].P, _laser[k].P);
                 }
             if (_laser.Count > 0) { var h = _laser[^1].P; using var b = new SolidBrush(Color.FromArgb(230, 255, 40, 40)); g.FillEllipse(b, h.X - 7, h.Y - 7, 14, 14); }
@@ -313,6 +320,8 @@ internal sealed class CursorFx : LayeredWindow
     private readonly List<(Point P, DateTime T, bool Right)> _clicks = new();
     private bool _wasL, _wasR;
     private const int R = 60;
+    /// <summary>شفافية دائرة النقرة حسب عمرها (0 = الآن، 1 = انتهت).</summary>
+    internal static int ClickAlpha(double k) => (int)(220 * (1 - k));
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
 
     public CursorFx() : base(clickThrough: true, noActivate: true)
@@ -340,7 +349,7 @@ internal sealed class CursorFx : LayeredWindow
             {
                 double k = (DateTime.Now - t).TotalMilliseconds / 500;
                 float rad = 10 + (float)(k * 40);
-                using var pen = new Pen(Color.FromArgb((int)(220 * (1 - k)), right ? Color.FromArgb(25, 113, 194) : Color.FromArgb(224, 49, 49)), 3);
+                using var pen = new Pen(Color.FromArgb(ClickAlpha(k), right ? Color.FromArgb(25, 113, 194) : Color.FromArgb(224, 49, 49)), 3);
                 g.DrawEllipse(pen, p.X - c.X + R - rad, p.Y - c.Y + R - rad, rad * 2, rad * 2);
             }
         }

@@ -235,7 +235,8 @@ internal sealed partial class MainForm
         if (CrashReport.TakeLast() != null) throw new Exception("crash marker not cleared");
         using (var cf = BuildCrashReportForm(crash)) { cf.Show(this); Application.DoEvents(); cf.Close(); }
 
-        RunAuditHeavyChecks();   // آخر شيء: يحجز ذاكرة كبيرة مؤقتًا
+        RunAuditHeavyChecks();   // يحجز ذاكرة كبيرة مؤقتًا
+        RunRound4CrashCheck();   // آخر شيء فعلًا: يُسقط عملية عرض القارئ عمدًا
     }
 
     // =====================================================================

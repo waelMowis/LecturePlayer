@@ -1543,13 +1543,12 @@ internal sealed partial class MainForm : Form
         try { if (PresentationShown) EndPresentation(showHome: false); } catch (Exception ex) { Log.Error("presentation close", ex); }
         try { FinishSuspendedPresentation(); } catch (Exception ex) { Log.Error("presentation close", ex); }
         // كل خطوة محمية وحدها: عطل في إحداها لا يمنع حفظ المكتبة ولا يترك البرنامج غير قابل للإغلاق
-        void Step(string what, Action a) { try { a(); } catch (Exception ex) { Log.Error("close: " + what, ex); } }
         try { await FlushInkForCloseAsync(); } catch (Exception ex) { Log.Error("close: ink", ex); }
-        Step("position", SaveCurrentPosition);
-        Step("notes", CommitNotes);
-        Step("reading", () => { if (ReaderShown) FlushReading(); });
-        Step("session", FlushSession);
-        Step("tabs", SaveTabsForClose);
+        CloseStep("position", SaveCurrentPosition);
+        CloseStep("notes", CommitNotes);
+        CloseStep("reading", () => { if (ReaderShown) FlushReading(); });
+        CloseStep("session", FlushSession);
+        CloseStep("tabs", SaveTabsForClose);
         // المكتبة لازم تتحفظ على آخر حالة: لو الحفظ فشل (الدرايف مش متاح مثلًا) نسأل بدل ما التغييرات تضيع
         while (HasLibrary && !TrySaveLibrary(out string? error))
         {
@@ -1576,6 +1575,13 @@ internal sealed partial class MainForm : Form
 
         _shutdownDone = true;
         Close();
+    }
+
+    /// <summary>خطوة من خطوات ما قبل الإغلاق: عطل فيها يُسجَّل ولا يمنع ما بعدها (حفظ المكتبة والإغلاق نفسه) — B-210.</summary>
+    internal static void CloseStep(string what, Action a)
+    {
+        try { a(); }
+        catch (Exception ex) { Log.Error("close: " + what, ex); }
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

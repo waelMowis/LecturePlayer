@@ -190,6 +190,13 @@ internal sealed partial class MainForm
             Check(Until(() => eb.LastCfi != null, 10_000), "epub position (cfi) saved");
             _ = _reader.GoToAsync(eb.Chapters[2].Page);
             Check(Until(() => eb.LastPage >= eb.Chapters[2].Page, 10_000), "epub go to chapter: " + eb.LastPage);
+            AuditSoft("N-01", "عدّاد صفحات EPUB بعد التنقل يعرض عدد صفحات الكتاب", () =>
+            {
+                var t = _reader!.EvalAsync("document.getElementById('pageCount').textContent");
+                if (!Until(() => t.IsCompleted, 10_000)) return "لم يُقرأ العدّاد";
+                string shown = (UdemyWeb.Unwrap(t.Result ?? "") ?? "").Trim();
+                return shown == eb.PageCount.ToString() ? null : $"العدّاد يعرض «{shown}» وعدد صفحات الكتاب {eb.PageCount}";
+            });
             string cfi = eb.LastCfi!;
             int page = eb.LastPage;
             Check(Until(() => eb.Read.Contains(page), 12_000), "epub page read after dwell: " + eb.ReadPages);

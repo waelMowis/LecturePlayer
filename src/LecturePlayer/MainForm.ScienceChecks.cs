@@ -23,6 +23,9 @@ internal partial class MainForm
             """);
         Check(bal == "2:1:2|4:3:2|2:16:2:2:5:8|1:5:8:1:5:4|3:2:1:6|multi|true|false", "balance: " + bal);
 
+        RunRound4JsChecks(Js, Until);
+        Check(Js("String(masar.inkTest().Ink.count())") == before, "round-4 js checks leave the page as it was");
+
         // اللوحة + الإدراج (المعادلة بتترسم بـ MathJax جوه البرنامج نفسه)
         Js("masar.sciTest().Sci.open('chem'); 'ok'");
         Check(Until(() => Js("String(!!document.querySelector('.sci-panel:not([hidden]) .sci-tile') && document.querySelector('.bd-tools button.on[title^=\"معادلات\"]')!==null)") == "true", 5000), "panel open");

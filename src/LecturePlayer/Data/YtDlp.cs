@@ -159,8 +159,12 @@ public static partial class YtDlp
     //  قراءة رابط (فيديو أو قائمة تشغيل)
     // =====================================================================
 
+    /// <summary>للفحوص الآلية فقط: قائمة جاهزة بدل تشغيل الأداة (لا يُضبط في التشغيل العادي).</summary>
+    internal static Func<string, Task<OnlineListing>>? SmokeListing;
+
     public static async Task<OnlineListing> ListAsync(string url, bool wholePlaylist, CancellationToken ct)
     {
+        if (SmokeListing != null) return await SmokeListing(url);
         var args = new List<string> { "--flat-playlist", "-J" };
         args.AddRange(CommonArgs());
         args.Add(wholePlaylist ? "--yes-playlist" : "--no-playlist");

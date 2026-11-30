@@ -35,17 +35,20 @@ internal sealed partial class MainForm
     //  المشغّل
     // =====================================================================
 
+    /// <summary>مفتاح ضُغط داخل صفحة المنصة ووصل إلى «مسار» ليُنفَّذ اختصاره (المسافة، الأسهم، B…).</summary>
+    internal void ForwardPageKey(Keys key)
+    {
+        if (IsDisposed) return;
+        var msg = new Message();
+        ProcessCmdKey(ref msg, key);
+    }
+
     private UdemyPane EnsureUdemyPane()
     {
         if (_udemyPane != null) return _udemyPane;
         var pane = new UdemyPane { Dock = DockStyle.Fill };
         _videoArea.Controls.Add(pane);
-        pane.KeyForwarded += key =>
-        {
-            if (IsDisposed) return;
-            var msg = new Message();
-            ProcessCmdKey(ref msg, key);
-        };
+        pane.KeyForwarded += ForwardPageKey;
         pane.WatchResponses(Classera.IsApi);
         pane.ApiResponse += OnClasseraResponse;
         pane.FullscreenChanged += fs => { if (fs != _fullscreen && !IsDisposed) ToggleFullscreen(); };

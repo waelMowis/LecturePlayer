@@ -15,6 +15,11 @@ internal sealed class TestHttpServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
     /// <summary>كل Range اتطلب (مثلًا «bytes=123456-»).</summary>
     public List<string> Ranges { get; } = new();
+    /// <summary>هدف كل طلب كما وصل (المسار مع الاستعلام).</summary>
+    public List<string> Requests { get; } = new();
+    private long _bytesSent;
+    /// <summary>مجموع بايتات المحتوى المرسلة (لقياس كم نزّل العميل فعلًا).</summary>
+    public long BytesSent => Interlocked.Read(ref _bytesSent);
 
     public TestHttpServer()
     {
@@ -55,6 +60,7 @@ internal sealed class TestHttpServer : IDisposable
 
                 var parts = request.Split(' ');
                 string method = parts[0];
+                if (parts.Length > 1) lock (Requests) Requests.Add(parts[1]);
                 string path = parts.Length > 1 ? parts[1].TrimStart('/').Split('?')[0] : "";
                 if (!_routes.TryGetValue(path, out var route) || !File.Exists(route.File))
                 {
@@ -94,6 +100,7 @@ internal sealed class TestHttpServer : IDisposable
                     int n = await fs.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, left)));
                     if (n <= 0) break;
                     await stream.WriteAsync(buf.AsMemory(0, n));
+                    Interlocked.Add(ref _bytesSent, n);
                     left -= n;
                     if (route.BytesPerSecond > 0) await Task.Delay(Math.Max(1, n * 1000 / route.BytesPerSecond));
                 }

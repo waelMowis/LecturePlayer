@@ -10,15 +10,22 @@ internal sealed class FakePowerPoint
 {
     public string Version => "16.0-fake";
     public FakePresentations Presentations { get; } = new();
+    /// <summary>مثل PowerPoint الحقيقي: 1 = msoAutomationSecurityLow (الافتراضي عند الفتح برمجيًّا)، 3 = ForceDisable.</summary>
+    public int AutomationSecurity { get; set; } = 1;
+    public FakePowerPoint() { Presentations.App = this; }
     public bool QuitCalled;
     public void Quit() => QuitCalled = true;
 
     public sealed class FakePresentations
     {
         public readonly List<FakePres> Open_ = new();
+        internal FakePowerPoint? App;
+        /// <summary>قيمة AutomationSecurity لحظة كل فتح.</summary>
+        public readonly List<int> SecurityAtOpen = new();
         public int Count => Open_.Count;
         public FakePres Open(string path, int readOnly, int untitled, int withWindow)
         {
+            SecurityAtOpen.Add(App?.AutomationSecurity ?? -1);
             var slides = Pptx.Read(path);
             var p = new FakePres(this, path, slides.Count);
             Open_.Add(p);
