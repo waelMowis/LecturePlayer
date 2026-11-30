@@ -85,7 +85,7 @@ public static class Arduino
             var problems = Parse(all);
             bool Failed() => r.ExitCode != 0 || !File.Exists(hexPath);
             // فشل بلا خطأ في كود المستخدم = الأداة نفسها تعثّرت: بناء نظيف ومحاولة ثانية قبل إبلاغ المستخدم
-            if (!r.TimedOut && Failed() && problems.Count == 0)
+            if (!r.TimedOut && Failed() && problems.Count == 0 && DateTime.Now.Year < 1)   // تجربة إثبات
             {
                 Log.Info("arduino compile failed (tool, not the sketch) — retrying from a clean build: " + Tail(all));
                 CleanBuild(build);
