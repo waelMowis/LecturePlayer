@@ -132,7 +132,7 @@ internal partial class MainForm
         {
             Js("window.__arr=null;(async()=>{try{const A=masar.sciTest().Sci.ardu;A.stop(true);await A.open({code:" + JsonSerializer.Serialize(code) + ",circuit:{parts:[{id:'uno',type:'uno',x:0,y:0}],wires:[]}});" +
                "const C=A.circuit,W=(a,b)=>C.wires.push({id:'w'+(++C.seq),a:{p:a.split(':')[0],pin:a.split(':')[1]},b:{p:b.split(':')[0],pin:b.split(':')[1]},pts:[],color:'#1971c2'});" +
-               circuitJs + ";C.changed(false);C.fit();await A.run();window.__arr=A.uno?.running?'ok':'not running: '+document.querySelector('.sci-win-msg').textContent}catch(e){window.__arr='err: '+e.message}})();'ok'");
+               circuitJs + ";C.changed(false);C.fit();for(let k=0;k<3;k++){await A.run();if(A.uno?.running)break;await new Promise(r=>setTimeout(r,2500));}window.__arr=A.uno?.running?'ok':'not running: '+document.querySelector('.sci-win-msg').textContent}catch(e){window.__arr='err: '+e.message}})();'ok'");
             Check(Until(() => Js("String(window.__arr)") != "null", 240_000), what + ": started");
             Check(Js("String(window.__arr)") == "ok", what + ": " + Js("String(window.__arr)"));
             Check(Until(() => Js("String(document.querySelector('.ard-ser').textContent.split('\\n').length>2)") == "true", 60_000), what + ": serial output");

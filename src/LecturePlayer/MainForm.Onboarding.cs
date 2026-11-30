@@ -150,6 +150,7 @@ internal sealed partial class MainForm
     /// <summary>بيجرّب الحاجات اللي بتتبني وقت التشغيل بس (مش وقت الـ compile).</summary>
     internal void RunSmokeChecks()
     {
+        RunAuditChecks();   // فحوص التدقيق أولًا: نتيجتها تُسجَّل حتى لو تعثّر فحص آخر بعدها
         bool before = AdvancedMode;
         foreach (bool adv in new[] { false, true, before })
         {
@@ -213,7 +214,6 @@ internal sealed partial class MainForm
         RunLessonChecks();
         RunTeachingChecks();
         RunLessonLogicChecks();
-        RunAuditChecks();
         RunPropertiesChecks();
         RunRecordingChecks();
         RunReliabilityChecks();
