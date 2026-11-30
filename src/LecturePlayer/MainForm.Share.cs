@@ -46,7 +46,7 @@ internal partial class MainForm
         string? path = SmokeSavePath;
         if (path == null)
         {
-            string safe = new string(s.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray());
+            string safe = NotesExporter.SafeFileName(s.Name, "رف");
             using var dlg = new SaveFileDialog { Title = "حفظ الرف المشترك", Filter = "رف مشترك (ZIP)|*.zip", FileName = $"رف {safe} — مسار.zip", RestoreDirectory = true };
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             path = dlg.FileName;
@@ -88,7 +88,7 @@ internal partial class MainForm
     internal async Task<ShelfShare.ImportResult?> ReceiveSharedShelfAsync(string zip, Shelf? parent, string? destRoot = null, bool openSession = false, bool exactFolder = false)
     {
         string name = ShelfShare.PeekName(zip) ?? Path.GetFileNameWithoutExtension(zip);
-        string safe = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
+        string safe = NotesExporter.SafeFileName(name, "رف");
         string root = destRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", "رفوف متشاركة");
         string dest = exactFolder && destRoot != null ? destRoot : Path.Combine(root, safe.Length > 0 ? safe : "رف");
         if (!exactFolder) for (int i = 2; Directory.Exists(dest) && Directory.EnumerateFileSystemEntries(dest).Any(); i++) dest = Path.Combine(root, $"{safe} ({i})");

@@ -40,9 +40,7 @@ internal partial class MainForm
     private string AnnotatedTarget(Book b)
     {
         if (AnnotatedCopyOf(b) is { } copy && !string.IsNullOrEmpty(copy.LocalPath)) return copy.LocalPath;
-        string safe = new string(b.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-        if (safe.Length > 80) safe = safe[..80];
-        if (safe.Length == 0) safe = "كتاب";
+        string safe = NotesExporter.SafeFileName(b.Title, "كتاب");
         string file = Path.Combine(AnnotatedDir, safe + " — مشروح.pdf");
         if (File.Exists(file) && _library.Books.Any(x => string.Equals(x.LocalPath, file, StringComparison.OrdinalIgnoreCase) && x.AnnotatedOf != b.Id))
             file = Path.Combine(AnnotatedDir, $"{safe} — مشروح ({b.Id[..6]}).pdf");
@@ -166,7 +164,7 @@ internal partial class MainForm
     {
         using var dlg = new SaveFileDialog
         {
-            Title = "حفظ نسخة مشروحة", Filter = "PDF|*.pdf", FileName = b.Title + " — مشروح.pdf", RestoreDirectory = true, OverwritePrompt = true
+            Title = "حفظ نسخة مشروحة", Filter = "PDF|*.pdf", FileName = NotesExporter.SafeFileName(b.Title, "كتاب") + " — مشروح.pdf", RestoreDirectory = true, OverwritePrompt = true
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         _ = BuildAnnotatedCopyAsync(b, quiet: false, exportTo: dlg.FileName);
@@ -179,7 +177,7 @@ internal partial class MainForm
         string? path = SmokeSavePath;
         if (path == null)
         {
-            using var dlg = new SaveFileDialog { Title = "حفظ الصفحة صورة", Filter = "صورة PNG|*.png", FileName = $"{b.Title} - الصفحة {page}.png", RestoreDirectory = true };
+            using var dlg = new SaveFileDialog { Title = "حفظ الصفحة صورة", Filter = "صورة PNG|*.png", FileName = $"{NotesExporter.SafeFileName(b.Title, "كتاب")} - الصفحة {page}.png", RestoreDirectory = true };
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             path = dlg.FileName;
         }
@@ -239,7 +237,7 @@ internal partial class MainForm
                 MenuItem("↺  ارجع إلى هذه النسخة", () => RestoreInkVersion(b, v)),
                 MenuItem("📤  صدّرها PDF…", () =>
                 {
-                    using var dlg = new SaveFileDialog { Title = "حفظ النسخة PDF", Filter = "PDF|*.pdf", FileName = $"{b.Title} — {v.Name}.pdf", RestoreDirectory = true };
+                    using var dlg = new SaveFileDialog { Title = "حفظ النسخة PDF", Filter = "PDF|*.pdf", FileName = NotesExporter.SafeFileName($"{b.Title} — {v.Name}", "كتاب", 120) + ".pdf", RestoreDirectory = true };
                     if (dlg.ShowDialog(this) == DialogResult.OK) _ = BuildAnnotatedCopyAsync(b, quiet: false, exportTo: dlg.FileName, fromDoc: InkStore.Load(v.File));
                 }),
                 MenuItem("🗑  احذف هذه النسخة", () => { if (Confirm($"هل تريد حذف نسخة «{v.Name}»؟")) { try { File.Delete(v.File); } catch { } } })));

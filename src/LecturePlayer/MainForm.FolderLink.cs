@@ -287,6 +287,8 @@ internal sealed partial class MainForm
 
     internal void OpenFolder(string path)
     {
+        // مجلد فقط: المسار يأتي من ملف المكتبة (وقد تكون مشتركة) — ملف تنفيذي أو رابط مكانه لا يُشغَّل
+        if (!Directory.Exists(path)) { Dialogs.Error(this, "هذا المجلد غير موجود الآن:\n" + path); return; }
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { Dialogs.Error(this, "تعذّر فتح المجلد:\n" + ex.Message); }
     }

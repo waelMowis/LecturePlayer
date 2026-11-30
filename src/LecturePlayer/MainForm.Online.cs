@@ -433,7 +433,8 @@ internal sealed partial class MainForm
 
     private static void OpenInBrowser(string url)
     {
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); } catch { }
+        if (!MediaFiles.IsUrl(url)) return;   // روابط الويب فقط: نص آخر من ملف المكتبة (مسار برنامج مثلًا) لا يُشغَّل
+        try { Process.Start(new ProcessStartInfo(url.Trim()) { UseShellExecute = true })?.Dispose(); } catch { }
     }
 
     // =====================================================================

@@ -62,6 +62,22 @@ internal sealed partial class MainForm
                 Until(() => false, 2000);
                 return b.LastPage is >= 1 and <= 12 && b.LastPage != 20 && a.LastPage == 20 ? null : $"الأول {a.LastPage}، الثاني {b.LastPage}";
             });
+            A("B-601", "حدث متأخر من الكتاب السابق يصل أثناء فتح كتاب آخر: لا يُسجَّل على الكتاب الجديد", () =>
+            {
+                var a = Bk(pdfA); var b = Bk(pdfB);
+                OpenBook(a);
+                if (!Opened(a, 30)) return "الكتاب الأول لم يُفتح";
+                int genA = _readerGen;
+                b.LastPage = 3;
+                bool fired = false;
+                // حدث «الصفحة 17» من الكتاب السابق يصل والكتاب الجديد قد صار «الحالي» (يقع حين تسلّم نداءات إظهار اللوحة رسالة متأخرة)
+                SmokeDuringBookOpen = () => { fired = true; OnReaderState(genA, new ReaderPane.State(17, 30, "page-width", null, null, 0, _settings.ReaderTheme, false)); };
+                int leaked;
+                try { OpenBook(b); leaked = b.LastPage; } finally { SmokeDuringBookOpen = null; }
+                if (!fired) return "لم يُستدعَ موضع الحقن";
+                if (!Opened(b, 12)) return "الكتاب الثاني لم يُفتح";
+                return leaked != 17 ? null : "صفحة الكتاب السابق (17) سُجّلت على الكتاب الجديد";
+            });
             A("K-PAGE-CLAMP", "آخر صفحة محفوظة أكبر من عدد صفحات الملف: تُقصّ إلى آخر صفحة", () =>
             {
                 var s = Bk(pdfS); s.LastPage = 50;

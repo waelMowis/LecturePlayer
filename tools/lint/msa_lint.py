@@ -19,7 +19,7 @@ ALLOW_EXACT = {
     'الكورس', 'الكورسات', 'ملفات الكورسات', 'ملف من الكورس', 'خلص', 'اللي', 'ده', 'دي', 'كده',
     'list (هيتحدّث yt-dlp ويتجرّب تاني)', 'online-resolve (هيتحدّث yt-dlp ويتجرّب تاني)',
 }
-SKIP_FILES = re.compile(r'(Checks|SmokeTest|NotionFake|TestHttpServer|NotionSync|Transcript|IconGlyphs|LiveSources)[^/\\]*\.cs$')
+SKIP_FILES = re.compile(r'(Checks|SmokeTest|NotionFake|TestHttpServer|IconGlyphs)[^/\\]*\.cs$')
 
 def cs_literals(src):
     i, n = 0, len(src)

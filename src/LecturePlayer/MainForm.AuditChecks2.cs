@@ -210,13 +210,19 @@ internal sealed partial class MainForm
             outside.Courses.Add(Crs("ext406", "من جهاز آخر", Vid("ext406.mp4")));
             Thread.Sleep(1100);
             Storage.SaveLibrary(libPath, outside);
-            bool postponed;
-            using (new FileStream(libPath, FileMode.Open, FileAccess.Read, FileShare.None)) { _dirty = true; postponed = !TrySaveLibrary(out _); }
+            // الجهاز الآخر ما زال يرفع الملف: وصل نصفه فقط (غير مقروء الآن، لكن الكتابة فوقه ممكنة — وهي ما يجب ألا يحدث)
+            string full = File.ReadAllText(libPath);
+            string half = full[..(full.Length / 2)];
+            File.WriteAllText(libPath, half);
+            _dirty = true;
+            bool postponed = !TrySaveLibrary(out _);
+            bool untouched = File.ReadAllText(libPath) == half;
+            File.WriteAllText(libPath, full);   // اكتمل الرفع
             _dirty = true;
             bool saved = TrySaveLibrary(out string? err);
             bool merged = _library.Courses.Any(c => c.Id == "ext406") && Storage.LoadLibrary(libPath).Courses.Any(c => c.Id == "ext406");
             _library.Courses.RemoveAll(c => c.Id == "ext406"); _mergeReadFailures = 0; RebuildTree();
-            return postponed && saved && merged ? null : $"postponed={postponed} saved={saved} ({err}) merged={merged}";
+            return postponed && untouched && saved && merged ? null : $"postponed={postponed} untouched={untouched} saved={saved} ({err}) merged={merged}";
         });
     }
 }

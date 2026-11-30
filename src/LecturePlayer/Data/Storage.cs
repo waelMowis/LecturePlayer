@@ -111,6 +111,9 @@ public static class Storage
 
     // ---------------- Library ----------------
 
+    /// <summary>أقصى عدد صفحات يُقبل من ملف مكتبة (رقم أكبر = ملف تالف أو معدَّل؛ كان يدور حلقة تقسيم الكتاب بلا نهاية).</summary>
+    public const int MaxBookPages = 1_000_000;
+
     public static CourseLibrary LoadLibrary(string path, IReadOnlyList<PathMapping>? mappings = null) =>
         FromJson(File.ReadAllText(path), path, mappings);
 
@@ -118,7 +121,11 @@ public static class Storage
     public static string Serialize(CourseLibrary lib) => JsonSerializer.Serialize(lib, Options);
 
     /// <summary>القائمة من نص JSON، مع ترقية الملفات القديمة وحساب المسارات على الجهاز ده.</summary>
-    public static CourseLibrary FromJson(string json, string libraryPath, IReadOnlyList<PathMapping>? mappings = null)
+    /// <param name="resolve">
+    /// false لمكتبة من مصدر غير موثوق (داخل رف أو حصة مشتركة): المسارات لا تُفحص على القرص — فحص مسار شبكي
+    /// (‎\\خادم\مجلد) يجعل ويندوز يتصل به ويرسل بيانات الدخول.
+    /// </param>
+    public static CourseLibrary FromJson(string json, string libraryPath, IReadOnlyList<PathMapping>? mappings = null, bool resolve = true)
     {
         var lib = JsonSerializer.Deserialize<CourseLibrary>(json, Options) ?? new CourseLibrary();
         string baseDir = Path.GetDirectoryName(Path.GetFullPath(libraryPath)) ?? "";
@@ -135,17 +142,56 @@ public static class Storage
         lib.Classes ??= new List<ClassGroup>();
         lib.Deleted ??= new();
         lib.Kept ??= new();
+        lib.Name ??= "";
+        // ملف تالف جزئيًّا أو معدَّل باليد: العنصر الفارغ يُسقَط وما لا مسار له، والقيم الخارجة عن المدى تُصحَّح —
+        // فلا يسقط فتح المكتبة كلها بسبب عنصر واحد
+        static string NewId() => Guid.NewGuid().ToString("N");
+        lib.Courses.RemoveAll(x => x == null);
+        lib.Topics.RemoveAll(x => x == null);
+        lib.Live.RemoveAll(x => x == null);
+        lib.Places.RemoveAll(x => x == null);
+        lib.Links.RemoveAll(x => x == null);
+        lib.Shelves.RemoveAll(x => x == null);
+        lib.Books.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Path));
+        lib.Sessions.RemoveAll(x => x == null);
+        lib.Classes.RemoveAll(x => x == null);
+        lib.Groups?.RemoveAll(x => x == null);
+        foreach (var x in lib.Topics) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; }
+        foreach (var x in lib.Places) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; }
+        foreach (var x in lib.Links) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Path ??= ""; }
+        foreach (var x in lib.Shelves) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; }
+        foreach (var x in lib.Live) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; x.Url ??= ""; }
         LibrarySync.BreakShelfCycles(lib);
-        foreach (var x in lib.Sessions) { x.Recordings ??= new List<string>(); x.Tabs ??= new List<WorkTab>(); x.Tabs.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref)); x.Items?.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref)); }
-        foreach (var x in lib.Classes) x.Schedule ??= new List<ClassSlot>();
+        foreach (var x in lib.Sessions)
+        {
+            if (string.IsNullOrEmpty(x.Id)) x.Id = NewId();
+            x.Name ??= "";
+            x.Recordings ??= new List<string>(); x.Tabs ??= new List<WorkTab>(); x.Tabs.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref)); x.Items?.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref));
+            x.StartTabs?.RemoveAll(t => t == null || string.IsNullOrEmpty(t.Ref));
+            x.Recordings.RemoveAll(string.IsNullOrWhiteSpace);
+        }
+        foreach (var x in lib.Classes)
+        {
+            if (string.IsNullOrEmpty(x.Id)) x.Id = NewId();
+            x.Name ??= "";
+            x.Schedule ??= new List<ClassSlot>();
+            x.Schedule.RemoveAll(s => s == null);
+            foreach (var s in x.Schedule) { s.Day = Math.Clamp(s.Day, 0, 6); s.Start ??= "08:00"; s.Minutes = Math.Clamp(s.Minutes, 1, 24 * 60); }
+        }
         foreach (var b in lib.Books)
         {
+            if (string.IsNullOrEmpty(b.Id)) b.Id = NewId();
             b.Chapters ??= new List<BookChapter>();
             b.Marks ??= new List<PageMark>();
             b.Highlights ??= new List<Highlight>();
+            b.Chapters.RemoveAll(x => x == null);
+            b.Marks.RemoveAll(x => x == null);
+            b.Highlights.RemoveAll(x => x == null);
+            b.PageCount = Math.Clamp(b.PageCount, 0, MaxBookPages);
+            b.LastPage = Math.Clamp(b.LastPage, 0, MaxBookPages);
             b.ReadPages ??= "";
             if (string.IsNullOrWhiteSpace(b.Title)) b.Title = BookFiles.TitleFromFile(b.Path);
-            b.LocalPath = ResolveLocal(b.Path, b.RelativePath, baseDir, mappings);
+            b.LocalPath = resolve ? ResolveLocal(b.Path, b.RelativePath, baseDir, mappings) : b.Path;
         }
         foreach (var l in lib.Links) l.Ignored ??= new List<string>();
         lib.MigrateLinks();
@@ -156,13 +202,24 @@ public static class Storage
 
         foreach (var c in lib.Courses)
         {
+            if (string.IsNullOrEmpty(c.Id)) c.Id = NewId();
+            c.Name ??= "";
             c.Groups ??= new List<LectureGroup>();
             c.Tags ??= new List<string>();
             c.StudyDays ??= new List<DayOfWeek>();
+            c.Groups.RemoveAll(g => g == null);
+            c.Tags.RemoveAll(string.IsNullOrWhiteSpace);
+            c.StudyDays.RemoveAll(d => !Enum.IsDefined(d));
+            if (!Enum.IsDefined(c.Status)) c.Status = CourseStatus.Active;
             foreach (var g in c.Groups)
             {
+                if (string.IsNullOrEmpty(g.Id)) g.Id = NewId();
+                g.Name ??= "";
                 g.Videos ??= new List<VideoItem>();
                 g.Attachments ??= new List<Attachment>();
+                g.Videos.RemoveAll(v => v == null || string.IsNullOrWhiteSpace(v.Path));
+                g.Attachments.RemoveAll(a => a == null);
+                foreach (var a in g.Attachments) { if (string.IsNullOrEmpty(a.Id)) a.Id = NewId(); a.Name ??= ""; a.Target ??= ""; }
             }
         }
 
@@ -174,7 +231,9 @@ public static class Storage
                     v.Title = Path.GetFileNameWithoutExtension(v.Path);
 
                 v.Bookmarks ??= new List<Bookmark>();
-                ResolveLocalPath(v, baseDir, mappings);
+                v.Bookmarks.RemoveAll(b => b == null);
+                foreach (var b in v.Bookmarks) { if (string.IsNullOrEmpty(b.Id)) b.Id = NewId(); b.Note ??= ""; }
+                if (resolve) ResolveLocalPath(v, baseDir, mappings); else v.LocalPath = v.Path;
             }
         }
         return lib;

@@ -64,11 +64,30 @@ public static class NotesExporter
     }
 
     /// <summary>اسم ملف آمن من اسم فيديو أو كورس.</summary>
-    public static string SafeFileName(string name)
+    public static string SafeFileName(string name) => SafeFileName(name, "file", 120);
+
+    private static readonly HashSet<char> InvalidNameChars =
+        Path.GetInvalidFileNameChars().Concat(new[] { ':', '*', '?', '"', '<', '>', '|', '/', '\\' }).ToHashSet();
+
+    /// <summary>
+    /// اسم ملف أو مجلد آمن من عنوان (قد يأتي من مصدر خارجي: عنوان قائمة يوتيوب، كتاب مشترك): المحارف الممنوعة تُبدَّل،
+    /// والنقطة والمسافة الأخيرتان تُحذفان (ويندوز يحذفهما بصمت، و«..» مجلد أعلى)، والأسماء المحجوزة (CON, NUL, COM1…)
+    /// تُسبَق بشرطة سفلية. اسم فارغ بعد التنظيف ← <paramref name="fallback"/>.
+    /// </summary>
+    public static string SafeFileName(string? name, string fallback, int max = 80)
     {
-        var invalid = Path.GetInvalidFileNameChars().Concat(new[] { ':', '*', '?', '"', '<', '>', '|', '/', '\\' }).ToHashSet();
-        var cleaned = new string(name.Select(ch => invalid.Contains(ch) ? '-' : ch).ToArray()).Trim();
-        if (cleaned.Length > 120) cleaned = cleaned[..120];
-        return cleaned.Length == 0 ? "file" : cleaned;
+        string s = new string((name ?? "").Select(ch => InvalidNameChars.Contains(ch) || char.IsControl(ch) ? '-' : ch).ToArray()).Trim();
+        if (s.Length > max) { s = s[..max]; if (char.IsHighSurrogate(s[^1])) s = s[..^1]; }
+        s = s.TrimEnd(' ', '.');
+        if (s.Length == 0) return fallback;
+        return IsReservedName(s) ? "_" + s : s;
+    }
+
+    /// <summary>اسم جهاز محجوز في ويندوز (مع أي امتداد): CON, PRN, AUX, NUL, COM0-9, LPT0-9.</summary>
+    public static bool IsReservedName(string fileName)
+    {
+        string stem = fileName.Split('.')[0].Trim().ToUpperInvariant();
+        return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
+            || (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) && (char.IsAsciiDigit(stem[3]) || stem[3] is '¹' or '²' or '³'));
     }
 }

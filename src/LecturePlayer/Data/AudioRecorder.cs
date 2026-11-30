@@ -31,13 +31,16 @@ public sealed class AudioRecorder : IDisposable
     private readonly bool _loopback;
     private readonly string? _deviceId;
     private IWaveIn? _cap;
-    private WaveFileWriter? _w;
+    private WavParts? _w;
     private readonly object _lock = new();
     private bool _active;
     private readonly Stopwatch _seg = new();
     private long _segBytes;
     public float Level { get; private set; }
     public string File => _file;
+    /// <summary>ملفات الصوت بالترتيب: واحد عادةً، وأكثر إن طال التسجيل حتى قارب حد ملف WAV (4 جيجابايت ≈ 3 ساعات).</summary>
+    public IReadOnlyList<string> Parts => _parts;
+    private List<string> _parts = new();
     public bool HasData { get; private set; }
     public string? Error { get; private set; }
 
@@ -55,7 +58,8 @@ public sealed class AudioRecorder : IDisposable
                 var dev = _deviceId != null ? en.GetDevice(_deviceId) : en.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
                 _cap = new WasapiCapture(dev);
             }
-            _w = new WaveFileWriter(_file, _cap.WaveFormat);
+            _w = new WavParts(_file, _cap.WaveFormat);
+            _parts = _w.Files;
             _cap.DataAvailable += OnData;
             _cap.RecordingStopped += (_, e) => { if (e.Exception != null) Error = e.Exception.Message; };
             _cap.StartRecording();
@@ -92,7 +96,7 @@ public sealed class AudioRecorder : IDisposable
 
     private void OnData(object? s, WaveInEventArgs e)
     {
-        float peak = _w != null ? Peak(_w.WaveFormat, e.Buffer, e.BytesRecorded) : 0;
+        float peak = _w != null ? Peak(_w.Format, e.Buffer, e.BytesRecorded) : 0;
         Level = peak;
         if (_active && peak > MaxLevel) MaxLevel = peak;
         lock (_lock)
@@ -101,7 +105,7 @@ public sealed class AudioRecorder : IDisposable
             if (_loopback)
             {
                 // الجهاز كان ساكت (مفيش بيانات): نملا المدة دي سكوت قبل الصوت الجديد
-                var incoming = TimeSpan.FromSeconds((double)e.BytesRecorded / _w.WaveFormat.AverageBytesPerSecond);
+                var incoming = TimeSpan.FromSeconds((double)e.BytesRecorded / _w.Format.AverageBytesPerSecond);
                 FillTo(_seg.Elapsed - incoming - TimeSpan.FromMilliseconds(50));
             }
             _w.Write(e.Buffer, 0, e.BytesRecorded);
@@ -114,7 +118,7 @@ public sealed class AudioRecorder : IDisposable
     private void FillTo(TimeSpan t)
     {
         if (!_loopback || _w == null || t <= TimeSpan.Zero) return;
-        var f = _w.WaveFormat;
+        var f = _w.Format;
         long want = (long)(t.TotalSeconds * f.AverageBytesPerSecond);
         want -= want % f.BlockAlign;
         long missing = want - _segBytes;
@@ -143,6 +147,60 @@ public sealed class AudioRecorder : IDisposable
         try { _cap?.Dispose(); } catch { }
         lock (_lock) { try { _w?.Dispose(); } catch { } _w = null; }
         _cap = null;
+    }
+}
+
+/// <summary>
+/// كاتب WAV بأجزاء: ملف WAV حدّه 4 جيجابايت (صوت 48 ألف / 32 بت / ستيريو يبلغه بعد نحو 3 ساعات، وعنده كان التقاط الصوت
+/// يتوقف والصورة مستمرة). قبل الحد ينتقل الكاتب إلى ملف جديد على حدود العيّنة، والأجزاء متصلة بلا فجوة فتُضم بعد التسجيل.
+/// </summary>
+internal sealed class WavParts : IDisposable
+{
+    /// <summary>حد الجزء (بايت من الصوت) — يُصغَّر في الفحص.</summary>
+    internal static long PartLimit = 3_500_000_000;
+
+    private readonly string _first;
+    private readonly long _limit;
+    private WaveFileWriter _w;
+    public WaveFormat Format { get; }
+    public List<string> Files { get; } = new();
+
+    public WavParts(string file, WaveFormat format, long? limit = null)
+    {
+        _first = file; Format = format; _limit = limit ?? PartLimit;
+        _w = new WaveFileWriter(file, format);
+        Files.Add(file);
+    }
+
+    public void Write(byte[] buffer, int offset, int count)
+    {
+        // الانتقال عند بداية كتابة وعلى حدود العيّنة فقط (حتى لا تنشطر عيّنة بين ملفين)
+        if (_w.Length >= _limit && _w.Length % Math.Max(1, Format.BlockAlign) == 0)
+        {
+            _w.Dispose();
+            string next = Path.Combine(Path.GetDirectoryName(_first) ?? ".", $"{Path.GetFileNameWithoutExtension(_first)}.part{Files.Count + 1}.wav");
+            _w = new WaveFileWriter(next, Format);
+            Files.Add(next);
+        }
+        _w.Write(buffer, offset, count);
+    }
+
+    public void Dispose() { try { _w.Dispose(); } catch { } }
+
+    /// <summary>
+    /// الأجزاء ملفًا واحدًا بلا إعادة ترميز (Matroska: بلا حد 4 جيجابايت) — أو الملف نفسه إن كان جزءًا واحدًا.
+    /// إن تعذّر الضم يرجع الجزء الأول (صوت أول التسجيل خير من لا صوت).
+    /// </summary>
+    public static async Task<string> JoinAsync(string ffmpeg, IReadOnlyList<string> parts, string workDir, string name)
+    {
+        var ok = parts.Where(p => File.Exists(p) && new FileInfo(p).Length > 44).ToList();
+        if (ok.Count <= 1) return ok.FirstOrDefault() ?? parts[0];
+        string list = Path.Combine(workDir, name + "-parts.txt"), outFile = Path.Combine(workDir, name + "-joined.mka");
+        File.WriteAllLines(list, ok.Select(s => $"file '{s.Replace("'", "'\\''")}'"));
+        var r = await ScreenRecorder.RunAsync(ffmpeg, $"-hide_banner -v error -y -f concat -safe 0 -i \"{list}\" -c copy \"{outFile}\"", 1_800_000);
+        if (r.Code == 0 && File.Exists(outFile)) return outFile;
+        Log.Info("audio parts join failed: " + r.Err.Split('\n').FirstOrDefault(l => l.Trim().Length > 0));
+        return ok[0];
     }
 }
 

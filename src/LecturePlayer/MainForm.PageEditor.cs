@@ -43,9 +43,8 @@ internal partial class MainForm
             SaveAllInk();
             string src = BookFile(b);
             if (!File.Exists(src)) { ShowStatus("ملف الكتاب غير موجود", 4); return null; }
-            string safe = new string(b.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-            if (safe.Length > 80) safe = safe[..80];
-            string target = Path.Combine(AnnotatedDir, (safe.Length > 0 ? safe : "كتاب") + " — نسخة عمل.pdf");
+            string safe = NotesExporter.SafeFileName(b.Title, "كتاب");
+            string target = Path.Combine(AnnotatedDir, safe + " — نسخة عمل.pdf");
             if (File.Exists(target) && existing == null) target = Path.Combine(AnnotatedDir, $"{safe} — نسخة عمل ({b.Id[..6]}).pdf");
             Directory.CreateDirectory(AnnotatedDir);
             File.Copy(src, target, overwrite: true);

@@ -21,6 +21,12 @@ internal sealed partial class MainForm
         string wdir = Path.Combine(dir, "r4"); Directory.CreateDirectory(wdir);
         var oldInput = Dialogs.SmokeInput;
         var oldAnswer = Dialogs.SmokeAnswer;
+        var oldAsk = SmokeAskText;
+        // حالة الواجهة ومحتوى المكتبة قبل هذه الفحوص: تعودان بعدها كما كانتا (الفحوص التالية تبدأ من لوحة الدورات)
+        bool oldShelf = _shelfMode, oldLessons = _lessonsMode, oldCollapsed = _split.Panel2Collapsed;
+        var keepBooks = _library.Books.Select(x => x.Id).ToHashSet(); var keepShelves = _library.Shelves.Select(x => x.Id).ToHashSet();
+        var keepSessions = _library.Sessions.Select(x => x.Id).ToHashSet(); var keepClasses = _library.Classes.Select(x => x.Id).ToHashSet();
+        var keepTopics = _library.Topics.Select(x => x.Id).ToHashSet(); var keepCourses = _library.Courses.Select(x => x.Id).ToHashSet();
 
         // دورة خاصة بهذه الفحوص (لا تعتمد على ما تركته الفحوص السابقة)
         var course = new Course { Id = "r4c", Name = "دورة الجولة الرابعة" };
@@ -40,9 +46,23 @@ internal sealed partial class MainForm
         {
             Dialogs.SmokeInput = oldInput;
             Dialogs.SmokeAnswer = oldAnswer;
+            SmokeAskText = oldAsk;
             try { StopPlaybackCore(clearCurrent: true); CloseAllTabs(); } catch { }
-            _library.Courses.RemoveAll(c => c.Id == "r4c");
+            _library.Courses.RemoveAll(c => !keepCourses.Contains(c.Id));
+            _library.Books.RemoveAll(x => !keepBooks.Contains(x.Id)); _library.Shelves.RemoveAll(x => !keepShelves.Contains(x.Id));
+            _library.Sessions.RemoveAll(x => !keepSessions.Contains(x.Id)); _library.Classes.RemoveAll(x => !keepClasses.Contains(x.Id));
+            _library.Topics.RemoveAll(x => !keepTopics.Contains(x.Id));
             _undo.Clear(); _deletedKeys.Clear(); _library.Deleted.Clear(); _library.Kept.Clear();
+            try
+            {
+                if (!IsLessonLibrary)
+                {
+                    if (oldLessons) { if (!_lessonsMode) ShowLessonsView(); }
+                    else if (_lessonsMode || _shelfMode != oldShelf) ShowShelf(oldShelf);
+                }
+                if (_split.Panel2Collapsed != oldCollapsed && !_fullscreen) ToggleSidePanel();
+            }
+            catch (Exception ex) { Console.WriteLine("AUDIT note round4-restore: " + ex.Message); }
             RebuildTree();
             _dirty = true; TrySaveLibrary(out _);
         }

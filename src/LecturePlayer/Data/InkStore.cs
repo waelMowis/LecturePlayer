@@ -19,11 +19,12 @@ public static class InkStore
 
     public static string FileFor(string libraryPath, string bookId) => Path.Combine(DirFor(libraryPath), SafeName(bookId) + ".json");
 
-    private static string SafeName(string id)
+    internal static string SafeName(string id)
     {
         var sb = new StringBuilder(id.Length);
         foreach (char c in id) sb.Append(char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_');
-        return sb.Length == 0 ? "book" : sb.ToString();
+        string s = sb.Length == 0 ? "book" : sb.ToString();
+        return NotesExporter.IsReservedName(s) ? "_" + s : s;   // رقم كتاب من ملف مكتبة غير موثوق قد يكون اسم جهاز (NUL, CON)
     }
 
     public static JsonObject Empty() => new() { ["v"] = 1, ["pages"] = new JsonObject(), ["del"] = new JsonObject() };
@@ -58,14 +59,53 @@ public static class InkStore
         if (o["del"] is not JsonObject) o["del"] = o["tomb"] is JsonObject t ? (JsonObject)t.DeepClone() : new JsonObject();
         o.Remove("tomb");
         o["v"] = 1;
+        // ملف تالف جزئيًّا أو معدَّل باليد: صفحة ليست قائمة أو عنصر ليس كائنًا يُسقَط وحده ويبقى الباقي مقروءًا
+        var pages = (JsonObject)o["pages"]!;
+        foreach (var (key, val) in pages.ToList())
+        {
+            if (val is not JsonArray arr) { pages.Remove(key); continue; }
+            for (int i = arr.Count - 1; i >= 0; i--) if (arr[i] is not JsonObject) arr.RemoveAt(i);
+        }
         return o;
     }
+
+    /// <summary>
+    /// تنقية شرح قادم من مصدر غير موثوق (رف أو حصة من ملف ZIP): الصور المضمَّنة (data:image) فقط — عنصر صورته رابط
+    /// خارجي يُحذف، وحقول الألوان التي ليست ألوانًا (مثل url(...)) تُزال. يرجّع عدد ما أُزيل.
+    /// </summary>
+    public static int Sanitize(JsonObject doc)
+    {
+        int removed = 0;
+        foreach (string k in doc.Select(x => x.Key).Where(k => k is not ("v" or "pages" or "del" or "name")).ToList()) { doc.Remove(k); removed++; }
+        if (doc["name"] != null && Str(doc["name"]) == null) doc.Remove("name");
+        foreach (var (_, val) in Pages(doc))
+        {
+            if (val is not JsonArray arr) continue;
+            for (int i = arr.Count - 1; i >= 0; i--)
+            {
+                if (arr[i] is not JsonObject it) { arr.RemoveAt(i); removed++; continue; }
+                if (it.ContainsKey("img") && !(Str(it["img"]) is { } img && SafeImage(img))) { arr.RemoveAt(i); removed++; continue; }
+                foreach (string k in ColorKeys)
+                    if (it.ContainsKey(k) && it[k] != null && !(Str(it[k]) is { } c && SafeColor(c))) { it.Remove(k); removed++; }
+                if (it.ContainsKey("font") && !(Str(it["font"]) is { } font && font.Length <= 60 && font.All(ch => char.IsLetterOrDigit(ch) || ch == ' ' || ch == '-'))) { it.Remove("font"); removed++; }
+            }
+        }
+        return removed;
+    }
+
+    private static readonly string[] ColorKeys = { "c", "bg", "fill" };
+    internal static bool SafeImage(string url) => System.Text.RegularExpressions.Regex.IsMatch(url, @"^data:image/(png|jpe?g|gif|webp|bmp|svg\+xml)[;,]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    internal static bool SafeColor(string c) => System.Text.RegularExpressions.Regex.IsMatch(c.Trim(), @"^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%/]+\))$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static JsonObject Pages(JsonObject doc) => (JsonObject)doc["pages"]!;
     public static JsonObject Tombs(JsonObject doc) => (JsonObject)doc["del"]!;
 
-    private static long U(JsonNode? item) => Num(item?["u"]);
-    private static string? Id(JsonNode? item) => item?["id"] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+    // قراءة متسامحة: العنصر قد لا يكون كائنًا والحقل قد يكون بنوع آخر (ملف من جهاز آخر أو معدَّل) — لا استثناء
+    private static JsonNode? Field(JsonNode? item, string name) => item is JsonObject o ? o[name] : null;
+    private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+    private static long U(JsonNode? item) => Num(Field(item, "u"));
+    private static string? Id(JsonNode? item) => Str(Field(item, "id"));
+    private static bool IsTemp(JsonNode? item) => Str(Field(item, "ly")) == "t";
     /// <summary>رقم من JSON مهما كان نوعه جوه (long من عندنا، أو double/int من ملف).</summary>
     private static long Num(JsonNode? n)
     {
@@ -153,11 +193,11 @@ public static class InkStore
 
     /// <summary>عدد العناصر الدائمة (من غير الطبقة المؤقتة).</summary>
     public static int Count(JsonObject doc) =>
-        Pages(doc).Sum(p => p.Value is JsonArray a ? a.Count(i => i?["ly"]?.GetValue<string>() != "t") : 0);
+        Pages(doc).Sum(p => p.Value is JsonArray a ? a.Count(i => i is JsonObject && !IsTemp(i)) : 0);
 
     /// <summary>الصفحات اللي عليها شرح (للقائمة والنسخة المشروحة).</summary>
     public static int[] PagesWithInk(JsonObject doc) =>
-        Pages(doc).Where(p => p.Value is JsonArray { Count: > 0 } a && a.Any(i => i?["ly"]?.GetValue<string>() != "t"))
+        Pages(doc).Where(p => p.Value is JsonArray { Count: > 0 } a && a.Any(i => i is JsonObject && !IsTemp(i)))
             .Select(p => int.TryParse(p.Key, out int n) ? n : 0).Where(n => n > 0).OrderBy(n => n).ToArray();
 
     /// <summary>حفظ آمن: ملف مؤقت وبعدين استبدال (عشان قطع الكهربا/المزامنة مايبوظوش الملف).</summary>

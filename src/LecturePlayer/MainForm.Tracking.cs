@@ -416,6 +416,10 @@ internal sealed partial class MainForm
             Dialogs.Error(this, "الملف غير موجود على هذا الجهاز:\n" + a.Target);
             return;
         }
+        // مرفق من نوع يشغّله ويندوز (برنامج أو سكربت أو اختصار) — وقد يأتي المرفق من مكتبة مشتركة: لا يُفتح بلا تأكيد صريح
+        if (!a.IsLink && File.Exists(target) && MediaFiles.IsExecutableType(target) &&
+            !Dialogs.Confirm(this, "هذا المرفق برنامج أو سكربت، وفتحه يشغّله على جهازك:\n" + target + "\n\nلا تفتحه إلا إذا كنت تعرف مصدره وتثق به. هل تريد تشغيله؟", "مرفق تنفيذي"))
+            return;
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { Dialogs.Error(this, "تعذّر فتحه:\n" + ex.Message); }
     }

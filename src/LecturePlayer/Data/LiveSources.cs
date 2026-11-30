@@ -66,7 +66,7 @@ public static class RadioBrowser
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { last = ex; }
         }
-        throw new InvalidOperationException("مقدرتش أوصل لدليل الراديو. اتأكد إن النت شغال.", last);
+        throw new InvalidOperationException("تعذّر الوصول إلى دليل الراديو. تأكد من اتصال الإنترنت.", last);
     }
 
     public static async Task<List<RadioStation>> SearchAsync(string? name, string? countryCode, string? tag, int limit, CancellationToken ct)

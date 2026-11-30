@@ -248,9 +248,13 @@ public sealed class NotionClient : IDisposable
     {
         var arr = new JsonArray();
         text ??= "";
-        for (int i = 0; i < Math.Max(1, text.Length) && arr.Count < 100; i += 1900)
+        for (int i = 0, len; i < Math.Max(1, text.Length) && arr.Count < 100; i += len)
         {
-            var t = new JsonObject { ["content"] = text.Length == 0 ? "" : text.Substring(i, Math.Min(1900, text.Length - i)) };
+            len = Math.Min(1900, text.Length - i);
+            // لا نشطر رمزًا من حرفين (إيموجي): النصف الأول يذهب مع نصفه الثاني إلى القطعة التالية
+            if (len > 1 && i + len < text.Length && char.IsHighSurrogate(text[i + len - 1])) len--;
+            if (len <= 0) len = 1;
+            var t = new JsonObject { ["content"] = text.Length == 0 ? "" : text.Substring(i, len) };
             if (link != null) t["link"] = new JsonObject { ["url"] = link };
             var item = new JsonObject { ["type"] = "text", ["text"] = t };
             if (bold) item["annotations"] = new JsonObject { ["bold"] = true };

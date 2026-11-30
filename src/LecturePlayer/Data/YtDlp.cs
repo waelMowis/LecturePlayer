@@ -64,6 +64,18 @@ public static partial class YtDlp
     /// بينضّف الرابط قبل ما يروح لـ yt-dlp: مسافات وعلامات تنصيص، ومن غير بروتوكول (www.youtube.com/...)،
     /// وقوائم «Mix» بتاعة يوتيوب (list=RD...) اللي مالهاش آخر ← فيديو لوحده.
     /// </summary>
+    /// <summary>
+    /// الرابط آخر الأوامر، بعد «--»: نص يبدأ بشرطة لا يُفسَّر خيارًا للأداة (مثل ‎--exec‎ أو ‎--config-locations‎)،
+    /// وغير روابط الويب (http/https) يُرفض قبل تشغيلها.
+    /// </summary>
+    internal static void AddTarget(List<string> args, string url)
+    {
+        string u = NormalizeUrl(url);
+        if (!MediaFiles.IsUrl(u)) throw new InvalidOperationException("رابط غير صالح: يجب أن يبدأ بـ http أو https");
+        args.Add("--");
+        args.Add(u);
+    }
+
     public static string NormalizeUrl(string url)
     {
         string u = (url ?? "").Trim().Trim('"', '\'', '<', '>', ' ');
@@ -168,7 +180,7 @@ public static partial class YtDlp
         var args = new List<string> { "--flat-playlist", "-J" };
         args.AddRange(CommonArgs());
         args.Add(wholePlaylist ? "--yes-playlist" : "--no-playlist");
-        args.Add(NormalizeUrl(url));
+        AddTarget(args, url);
 
         var (code, stdout, stderr) = await RunAsync(args, ct, TimeSpan.FromMinutes(3));
         if (code != 0 || string.IsNullOrWhiteSpace(stdout))
@@ -231,7 +243,8 @@ public static partial class YtDlp
             return new OnlineListing(Str(root, "title"), true, list);
         }
 
-        string single = Str(root, "webpage_url") ?? Str(root, "original_url") ?? originalUrl;
+        // رابط الصفحة يُحفظ في المكتبة ويُسلَّم للأداة لاحقًا: روابط الويب فقط
+        string single = new[] { Str(root, "webpage_url"), Str(root, "original_url") }.FirstOrDefault(MediaFiles.IsUrl) ?? originalUrl;
         return new OnlineListing(null, false, new List<OnlineEntry>
         {
             new(single, Str(root, "title") ?? single, Seconds(root, "duration"))
@@ -270,7 +283,7 @@ public static partial class YtDlp
         if (forceIpv4) args.Add("--force-ipv4"); // الرابط يتربط بعنوان IPv4 (والوسيط بيتصل بـ IPv4)
         if (!string.IsNullOrEmpty(sort)) { args.Add("-S"); args.Add(sort); }
         args.AddRange(CommonArgs().Where(a => a != "--no-warnings")); // تحذيرات يوتيوب مهمة هنا (بتتسجل)
-        args.Add(NormalizeUrl(url));
+        AddTarget(args, url);
 
         var (code, stdout, stderr) = await RunAsync(args, ct, TimeSpan.FromSeconds(90));
         var warnings = stderr.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("WARNING", StringComparison.Ordinal)).Take(6).ToList();
@@ -293,7 +306,7 @@ public static partial class YtDlp
         {
             foreach (var f in formats.EnumerateArray())
             {
-                string? u = Str(f, "url");
+                string? u = StreamUrl(f, "url");
                 if (u == null) continue;
                 bool hasVideo = Str(f, "vcodec") is { } vc && vc != "none";
                 if (hasVideo && videoUrl == null) videoUrl = u;
@@ -301,7 +314,7 @@ public static partial class YtDlp
                 parts.Add(PartFrom(f, root, u));
             }
         }
-        if (videoUrl == null && Str(root, "url") is { } single)
+        if (videoUrl == null && StreamUrl(root, "url") is { } single)
         {
             videoUrl = single;
             parts.Add(PartFrom(root, root, single));
@@ -315,10 +328,10 @@ public static partial class YtDlp
             referer = Str(headers, "Referer");
         }
         bool isLive = root.TryGetProperty("is_live", out var live) && live.ValueKind == JsonValueKind.True;
-        string? manifest = Str(root, "manifest_url");
+        string? manifest = StreamUrl(root, "manifest_url");
         if (manifest == null && formats.ValueKind == JsonValueKind.Array)
             foreach (var f in formats.EnumerateArray())
-                if (Str(f, "manifest_url") is { } m) { manifest = m; break; }
+                if (StreamUrl(f, "manifest_url") is { } m) { manifest = m; break; }
         // يوتيوب بقى بيفرض انتظار مدة الإعلان قبل ما الرابط يشتغل (available_at)؛ قبلها أي طلب بيترفض 403
         long availableAt = 0;
         foreach (var src in new[] { root }.Concat(formats.ValueKind == JsonValueKind.Array ? formats.EnumerateArray() : Enumerable.Empty<JsonElement>()))
@@ -326,6 +339,19 @@ public static partial class YtDlp
                 availableAt = Math.Max(availableAt, t);
         DateTimeOffset? available = availableAt > 0 ? DateTimeOffset.FromUnixTimeSeconds(availableAt) : null;
         return new OnlineStream(videoUrl, audioUrl, userAgent, referer, Seconds(root, "duration"), isLive, manifest, parts, available);
+    }
+
+    /// <summary>
+    /// رابط تشغيل من ناتج الأداة: بث شبكة فقط (http/https/rtmp…). مستخرِج عام قد يُرجع ما في الصفحة كما هو
+    /// (file:// أو smb:// أو مسار شبكي)، وتسليمه للمشغّل يقرأ ملفات الجهاز أو يتصل بمشاركة ويندوز ببيانات الدخول.
+    /// </summary>
+    private static string? StreamUrl(JsonElement e, string name)
+    {
+        string? u = Str(e, name);
+        if (u == null) return null;
+        if (M3u.IsAllowedUrl(u)) return u;
+        Log.Info("yt-dlp: ignored a non-network stream url (" + (Uri.TryCreate(u, UriKind.Absolute, out var x) ? x.Scheme : "?") + ")");
+        return null;
     }
 
     private static StreamPart PartFrom(JsonElement f, JsonElement root, string url)
@@ -430,7 +456,7 @@ public static partial class YtDlp
         };
         args.AddRange(CommonArgs());
         if (Directory.Exists(Tools.FfmpegDir)) { args.Add("--ffmpeg-location"); args.Add(Tools.FfmpegDir); }
-        args.Add(NormalizeUrl(url));
+        AddTarget(args, url);
 
         var r = await ProcessRunner.RunAsync(exe, args, TimeSpan.FromHours(3), ct, line =>
         {

@@ -206,6 +206,8 @@ public static class ShelfShare
             foreach (var e in zip.Entries)
             {
                 if (string.IsNullOrEmpty(e.Name)) continue;
+                // برامج وسكربتات واختصارات لا مكان لها في رف أو حصة (الملف قد يأتي من مصدر غير موثوق): لا تُفك
+                if (MediaFiles.IsExecutableType(e.Name)) { Log.Info("shared zip: skipped an executable-type entry (" + Path.GetExtension(e.Name.TrimEnd(' ', '.')) + ")"); continue; }
                 // أي مسار بيحاول يطلع برّه الفولدر (../) بيتجاهل
                 string target = Path.GetFullPath(Path.Combine(root, e.FullName.Replace('/', Path.DirectorySeparatorChar)));
                 if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
@@ -215,7 +217,19 @@ public static class ShelfShare
             }
         }
         if (lplEntry == null) throw new InvalidDataException("هذا الملف ليس رفًا مشتركًا من «مسار» (لا توجد مكتبة بداخله)");
-        var shared = Storage.FromJson(File.ReadAllText(lplEntry, Encoding.UTF8), lplEntry);
+        // مكتبة الحزمة غير موثوقة: مساراتها لا تُفحص على القرص (resolve: false)، وكل كتاب يُربط بملفه داخل مجلد الفك فقط
+        var shared = Storage.FromJson(File.ReadAllText(lplEntry, Encoding.UTF8), lplEntry, resolve: false);
+        string? Inside(string? rel)
+        {
+            if (string.IsNullOrWhiteSpace(rel)) return null;
+            try
+            {
+                if (Path.IsPathRooted(rel) || rel.Contains(':')) return null;   // مسار مطلق، أو شبكي، أو «C:ملف»
+                string full = Path.GetFullPath(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
+                return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full) ? full : null;
+            }
+            catch { return null; }
+        }
         string name = shared.Name is { Length: > 0 } n ? n : Path.GetFileNameWithoutExtension(zipPath);
 
         var shelfMap = shared.Shelves.ToDictionary(s => s.Id, _ => Guid.NewGuid().ToString("N"));
@@ -242,18 +256,32 @@ public static class ShelfShare
             b.ShelfId = b.ShelfId != null && shelfMap.TryGetValue(b.ShelfId, out var sid) ? sid : shelves.FirstOrDefault()?.Id;
             if (b.AnnotatedOf != null) b.AnnotatedOf = bookMap.GetValueOrDefault(b.AnnotatedOf);
             if (b.WorkCopyOf != null) b.WorkCopyOf = bookMap.GetValueOrDefault(b.WorkCopyOf);
-            if (!b.IsOnline) { b.Path = b.LocalPath; b.RelativePath = null; }
+            if (!b.IsOnline)
+            {
+                // ملف الكتاب من داخل الحزمة فقط؛ وما ليس فيها يُسجَّل «ناقصًا» باسم ملفه داخل مجلد الفك —
+                // فلا يصير ملف من جهاز المستلم أو من الشبكة «كتابًا» في مكتبته
+                string? file = Inside(b.RelativePath) ?? Inside(b.Path);
+                if (file == null)
+                {
+                    string leaf;
+                    try { leaf = Path.GetFileName(b.Path.Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar)); } catch { leaf = ""; }
+                    file = Path.Combine(root, "books", NotesExporter.SafeFileName(leaf, "كتاب", 120));
+                }
+                b.Path = file; b.LocalPath = file; b.RelativePath = null;
+            }
             b.TouchInfo();
-            string slidesFile = Path.Combine(annSrc, oldId + "-slides.json");
+            string annId = InkStore.SafeName(oldId);   // رقم الكتاب من الحزمة لا يُستعمل مسارًا كما هو (‎..\‎)
+            string slidesFile = Path.Combine(annSrc, annId + "-slides.json");
             if (File.Exists(slidesFile) && !string.IsNullOrEmpty(libraryPath))
             {
                 Directory.CreateDirectory(InkStore.DirFor(libraryPath));
                 File.Copy(slidesFile, InkStore.FileFor(libraryPath, b.Id + "-slides"), overwrite: true);
             }
-            string inkFile = Path.Combine(annSrc, oldId + ".json");
+            string inkFile = Path.Combine(annSrc, annId + ".json");
             if (File.Exists(inkFile) && !string.IsNullOrEmpty(libraryPath))
             {
                 var doc = InkStore.Load(inkFile);
+                InkStore.Sanitize(doc);   // صور مضمَّنة فقط وألوان فقط: لا روابط خارجية تُحمَّل عند فتح الكتاب
                 InkStore.Save(InkStore.FileFor(libraryPath, b.Id), doc);
                 b.InkCount = InkStore.Count(doc);
                 ann++;

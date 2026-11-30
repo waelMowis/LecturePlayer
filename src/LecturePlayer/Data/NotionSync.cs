@@ -19,6 +19,11 @@ public sealed class NotionState
     public Dictionary<string, string> Known { get; set; } = new();
     /// <summary>صفوف اتعلّمت «اتشال من مسار» أو اتمسحت من نوشن نفسه (مش بنرجّعها لوحدنا).</summary>
     public HashSet<string> Detached { get; set; } = new();
+    /// <summary>
+    /// من <see cref="Detached"/>: صفوف وسمها «مسار» نفسه «اتشال من مسار» (لا التي حذفها المستخدم من نوشن) —
+    /// إن عاد عنصرها إلى الموضوع (تراجع عن حذف، أو نقل ثم إرجاع) يعود صفها ويتحدّث.
+    /// </summary>
+    public HashSet<string> RemovedByMasar { get; set; } = new();
     /// <summary>محاضرات خطتها اتغيّرت هنا ولسه ماتبعتتش (النت كان فاصل مثلًا).</summary>
     public HashSet<string> PendingPlan { get; set; } = new();
     /// <summary>سجل المذاكرة: موضوع|يوم ← صف.</summary>
@@ -267,7 +272,7 @@ public sealed class NotionSync
     public async Task SyncTopicAsync(Topic t, CancellationToken ct, bool recreateMissing = false)
     {
         var link = t.Notion ?? throw new InvalidOperationException("الموضوع غير مربوط بنوشن");
-        if (recreateMissing) _state.Detached.Clear();
+        if (recreateMissing) { _state.Detached.Clear(); _state.RemovedByMasar?.Clear(); }
 
         // اسم الموضوع
         string th = Hash(t.Name);
@@ -316,10 +321,24 @@ public sealed class NotionSync
         {
             await _api.UpdatePageAsync(pageId, new JsonObject { [CStatus] = NotionClient.SelectProp(Removed) }, ct);
             Changes.Add("وُسم صف بـ «اتشال من مسار»");
+            (_state.RemovedByMasar ??= new()).Add(pageId);
         }
         catch (NotionException ex) when (IsGone(ex)) { }
         _state.Detached.Add(pageId);
         _state.Known.Remove(pageId);
+    }
+
+    /// <summary>
+    /// عنصر عاد إلى الموضوع وصفه موسوم «اتشال من مسار» بيد «مسار»: يُرفع عنه الوسم محليًّا وتُنسى بصمته، فيتحدّث صفه كاملًا
+    /// (وحالته معه) في هذه المزامنة. الصف الذي حذفه المستخدم من نوشن ليس في <see cref="NotionState.RemovedByMasar"/> فيبقى كما هو.
+    /// </summary>
+    private void Reattach(string pageId)
+    {
+        _state.RemovedByMasar ??= new();
+        if (!_state.RemovedByMasar.Remove(pageId)) return;
+        _state.Detached.Remove(pageId);
+        _state.Hash.Remove(pageId);
+        _state.Rank.Remove(pageId);
     }
 
     private static bool IsGone(NotionException ex) =>
@@ -367,6 +386,7 @@ public sealed class NotionSync
         else
         {
             _state.Known[c.NotionPageId] = $"{t.Id}|c|{c.Id}";
+            Reattach(c.NotionPageId);
             if (_state.Detached.Contains(c.NotionPageId)) return;
             if (!_state.Hash.TryGetValue(c.NotionPageId, out var old) || old != h)
             {
@@ -424,6 +444,7 @@ public sealed class NotionSync
             return;
         }
         _state.Known[g.NotionPageId] = $"{t.Id}|l|{g.Id}";
+        Reattach(g.NotionPageId);
         if (_state.Detached.Contains(g.NotionPageId)) return;
         try
         {
@@ -785,7 +806,7 @@ public sealed class NotionSync
 
     private static string DayName(DayOfWeek d) => d switch
     {
-        DayOfWeek.Saturday => "السبت", DayOfWeek.Sunday => "الأحد", DayOfWeek.Monday => "الاتنين", DayOfWeek.Tuesday => "التلات",
-        DayOfWeek.Wednesday => "الأربع", DayOfWeek.Thursday => "الخميس", _ => "الجمعة"
+        DayOfWeek.Saturday => "السبت", DayOfWeek.Sunday => "الأحد", DayOfWeek.Monday => "الاثنين", DayOfWeek.Tuesday => "الثلاثاء",
+        DayOfWeek.Wednesday => "الأربعاء", DayOfWeek.Thursday => "الخميس", _ => "الجمعة"
     };
 }

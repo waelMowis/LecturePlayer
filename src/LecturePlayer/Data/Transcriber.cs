@@ -42,11 +42,13 @@ public static class Transcriber
         try
         {
             string langs = preferredLang == "auto" ? ".*-orig,ar,en" : $"{preferredLang},{preferredLang}-orig,.*-orig";
-            var r = await ProcessRunner.RunAsync(exe, new[]
+            var args = new List<string>
             {
                 "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", langs, "--sub-format", "vtt",
-                "--no-playlist", "--no-warnings", "--encoding", "utf-8", "-o", Path.Combine(dir, "sub.%(ext)s"), url
-            }, TimeSpan.FromMinutes(3), ct);
+                "--no-playlist", "--no-warnings", "--encoding", "utf-8", "-o", Path.Combine(dir.Replace("%", "%%"), "sub.%(ext)s")
+            };
+            YtDlp.AddTarget(args, url);   // الرابط بعد «--»، وروابط الويب فقط
+            var r = await ProcessRunner.RunAsync(exe, args, TimeSpan.FromMinutes(3), ct);
             string? file = PickSubtitleFile(Directory.GetFiles(dir), preferredLang);
             if (file == null)
             {

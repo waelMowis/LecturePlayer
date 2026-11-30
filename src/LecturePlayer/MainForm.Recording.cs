@@ -29,7 +29,7 @@ internal partial class MainForm
         public System.Windows.Forms.Timer? Tick;
         public RecordingEdit.Scene Scene;
         public string? Encoder;
-        public bool MicWarned;
+        public bool MicWarned, AudioWarned;
     }
 
     private RecSession? _rec;
@@ -258,6 +258,14 @@ internal partial class MainForm
                 bar.SetTime(rec.Elapsed, rec.Paused);
                 bool silent = s.Mic != null && rec.Elapsed.TotalSeconds > 4 && s.Mic.MaxLevel < 0.0005f;
                 bar.SetMic(s.Mic?.Level, silent);
+                // التقاط الصوت توقف بخطأ والتسجيل مستمر (ميكروفون USB فُصل مثلًا): تنبيه فوري بدل فيديو بلا صوت يُكتشف في آخره
+                if (!s.AudioWarned && (s.Mic?.Error ?? s.Sys?.Error) is { } audioError)
+                {
+                    s.AudioWarned = true;
+                    Log.Info("recording: audio capture stopped: " + audioError);
+                    ShowBanner((s.Mic?.Error != null ? "🎙 توقف تسجيل صوت الميكروفون" : "🔊 توقف تسجيل صوت الجهاز") +
+                        " والتسجيل مستمر بلا هذا الصوت: " + audioError + "\nأوقف التسجيل وابدأ تسجيلًا جديدًا إن كنت تحتاج إلى الصوت.", BannerKind.Warning, seconds: 0, key: "rec-audio");
+                }
                 if (silent && !s.MicWarned)
                 {
                     // المايك بيبعت أصفار: غالبًا Mute أو ويندوز مانع البرامج من المايك — نقول وهو لسه بيسجل
@@ -364,8 +372,9 @@ internal partial class MainForm
         if (!save) { try { Directory.Delete(s.Dir, true); } catch { } ShowStatus("أُلغي التسجيل", 4); return null; }
         string ff = Tools.FindFfmpeg()!;
         var audio = new List<(string, double)>();
-        if (s.Mic is { HasData: true }) audio.Add((s.Mic.File, 0));
-        if (s.Sys is { HasData: true }) audio.Add((s.Sys.File, 0));
+        // تسجيل طويل: الصوت في أكثر من ملف (حد WAV) — تُضم الأجزاء قبل التركيب
+        if (s.Mic is { HasData: true }) audio.Add((await WavParts.JoinAsync(ff, s.Mic.Parts, s.Dir, "mic"), 0));
+        if (s.Sys is { HasData: true }) audio.Add((await WavParts.JoinAsync(ff, s.Sys.Parts, s.Dir, "system"), 0));
         try
         {
             ShowStatus("⏺ جارٍ تجهيز الفيديو…", 60);
@@ -392,9 +401,8 @@ internal partial class MainForm
                 marks = RecordingEdit.ShiftMarks(marks, keep);
             }
             Directory.CreateDirectory(RecordingsDir);
-            string safe = new string((edit.Title.Length > 0 ? edit.Title : s.Choice.Title).Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '-' : ch).ToArray()).Trim();
-            if (safe.Length > 80) safe = safe[..80];
-            string final = Path.Combine(RecordingsDir, (safe.Length > 0 ? safe : "شرح") + ".mp4");
+            string safe = NotesExporter.SafeFileName(edit.Title.Length > 0 ? edit.Title : s.Choice.Title, "شرح");
+            string final = Path.Combine(RecordingsDir, safe + ".mp4");
             for (int i = 2; File.Exists(final); i++) final = Path.Combine(RecordingsDir, $"{safe} ({i}).mp4");
             File.Move(composed, final);
             if (camFile != null && s.Choice.CamFile) try { File.Copy(camFile, Path.ChangeExtension(final, null) + " — كاميرا.mp4", true); } catch { }

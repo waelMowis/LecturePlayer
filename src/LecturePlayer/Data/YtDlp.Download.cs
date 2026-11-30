@@ -52,7 +52,7 @@ public static partial class YtDlp
             "--no-playlist", "--newline", "--continue", "--no-mtime",
             "--progress-template",
             "download:" + ProgressTag + " %(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-            "-o", Path.Combine(outDir, template),
+            "-o", Path.Combine(outDir.Replace("%", "%%"), template),   // % في اسم المجلد حرف عادي لا قالب
             "--print", "after_move:filepath",
             // --print لوحدها بتخلّي الأداة «ساكتة»: من غير تقدم ولا مراحل ولا أسماء الملفات المؤقتة
             "--no-quiet",
@@ -169,7 +169,7 @@ public static partial class YtDlp
     {
         var args = new List<string> { "-J", "--no-playlist" };
         args.AddRange(CommonArgs());
-        args.Add(NormalizeUrl(url));
+        AddTarget(args, url);
         var (code, stdout, stderr) = await RunAsync(args, ct, TimeSpan.FromMinutes(2));
         if (code != 0 || string.IsNullOrWhiteSpace(stdout))
             throw new InvalidOperationException(ErrorFrom(stderr, "تعذّرت قراءة بيانات الفيديو"));

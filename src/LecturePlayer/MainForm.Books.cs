@@ -1064,7 +1064,14 @@ internal sealed partial class MainForm
 
     private void OpenExternally(Book b)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(BookFile(b)) { UseShellExecute = true })?.Dispose(); }
+        string file = BookFile(b);
+        // «كتاب» مساره ملف من نوع آخر (مكتبة مشتركة أو معدَّلة باليد): لا يُشغَّل — أنواع الكتب والعروض فقط
+        if (!BookFiles.IsBookFile(file))
+        {
+            Dialogs.Error(this, "لا يُفتح في برنامج آخر إلا ملفات الكتب والعروض (PDF و EPUB و PowerPoint).");
+            return;
+        }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) { Dialogs.Error(this, "تعذّر فتحه: " + ex.Message); }
     }
 
@@ -1181,6 +1188,9 @@ internal sealed partial class MainForm
         return pane;
     }
 
+    /// <summary>للفحص: يُنادى والكتاب الجديد قد صار «الحالي» وقبل أن يبدأ القارئ فتحه (لحقن حدث متأخر من الكتاب السابق).</summary>
+    internal Action? SmokeDuringBookOpen;
+
     /// <summary>بيفتح الكتاب في القارئ (page = صفحة معينة، وإلا من آخر مكان).</summary>
     internal async void OpenBook(Book b, int? page = null)
     {
@@ -1225,8 +1235,12 @@ internal sealed partial class MainForm
         if (_fullscreen && _miniMode) ToggleMiniMode();
 
         var pane = EnsureReader();
+        // من الآن تُقبل أحداث الفتح الجديد فقط: حدث متأخر من الكتاب السابق لا يُسجَّل على هذا الكتاب.
+        // يُضبط مع تعيين الكتاب الحالي لا بعده: إظهار اللوحة وما يليه نداءات WebView2 قد تسلّم رسالة متأخرة أثناءها.
+        _readerGen = pane.Generation + 1;
         _currentBook = b;
         _readerShown = true;
+        SmokeDuringBookOpen?.Invoke();
         if (page != null) { b.LastPage = page.Value; b.LastTop = null; b.LastLeft = null; b.LastCfi = null; }
         b.LastOpenedUtc = DateTime.UtcNow;
         _library.LastBookId = b.Id;
@@ -1245,8 +1259,6 @@ internal sealed partial class MainForm
         _nowPlayingLabel.Text = "";
         UpdateTitle();
         if (_shelfMode) RebuildShelf();
-        // من الآن تُقبل أحداث الفتح الجديد فقط: حدث متأخر من الكتاب السابق لا يُسجَّل على هذا الكتاب
-        _readerGen = pane.Generation + 1;
         try
         {
             var ink = BeginInkSession(b);

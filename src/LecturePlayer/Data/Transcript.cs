@@ -224,9 +224,10 @@ public static class TranscriptStore
 public sealed class TranscriptIndex
 {
     public sealed record Hit(VideoItem Video, long TimeMs, string Snippet, double Score);
-    private sealed record Entry(VideoItem Video, Transcript.Chunk Chunk, string Norm, Dictionary<string, int> Terms);
+    private sealed record Entry(VideoItem Video, Transcript.Chunk Chunk, string Norm, Dictionary<string, int> Terms, int Len);
 
     private readonly List<Entry> _entries = new();
+    private long _totalLen;   // مجموع أطوال المقاطع: المتوسط يُحسب مرة لا مع كل مقطع (كان البحث تربيعيًّا)
     private readonly Dictionary<string, int> _docFreq = new(StringComparer.Ordinal);
 
     public int VideoCount { get; private set; }
@@ -241,7 +242,9 @@ public sealed class TranscriptIndex
             var terms = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var w in Words(norm)) terms[w] = terms.GetValueOrDefault(w) + 1;
             foreach (var w in terms.Keys) _docFreq[w] = _docFreq.GetValueOrDefault(w) + 1;
-            _entries.Add(new Entry(v, ch, norm, terms));
+            int len = terms.Values.Sum();
+            _totalLen += len;
+            _entries.Add(new Entry(v, ch, norm, terms, len));
         }
     }
 
@@ -308,8 +311,8 @@ public sealed class TranscriptIndex
     private double Score(Entry e, IReadOnlyList<string> words)
     {
         const double k1 = 1.4, b = 0.75;
-        double avgLen = _entries.Count == 0 ? 1 : _entries.Average(x => x.Terms.Values.Sum());
-        int len = e.Terms.Values.Sum();
+        double avgLen = _entries.Count == 0 ? 1 : (double)_totalLen / _entries.Count;
+        int len = e.Len;
         double score = 0;
         foreach (var w in words)
         {

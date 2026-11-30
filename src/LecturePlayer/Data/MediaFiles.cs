@@ -45,6 +45,26 @@ public static class MediaFiles
     public static bool IsMedia(string path) => Extensions.Contains(Path.GetExtension(path));
     public static bool IsAudio(string path) => AudioExtensions.Contains(Path.GetExtension(path));
 
+    /// <summary>
+    /// أنواع يشغّلها ويندوز عند فتحها (برامج وسكربتات واختصارات وصور أقراص): لا تُفك من رف أو حصة مشتركة،
+    /// ولا يُفتح مرفق منها بلا تأكيد.
+    /// </summary>
+    public static readonly HashSet<string> ExecutableExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".com", ".scr", ".pif", ".bat", ".cmd", ".msi", ".msp", ".msix", ".appx", ".appinstaller",
+        ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".vb", ".js", ".jse", ".ws", ".wsf", ".wsh", ".wsc", ".sct", ".hta",
+        ".lnk", ".url", ".scf", ".reg", ".cpl", ".msc", ".inf", ".jar", ".dll", ".sys", ".ocx", ".chm",
+        ".application", ".appref-ms", ".gadget", ".library-ms", ".search-ms", ".settingcontent-ms", ".diagcab",
+        ".iso", ".img", ".vhd", ".vhdx"
+    };
+
+    public static bool IsExecutableType(string path)
+    {
+        // ويندوز يتجاهل النقطة والمسافة في آخر الاسم: «x.exe.» يُنشأ «x.exe»
+        string name = path.TrimEnd(' ', '.');
+        try { return ExecutableExtensions.Contains(Path.GetExtension(name)); } catch { return true; }
+    }
+
     /// <summary>رابط http / https.</summary>
     public static bool IsUrl(string? text) =>
         !string.IsNullOrWhiteSpace(text) &&

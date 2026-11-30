@@ -82,10 +82,9 @@ internal partial class MainForm
             })
         };
         if (lecture != null) meta["lecture"] = lecture.Id;
-        string safe = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-        if (safe.Length > 80) safe = safe[..80];
+        string safe = NotesExporter.SafeFileName(name, "سبورة");
         Directory.CreateDirectory(BoardsDir);
-        string file = Path.Combine(BoardsDir, (safe.Length > 0 ? safe : "سبورة") + BookFiles.BoardExtension);
+        string file = Path.Combine(BoardsDir, safe + BookFiles.BoardExtension);
         for (int i = 2; File.Exists(file); i++) file = Path.Combine(BoardsDir, $"{safe} ({i}){BookFiles.BoardExtension}");
         File.WriteAllText(file, meta.ToJsonString(), new UTF8Encoding(false));
         Checkpoint("سبورة جديدة");
@@ -274,10 +273,9 @@ internal partial class MainForm
                 ["id"] = "p" + Guid.NewGuid().ToString("N")[..10], ["w"] = 595, ["h"] = 842, ["bg"] = bg, ["pat"] = pat, ["name"] = "", ["sec"] = sid, ["d"] = now
             })
         };
-        string safe = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-        if (safe.Length > 80) safe = safe[..80];
+        string safe = NotesExporter.SafeFileName(name, "دفتر");
         Directory.CreateDirectory(NotebooksDir);
-        string file = Path.Combine(NotebooksDir, (safe.Length > 0 ? safe : "دفتر") + BookFiles.NotebookExtension);
+        string file = Path.Combine(NotebooksDir, safe + BookFiles.NotebookExtension);
         for (int i = 2; File.Exists(file); i++) file = Path.Combine(NotebooksDir, $"{safe} ({i}){BookFiles.NotebookExtension}");
         File.WriteAllText(file, meta.ToJsonString(), new UTF8Encoding(false));
         Checkpoint("دفتر جديد");

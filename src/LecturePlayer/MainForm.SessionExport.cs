@@ -28,12 +28,7 @@ internal partial class MainForm
     internal StudySession? LastImportedSession;
     private bool _exporting;
 
-    private static string SafeFileName(string name, string fallback)
-    {
-        string s = new string(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim().TrimEnd('.');
-        if (s.Length > 80) s = s[..80];
-        return s.Length > 0 ? s : fallback;
-    }
+    private static string SafeFileName(string name, string fallback) => NotesExporter.SafeFileName(name, fallback);
 
     private static string DefaultExportRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار", "تصدير");
 

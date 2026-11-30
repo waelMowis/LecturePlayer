@@ -179,10 +179,21 @@ public static class LibrarySync
                     continue;
                 }
 
+                HashSet<string>? remoteKeys = null;
                 foreach (var rv in rg.Videos)
                 {
                     string key = VideoKey(rv);
                     if (deletedKeys.Contains(key) || localVideos.ContainsKey(key)) continue;
+                    // الملف نفسه يُرى هناك من مسار آخر (حرف قرص مختلف، أو مجلد Drive تغيّر مساره): لا يُضاف مرة ثانية بمسار
+                    // لا يعمل هنا — تُدمج حالته في الفيديو الموجود، ويبقى لكل جهاز مساره الذي يعمل عنده
+                    remoteKeys ??= rg.Videos.Select(VideoKey).ToHashSet(StringComparer.Ordinal);
+                    if (SameFileOtherPath(lg, rv, remoteKeys) is { } same)
+                    {
+                        if (rv.UpdatedUtc > same.UpdatedUtc) { CopyState(rv, same, local.Deleted); result.UpdatedVideos++; }
+                        else if (MergeNotesAndMarks(rv, same, local.Deleted)) { same.Touch(); result.UpdatedVideos++; }
+                        localVideos[key] = same;
+                        continue;
+                    }
                     lg.Videos.Add(rv);
                     localVideos[key] = rv;
                     result.AddedVideos++;
@@ -193,6 +204,25 @@ public static class LibrarySync
         BreakShelfCycles(local);
         MergeNotion(local, remote, localVideos);
         return result;
+    }
+
+    /// <summary>
+    /// فيديو في المحاضرة نفسها هو الملف نفسه من مسار آخر: آخر أربعة أجزاء من المسار واحدة (القاعدة نفسها التي يحدّث بها
+    /// المجلد المتابَع مسار الملف)، وليس له مقابل بمساره هذا عند الجهاز الآخر، وهو المرشح الوحيد. غير ذلك ← null.
+    /// </summary>
+    private static VideoItem? SameFileOtherPath(LectureGroup lg, VideoItem rv, HashSet<string> remoteKeys)
+    {
+        if (rv.IsOnline) return null;
+        string tail = FolderLink.Tail(rv.Path, 4);
+        if (tail.Length == 0) return null;
+        VideoItem? hit = null;
+        foreach (var lv in lg.Videos)
+        {
+            if (lv.IsOnline || remoteKeys.Contains(VideoKey(lv)) || FolderLink.Tail(lv.Path, 4) != tail) continue;
+            if (hit != null) return null;
+            hit = lv;
+        }
+        return hit;
     }
 
     /// <summary>

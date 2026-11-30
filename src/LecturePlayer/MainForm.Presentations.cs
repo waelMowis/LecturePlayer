@@ -266,8 +266,8 @@ internal partial class MainForm
         try
         {
             var copy = AnnotatedCopyOf(b);
-            string safe = new string(b.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-            string target = copy?.LocalPath ?? Path.Combine(AnnotatedDir, (safe.Length > 0 ? safe : "عرض") + " — مشروح" + (Path.GetExtension(BookFile(b)).ToLowerInvariant() == ".ppt" ? ".ppt" : ".pptx"));
+            string safe = NotesExporter.SafeFileName(b.Title, "عرض");
+            string target = copy?.LocalPath ?? Path.Combine(AnnotatedDir, safe + " — مشروح" + (Path.GetExtension(BookFile(b)).ToLowerInvariant() == ".ppt" ? ".ppt" : ".pptx"));
             Directory.CreateDirectory(AnnotatedDir);
             show.SaveCopyAs(target);
             if (copy == null)
@@ -312,8 +312,8 @@ internal partial class MainForm
         }
         string dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_libraryPath)) ?? ".", "فيديوهات العروض");
         Directory.CreateDirectory(dir);
-        string safe = new string(b.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-        string mp4 = Path.Combine(dir, (safe.Length > 0 ? safe : "عرض") + ".mp4");
+        string safe = NotesExporter.SafeFileName(b.Title, "عرض");
+        string mp4 = Path.Combine(dir, safe + ".mp4");
         for (int i = 2; File.Exists(mp4); i++) mp4 = Path.Combine(dir, $"{safe} ({i}).mp4");
 
         _videoBusy = true;
