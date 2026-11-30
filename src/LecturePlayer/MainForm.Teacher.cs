@@ -561,7 +561,7 @@ internal partial class MainForm
         card.Controls.Add(place);
         card.Controls.Add(info);
         card.Controls.Add(head);
-        _toolTip.SetToolTip(card, cur != null && cur.Tabs.Count > 0 ? string.Join("\n", cur.Tabs.Select(TabPlaceText)) : "تبدأ الحصة بالملفات المفتوحة، وكل ما تفتحه فيها يُحفظ لهذه المجموعة");
+        SetTip(card, cur != null && cur.Tabs.Count > 0 ? string.Join("\n", cur.Tabs.Select(TabPlaceText)) : "تبدأ الحصة بالملفات المفتوحة، وكل ما تفتحه فيها يُحفظ لهذه المجموعة");
         return card;
     }
 
@@ -575,7 +575,7 @@ internal partial class MainForm
             Margin = new Padding(LogicalToDeviceUnits(6))
         };
         t.Click += (_, _) => click();
-        _toolTip.SetToolTip(t, sub);
+        SetTip(t, sub);
         return t;
     }
 
@@ -741,6 +741,8 @@ internal partial class MainForm
     /// <summary>يطبّق سطور الجدول: المجموعة الموجودة (بمعرّفها) تُعاد تسميتها ويُستبدل جدولها، والجديدة تُنشأ، والمحذوفة تُحذف.</summary>
     internal void ApplyClassRows(List<(string Name, int Day, string Start, int Minutes, string? Id)> rows)
     {
+        // «حفظ» يحذف المجموعات الغائبة عن الجدول (بدفترها ورفّها وحصتها الحالية) ويستبدل المواعيد: يعود بـ Ctrl+Z
+        Checkpoint("جدول المجموعات");
         var keep = new HashSet<string>();
         var byName = new Dictionary<string, ClassGroup>(StringComparer.CurrentCultureIgnoreCase);
         foreach (var grp in rows.GroupBy(r => r.Id != null && _library.Classes.Any(c => c.Id == r.Id) ? "id:" + r.Id : "name:" + r.Name.ToLowerInvariant()))

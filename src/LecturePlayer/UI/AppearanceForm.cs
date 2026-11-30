@@ -23,7 +23,7 @@ internal static class AppearanceForm
     /// <param name="childrenText">نص خيار «طبّق على اللي تحته» (null = مايظهرش).</param>
     public static Result? Show(IWin32Window owner, string kind, string name, string? icon, string? colorHex, string? childrenText)
     {
-        string kindLabel = kind switch { "topic" => "الموضوع", "place" => "المصدر", _ => "الكورس" };
+        string kindLabel = kind switch { "topic" => "الموضوع", "place" => "المصدر", _ => "الدورة" };
         using var kit = new FormKit($"الأيقونة واللون — {name}", 760);
         using var tips = new ToolTip { InitialDelay = 250, ReshowDelay = 100 };
 

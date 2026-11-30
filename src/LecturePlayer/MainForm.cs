@@ -48,6 +48,24 @@ internal sealed partial class MainForm : Form
     private readonly ToolStripStatusLabel _statusFile = new();
     private readonly ContextMenuStrip _nodeMenu = new();
     private readonly ToolTip _toolTip = new();
+
+    /// <summary>
+    /// تلميح لعنصر، ويُفك ربطه عند هدم العنصر: مكوّن ToolTip يحتفظ بمرجع لكل عنصر أُعطي تلميحًا حتى بعد هدمه،
+    /// فعناصر تُبنى وتُهدم مع كل تحديث (بطاقات الرئيسية) كانت تبقى محجوزة في الذاكرة ما دام البرنامج مفتوحًا.
+    /// </summary>
+    internal void SetTip(Control c, string? text)
+    {
+        _toolTip.SetToolTip(c, text);
+        c.Disposed -= OnTipControlDisposed;
+        if (!string.IsNullOrEmpty(text)) c.Disposed += OnTipControlDisposed;
+    }
+
+    private void OnTipControlDisposed(object? sender, EventArgs e)
+    {
+        if (sender is not Control c) return;
+        c.Disposed -= OnTipControlDisposed;
+        try { _toolTip.SetToolTip(c, null); } catch { /* البرنامج يُغلق والمكوّن هُدم قبل العنصر */ }
+    }
     private readonly Timer _uiTimer = new() { Interval = 250 };
 
     private readonly GlyphButton _btnPrev = MakeButton(Glyphs.Previous);
@@ -390,17 +408,17 @@ internal sealed partial class MainForm : Form
         _nodeMenu.Renderer = new DarkRenderer();
         _nodeMenu.RightToLeft = RightToLeft.Yes;
 
-        _toolTip.SetToolTip(_btnPrev, "الفيديو السابق (PageUp)");
-        _toolTip.SetToolTip(_btnBack, "رجوع 10 ثوانٍ (Ctrl+←  = 30 ثانية)");
-        _toolTip.SetToolTip(_btnPlay, "تشغيل / إيقاف مؤقت (Space)");
-        _toolTip.SetToolTip(_btnFwd, "تقديم 10 ثوانٍ (Ctrl+→  = 30 ثانية)");
-        _toolTip.SetToolTip(_btnNext, "الفيديو التالي (PageDown)");
-        _toolTip.SetToolTip(_btnStop, "إيقاف");
-        _toolTip.SetToolTip(_btnMute, "كتم الصوت (M)");
-        _toolTip.SetToolTip(_btnFullscreen, "ملء الشاشة (F11 أو نقر مزدوج)");
-        _toolTip.SetToolTip(_btnPlaylist, "إظهار / إخفاء المكتبة (F6)");
-        _toolTip.SetToolTip(_btnMini, "المشغل الصغير (P)");
-        _toolTip.SetToolTip(_btnBookmark, "ضع علامة عند هذه اللحظة لتعود إليها لاحقًا (B)\nانقر بالزر الأيمن: علامة بملاحظة، علامة مراجعة، لقطة شاشة…");
+        SetTip(_btnPrev, "الفيديو السابق (PageUp)");
+        SetTip(_btnBack, "رجوع 10 ثوانٍ (Ctrl+←  = 30 ثانية)");
+        SetTip(_btnPlay, "تشغيل / إيقاف مؤقت (Space)");
+        SetTip(_btnFwd, "تقديم 10 ثوانٍ (Ctrl+→  = 30 ثانية)");
+        SetTip(_btnNext, "الفيديو التالي (PageDown)");
+        SetTip(_btnStop, "إيقاف");
+        SetTip(_btnMute, "كتم الصوت (M)");
+        SetTip(_btnFullscreen, "ملء الشاشة (F11 أو نقر مزدوج)");
+        SetTip(_btnPlaylist, "إظهار / إخفاء المكتبة (F6)");
+        SetTip(_btnMini, "المشغل الصغير (P)");
+        SetTip(_btnBookmark, "ضع علامة عند هذه اللحظة لتعود إليها لاحقًا (B)\nانقر بالزر الأيمن: علامة بملاحظة، علامة مراجعة، لقطة شاشة…");
 
         ResumeLayout(false);
         PerformLayout();
@@ -430,7 +448,7 @@ internal sealed partial class MainForm : Form
         _timeLabel.Dock = DockStyle.Right;
         _timeLabel.Width = 190;
         _timeLabel.Font = new Font("Consolas", 10.5f);
-        _toolTip.SetToolTip(_timeLabel, "اضغط هنا للتبديل بين «المتبقي» و«المدة كاملة»");
+        SetTip(_timeLabel, "اضغط هنا للتبديل بين «المتبقي» و«المدة كاملة»");
         _timeLabel.ModeChanged += (_, _) => { _settings.TimeShowsTotal = _timeLabel.ShowTotal; SaveSettings(); };
         seekRow.Controls.Add(_seekBar);
         seekRow.Controls.Add(_timeLabel);
@@ -556,7 +574,7 @@ internal sealed partial class MainForm : Form
                 ShowIndicator = true, IndicatorOnRight = true, Caption = caption
             };
             b.Click += (_, _) => click();
-            _toolTip.SetToolTip(b, tip);
+            SetTip(b, tip);
             parent.Controls.Add(b);
             return b;
         }
@@ -609,7 +627,7 @@ internal sealed partial class MainForm : Form
         {
             var b = new GlyphButton(glyph, 11f) { Size = new Size(LogicalToDeviceUnits(26), LogicalToDeviceUnits(24)), Dock = DockStyle.Left };
             b.Click += (_, _) => click();
-            _toolTip.SetToolTip(b, tip);
+            SetTip(b, tip);
             parent.Controls.Add(b); // بعد الـ Fill ← بيترص الأول فمش بيتغطى (ولا بيغطي الاسم)
             return b;
         }
@@ -640,7 +658,7 @@ internal sealed partial class MainForm : Form
         _courseLabel.TextAlign = ContentAlignment.MiddleRight;
         _courseLabel.AutoEllipsis = true;
         _courseLabel.Cursor = Cursors.Hand;
-        _toolTip.SetToolTip(_courseLabel, "اسم المكتبة المفتوحة — اضغط للتبديل إلى مكتبة أخرى أو إنشاء مكتبة جديدة");
+        SetTip(_courseLabel, "اسم المكتبة المفتوحة — اضغط للتبديل إلى مكتبة أخرى أو إنشاء مكتبة جديدة");
         sectionRow.Controls.Add(_courseLabel);
         // زرار واحد «＋ إضافة» بدل 6 أيقونات صغيرة من غير أسامي
         var addMenu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
@@ -658,7 +676,7 @@ internal sealed partial class MainForm : Form
             Dock = DockStyle.Left, Width = LogicalToDeviceUnits(82), Margin = Padding.Empty, TabStop = false
         };
         addButton.Click += (_, _) => addMenu.Show(addButton, new Point(0, addButton.Height + 2));
-        _toolTip.SetToolTip(addButton, "إضافة حسب العنصر المحدد: موضوع ← مصدر ← دورة ← محاضرة ← فيديوهات (أو Insert)");
+        SetTip(addButton, "إضافة حسب العنصر المحدد: موضوع ← مصدر ← دورة ← محاضرة ← فيديوهات (أو Insert)");
         sectionRow.Controls.Add(addButton);
 
         // سطر الأرقام اتشال: الإحصائيات بقت في تلميح اسم المكتبة، والسطر ده بيظهر بس لما فيه فلتر شغال (عشان متتلخبطش ليه حاجات مش ظاهرة)
@@ -825,7 +843,7 @@ internal sealed partial class MainForm : Form
                 SubMenu("ترتيب بالاسم",
                     Item("فيديوهات المحاضرة المحددة", () => SortGroupVideos(SelectedGroup())),
                     Item("محاضرات الدورة المحددة", () => SortGroups(SelectedCourse())),
-                    Item("الكورسات", SortCourses)),
+                    Item("الدورات", SortCourses)),
                 new ToolStripSeparator(),
                 sepAll,
                 Item("فتح الكل", () => SetAllExpanded(true), display: "Ctrl+Shift+]"),
@@ -1517,7 +1535,7 @@ internal sealed partial class MainForm : Form
         var course = _library.FindCourseOf(_currentGroup);
         // الاسم بس؛ الكورس والمحاضرة بيظهروا لما تقف بالماوس
         _nowPlayingLabel.Text = _currentVideo.Title;
-        _toolTip.SetToolTip(_nowPlayingLabel, $"{course?.Name}  ›  {_currentGroup.Name}  ›  {_currentVideo.Title}");
+        SetTip(_nowPlayingLabel, $"{course?.Name}  ›  {_currentGroup.Name}  ›  {_currentVideo.Title}");
     }
 
     // =====================================================================
@@ -1562,6 +1580,8 @@ internal sealed partial class MainForm : Form
             _closing = false;   // «إلغاء»: البرنامج يفضل مفتوح
             _pendingInstaller = null;           // والتحديث مايتثبتش في نص الشغل
             _settings.ReopenAfterUpdate = null;
+            // الاختصارات العامة أُزيلت في أول الإغلاق: تُسجَّل من جديد، وإلا بقيت اختصارات التسجيل معطَّلة حتى إعادة التشغيل
+            try { RegisterGlobalHotkeys(); } catch (Exception ex) { Log.Error("hotkeys after a cancelled close", ex); }
             return;
         }
         SaveSettings();

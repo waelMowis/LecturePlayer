@@ -176,15 +176,25 @@ export function parseOnly(text) {
   return { left: splitSide(eq.left).map(parseTerm), right: splitSide(eq.right).map(parseTerm), arrow: eq.arrow };
 }
 
+/** قيمة المعامل المكتوب: عدد («2»، «1.5») أو كسر («1/2»)؛ الفارغ = 1. */
+function coefValue(c) {
+  if (c == null || c === "") return 1;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(String(c));
+  if (m) return +m[2] ? +m[1] / +m[2] : NaN;
+  return +c;
+}
+
 /** هل المعادلة موزونة فعلًا بالمعاملات المكتوبة؟ (للفحص قبل الإدراج) */
 export function isBalanced(text) {
   const p = parseOnly(text); if (!p) return false;
   const tot = new Map(); let q = 0;
   const run = (arr, s) => arr.forEach(t => {
-    const k = (t.coef ? +t.coef : 1) * s;
+    const k = coefValue(t.coef) * s;
     for (const [e, n] of countAtoms(t.formula)) tot.set(e, (tot.get(e) || 0) + n * k);
     q += t.charge * k;
   });
   run(p.left, 1); run(p.right, -1);
-  return q === 0 && [...tot.values()].every(v => v === 0);
+  // بتسامح صغير: المعاملات الكسرية (1/3) لا تُجمع صفرًا بالضبط في الحساب العشري
+  const zero = v => Math.abs(v) < 1e-9;
+  return zero(q) && [...tot.values()].every(zero);
 }

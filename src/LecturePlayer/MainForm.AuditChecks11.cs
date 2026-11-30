@@ -287,6 +287,115 @@ internal sealed partial class MainForm
             return bad.Count == 0 ? null : string.Join(" | ", bad);
         });
 
+        A("N-21", "رابط يُسلَّم إلى أداة يوتيوب: بعد «--» دائمًا، وما ليس رابط ويب (خيار يبدأ بشرطة، مسار ملف) يُرفض", () =>
+        {
+            var bad = new List<string>();
+            foreach (string u in new[] { "--exec=calc.exe", "-o", "file:///C:/Windows/win.ini", @"C:\Windows\win.ini", "", "smb://10.0.0.9/x" })
+            {
+                var a = new List<string> { "-J" };
+                try { YtDlp.AddTarget(a, u); bad.Add("قُبل: " + u); } catch (InvalidOperationException) { }
+                if (a.Count != 1) bad.Add("أُضيف شيء قبل الرفض: " + u);
+            }
+            var ok = new List<string> { "-J" };
+            YtDlp.AddTarget(ok, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+            if (ok.Count != 3 || ok[1] != "--" || !ok[2].StartsWith("https://", StringComparison.Ordinal)) bad.Add("الرابط السليم: " + string.Join(" ", ok));
+            return bad.Count == 0 ? null : string.Join(" | ", bad);
+        });
+
+        A("N-61", "لقطات التراجع تُحفظ مضغوطة وتعود كما هي", () =>
+        {
+            var lib = new CourseLibrary { Name = "مكتبة كبيرة" };
+            var c = new Course { Name = "دورة" };
+            for (int gi = 0; gi < 40; gi++)
+            {
+                var g = new LectureGroup { Name = "محاضرة " + gi };
+                for (int vi = 0; vi < 50; vi++) g.Videos.Add(new VideoItem { Path = $@"D:\دورات\دورة\محاضرة {gi}\فيديو {vi}.mp4", Title = "فيديو " + vi, DurationMs = 600_000, Notes = "ملاحظة 😀 " + vi });
+                c.Groups.Add(g);
+            }
+            lib.Courses.Add(c);
+            string snap = Storage.Serialize(lib);
+            var u = new UndoStack(3);
+            u.Push("أ", snap); u.Push("ب", snap);
+            long stored = u.StoredBytes, raw = 2L * snap.Length * sizeof(char);
+            Console.WriteLine($"AUDIT note N-61: لقطتان لمكتبة 2000 فيديو — نصًّا {raw / 1024} ك.ب، مضغوطتين {stored / 1024} ك.ب");
+            var back = u.Undo("الحالية");
+            var again = u.Redo("غيرها");
+            if (back?.Snapshot != snap || back?.Label != "ب") return "اللقطة لم تعد كما حُفظت";
+            if (again?.Snapshot != "الحالية") return "لقطة الإعادة لم تعد كما حُفظت";
+            return stored * 5 < raw ? null : $"لا ضغط يُذكر: {stored} من {raw}";
+        });
+
+        A("S-2", "أداة تُنزَّل وقت التشغيل تُطابَق مع بصمتها الرسمية: ما لا يطابق يُرفض ولا يُستعمل", () =>
+        {
+            string sdir = Path.Combine(wdir, "sums"); Directory.CreateDirectory(sdir);
+            string tool = Path.Combine(sdir, "src-tool.bin");
+            File.WriteAllBytes(tool, Enumerable.Range(0, 70_000).Select(i => (byte)(i * 7 + i / 251)).ToArray());
+            string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(tool))).ToLowerInvariant();
+            string F(string name, string text) { string p = Path.Combine(sdir, name); File.WriteAllText(p, text); return p; }
+            using var server = new TestHttpServer();
+            server.Serve("tool.exe", tool, "application/octet-stream");
+            server.Serve("good", F("good.txt", $"{new string('a', 64)}  tool_x86.exe\n{sha}  tool.exe\n{new string('c', 64)}  tool.exe.sig\n"), "text/plain");
+            server.Serve("wrong", F("wrong.txt", $"{new string('b', 64)}  tool.exe\n"), "text/plain");
+            server.Serve("single", F("single.txt", "\r\nAlgorithm : SHA256\r\nHash      : " + sha.ToUpperInvariant() + "\r\nPath      : C:\\a\\tool.exe\r\n\r\n"), "text/plain");
+            server.Serve("lfs", F("lfs.txt", "version https://git-lfs.github.com/spec/v1\noid sha256:" + sha + "\nsize 70000\n"), "text/plain");
+            var bad = new List<string>();
+            var quiet = new SilentProgress();
+            Exception? Get(string target, YtDlp.Checksum? sum)
+            {
+                try
+                {
+                    Task.Run(async () =>
+                    {
+                        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+                        await YtDlp.DownloadFileAsync(http, server.Url("tool.exe"), Path.Combine(sdir, target), "أداة الفحص", quiet, CancellationToken.None, sum);
+                    }).GetAwaiter().GetResult();
+                    return null;
+                }
+                catch (Exception ex) { return ex; }
+            }
+            bool Same(string target) => File.Exists(Path.Combine(sdir, target)) && File.ReadAllBytes(Path.Combine(sdir, target)).AsSpan().SequenceEqual(File.ReadAllBytes(tool));
+            if (Get("ok.exe", new YtDlp.Checksum(server.Url("good"), "tool.exe")) is { } e1 || !Same("ok.exe")) bad.Add("ملف مطابق لقائمة البصمات لم يُقبل");
+            if (Get("single.exe", new YtDlp.Checksum(server.Url("single"), null)) != null || !Same("single.exe")) bad.Add("ملف بصمة واحدة (صيغة Deno) لم يُقبل");
+            if (Get("lfs.exe", new YtDlp.Checksum(server.Url("lfs"), null)) != null || !Same("lfs.exe")) bad.Add("مؤشر Git LFS لم يُقبل");
+            if (Get("fixed.exe", new YtDlp.Checksum(null, null, sha.ToUpperInvariant())) != null || !Same("fixed.exe")) bad.Add("بصمة ثابتة مطابقة لم تُقبل");
+            int before; lock (server.Requests) before = server.Requests.Count(q => q.Contains("tool.exe"));
+            if (Get("bad.exe", new YtDlp.Checksum(server.Url("wrong"), "tool.exe")) is not InvalidDataException) bad.Add("ملف لا يطابق بصمته لم يُرفض");
+            int tries; lock (server.Requests) tries = server.Requests.Count(q => q.Contains("tool.exe")) - before;
+            if (tries != 2) bad.Add($"عدم التطابق: {tries} محاولة تنزيل (المنتظر 2)");
+            if (File.Exists(Path.Combine(sdir, "bad.exe"))) bad.Add("الملف المرفوض بقي في مكانه");
+            if (Get("bad2.exe", new YtDlp.Checksum(null, null, new string('d', 64))) is not InvalidDataException || File.Exists(Path.Combine(sdir, "bad2.exe"))) bad.Add("بصمة ثابتة غير مطابقة لم تُرفض");
+            if (Directory.EnumerateFiles(sdir, "*.download").Any()) bad.Add("بقي ملف تنزيل مؤقت");
+            // قائمة البصمات غير متاحة أو لا تذكر الملف: التنزيل يكمل (يُسجَّل «بلا مطابقة») — انقطاعها لا يعطّل الأداة
+            if (Get("nolist.exe", new YtDlp.Checksum(server.Url("missing-list"), "tool.exe")) != null || !Same("nolist.exe")) bad.Add("غياب قائمة البصمات عطّل التنزيل");
+            if (YtDlp.HashFromSums($"{new string('a', 64)}  yt-dlp_x86.exe\n{sha}  yt-dlp.exe\n", "yt-dlp.exe") != sha) bad.Add("سطر الملف المطلوب لم يُختر بالاسم الكامل");
+            if (YtDlp.HashFromSums($"{sha}  a\n{new string('a', 64)}  b\n", null) != null) bad.Add("بصمتان بلا اسم: يجب ألا تُختار واحدة");
+            return bad.Count == 0 ? null : string.Join(" | ", bad);
+        });
+
+        A("N-25", "تسجيل صوت طويل: الكاتب ينتقل إلى ملف جديد قبل حد WAV، والأجزاء تُضم بلا نقص", () =>
+        {
+            string adir = Path.Combine(wdir, "wavparts"); Directory.CreateDirectory(adir);
+            var fmt = new NAudio.Wave.WaveFormat(8000, 16, 2);                      // 32000 بايت في الثانية
+            var parts = new WavParts(Path.Combine(adir, "mic.wav"), fmt, limit: 40_000);
+            var buf = new byte[3200];                                               // عُشر ثانية
+            for (int i = 0; i < buf.Length; i += 4) { short v = (short)(Math.Sin(i / 4 * 0.2) * 8000); buf[i] = (byte)v; buf[i + 1] = (byte)(v >> 8); buf[i + 2] = buf[i]; buf[i + 3] = buf[i + 1]; }
+            for (int i = 0; i < 50; i++) parts.Write(buf, 0, buf.Length);          // 5 ثوانٍ = 160000 بايت
+            parts.Dispose();
+            var files = parts.Files.ToList();
+            static long DataBytes(string f) { using var r = new NAudio.Wave.WaveFileReader(f); return r.Length; }
+            var sizes = files.Select(DataBytes).ToList();
+            if (files.Count < 3) return $"لم ينتقل الكاتب إلى ملفات جديدة: {files.Count} ملف";
+            if (sizes.Sum() != 160_000) return $"مجموع الصوت في الأجزاء {sizes.Sum()} بايت (المنتظر 160000)";
+            if (sizes.Any(n => n == 0 || n % fmt.BlockAlign != 0)) return "جزء فارغ أو ينتهي في منتصف عيّنة";
+            string? ff = Tools.FindFfmpeg();
+            if (ff == null) { Console.WriteLine("AUDIT note N-25: ffmpeg غير موجود — لم يُفحص الضم"); return null; }
+            string joined = Task.Run(() => WavParts.JoinAsync(ff, files, adir, "mic")).GetAwaiter().GetResult();
+            if (joined == files[0]) return "تعذّر ضم الأجزاء (عاد الجزء الأول وحده)";
+            double d = Task.Run(() => ScreenRecorder.DurationAsync(ff, joined)).GetAwaiter().GetResult();
+            Console.WriteLine($"AUDIT note N-25: {files.Count} أجزاء، مدة الملف المضموم {d:0.00} ث");
+            return Math.Abs(d - 5.0) < 0.1 ? null : $"مدة الملف المضموم {d:0.00} ث (المنتظر 5.00)";
+        });
+
         A("N-63", "ملف صار يُرى من مسار آخر (المجلد المتابَع): الدمج مع جهاز ما زال على المسار القديم لا يكرر الفيديو", () =>
         {
             string root = Path.Combine(wdir, "drive-new", "دورة", "جلسة 1");
@@ -1024,6 +1133,37 @@ internal sealed partial class MainForm
     {
         if (!ReaderPane.Available || !HasLibrary) { Console.WriteLine("AUDIT note N-16: القارئ غير متاح — لم يُنفَّذ"); return; }
         static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
+        AuditSoft("B-906", "ملف PDF فيه مجرى مضغوط يتمدد فوق الحد (قنبلة ضغط): يُرفض المجرى ولا تُستنزف الذاكرة", () =>
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "masar-bomb-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string pdf = Path.Combine(dir, "مجرى متمدد.pdf");
+                File.WriteAllBytes(pdf, ObjStmPdf(3_000_000));   // بنية الملف كلها داخل مجرى كائنات مضغوط يتمدد إلى 3 ميجابايت
+                var pane = EnsureReader();
+                var ready = pane.EnsureReadyAsync();
+                if (!Until(() => ready.IsCompleted, 40_000) || ready.IsFaulted) return "القارئ لم يجهز";
+                ReaderPane.JobResult? Compose(string name)
+                {
+                    var t = pane.ComposeAsync(new[] { new ReaderPane.ComposePart(Pdf: pdf) }, Path.Combine(dir, name), "فحص", null, CancellationToken.None);
+                    return Until(() => t.IsCompleted, 90_000) && !t.IsFaulted ? t.Result : null;
+                }
+                bool Eval(string js) { var t = pane.EvalAsync(js); return Until(() => t.IsCompleted, 15_000); }
+                // بالحد الافتراضي (512 ميجابايت): ملف سليم يُعالَج
+                var normal = Compose("normal.pdf");
+                if (normal is not { Ok: true, Pages: 1 }) return "الملف بالحد الافتراضي لم يُعالَج: " + (normal?.Error ?? "لم ينتهِ");
+                // بحد 256 كيلوبايت: المجرى (3 ميجابايت بعد الفك) يتجاوزه ⇒ يُرفض ولا يُفك كله
+                if (!Eval("window.__pdfLibMaxInflate=262144;1")) return "تعذّر ضبط الحد";
+                ReaderPane.JobResult? small;
+                try { small = Compose("small.pdf"); } finally { Eval("delete window.__pdfLibMaxInflate;1"); }
+                if (small == null) return "المعالجة بالحد الصغير لم تنتهِ";
+                Console.WriteLine("AUDIT note B-906: بالحد الصغير — " + (small.Ok ? "قُبل" : "رُفض: " + small.Error));
+                return !small.Ok ? null : "مجرى تمدد فوق الحد ولم يُرفض";
+            }
+            finally { try { Directory.Delete(dir, recursive: true); } catch { } }
+        });
+
         AuditSoft("N-16", "سقوط عملية عرض القارئ: القارئ يُستعاد والكتاب يُفتح من جديد", () =>
         {
             string dir = Path.Combine(Path.GetTempPath(), "masar-crash-" + Guid.NewGuid().ToString("N")[..8]);
@@ -1060,6 +1200,29 @@ internal sealed partial class MainForm
     }
 
     /// <summary>ملف WAV صامت (8 كيلوهرتز، أحادي، 8 بت) بالمدة المطلوبة — لفحوص التشغيل.</summary>
+    private sealed class SilentProgress : IProgress<string> { public void Report(string value) { } }
+
+    /// <summary>
+    /// ملف PDF صغير بنيته كلها (الفهرس والصفحات) داخل «مجرى كائنات» مضغوط يتمدد عند الفك إلى padBytes من المسافات —
+    /// صورة مصغّرة من «قنبلة الضغط».
+    /// </summary>
+    private static byte[] ObjStmPdf(int padBytes)
+    {
+        const string o2 = "<< /Type /Catalog /Pages 3 0 R >>", o3 = "<< /Type /Pages /Kids [4 0 R] /Count 1 >>", o4 = "<< /Type /Page /Parent 3 0 R /MediaBox [0 0 200 200] >>";
+        int off3 = o2.Length + 1, off4 = off3 + o3.Length + 1;
+        string header = $"2 0 3 {off3} 4 {off4} ";
+        byte[] inner = Encoding.ASCII.GetBytes(header + o2 + "\n" + o3 + "\n" + o4 + "\n" + new string(' ', padBytes));
+        using var packed = new MemoryStream();
+        using (var z = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true)) z.Write(inner, 0, inner.Length);
+        using var pdf = new MemoryStream();
+        void W(string s) { byte[] b = Encoding.ASCII.GetBytes(s); pdf.Write(b, 0, b.Length); }
+        W("%PDF-1.5\n");
+        W($"1 0 obj\n<< /Type /ObjStm /N 3 /First {header.Length} /Length {packed.Length} /Filter /FlateDecode >>\nstream\n");
+        packed.Position = 0; packed.CopyTo(pdf);
+        W("\nendstream\nendobj\ntrailer\n<< /Root 2 0 R /Size 5 >>\nstartxref\n0\n%%EOF\n");
+        return pdf.ToArray();
+    }
+
     private static void WriteSilentWav(string path, int seconds)
     {
         const int rate = 8000;

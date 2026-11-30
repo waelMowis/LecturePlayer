@@ -86,13 +86,17 @@ export const Apps = {
   busy() { return this.pending.size > 0; },
   /** نتيجة الأداة ← عنصر على الصفحة (أو تحديث نفس العنصر). */
   async insert(src, url, edit, width = 480) {
+    // النافذة التي طُلب منها الإدراج: الحفظ ينتظر (تحميل الصورة ورسمها)، ولو فُتحت أداة أخرى في أثنائه فاكتماله لا يغلقها
+    const win = this.win;
     const it = await this.store(src, url, edit, width);
-    if (it) this.close();
+    if (it && this.win === win) this.close();
     return it;
   },
   /** نفس insert من غير قفل النافذة. لو edit مش موجود على الصفحة خلاص (اتمسح) مابنعملش عنصر جديد إلا لو create */
   async store(src, url, edit, width = 480, create = true) {
     if (edit && !create && !Ink.doc?.items(edit.key)?.some(i => i.id === edit.id)) return null;
+    // الصفحة التي أمام المستخدم الآن: تجهيز الصورة ينتظر، ولو تغيّرت الصفحة الحالية في أثنائه فالعنصر يوضع حيث طُلب
+    const target = edit ? null : (this.sci.board?.curSurface?.() || Ink.visibleSurface());
     let [w, hh] = await imgSize(url);
     if (/^data:image\/(png|jpeg)/.test(url)) {
       // لقطة الأداة (خلفيتها مصمتة) ← JPEG بعرض 1400 بكسل على الأكثر (ملف الشرح مايتقلش)
@@ -103,7 +107,7 @@ export const Apps = {
     }
     // width = العرض على الصفحة (الصفحة عرضها 1000)، أو دالة من مقاس الصورة
     const tw = typeof width === "function" ? width(w, hh) : width;
-    return await this.sci.place({ ...src, k: "app", __img: url, __w: tw, __h: tw * hh / w }, edit);
+    return await this.sci.place({ ...src, k: "app", __img: url, __w: tw, __h: tw * hh / w }, edit, target);
   },
 
   // ---------------------------------------------------------------- الجدول الدوري
@@ -144,7 +148,8 @@ export const Apps = {
     setTimeout(() => q.focus(), 0);
   },
   async placeShape(type, p) {
-    try { await this.sci.place({ k: "shape", type, p: { ...this.sci.defaults(type), ...p }, sc: type === "ptable" ? 0.8 : 0.6 }); this.close(); }
+    const win = this.win;
+    try { await this.sci.place({ k: "shape", type, p: { ...this.sci.defaults(type), ...p }, sc: type === "ptable" ? 0.8 : 0.6 }); if (this.win === win) this.close(); }
     catch (e) { this.say(e.message, "err"); }
   },
 

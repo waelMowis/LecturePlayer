@@ -80,7 +80,7 @@ internal sealed partial class MainForm
         using var kit = new FormKit($"{title} — اختر الدورات", 680);
         kit.Header($"🎓  دوراتك على {title} ({all.Count})");
         var list = kit.Full(DarkList.Setup(new ListView { MultiSelect = false }), 320);
-        list.Columns.Add("الكورس", 420);
+        list.Columns.Add("الدورة", 420);
         list.Columns.Add("المدرّس", 180);
         DarkList.ReverseColumns(list);
         var picked = new HashSet<long>();

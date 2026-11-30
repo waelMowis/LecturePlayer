@@ -69,6 +69,32 @@ internal sealed partial class MainForm
 
     private static T Clone<T>(T x) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(x, Storage.JsonOptions), Storage.JsonOptions)!;
 
+    /// <summary>
+    /// نسخة من كتاب تدخل مكتبة أخرى ومعها مكان ملفه على هذا الجهاز: المسار المحلي لا يُكتب في JSON فيضيع في النسخ العادي،
+    /// فيدخل الكتاب المكتبة الأخرى «ملفه غير موجود» حتى تُعاد قراءتها. وإن كان مساره المسجَّل لا يعمل هنا والمحلي يعمل
+    /// (مكتبة منقولة بين جهازين) فالمكتبة الأخرى تأخذ المسار الذي يعمل.
+    /// </summary>
+    private static Book CloneBook(Book b)
+    {
+        var c = Clone(b);
+        c.LocalPath = string.IsNullOrEmpty(b.LocalPath) ? b.Path : b.LocalPath;
+        if (!b.IsOnline && !string.Equals(c.Path, c.LocalPath, StringComparison.OrdinalIgnoreCase) && File.Exists(c.LocalPath) && !File.Exists(c.Path))
+        { c.Path = c.LocalPath; c.RelativePath = null; }
+        return c;
+    }
+
+    /// <summary>مثل <see cref="CloneBook"/> للفيديو. keepPath: المسار المسجَّل يبقى كما هو (تبويبات تشير إليه به).</summary>
+    private static VideoItem CloneVideo(VideoItem v, bool keepPath = false)
+    {
+        var c = Clone(v);
+        if (v.IsOnline) return c;
+        string local = v.LocalPath;
+        if (!keepPath && !string.IsNullOrEmpty(local) && !string.Equals(c.Path, local, StringComparison.OrdinalIgnoreCase) && File.Exists(local) && !File.Exists(c.Path))
+        { c.Path = local; c.RelativePath = null; }
+        c.LocalPath = string.IsNullOrEmpty(local) ? c.Path : local;
+        return c;
+    }
+
     private List<CarryItem> CaptureCarry()
     {
         var list = new List<CarryItem>();
@@ -77,9 +103,9 @@ internal sealed partial class MainForm
         foreach (var t in SessionTabs())
         {
             if (t.Kind == WorkTab.BookKind && _library.Books.FirstOrDefault(b => b.Id == t.Ref) is { IsBoard: false } b)
-                list.Add(new CarryItem(t, Clone(b), InkStore.FileFor(_libraryPath, b.Id), null, null));
+                list.Add(new CarryItem(t, CloneBook(b), InkStore.FileFor(_libraryPath, b.Id), null, null));
             else if (t.Kind == WorkTab.CourseKind && t.ItemPath != null && _library.AllVideos.FirstOrDefault(v => string.Equals(v.Path, t.ItemPath, StringComparison.OrdinalIgnoreCase)) is { } v)
-                list.Add(new CarryItem(t, null, null, Clone(v), _library.FindCourseOf(v)?.Name ?? TeachingVideosName));
+                list.Add(new CarryItem(t, null, null, CloneVideo(v), _library.FindCourseOf(v)?.Name ?? TeachingVideosName));
         }
         return list;
     }
@@ -112,7 +138,7 @@ internal sealed partial class MainForm
                    ?? lib.Books.FirstOrDefault(x => x.IsOnline && b.IsOnline && x.Path == b.Path);
         if (have == null)
         {
-            have = Clone(b);
+            have = CloneBook(b);
             have.ShelfId = shelfId;
             lib.Books.Add(have);
         }
@@ -238,6 +264,8 @@ internal sealed partial class MainForm
         catch (Exception ex) { Log.Error("lessons migration: teaching library", ex); return; }
         Storage.BackupIfDue(_libraryPath, force: true);
         Storage.BackupIfDue(tp, force: true);
+        // أي رف يُغيَّر أبوه أثناء النقل يُسجَّل أبوه الأصلي: إن تعذّر الحفظ تعود رفوف مكتبتك كما كانت
+        var oldParents = new Dictionary<Shelf, string?>();
         try
         {
             // الرفوف: «حصصي» بكل ما تحته
@@ -253,7 +281,7 @@ internal sealed partial class MainForm
                 // رف «حصصي» واحد في مكتبة الحصص: ما تحت القديم يصير تحت الموجود
                 if (sh.Kind == LessonsShelfKind && tRoot != null)
                 {
-                    foreach (var ch in moveShelves.Where(x => x.ParentId == sh.Id)) ch.ParentId = tRoot.Id;
+                    foreach (var ch in moveShelves.Where(x => x.ParentId == sh.Id)) { oldParents.TryAdd(ch, ch.ParentId); ch.ParentId = tRoot.Id; }
                     mergedShelf[sh.Id] = tRoot.Id;
                     continue;
                 }
@@ -297,7 +325,7 @@ internal sealed partial class MainForm
                 var v = _library.AllVideos.FirstOrDefault(x => string.Equals(x.Path, tab.ItemPath, StringComparison.OrdinalIgnoreCase));
                 if (v == null) continue;
                 var tv = t.AllVideos.FirstOrDefault(x => string.Equals(x.Path, v.Path, StringComparison.OrdinalIgnoreCase));
-                if (tv == null) { tv = Clone(v); TeachingVideosGroup(t, _library.FindCourseOf(v)?.Name ?? TeachingVideosName).Videos.Add(tv); }
+                if (tv == null) { tv = CloneVideo(v, keepPath: true); TeachingVideosGroup(t, _library.FindCourseOf(v)?.Name ?? TeachingVideosName).Videos.Add(tv); }
                 courseMap[v.Path] = t.FindCourseOf(tv)!.Id;
                 files++;
             }
@@ -334,6 +362,8 @@ internal sealed partial class MainForm
         catch (Exception ex)
         {
             Log.Error("lessons migration", ex);
+            // ما بقي في مكتبتك يعود إلى أبيه (الرف الذي ما زال فيها)
+            foreach (var (sh, parent) in oldParents) if (_library.Shelves.Contains(sh)) sh.ParentId = parent;
             BeginInvoke(() => ShowBanner("تعذّر نقل الحصص إلى «مكتبة الحصص»: " + ex.Message + " — بقيت في مكتبتك كما هي", BannerKind.Warning, seconds: 20));
         }
     }

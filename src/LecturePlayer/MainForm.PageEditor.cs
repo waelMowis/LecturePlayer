@@ -44,9 +44,12 @@ internal partial class MainForm
             string src = BookFile(b);
             if (!File.Exists(src)) { ShowStatus("ملف الكتاب غير موجود", 4); return null; }
             string safe = NotesExporter.SafeFileName(b.Title, "كتاب");
-            string target = Path.Combine(AnnotatedDir, safe + " — نسخة عمل.pdf");
-            if (File.Exists(target) && existing == null) target = Path.Combine(AnnotatedDir, $"{safe} — نسخة عمل ({b.Id[..6]}).pdf");
-            Directory.CreateDirectory(AnnotatedDir);
+            // نسخة عمل موجودة ضاع ملفها: يُعاد إنشاؤه في مكانه هو — لا بالاسم الأساسي الذي قد يكون نسخة عمل كتاب آخر بالعنوان نفسه
+            string target = existing != null && !string.IsNullOrEmpty(existing.LocalPath) &&
+                            !_library.Books.Any(x => x != existing && string.Equals(x.LocalPath, existing.LocalPath, StringComparison.OrdinalIgnoreCase))
+                ? existing.LocalPath
+                : FreeAnnotatedPath(safe + " — نسخة عمل", ".pdf", b);
+            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? AnnotatedDir);
             File.Copy(src, target, overwrite: true);
             var copy = existing ?? new Book
             {

@@ -30,7 +30,8 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Inno Setup
-        run: choco install innosetup -y --no-progress
+        # إصدار مثبّت (هو الموجود على صورة GitHub الآن): المثبّت نفسه يُبنى بالأداة نفسها في كل نشر
+        run: choco install innosetup -y --no-progress --version=6.7.1 --allow-downgrade
 
       - name: أدوات أردوينو (ذاكرة مؤقتة)
         uses: actions/cache@v4

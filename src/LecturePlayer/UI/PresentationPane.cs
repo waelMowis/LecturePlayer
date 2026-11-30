@@ -5,6 +5,7 @@ namespace LecturePlayer.UI;
 /// </summary>
 internal sealed class PresentationPane : Panel
 {
+    private readonly ToolTip _tips = new();   // مكوّن واحد للشريط كله يُهدم معه
     private readonly Panel _host = new() { Dock = DockStyle.Fill, BackColor = Color.Black };
     private readonly FlowLayoutPanel _bar = new() { Dock = DockStyle.Bottom, Height = 44, BackColor = Color.FromArgb(43, 45, 49), FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(6, 6, 6, 0), WrapContents = false };
     private readonly Label _pos = new() { AutoSize = false, Width = 120, Height = 30, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gainsboro };
@@ -103,7 +104,7 @@ internal sealed class PresentationPane : Panel
             var b = new PillButton(text, style) { Height = 30, Margin = new Padding(3, 0, 3, 0) };
             b.Width = Math.Max(36, TextRenderer.MeasureText(text, Font).Width + 22);
             b.Click += (_, _) => { click(); if (_images != null) _view.Focus(); else _show?.Focus(); };
-            new ToolTip().SetToolTip(b, tip);
+            _tips.SetToolTip(b, tip);
             _bar.Controls.Add(b);
             return b;
         }
@@ -123,7 +124,7 @@ internal sealed class PresentationPane : Panel
             var b = c is { } col ? new DotButton(col) { Height = 30, Width = 34, Margin = new Padding(3, 0, 3, 0) } : new PillButton(text, PillStyle.Ghost) { Height = 30, Margin = new Padding(3, 0, 3, 0) };
             if (c == null) b.Width = Math.Max(36, TextRenderer.MeasureText(text, Font).Width + 22);
             b.Click += (_, _) => { SetPointer(type, c); if (_images != null) _view.Focus(); else _show?.Focus(); };
-            new ToolTip().SetToolTip(b, tip);
+            _tips.SetToolTip(b, tip);
             _bar.Controls.Add(b);
             _penButtons.Add((b, type, c));
         }
@@ -322,7 +323,7 @@ internal sealed class PresentationPane : Panel
         Visible = false;
     }
 
-    protected override void Dispose(bool disposing) { if (disposing) { Stop(); _poll.Dispose(); } base.Dispose(disposing); }
+    protected override void Dispose(bool disposing) { if (disposing) { Stop(); _poll.Dispose(); _tips.Dispose(); } base.Dispose(disposing); }
 }
 
 /// <summary>شريحة كصورة: بتتظبط على المساحة (من غير تشويه)، وبتاخد الكيبورد والكليك.</summary>

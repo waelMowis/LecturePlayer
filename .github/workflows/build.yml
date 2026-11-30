@@ -8,6 +8,10 @@ on:
     branches: [ master, main ]
   pull_request:
 
+# رمز هذا التشغيل للقراءة فقط: البناء والفحص لا يكتبان في المستودع (النشر في release.yml وحده)
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -24,35 +28,6 @@ jobs:
       - name: Build
         run: dotnet build src/LecturePlayer/LecturePlayer.csproj -c Release
 
-      - name: مراجع البناء والإصدارات المحلولة (للمراجعة)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force refs/wd | Out-Null
-          Copy-Item "src/LecturePlayer/bin/Release/net10.0-windows10.0.19041.0/*.dll" refs -Force
-          $roots = @("$env:DOTNET_ROOT\packs\Microsoft.WindowsDesktop.App.Ref", "$env:ProgramFiles\dotnet\packs\Microsoft.WindowsDesktop.App.Ref", "$env:USERPROFILE\.nuget\packages\microsoft.windowsdesktop.app.ref")
-          foreach ($r in $roots) {
-            if (-not (Test-Path $r)) { continue }
-            $v = Get-ChildItem $r -Directory | Sort-Object Name -Descending | Select-Object -First 1
-            $d = Join-Path $v.FullName "ref\net10.0"
-            if (Test-Path $d) { Copy-Item "$d\*.dll" refs/wd -Force; "REFS WindowsDesktop $($v.Name) من $r"; break }
-          }
-          (dotnet list src/LecturePlayer/LecturePlayer.csproj package --include-transitive 2>&1 | Out-String) -split "`n" | ForEach-Object { "DEPVER " + $_.TrimEnd() }
-          "REFS $((Get-ChildItem refs -Recurse -File).Count) ملف"
-
-      - name: مراجع البناء (نص في السجل — مؤقت)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          Remove-Item refs/Microsoft.Windows.SDK.NET.dll, refs/WinRT.Runtime.dll, refs/LecturePlayer.dll -ErrorAction SilentlyContinue
-          Get-ChildItem refs/wd -File | Where-Object { $_.Name -match '^(Presentation|ReachFramework|System\.Xaml|UIAutomation|System\.Printing|DirectWriteForwarder|System\.Windows\.Controls\.Ribbon|System\.Windows\.Input\.Manipulations|System\.Windows\.Presentation|WindowsFormsIntegration|WindowsBase|System\.DirectoryServices|System\.Windows\.Forms\.Design)' } | Remove-Item -Force
-          Get-ChildItem refs -Recurse -File | ForEach-Object { "REFFILE {0} {1}" -f $_.FullName.Substring((Resolve-Path refs).Path.Length + 1), $_.Length }
-          Compress-Archive -Path refs/* -DestinationPath refs.zip -CompressionLevel Optimal -Force
-          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("refs.zip"))
-          "REFB64 BEGIN $($b.Length)"
-          for ($i = 0; $i -lt $b.Length; $i += 2000) { "REFB64 " + $b.Substring($i, [Math]::Min(2000, $b.Length - $i)) }
-          "REFB64 END"
-
       - name: فحص ثغرات الاعتماديات (تقرير فقط، لا يوقف البناء)
         continue-on-error: true
         shell: pwsh
@@ -61,6 +36,9 @@ jobs:
           $out -split "`n" | ForEach-Object { "DEPSCAN " + $_.TrimEnd() }
           $out2 = dotnet list src/LecturePlayer/LecturePlayer.csproj package --outdated 2>&1 | Out-String
           $out2 -split "`n" | ForEach-Object { "DEPOLD " + $_.TrimEnd() }
+
+      - name: أدوات المثبّت (yt-dlp و Deno و whisper) — تنزيل ومطابقة البصمات الرسمية
+        run: dotnet msbuild src/LecturePlayer/LecturePlayer.csproj -t:LpFetchVerifiedTools -nologo -v:m
 
       - name: أدوات أردوينو (ذاكرة مؤقتة)
         uses: actions/cache@v4

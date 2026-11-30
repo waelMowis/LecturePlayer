@@ -70,8 +70,35 @@ internal sealed partial class MainForm
 
     private static (string Text, Action<string> Click) Act(string text, Action<string> click) => (text, click);
 
+    /// <summary>وسم نافذة عارض النص المرتبطة بعنصر من المكتبة (تُغلق عند تبديل المكتبة).</summary>
+    internal const string LibraryBoundTag = "library-bound";
+
+    /// <summary>
+    /// نوافذ الأدوات غير الشرطية (مراجعة، اختبار، «اسأل الدورة»، بحث، عارض نص عنصر) تمسك كائنات المكتبة التي فُتحت منها:
+    /// تُغلق عند تبديل المكتبة — وإلا سُجّل تقييم مراجعة أو ملاحظة على كائن مكتبة أُغلقت وضاع بصمت.
+    /// </summary>
+    private void CloseLibraryToolWindows()
+    {
+        foreach (var f in OwnedForms.Where(f => f is ReviewForm or QuizForm or AskForm or TranscriptSearchForm or BookSearchForm
+                     || (f is TextViewerForm && Equals(f.Tag, LibraryBoundTag))).ToArray())
+            try { if (!f.IsDisposed) f.Close(); } catch (Exception ex) { Log.Error("close tool window", ex); }
+    }
+
+    /// <summary>الفيديو نفسه في المكتبة المفتوحة الآن: بعد تراجع أو دمج تُستبدل الكائنات فيُحَلّ بمفتاحه. null إن لم يعد فيها.</summary>
+    private VideoItem? LiveVideo(VideoItem v)
+    {
+        if (_library.FindGroupOf(v) != null) return v;
+        string key = LibrarySync.VideoKey(v);
+        return _library.AllVideos.FirstOrDefault(x => LibrarySync.VideoKey(x) == key);
+    }
+
+    /// <summary>الكتاب نفسه في المكتبة المفتوحة الآن (برقمه)، أو null.</summary>
+    private Book? LiveBook(Book b) => _library.Books.Contains(b) ? b : _library.Books.FirstOrDefault(x => x.Id == b.Id);
+
     private void PlayAt(VideoItem v, long ms)
     {
+        if (LiveVideo(v) is not { } live) return;
+        v = live;
         var g = _library.FindGroupOf(v);
         if (g == null) return;
         if (v == _currentVideo && IsActive) { _mp.Time = Math.Max(0, ms); RestoreFromTray(); return; }
@@ -194,7 +221,7 @@ internal sealed partial class MainForm
     {
         string text = string.Join("\n", t.Cues.Select(c => $"[{Transcript.Short(c.StartMs)}] {c.Text.Replace('\n', ' ')}"));
         new TextViewerForm("نص: " + v.Title, text, NotesExporter.SafeFileName(v.Title) + ".txt",
-            Act("بحث في الكلام…", _ => ShowTranscriptSearch())).Show(this);
+            Act("بحث في الكلام…", _ => ShowTranscriptSearch())) { Tag = LibraryBoundTag }.Show(this);
     }
 
     private async Task TranscribeGroupAsync(LectureGroup? g)
@@ -336,6 +363,9 @@ internal sealed partial class MainForm
         new TextViewerForm("ملخص: " + v.Title, text, NotesExporter.SafeFileName(v.Title) + " - ملخص.md",
             Act("ضعه في ملاحظات الفيديو", edited =>
             {
+                // بعد تراجع أو دمج: الفيديو يُحَلّ في المكتبة الحالية — الكتابة في الكائن القديم تضيع بصمت
+                if (LiveVideo(v) is not { } live) { ShowStatus("هذا الفيديو لم يعد في المكتبة المفتوحة — انسخ النص أو احفظه في ملف", 6); return; }
+                v = live;
                 v.Notes = string.IsNullOrWhiteSpace(v.Notes) ? edited : v.Notes.TrimEnd() + "\n\n---\n" + edited;
                 v.Touch();
                 MarkDirty();
@@ -344,7 +374,7 @@ internal sealed partial class MainForm
                 RefreshVideo(v);
                 ShowStatus("وُضع في الملاحظات ✓");
             }),
-            Act("ملخص جديد", text => { _ = SummarizeAsync(v, force: true); })).Show(this);
+            Act("ملخص جديد", text => { _ = SummarizeAsync(v, force: true); })) { Tag = LibraryBoundTag }.Show(this);
     }
 
     private Task ChaptersAsync(VideoItem? v) => WithTranscriptAsync(v, "الفصول", async (t, ct) =>

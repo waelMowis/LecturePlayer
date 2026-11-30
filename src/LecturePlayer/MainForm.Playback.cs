@@ -648,7 +648,9 @@ internal sealed partial class MainForm
         var course = _currentGroup != null ? _library.FindCourseOf(_currentGroup) : null;
         if (course != null)
         {
-            course.Rate = Math.Abs(rate - 1f) < 0.01f ? null : rate;
+            float? newRate = Math.Abs(rate - 1f) < 0.01f ? null : rate;
+            // تُختم بيانات الدورة: بلا ختم لا تصل السرعة الجديدة إلى الجهاز الآخر (الدمج يأخذ الأحدث ختمًا)
+            if (course.Rate != newRate) { course.Rate = newRate; course.TouchInfo(); }
             MarkDirty();
         }
         else _settings.Rate = rate;

@@ -49,7 +49,7 @@ const hasDoc = () => S.kind === "board" ? Board.ready : S.kind === "epub" ? E.re
 const curPage = () => S.kind === "board" ? Board.page() : S.kind === "epub" ? E.page() : viewer.currentPageNumber;
 const pageTotal = () => S.kind === "board" ? Board.total : S.kind === "epub" ? E.total : (S.doc ? S.doc.numPages : 0);
 E.init({
-  onMoved: () => { $("pageCount").textContent = Board.total; updatePage(); postState(false); },
+  onMoved: () => { $("pageCount").textContent = E.total; updatePage(); postState(false); },
   onKey: e => onKeyDown(e),
   onInput: () => { S.lastInput = Date.now(); },
   onSelected: (cfi, text, x, y, page) => {

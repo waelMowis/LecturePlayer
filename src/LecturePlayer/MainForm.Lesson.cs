@@ -617,6 +617,8 @@ internal partial class MainForm
     /// <summary>«أزل من الحصة»: لا يُحذف أي ملف — الكتاب يبقى على رفه، والفيديو الخارجي في دورته.</summary>
     internal void RemoveLessonEntry(StudySession s, LessonEntry e)
     {
+        // فيديو الحصة يُزال بعلاماته وملاحظاته، والسبورة والدفتر يُفصلان عن الحصة: كله يعود بـ Ctrl+Z
+        Checkpoint("إزالة من الحصة");
         if (e.Item != null)
         {
             s.Items?.RemoveAll(x => x.SameItem(e.Item));

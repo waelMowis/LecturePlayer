@@ -321,7 +321,7 @@ internal sealed partial class MainForm
         _lastBookAiText = reply;
         if (SmokeClaudeReply != null) return;
         new TextViewerForm($"ملخص: {part} — {b.Title}", reply, NotesExporter.SafeFileName(b.Title + " - " + part) + " - ملخص.md",
-            Act("ضعه في ملاحظات الكتاب", edited => AppendBookNotes(b, $"## ملخص: {part}\n\n{edited}"))).Show(this);
+            Act("ضعه في ملاحظات الكتاب", edited => AppendBookNotes(b, $"## ملخص: {part}\n\n{edited}"))) { Tag = LibraryBoundTag }.Show(this);
     });
 
     internal Task ExplainPageAsync(Book b, int page, string? question) => WithBookTextAsync(b, Math.Max(1, page - 1), page + 1, "الشرح", async (text, ct) =>
@@ -332,7 +332,7 @@ internal sealed partial class MainForm
         if (SmokeClaudeReply != null) return;
         new TextViewerForm($"الصفحة {page} — {b.Title}", (string.IsNullOrWhiteSpace(question) ? "" : $"**سؤالك:** {question}\n\n") + reply,
             NotesExporter.SafeFileName(b.Title) + $" - ص {page}.md",
-            Act("ضعه في ملاحظات الكتاب", edited => AppendBookNotes(b, $"## صفحة {page}\n\n{edited}"))).Show(this);
+            Act("ضعه في ملاحظات الكتاب", edited => AppendBookNotes(b, $"## صفحة {page}\n\n{edited}"))) { Tag = LibraryBoundTag }.Show(this);
     });
 
     internal Task QuizBookPartAsync(Book b, string part, int from, int to) => WithBookTextAsync(b, from, to, "الاختبار", async (text, ct) =>
@@ -353,6 +353,9 @@ internal sealed partial class MainForm
 
     private void AppendBookNotes(Book b, string text)
     {
+        // بعد تراجع أو دمج: الكتاب يُحَلّ في المكتبة الحالية — الكتابة في الكائن القديم تضيع بصمت
+        if (LiveBook(b) is not { } live) { ShowStatus("هذا الكتاب لم يعد في المكتبة المفتوحة — انسخ النص أو احفظه في ملف", 6); return; }
+        b = live;
         b.Notes = string.IsNullOrWhiteSpace(b.Notes) ? text : b.Notes.TrimEnd() + "\n\n---\n" + text;
         b.TouchProgress();
         MarkDirty();

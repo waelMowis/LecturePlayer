@@ -337,10 +337,13 @@ internal partial class MainForm
     // ---------------- الفيديو بالفصول ----------------
 
     /// <summary>فصول من العلامات: (البداية، العنوان) بالترتيب، وأولها من الصفر.</summary>
+    /// <summary>نص في سطر واحد: فواصل الأسطر كلها (‎\r\n‎ و‎\r‎ و‎\n‎) مسافة — محرف ‎\r‎ الباقي ينهي السطر عند قارئ ملف الفصول فيُقطع العنوان.</summary>
+    private static string OneLine(string s) => string.Join(" ", s.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0));
+
     internal static List<(long Ms, string Title)> ChaptersOf(VideoItem v)
     {
         var marks = v.Bookmarks.Where(b => b.TimeMs >= 0).OrderBy(b => b.TimeMs)
-            .Select(b => (b.TimeMs, string.IsNullOrWhiteSpace(b.Note) ? "علامة" : b.Note!.Replace('\n', ' ').Trim())).ToList();
+            .Select(b => (b.TimeMs, string.IsNullOrWhiteSpace(b.Note) ? "علامة" : OneLine(b.Note!))).ToList();
         var r = new List<(long, string)>();
         if (marks.Count == 0 || marks[0].TimeMs > 1000) r.Add((0, "البداية"));
         foreach (var m in marks) if (r.Count == 0 || m.TimeMs - r[^1].Item1 >= 1000) r.Add(m);
@@ -377,6 +380,6 @@ internal partial class MainForm
         await File.WriteAllTextAsync(Path.Combine(folder, name + " — الفصول.txt"), txt.ToString(), new UTF8Encoding(true), ct);
         return output;
 
-        static string Escape(string s) => s.Replace("\\", "\\\\").Replace("=", "\\=").Replace(";", "\\;").Replace("#", "\\#").Replace("\n", " ");
+        static string Escape(string s) => s.Replace("\\", "\\\\").Replace("=", "\\=").Replace(";", "\\;").Replace("#", "\\#").Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
     }
 }

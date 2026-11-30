@@ -167,6 +167,19 @@ internal sealed class SeekBar : Control
         ValueCommitted?.Invoke(this, _value);
     }
 
+    /// <summary>
+    /// السحب انقطع من غير رفع الزر على الشريط (نافذة ظهرت فوقه، Alt+Tab): يُنهى كأنه رفع — وإلا بقي الشريط «يُسحب»
+    /// ولا يتحرك مع التشغيل حتى نقرة تالية.
+    /// </summary>
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!_dragging || Capture) return;
+        _dragging = false;
+        Invalidate();
+        ValueCommitted?.Invoke(this, _value);
+    }
+
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);

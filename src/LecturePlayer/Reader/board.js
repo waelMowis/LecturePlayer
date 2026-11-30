@@ -3,7 +3,7 @@
 //  الشرح متخزّن برقم الصفحة الثابت (id) — ترتيب الصفحات مابيحركش الرسم.
 //  التصدير PDF فيكتور بنفس طريق «النسخة المشروحة».
 // =====================================================================
-import { Ink, InkDoc, renderSvg, W, onDark, adaptDark } from "./ink.js";
+import { Ink, InkDoc, renderSvg, W, onDark, adaptDark, safeColor } from "./ink.js";
 import { runJob, pagePlan, pagePng } from "./ink-export.js";
 import { Sci } from "./sci.js";
 
@@ -299,7 +299,7 @@ export const Board = {
     this.side.appendChild(h("div", { cls: "bd-side-h" }, "المقاطع", h("button", { title: "مقطع جديد", onclick: () => this.addSection() }, "＋")));
     m.sections.forEach((sec, i) => {
       const n = m.pages.filter(p => p.sec === sec.id).length;
-      const row = h("div", { cls: "nb-sec" + (sec.id === m.sec ? " on" : ""), "data-sec": sec.id, draggable: "true", style: { "--sc": sec.color || SEC_COLORS[0][0] },
+      const row = h("div", { cls: "nb-sec" + (sec.id === m.sec ? " on" : ""), "data-sec": sec.id, draggable: "true", style: { "--sc": safeColor(sec.color) ? sec.color : SEC_COLORS[0][0] },
         title: "اضغط لفتح المقطع — نقر مزدوج لإعادة التسمية — الزر الأيمن للخيارات — اسحب للترتيب، أو أفلت عليه صفحة لنقلها إليه" },
         h("span", { cls: "nb-dot" }), h("b", {}, sec.name || "بدون اسم"), h("small", {}, n));
       row.onclick = () => this.selectSection(sec.id);
@@ -511,9 +511,10 @@ export const Board = {
     url = url || (this.pick && await this.pick("open-pdf"));
     if (!url) return;
     const task = this.pdfjsLib.getDocument({ ...this.docOpts, url });
+    const at = this.cur;
+    let added = 0;
     try {
       const d = await task.promise;
-      const at = this.cur;
       for (let n = 1; n <= d.numPages && n <= 200; n++) {
         const pg = await d.getPage(n), v = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2.2, 2000 / v.width) });
         const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
@@ -524,9 +525,15 @@ export const Board = {
         this.insertVis(at + n - 1, p);
         Ink.edit(p.id, () => [{ id: iid(), t: "image", img: c.toDataURL("image/jpeg", 0.85), x: 0, y: 0, w: W, h: W * v.height / v.width, ly: "p", lock: 1, u: Date.now() }]);
         pg.cleanup();
+        added++;
       }
       this.changed();
       this.goTo(at + 1, true);
+    } catch (e) {
+      // ملف تالف أو محمي بكلمة سر: رسالة واضحة، وما أُضيف قبل العطل يُحفظ كما هو
+      this.post({ t: "log", message: "board insert pdf: " + (e && e.message) });
+      if (added) { this.changed(); this.goTo(at + 1, true); }
+      alert("تعذّر إدراج هذا الملف" + (added ? ` بعد ${added} صفحة` : "") + ": قد يكون تالفًا أو محميًّا بكلمة سر.\n" + ((e && e.message) || ""));
     } finally { task.destroy(); }
   },
 
@@ -560,9 +567,15 @@ export const Board = {
       getViewport: ({ scale }) => ({ width: p.w * scale, height: p.h * scale }),
       render: ({ canvasContext: x, viewport: v }) => ({ promise: (async () => { const div = document.querySelector(`.bd-page[data-id="${p.id}"]`); x.fillStyle = (BGS[p.bg] || BGS.white)[0]; x.fillRect(0, 0, v.width, v.height); if (div) drawPattern(x, p, v.width / p.w); })() })
     };
-    const png = await pagePng({ pdfPage: fake, items: Ink.doc.items(p.id).map(it => darkItem(it, p)), scale: 2 });
-    const r = await fetch(save, { method: "POST", body: png });
-    this.post({ t: "cmd", name: r.ok ? "board-exported" : "board-failed", page: 1 });
+    try {
+      const png = await pagePng({ pdfPage: fake, items: Ink.doc.items(p.id).map(it => darkItem(it, p)), scale: 2 });
+      const r = await fetch(save, { method: "POST", body: png });
+      this.post({ t: "cmd", name: r.ok ? "board-exported" : "board-failed", page: 1 });
+    } catch (e) {
+      // كان الفشل يمرّ صامتًا (لا رسالة ولا ملف)
+      this.post({ t: "log", message: "board export png: " + (e && e.message) });
+      alert("فشل حفظ الصورة: " + ((e && e.message) || ""));
+    }
   }
 };
 

@@ -39,11 +39,13 @@
 
   <ItemGroup>
     <!-- محرك التشغيل: VLC (يشغل mp4 / mkv / avi / ... أي صيغة) -->
-    <PackageReference Include="LibVLCSharp.WinForms" Version="3.*" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.*" />
+    <!-- الإصدارات مثبّتة (كانت 3.* و 1.*): البناء نفسه يعطي الحزم نفسها، وترقيتها قرار مقصود يُراجَع —
+         وخطوة «فحص ثغرات الاعتماديات» في build.yml تُبلغ عن أي إصدار فيه ثغرة أو أقدم من المتاح. -->
+    <PackageReference Include="LibVLCSharp.WinForms" Version="3.10.2" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <!-- GeneratePathProperty: بيدينا $(PkgVideoLAN_LibVLC_Windows) = مكان الباكدج، عشان خطوة النشر تتأكد إن مكتبات VLC اتنسخت -->
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.*" GeneratePathProperty="true" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(LpGitHubRepo)' != ''">
@@ -123,36 +125,80 @@
        وبيتحطوا جنب البرنامج، فالمستخدم مايتطلبش منه ينزّل حاجة أول مرة.
        لو التنزيل فشل (من غير نت مثلًا) بنستخدم آخر نسخة متنزلة، ولو مفيش: تحذير والمثبّت يطلع من غيرهم.
        لإلغاء الدمج: -p:LpBundleTools=false -->
-  <Target Name="LpBundleTools" Condition="'$(LpRelease)' == 'true' and '$(LpBundleTools)' != 'false'">
+  <!-- =====================================================================
+       سلامة التوريد: ما يُنزَّل ليدخل المثبّت يُطابَق مع بصمته (SHA-256) قبل اعتماده، وما لا يطابق لا يدخل:
+         • yt-dlp.exe  — مع ملف SHA2-256SUMS الرسمي للإصدار نفسه.
+         • Deno        — مع ملف ‎.sha256sum‎ الرسمي للإصدار نفسه.
+         • whisper.cpp — إصدار مثبّت (b5454) ببصمة مثبّتة هنا (كما ينشرها GitHub للملف).
+       عدم التطابق خطأ يوقف البناء؛ وتعذّر الوصول إلى ملف البصمات تحذير ولا يُضاف التنزيل الجديد (تبقى آخر نسخة مطابَقة).
+       الهدف يُشغَّل وحده في build.yml مع كل push (‎-t:LpFetchVerifiedTools‎) فيُفحص الطريق كله قبل أي نشر.
+       ===================================================================== -->
+  <Target Name="LpFetchVerifiedTools">
     <PropertyGroup>
-      <LpToolsCache>$(LpReleasesRoot)\_tools</LpToolsCache>
+      <LpToolsCache Condition="'$(LpToolsCache)' == ''">$(LpReleasesRoot)\_tools</LpToolsCache>
+      <LpWhisperSha256 Condition="'$(LpWhisperUrl)' == '' and '$(LpWhisperSha256)' == ''">6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb</LpWhisperSha256>
       <LpWhisperUrl Condition="'$(LpWhisperUrl)' == ''">https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip</LpWhisperUrl>
+      <LpNew>$(LpToolsCache)\new</LpNew>
     </PropertyGroup>
-    <RemoveDir Directories="$(LpToolsCache)\new" />
+    <RemoveDir Directories="$(LpNew)" />
 
+    <!-- yt-dlp -->
     <DownloadFile SourceUrl="https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
-                  DestinationFolder="$(LpToolsCache)\new" DestinationFileName="yt-dlp.exe" Retries="2" ContinueOnError="WarnAndContinue">
-      <Output TaskParameter="DownloadedFile" ItemName="LpGotYtDlp" />
-    </DownloadFile>
-    <Copy Condition="'@(LpGotYtDlp)' != ''" SourceFiles="@(LpGotYtDlp)" DestinationFolder="$(LpToolsCache)" />
+                  DestinationFolder="$(LpNew)" DestinationFileName="yt-dlp.exe" Retries="2" ContinueOnError="WarnAndContinue" />
+    <DownloadFile SourceUrl="https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
+                  DestinationFolder="$(LpNew)" DestinationFileName="yt-dlp.sums" Retries="2" ContinueOnError="WarnAndContinue" />
+    <PropertyGroup Condition="Exists('$(LpNew)\yt-dlp.sums')">
+      <LpYtDlpWant>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(LpNew)\yt-dlp.sums')), '[0-9A-Fa-f]{64}(?=\s+\*?yt-dlp\.exe\s)').Value)</LpYtDlpWant>
+    </PropertyGroup>
+    <GetFileHash Files="$(LpNew)\yt-dlp.exe" Algorithm="SHA256" Condition="Exists('$(LpNew)\yt-dlp.exe')">
+      <Output TaskParameter="Hash" PropertyName="LpYtDlpGot" />
+    </GetFileHash>
+    <Error Condition="'$(LpYtDlpWant)' != '' and '$(LpYtDlpGot)' != '' and '$(LpYtDlpWant)' != '$(LpYtDlpGot)'"
+           Text="yt-dlp.exe المنزَّل لا يطابق بصمته في SHA2-256SUMS الرسمي (المنتظر $(LpYtDlpWant)، الموجود $(LpYtDlpGot)) — أُوقف البناء." />
+    <Warning Condition="Exists('$(LpNew)\yt-dlp.exe') and '$(LpYtDlpWant)' == ''"
+             Text="تعذّرت قراءة بصمة yt-dlp.exe من SHA2-256SUMS — التنزيل الجديد لم يُعتمد." />
+    <Copy Condition="'$(LpYtDlpWant)' != '' and '$(LpYtDlpWant)' == '$(LpYtDlpGot)'" SourceFiles="$(LpNew)\yt-dlp.exe" DestinationFolder="$(LpToolsCache)" />
+    <Message Condition="'$(LpYtDlpWant)' != '' and '$(LpYtDlpWant)' == '$(LpYtDlpGot)'" Importance="high" Text="✓ yt-dlp.exe مطابق لبصمته الرسمية ($(LpYtDlpGot))" />
 
+    <!-- Deno -->
     <DownloadFile SourceUrl="https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip"
-                  DestinationFolder="$(LpToolsCache)\new" DestinationFileName="deno.zip" Retries="2" ContinueOnError="WarnAndContinue">
-      <Output TaskParameter="DownloadedFile" ItemName="LpGotDeno" />
-    </DownloadFile>
-    <Unzip Condition="'@(LpGotDeno)' != ''" SourceFiles="@(LpGotDeno)" DestinationFolder="$(LpToolsCache)" OverwriteReadOnlyFiles="true" ContinueOnError="WarnAndContinue" />
-    <!-- أداة تحويل الكلام لنص (whisper.cpp): آخر إصدارات v1.9.x مفيهاش ملفات ويندوز، فبنثبّت إصدار فيه الملف -->
+                  DestinationFolder="$(LpNew)" DestinationFileName="deno.zip" Retries="2" ContinueOnError="WarnAndContinue" />
+    <DownloadFile SourceUrl="https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum"
+                  DestinationFolder="$(LpNew)" DestinationFileName="deno.sums" Retries="2" ContinueOnError="WarnAndContinue" />
+    <PropertyGroup Condition="Exists('$(LpNew)\deno.sums')">
+      <LpDenoWant>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(LpNew)\deno.sums')), '(?&lt;![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])').Value)</LpDenoWant>
+    </PropertyGroup>
+    <GetFileHash Files="$(LpNew)\deno.zip" Algorithm="SHA256" Condition="Exists('$(LpNew)\deno.zip')">
+      <Output TaskParameter="Hash" PropertyName="LpDenoGot" />
+    </GetFileHash>
+    <Error Condition="'$(LpDenoWant)' != '' and '$(LpDenoGot)' != '' and '$(LpDenoWant)' != '$(LpDenoGot)'"
+           Text="ملف Deno المنزَّل لا يطابق بصمته الرسمية (المنتظر $(LpDenoWant)، الموجود $(LpDenoGot)) — أُوقف البناء." />
+    <Warning Condition="Exists('$(LpNew)\deno.zip') and '$(LpDenoWant)' == ''"
+             Text="تعذّرت قراءة بصمة Deno الرسمية — التنزيل الجديد لم يُعتمد." />
+    <Unzip Condition="'$(LpDenoWant)' != '' and '$(LpDenoWant)' == '$(LpDenoGot)'" SourceFiles="$(LpNew)\deno.zip" DestinationFolder="$(LpToolsCache)" OverwriteReadOnlyFiles="true" />
+    <Message Condition="'$(LpDenoWant)' != '' and '$(LpDenoWant)' == '$(LpDenoGot)'" Importance="high" Text="✓ Deno مطابق لبصمته الرسمية ($(LpDenoGot))" />
+
+    <!-- أداة تحويل الكلام لنص (whisper.cpp): آخر إصدارات v1.9.x مفيهاش ملفات ويندوز، فبنثبّت إصدار فيه الملف — ببصمته -->
     <DownloadFile SourceUrl="$(LpWhisperUrl)"
-                  DestinationFolder="$(LpToolsCache)\new" DestinationFileName="whisper.zip" Retries="3" ContinueOnError="WarnAndContinue">
-      <Output TaskParameter="DownloadedFile" ItemName="LpGotWhisper" />
-    </DownloadFile>
-    <RemoveDir Condition="'@(LpGotWhisper)' != ''" Directories="$(LpToolsCache)\whisper-raw;$(LpToolsCache)\whisper" />
-    <Unzip Condition="'@(LpGotWhisper)' != ''" SourceFiles="@(LpGotWhisper)" DestinationFolder="$(LpToolsCache)\whisper-raw" OverwriteReadOnlyFiles="true" ContinueOnError="WarnAndContinue" />
+                  DestinationFolder="$(LpNew)" DestinationFileName="whisper.zip" Retries="3" ContinueOnError="WarnAndContinue" />
+    <GetFileHash Files="$(LpNew)\whisper.zip" Algorithm="SHA256" Condition="Exists('$(LpNew)\whisper.zip')">
+      <Output TaskParameter="Hash" PropertyName="LpWhisperGot" />
+    </GetFileHash>
+    <Error Condition="'$(LpWhisperGot)' != '' and '$(LpWhisperSha256)' == ''"
+           Text="رابط whisper غُيِّر (LpWhisperUrl) بلا بصمة: مرّر معه ‎-p:LpWhisperSha256=…‎ (بصمة SHA-256 للملف)." />
+    <Error Condition="'$(LpWhisperGot)' != '' and '$(LpWhisperSha256)' != '' and '$(LpWhisperSha256)' != '$(LpWhisperGot)'"
+           Text="ملف whisper المنزَّل لا يطابق بصمته المثبّتة (المنتظر $(LpWhisperSha256)، الموجود $(LpWhisperGot)) — أُوقف البناء." />
+    <Message Condition="'$(LpWhisperGot)' != ''" Importance="high" Text="✓ whisper مطابق لبصمته المثبّتة ($(LpWhisperGot))" />
+    <RemoveDir Condition="'$(LpWhisperGot)' != ''" Directories="$(LpToolsCache)\whisper-raw;$(LpToolsCache)\whisper" />
+    <Unzip Condition="'$(LpWhisperGot)' != ''" SourceFiles="$(LpNew)\whisper.zip" DestinationFolder="$(LpToolsCache)\whisper-raw" OverwriteReadOnlyFiles="true" />
     <ItemGroup>
       <LpWhisperFiles Include="$(LpToolsCache)\whisper-raw\**\*.exe;$(LpToolsCache)\whisper-raw\**\*.dll" />
     </ItemGroup>
     <Copy Condition="'@(LpWhisperFiles)' != ''" SourceFiles="@(LpWhisperFiles)" DestinationFolder="$(LpToolsCache)\whisper" />
-    <RemoveDir Directories="$(LpToolsCache)\new;$(LpToolsCache)\whisper-raw" />
+    <RemoveDir Directories="$(LpNew);$(LpToolsCache)\whisper-raw" />
+  </Target>
+
+  <Target Name="LpBundleTools" DependsOnTargets="LpFetchVerifiedTools" Condition="'$(LpRelease)' == 'true' and '$(LpBundleTools)' != 'false'">
     <ItemGroup>
       <LpWhisperReady Include="$(LpToolsCache)\whisper\*.*" />
     </ItemGroup>

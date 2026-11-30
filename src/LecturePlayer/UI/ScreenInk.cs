@@ -19,7 +19,9 @@ internal sealed class ScreenInk : LayeredWindow
     private readonly List<Item> _items = new();
     private readonly Stack<List<Item>> _undo = new();
     private Item? _cur;
-    private readonly List<(PointF P, DateTime T)> _laser = new();
+    // وقت كل نقطة بساعة رتيبة (ملّي ثانية منذ بدء النظام): ساعة الحائط قد ترجع (مزامنة الوقت) فيخرج العمر عن مداه
+    private readonly List<(PointF P, long T)> _laser = new();
+    private bool _laserDirty;
     private readonly System.Windows.Forms.Timer _laserTimer = new() { Interval = 30 };
     public Tool Current { get; private set; } = Tool.Pen;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Color Ink { get; set; } = Color.FromArgb(224, 49, 49);
@@ -42,7 +44,16 @@ internal sealed class ScreenInk : LayeredWindow
         MouseDown += OnDown;
         MouseMove += OnMove;
         MouseUp += OnUp;
-        _laserTimer.Tick += (_, _) => { _laser.RemoveAll(x => (DateTime.Now - x.T).TotalMilliseconds > 700); Render(); if (_laser.Count == 0 && Current != Tool.Laser) _laserTimer.Stop(); };
+        _laserTimer.Tick += (_, _) =>
+        {
+            long now = Environment.TickCount64;
+            int before = _laser.Count;
+            _laser.RemoveAll(x => now - x.T > 700 || now < x.T);
+            // النافذة كلها تُعاد رسمًا (صورة بحجم الشاشة) فقط حين يتغيّر شيء: نقطة جديدة، نقطة انتهى عمرها، أو ذيل ما زال يبهت —
+            // لا 33 مرة في الثانية والفأرة ساكنة
+            if (_laserDirty || _laser.Count != before || _laser.Count > 1) { _laserDirty = false; Render(); }
+            if (_laser.Count == 0) _laserTimer.Stop();   // حركة الفأرة تعيد تشغيله
+        };
     }
 
     protected override void OnShown(EventArgs e)
@@ -128,7 +139,7 @@ internal sealed class ScreenInk : LayeredWindow
         if (e.Button == MouseButtons.Right) { SetTool(Tool.Mouse); return; }   // كليك يمين = ارجع للماوس
         if (e.Button != MouseButtons.Left) return;
         var p = new PointF(e.X, e.Y);
-        if (Current == Tool.Laser) { _laser.Add((p, DateTime.Now)); return; }
+        if (Current == Tool.Laser) { _laser.Add((p, Environment.TickCount64)); _laserDirty = true; if (!_laserTimer.Enabled) _laserTimer.Start(); return; }
         if (Current == Tool.Eraser) { Snapshot(); EraseAt(p); return; }
         if (Current == Tool.Mouse) return;
         Snapshot();
@@ -141,7 +152,7 @@ internal sealed class ScreenInk : LayeredWindow
     private void OnMove(object? s, MouseEventArgs e)
     {
         var p = new PointF(e.X, e.Y);
-        if (Current == Tool.Laser) { _laser.Add((p, DateTime.Now)); if (!_laserTimer.Enabled) _laserTimer.Start(); return; }
+        if (Current == Tool.Laser) { _laser.Add((p, Environment.TickCount64)); _laserDirty = true; if (!_laserTimer.Enabled) _laserTimer.Start(); return; }
         if (e.Button != MouseButtons.Left) return;
         if (Current == Tool.Eraser) { EraseAt(p); return; }
         if (_cur == null) return;
@@ -194,11 +205,11 @@ internal sealed class ScreenInk : LayeredWindow
     internal int Renders { get; private set; }
 
     /// <summary>شفافية أثر الليزر حسب ما بقي من عمره (1 = جديد، 0 = انتهى).</summary>
-    internal static int LaserAlpha(double life) => (int)(200 * life);
+    internal static int LaserAlpha(double life) => Math.Clamp((int)(200 * life), 0, 255);
 
     public void Render()
     {
-        if (!IsHandleCreated || IsDisposed) return;
+        if (!IsHandleCreated || IsDisposed || Width <= 0 || Height <= 0) return;
         Renders++;
         using var bmp = new Bitmap(Width, Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bmp))
@@ -208,13 +219,16 @@ internal sealed class ScreenInk : LayeredWindow
             if (!ClickThrough) using (var b = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillRectangle(b, 0, 0, Width, Height);
             foreach (var it in _items) Draw(g, it);
             if (_laser.Count > 1)
+            {
+                long now = Environment.TickCount64;
                 for (int k = 1; k < _laser.Count; k++)
                 {
-                    double life = 1 - (DateTime.Now - _laser[k].T).TotalMilliseconds / 700;
+                    double life = Math.Min(1, 1 - (now - _laser[k].T) / 700.0);
                     if (life <= 0) continue;
                     using var lp = new Pen(Color.FromArgb(LaserAlpha(life), 255, 40, 40), 2 + (float)(6 * life)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
                     g.DrawLine(lp, _laser[k - 1].P, _laser[k].P);
                 }
+            }
             if (_laser.Count > 0) { var h = _laser[^1].P; using var b = new SolidBrush(Color.FromArgb(230, 255, 40, 40)); g.FillEllipse(b, h.X - 7, h.Y - 7, 14, 14); }
         }
         Present(bmp);
@@ -259,6 +273,7 @@ internal sealed class ScreenInk : LayeredWindow
 internal sealed class ScreenInkBar : Form
 {
     private readonly ScreenInk _ink;
+    private readonly ToolTip _tips = new();   // مكوّن واحد للشريط كله يُهدم معه (كان مكوّنًا جديدًا لكل زر في كل فتح)
     private readonly FlowLayoutPanel _p = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(4), BackColor = Color.FromArgb(43, 45, 49), WrapContents = false };
     private readonly List<(Button B, ScreenInk.Tool T)> _tools = new();
     public ScreenInkBar(ScreenInk ink)
@@ -302,7 +317,7 @@ internal sealed class ScreenInkBar : Form
         var b = new Button { Text = text, Size = new Size(38, 36), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(54, 57, 63), Margin = new Padding(2), Font = new Font("Segoe UI Emoji", 11f) };
         b.FlatAppearance.BorderSize = 0;
         b.Click += (_, _) => a();
-        new ToolTip().SetToolTip(b, tip);
+        _tips.SetToolTip(b, tip);
         _p.Controls.Add(b);
         return b;
     }
@@ -311,17 +326,19 @@ internal sealed class ScreenInkBar : Form
 
     protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x08000080; return cp; } } // NOACTIVATE | TOOLWINDOW
     protected override bool ShowWithoutActivation => true;
+
+    protected override void Dispose(bool disposing) { if (disposing) _tips.Dispose(); base.Dispose(disposing); }
 }
 
 /// <summary>لمعة حوالين الماوس ودايرة عند كل كليك (بتظهر في التسجيل).</summary>
 internal sealed class CursorFx : LayeredWindow
 {
     private readonly System.Windows.Forms.Timer _t = new() { Interval = 16 };
-    private readonly List<(Point P, DateTime T, bool Right)> _clicks = new();
+    private readonly List<(Point P, long T, bool Right)> _clicks = new();   // الوقت بساعة رتيبة (Environment.TickCount64)
     private bool _wasL, _wasR;
     private const int R = 60;
     /// <summary>شفافية دائرة النقرة حسب عمرها (0 = الآن، 1 = انتهت).</summary>
-    internal static int ClickAlpha(double k) => (int)(220 * (1 - k));
+    internal static int ClickAlpha(double k) => Math.Clamp((int)(220 * (1 - k)), 0, 255);
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
 
     public CursorFx() : base(clickThrough: true, noActivate: true)
@@ -335,10 +352,11 @@ internal sealed class CursorFx : LayeredWindow
     {
         var c = Cursor.Position;
         bool l = (GetAsyncKeyState(0x01) & 0x8000) != 0, r = (GetAsyncKeyState(0x02) & 0x8000) != 0;
-        if (l && !_wasL) _clicks.Add((c, DateTime.Now, false));
-        if (r && !_wasR) _clicks.Add((c, DateTime.Now, true));
+        long now = Environment.TickCount64;
+        if (l && !_wasL) _clicks.Add((c, now, false));
+        if (r && !_wasR) _clicks.Add((c, now, true));
         _wasL = l; _wasR = r;
-        _clicks.RemoveAll(x => (DateTime.Now - x.T).TotalMilliseconds > 500);
+        _clicks.RemoveAll(x => now - x.T > 500 || now < x.T);
         Location = new Point(c.X - R, c.Y - R);
         using var bmp = new Bitmap(R * 2, R * 2, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(bmp))
@@ -347,7 +365,7 @@ internal sealed class CursorFx : LayeredWindow
             using (var glow = new SolidBrush(Color.FromArgb(70, 255, 212, 59))) g.FillEllipse(glow, R - 22, R - 22, 44, 44);
             foreach (var (p, t, right) in _clicks)
             {
-                double k = (DateTime.Now - t).TotalMilliseconds / 500;
+                double k = Math.Clamp((now - t) / 500.0, 0, 1);
                 float rad = 10 + (float)(k * 40);
                 using var pen = new Pen(Color.FromArgb(ClickAlpha(k), right ? Color.FromArgb(25, 113, 194) : Color.FromArgb(224, 49, 49)), 3);
                 g.DrawEllipse(pen, p.X - c.X + R - rad, p.Y - c.Y + R - rad, rad * 2, rad * 2);

@@ -17,3 +17,7 @@ Releases/
 *.lpl
 *.jsonl
 transcripts/
+
+# بايثون (أدوات المشروع)
+__pycache__/
+*.pyc

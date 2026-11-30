@@ -132,10 +132,10 @@ internal sealed class StatsForm : Form
         };
 
         // ---------- الكورسات ----------
-        var coursesTitle = Title("الكورسات");
+        var coursesTitle = Title("الدورات");
         _courses.Dock = DockStyle.Fill;
         SetupList(_courses);
-        _courses.Columns.Add("الكورس", 210);
+        _courses.Columns.Add("الدورة", 210);
         _courses.Columns.Add("الحالة", 60);
         _courses.Columns.Add("التقدم", 60);
         _courses.Columns.Add("متبقٍ", 90);
@@ -150,7 +150,13 @@ internal sealed class StatsForm : Form
         buttons.Controls.Add(Btn("حفظ تقرير الأسبوع في ملف…", SaveWeeklyReport, PillStyle.Primary));
         buttons.Controls.Add(Btn("نسخ التقرير", () =>
         {
-            Clipboard.SetText(StudyStats.WeeklyReport(_lib, _entries, _today, _settings.DailyGoalMinutes));
+            try { Clipboard.SetText(StudyStats.WeeklyReport(_lib, _entries, _today, _settings.DailyGoalMinutes)); }
+            catch (Exception ex)
+            {
+                Log.Info("clipboard: " + ex.Message);
+                Dialogs.Error(this, "تعذّر النسخ الآن: الحافظة مشغولة ببرنامج آخر. حاول مرة أخرى بعد لحظة.");
+                return;
+            }
             Dialogs.Info(this, "نُسخ ✓ — الصقه في أي مكان (رسالة، ملاحظات، بريد إلكتروني).");
         }, PillStyle.Ghost));
 
@@ -182,7 +188,7 @@ internal sealed class StatsForm : Form
             using (var bg = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(bg, e.Bounds);
             using (var line = new Pen(Theme.Border)) e.Graphics.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             var r = Rectangle.Inflate(e.Bounds, -6, 0);
-            TextRenderer.DrawText(e.Graphics, e.Header?.Text, new Font("Segoe UI", 9f, FontStyle.Bold), r, Theme.Muted,
+            TextRenderer.DrawText(e.Graphics, e.Header?.Text, DarkList.HeaderFont, r, Theme.Muted,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.EndEllipsis);
         };
         lv.DrawItem += (_, e) => { };
@@ -429,7 +435,7 @@ internal sealed class StatsForm : Form
         using var font = new Font("Segoe UI", 8f);
         using var muted = new SolidBrush(Theme.Muted);
         using var text = new SolidBrush(Theme.Text);
-        var center = new StringFormat { Alignment = StringAlignment.Center };
+        using var center = new StringFormat { Alignment = StringAlignment.Center };
 
         for (int i = 0; i < days; i++)
         {

@@ -1,0 +1,19 @@
+Local patches to vendored libraries (kept minimal; re-apply after any upgrade)
+==============================================================================
+
+pdf-lib.min.js (pdf-lib 1.17.1, MIT)
+------------------------------------
+DecodeStream.prototype.ensureBuffer: added an upper bound on how far a compressed
+stream may expand while being decoded (default 536870912 bytes = 512 MB; a page
+or worker may lower it by setting self.__pdfLibMaxInflate to a positive number).
+
+Why: the original doubles the buffer without limit, so a crafted PDF whose
+FlateDecode stream expands enormously ("decompression bomb") exhausts memory and
+kills the reader's worker / renderer. The same unbounded function is the root of
+CVE-2026-82864 in the @pdfme/pdf-lib fork. Upstream pdf-lib is unmaintained.
+
+Patched text (single statement inserted before the doubling loop):
+  var m="undefined"!=typeof self&&self.__pdfLibMaxInflate>0?self.__pdfLibMaxInflate:536870912;
+  if(t>m)throw new Error("PDF stream expands beyond the allowed size ("+m+" bytes)");
+
+Masar audit id: B-906.

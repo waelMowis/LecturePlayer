@@ -64,6 +64,8 @@ internal sealed partial class MainForm
                 if (_library.Books.FirstOrDefault(x => x.Id == b.Id) is { } cur && (cur.MarkedDone != b.MarkedDone || cur.ReadPages != b.ReadPages || cur.LastPage != b.LastPage))
                 { b.ProgressUtc = cur.ProgressUtc; b.TouchProgress(); }
         }
+        // معرّفات صفوف نوشن التي أُنشئت بعد اللقطة لا تضيع (وإلا تكررت الصفوف في المزامنة التالية)
+        LibrarySync.CarryNotionIds(restored, _library);
         // علامات الحذف والإعادة المسجّلة بعد اللقطة لا تضيع (ما عاد بالتراجع تُرفع علامته عند الحفظ)
         foreach (var (key, at) in _library.Deleted) restored.Deleted.TryAdd(key, at);
         foreach (var (key, at) in _library.Kept) restored.Kept.TryAdd(key, at);
@@ -196,7 +198,7 @@ internal sealed partial class MainForm
         UpdateBookmarkButton();
         _btnMini.Active = mini;
         _btnMini.Text = mini ? Glyphs.FullScreen : Glyphs.MiniPlayer;
-        _toolTip.SetToolTip(_btnMini, mini ? "رجوع للمشغل الكامل (P أو Esc أو نقر مزدوج)" : "المشغل الصغير (P)");
+        SetTip(_btnMini, mini ? "رجوع للمشغل الكامل (P أو Esc أو نقر مزدوج)" : "المشغل الصغير (P)");
     }
 
     /// <summary>كليك يمين على الفيديو: أدوات المذاكرة الأساسية + التنقل بين الأوضاع.</summary>

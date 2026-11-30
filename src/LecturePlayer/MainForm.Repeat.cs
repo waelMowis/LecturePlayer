@@ -46,7 +46,7 @@ internal sealed partial class MainForm
     {
         _btnRepeat.Text = RepeatMode == 1 ? Glyphs.RepeatOne : Glyphs.RepeatAll;
         _btnRepeat.Active = RepeatMode != 0;
-        _toolTip.SetToolTip(_btnRepeat, RepeatMode switch
+        SetTip(_btnRepeat, RepeatMode switch
         {
             1 => "يكرّر هذا الفيديو — اضغط لتكرار المحاضرة كلها (L)",
             2 => "يكرّر المحاضرة كلها — اضغط لإيقاف التكرار (L)",

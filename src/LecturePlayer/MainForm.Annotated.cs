@@ -36,6 +36,21 @@ internal partial class MainForm
 
     private static bool CanAnnotate(Book b) => b.AnnotatedOf == null && BookFiles.FormatOf(b.IsOnline ? b.Path : b.LocalPath) == "pdf";
 
+    /// <summary>
+    /// مسار ملف جديد في «شروحاتي» لا يملكه كتاب آخر ولا يوجد عليه ملف: الاسم الأساسي، ثم بجزء من رقم الكتاب، ثم برقم —
+    /// كتابان بالعنوان نفسه لا يكتب أحدهما فوق نسخة الآخر.
+    /// </summary>
+    private string FreeAnnotatedPath(string stem, string ext, Book source)
+    {
+        bool Taken(string p) => File.Exists(p) || _library.Books.Any(x => string.Equals(x.LocalPath, p, StringComparison.OrdinalIgnoreCase));
+        string path = Path.Combine(AnnotatedDir, stem + ext);
+        if (!Taken(path)) return path;
+        string id = source.Id.Length > 6 ? source.Id[..6] : source.Id;
+        path = Path.Combine(AnnotatedDir, $"{stem} ({id}){ext}");
+        for (int i = 2; Taken(path); i++) path = Path.Combine(AnnotatedDir, $"{stem} ({id}-{i}){ext}");
+        return path;
+    }
+
     /// <summary>اسم ملف النسخة: «اسم الكتاب — مشروح.pdf» (ولو الاسم متاخد لكتاب تاني بنزوّد جزء من رقمه).</summary>
     private string AnnotatedTarget(Book b)
     {
@@ -43,7 +58,7 @@ internal partial class MainForm
         string safe = NotesExporter.SafeFileName(b.Title, "كتاب");
         string file = Path.Combine(AnnotatedDir, safe + " — مشروح.pdf");
         if (File.Exists(file) && _library.Books.Any(x => string.Equals(x.LocalPath, file, StringComparison.OrdinalIgnoreCase) && x.AnnotatedOf != b.Id))
-            file = Path.Combine(AnnotatedDir, $"{safe} — مشروح ({b.Id[..6]}).pdf");
+            file = Path.Combine(AnnotatedDir, $"{safe} — مشروح ({(b.Id.Length > 6 ? b.Id[..6] : b.Id)}).pdf");
         return file;
     }
 

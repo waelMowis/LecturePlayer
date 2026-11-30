@@ -14,6 +14,7 @@ async function load(src) {
   const bytes = new Uint8Array(await r.arrayBuffer());
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
   if (doc.isEncrypted) throw new Error("الكتاب محمي بكلمة مرور/تشفير — لا يمكن تعديله");
+  if (!doc.catalog) throw new Error("ملف PDF تالف أو غير صالح (لم تُقرأ بنيته)");
   return doc;
 }
 
@@ -276,6 +277,8 @@ function post(m) { self.postMessage(m); }
 
 self.onmessage = async e => {
   const m = e.data;
+  // حد تمدد المجرى المضغوط (قنبلة ضغط في ملف PDF مُعدّ): الافتراضي داخل pdf-lib المعدَّلة، أو ما ترسله الصفحة
+  self.__pdfLibMaxInflate = typeof m.maxInflate === "number" && m.maxInflate > 0 ? m.maxInflate : 0;
   try {
     const r = m.job === "annotate" ? await annotate(m) : m.job === "edit" ? await edit(m) : m.job === "board" ? await boardPdf(m) : m.job === "compose" ? await compose(m) : null;
     if (!r) throw new Error("job?");

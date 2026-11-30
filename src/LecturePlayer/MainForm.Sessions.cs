@@ -164,6 +164,7 @@ internal partial class MainForm
         // حصة المعلم أو حصة مستلَمة: حذف نظيف (ملفاتها الخاصة وتبويباتها) — وجلسة المذاكرة: قائمتها فقط
         if (IsLessonLibrary || IsOwnLesson(s) && s.Lesson) { RemoveLesson(s, cancel: false); return; }
         if (SmokeAskText == null && !Dialogs.Confirm(this, $"هل تريد حذف «{s.Name}»؟\nلا تُحذف الملفات ولا التقدّم — فقط قائمة التبويبات والخطة والواجب.")) return;
+        Checkpoint("حذف جلسة");   // الخطة والواجب وقائمة التبويبات تعود بـ Ctrl+Z
         if (_sessionId == s.Id) _sessionId = null;
         _library.Sessions.Remove(s);
         _deletedKeys.Add(LibrarySync.SessionKey(s));
@@ -250,6 +251,7 @@ internal partial class MainForm
         if (!IsTeachingLibrary) { string id = c.Id; InTeaching("حذف المجموعة", () => { if (ClassById(id) is { } x) DeleteClass(x); }); return; }
         if (ActiveSession is { } running && running.ClassId == c.Id) { Dialogs.Info(this, $"حصة «{running.Name}» لهذه المجموعة مفتوحة الآن.\nأنهِها أو ألغِها أولًا، ثم احذف المجموعة."); return; }
         if (!Dialogs.Confirm(this, $"هل تريد حذف المجموعة «{c.Name}»؟\nتبقى حصصها السابقة في تبويب «الحصص» (تحت «حصص بلا مجموعة»).")) return;
+        Checkpoint("حذف مجموعة");   // الجدول والدفتر والرف تعود بـ Ctrl+Z
         _library.Classes.Remove(c);
         _deletedKeys.Add(LibrarySync.ClassKey(c));
         MarkDirty();
@@ -297,6 +299,7 @@ internal partial class MainForm
             }
             list.Add(new ClassSlot { Day = d, Start = ts.ToString(@"hh\:mm"), Minutes = (int)minutes.Value });
         }
+        Checkpoint("جدول المجموعة");
         c.Schedule = MergeScheduleEdits(c.Schedule, list);
         c.UpdatedUtc = DateTime.UtcNow;
         MarkDirty();
@@ -304,7 +307,18 @@ internal partial class MainForm
     }
 
     /// <summary>جدول المجموعة بعد «حفظ» نافذة الجدول: edited = ما في خانات الأيام (موعد واحد لكل يوم مكتوب).</summary>
-    internal static List<ClassSlot> MergeScheduleEdits(List<ClassSlot> current, List<ClassSlot> edited) => edited;
+    /// <remarks>
+    /// النافذة تعرض أول موعد لكل يوم فقط، فتعديل خانة اليوم (أو مسحها) يخص ذلك الموعد وحده: موعد آخر في اليوم نفسه
+    /// (يُضاف من «المجموعات والجدول») يبقى ولا يُمحى بصمت عند «حفظ».
+    /// </remarks>
+    internal static List<ClassSlot> MergeScheduleEdits(List<ClassSlot> current, List<ClassSlot> edited)
+    {
+        var shown = new HashSet<ClassSlot>();
+        for (int d = 0; d < 7; d++) if (current.FirstOrDefault(x => x.Day == d) is { } first) shown.Add(first);
+        var result = edited.ToList();
+        result.AddRange(current.Where(s => !shown.Contains(s) && s.Day is >= 0 and <= 6));
+        return result.OrderBy(x => x.Day).ThenBy(x => x.StartTime).ToList();
+    }
 
     /// <summary>حصص اليوم (بالترتيب) من جداول المجموعات.</summary>
     internal List<(ClassGroup Class, ClassSlot Slot)> TodaysClasses(DateTime? now = null)

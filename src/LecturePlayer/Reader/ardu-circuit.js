@@ -291,6 +291,8 @@ export class Circuit {
   detach() {
     this.running = false; this.uno = null; this.root.classList.remove("run");
     this.sound(0);
+    // سياق الصوت يُغلق مع المحاكاة (كان يبقى سياق لكل نافذة محاكي فُتحت) — يُنشأ من جديد عند أول نغمة
+    if (this.ac) { try { this.ac.close(); } catch { } this.ac = null; }
     for (const p of this.parts.values()) this.render(p, null);
     this.setWarn([]);
   }

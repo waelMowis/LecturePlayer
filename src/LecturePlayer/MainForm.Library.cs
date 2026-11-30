@@ -115,6 +115,7 @@ internal sealed partial class MainForm
         }
 
         StopPlaybackCore(clearCurrent: true);
+        CloseLibraryToolWindows();
 
         _library = lib ?? new CourseLibrary
         {
@@ -584,7 +585,8 @@ internal sealed partial class MainForm
         Add("💾  حفظ نسخة باسم آخر…", SaveLibraryAsDialog, HasLibrary, "Ctrl+Shift+S");
         Add("📍  فتح مكان الملف", () => OpenInExplorer(_libraryPath), HasLibrary);
         Add("ℹ  خصائص المكتبة (المدة الكلية والتقدّم والحجم)…", () => ShowProperties(null), HasLibrary);
-        Add("✖  إغلاق المكتبة (يبقى البرنامج مفتوحًا)", StartWithoutLibrary, HasLibrary);
+        // بالطريق الآمن نفسه الذي يسلكه «ملف ← إغلاق المكتبة»: الشرح يُحفظ، والجلسة تُغلق محفوظة، والتسجيل الجاري يُنهى
+        Add("✖  إغلاق المكتبة (يبقى البرنامج مفتوحًا)", () => SwitchLibraryByUser(null), HasLibrary);
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         menu.Show(_courseLabel, new Point(_courseLabel.Width, _courseLabel.Height), ToolStripDropDownDirection.BelowLeft);
     }
@@ -639,7 +641,7 @@ internal sealed partial class MainForm
         if (!HasLibrary)
         {
             _courseLabel.Text = "📚  افتح مكتبة  ▾";
-            _toolTip.SetToolTip(_courseLabel, "لا توجد مكتبة مفتوحة — اضغط هنا واختر مكتبة من مكتباتك، أو أنشئ مكتبة جديدة");
+            SetTip(_courseLabel, "لا توجد مكتبة مفتوحة — اضغط هنا واختر مكتبة من مكتباتك، أو أنشئ مكتبة جديدة");
             return;
         }
         _courseLabel.Text = "📚  " + Modern.Bidi(_library.Name) + "  ▾";
@@ -649,9 +651,9 @@ internal sealed partial class MainForm
         int percent = videos == 0 ? 0 : (int)Math.Round(watched * 100.0 / videos);
         string stats = (_library.Topics.Count > 0 ? $"{_library.Topics.Count} موضوع  ·  " : "") +
             $"{_library.Courses.Count} دورة  ·  {videos} فيديو{duration}  ·  {percent}% مكتمل";
-        _toolTip.SetToolTip(_courseLabel, "المكتبة المفتوحة: " + _library.Name + "  ·  " + LibraryFiles.LocationLabel(_libraryPath) + "\n" + stats + "\n" + _libraryPath +
+        SetTip(_courseLabel, "المكتبة المفتوحة: " + _library.Name + "  ·  " + LibraryFiles.LocationLabel(_libraryPath) + "\n" + stats + "\n" + _libraryPath +
                                           "\n\nاضغط للتبديل إلى مكتبة أخرى أو إنشاء مكتبة جديدة");
-        _toolTip.SetToolTip(_libraryProgress, stats);
+        SetTip(_libraryProgress, stats);
         // السطر ده بيظهر بس لما فيه فلتر شغال
         bool filtered = _activeFilterText.Length > 0;
         _courseInfoLabel.Text = filtered ? $"🔎 تصفية فعّالة: {Modern.Bidi(_activeFilterText)}" : "";
@@ -1309,7 +1311,10 @@ internal sealed partial class MainForm
     private void MoveSelected(int direction)
     {
         object? item = _tree.SelectedNode?.Tag;
-        Checkpoint("تحريك");
+        if (item is not (Topic or Place or Course or LectureGroup or VideoItem)) return;
+        // اللقطة تُؤخذ قبل الحركة وتُدفع بعد نجاحها: حركة لا تحرّك شيئًا (أول القائمة) لا تضيف نقطة تراجع فارغة تمسح «الإعادة»
+        CommitNotes();
+        string before = Storage.Serialize(_library);
         switch (item)
         {
             case Topic t:
@@ -1336,6 +1341,7 @@ internal sealed partial class MainForm
                 break;
             default: return;
         }
+        _undo.Push("تحريك", before);
         MarkDirty();
         RebuildTree();
         SelectItem(item);

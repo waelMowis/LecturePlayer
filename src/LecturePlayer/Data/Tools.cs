@@ -15,6 +15,10 @@ public static class Tools
     // آخر إصدارات whisper.cpp الرسمية (v1.9.x) بقت من غير ملفات ويندوز جاهزة، فرابط «latest» بيرجّع 404.
     // الملفات الجاهزة بقت في إصدارات تانية (bNNNN): بندوّر على أحدث إصدار فيه الملف، والرابط ده احتياطي لو مفيش نت لـ API.
     public const string WhisperFallbackUrl = "https://github.com/ggml-org/whisper.cpp/releases/download/b5454/whisper-bin-x64.zip";
+    /// <summary>بصمة ملف الرابط الاحتياطي (الإصدار b5454) كما ينشرها GitHub — يُطابَق بها التنزيل.</summary>
+    public const string WhisperFallbackSha256 = "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb";
+    private const string FfmpegAsset = "ffmpeg-master-latest-win64-lgpl-shared.zip";
+    private const string FfmpegReleaseApi = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest";
     private const string WhisperAsset = "whisper-bin-x64.zip";
     public const string WhisperModelUrlFormat = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{0}.bin";
 
@@ -86,7 +90,7 @@ public static class Tools
         string zip = Path.Combine(ToolsDir, $"ffmpeg-{Guid.NewGuid():N}.zip");
         try
         {
-            await DownloadAsync(FfmpegUrl, zip, "أداة الفيديو", progress, ct);
+            await DownloadAsync(FfmpegUrl, zip, "أداة الفيديو", progress, ct, await GitHubAssetDigestAsync(FfmpegReleaseApi, FfmpegAsset, ct));
             progress.Report("جارٍ تجهيز أداة الفيديو…");
             ExtractFlat(zip, FfmpegDir, e => e.FullName.Contains("/bin/", StringComparison.OrdinalIgnoreCase));
         }
@@ -116,7 +120,8 @@ public static class Tools
         if (FindWhisper() == null)
         {
             string zip = Path.Combine(ToolsDir, $"whisper-{Guid.NewGuid():N}.zip");
-            await DownloadAsync(await ResolveWhisperUrlAsync(ct), zip, "أداة تحويل الكلام إلى نص", progress, ct);
+            var (whisperUrl, whisperSha) = await ResolveWhisperAsync(ct);
+            await DownloadAsync(whisperUrl, zip, "أداة تحويل الكلام إلى نص", progress, ct, whisperSha == null ? null : new YtDlp.Checksum(null, null, whisperSha));
             progress.Report("جارٍ تجهيز أداة تحويل الكلام إلى نص…");
             ExtractFlat(zip, WhisperDir, e => e.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
                                               e.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
@@ -125,14 +130,41 @@ public static class Tools
         if (!File.Exists(ModelPath(model)))
         {
             Directory.CreateDirectory(ModelsDir);
-            await DownloadAsync(string.Format(CultureInfo.InvariantCulture, WhisperModelUrlFormat, model), ModelPath(model),
-                $"ملف اللغة ({model})", progress, ct);
+            // ملف اللغة كبير (حتى 1.5 جيجابايت): يُطابَق مع بصمته في مؤشر Git LFS الرسمي (‎/raw/‎ بدل ‎/resolve/‎)
+            string modelUrl = string.Format(CultureInfo.InvariantCulture, WhisperModelUrlFormat, model);
+            await DownloadAsync(modelUrl, ModelPath(model), $"ملف اللغة ({model})", progress, ct,
+                new YtDlp.Checksum(modelUrl.Replace("/resolve/", "/raw/", StringComparison.Ordinal), null));
         }
         if (FindWhisper() == null) throw new InvalidOperationException("ملف whisper المضغوط لا يحتوي على whisper-cli.exe");
     }
 
     /// <summary>أحدث إصدار من whisper.cpp فيه ملف ويندوز 64 جاهز.</summary>
-    public static async Task<string> ResolveWhisperUrlAsync(CancellationToken ct)
+    public static async Task<string> ResolveWhisperUrlAsync(CancellationToken ct) => (await ResolveWhisperAsync(ct)).Url;
+
+    /// <summary>بصمة «sha256:…» التي ينشرها GitHub لملف في إصدار ← البصمة وحدها (أو null).</summary>
+    internal static string? DigestOf(System.Text.Json.JsonElement asset) =>
+        asset.TryGetProperty("digest", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.String && d.GetString() is { } s &&
+        s.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && s.Length == 7 + 64 ? s[7..].ToLowerInvariant() : null;
+
+    /// <summary>بصمة ملف في إصدار على GitHub (من واجهته الرسمية) — null إن تعذّر الوصول (التنزيل يكمل بلا مطابقة ويُسجَّل).</summary>
+    private static async Task<YtDlp.Checksum?> GitHubAssetDigestAsync(string releaseApiUrl, string assetName, CancellationToken ct)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Masar");
+            using var doc = System.Text.Json.JsonDocument.Parse(await http.GetStringAsync(releaseApiUrl, ct));
+            if (doc.RootElement.TryGetProperty("assets", out var assets))
+                foreach (var a in assets.EnumerateArray())
+                    if (a.GetProperty("name").GetString() == assetName && DigestOf(a) is { } sha) return new YtDlp.Checksum(null, null, sha);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { Log.Info($"digest lookup failed for {assetName}: {ex.Message} — not verified"); }
+        return null;
+    }
+
+    /// <summary>أحدث إصدار من whisper.cpp فيه ملف ويندوز 64 جاهز، مع بصمته المنشورة.</summary>
+    internal static async Task<(string Url, string? Sha256)> ResolveWhisperAsync(CancellationToken ct)
     {
         try
         {
@@ -146,12 +178,12 @@ public static class Tools
                 if (!release.TryGetProperty("assets", out var assets)) continue;
                 foreach (var a in assets.EnumerateArray())
                     if (a.GetProperty("name").GetString() == WhisperAsset)
-                        return a.GetProperty("browser_download_url").GetString()!;
+                        return (a.GetProperty("browser_download_url").GetString()!, DigestOf(a));
             }
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) { Log.Info("whisper url lookup failed, using fallback: " + ex.Message); }
-        return WhisperFallbackUrl;
+        return (WhisperFallbackUrl, WhisperFallbackSha256);
     }
 
     /// <summary>بيفك الملفات المطلوبة من الـ zip في فولدر واحد (من غير الفولدرات اللي جواه).</summary>
@@ -166,12 +198,12 @@ public static class Tools
         }
     }
 
-    private static async Task DownloadAsync(string url, string target, string label, IProgress<string> progress, CancellationToken ct)
+    private static async Task DownloadAsync(string url, string target, string label, IProgress<string> progress, CancellationToken ct, YtDlp.Checksum? sum = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("LecturePlayer/4.0");
-        await YtDlp.DownloadFileAsync(http, url, target, label, progress, ct);
+        await YtDlp.DownloadFileAsync(http, url, target, label, progress, ct, sum);
     }
 
     // =====================================================================

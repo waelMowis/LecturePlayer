@@ -88,7 +88,12 @@ internal sealed partial class MainForm
             if (existing == null)
             {
                 // فولدرات متابَعة جوه الفولدر ده بقت جزء منه
-                _library.Links.RemoveAll(l => FolderLink.Norm(l.Path).StartsWith(key + "\\"));
+                // (وتُسجَّل محذوفة: وإلا أعادها الدمج من جهاز آخر فيُتابَع المجلد مرتين)
+                foreach (var inner in _library.Links.Where(l => FolderLink.Norm(l.Path).StartsWith(key + "\\")).ToList())
+                {
+                    _deletedKeys.Add(LibrarySync.LinkKey(inner));
+                    _library.Links.Remove(inner);
+                }
                 var link = new LinkedFolder { Path = r.Path, SingleCourse = r.SingleCourse, TopicId = topic?.Id, PlaceId = place?.Id };
                 link.TouchInfo();
                 _library.Links.Add(link);

@@ -30,6 +30,8 @@ public static partial class YtDlp
 {
     public const string YtDlpDownloadUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
     public const string DenoDownloadUrl = "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip";
+    /// <summary>ملف البصمات الرسمي لإصدار yt-dlp نفسه (سطر لكل ملف: «بصمة  اسم»).</summary>
+    public const string YtDlpSumsUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS";
 
     public static string ToolsDir => Path.Combine(Storage.AppDataDir, "tools");
 
@@ -381,12 +383,13 @@ public static partial class YtDlp
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("LecturePlayer/1.2");
 
-        await DownloadFileAsync(http, YtDlpDownloadUrl, Path.Combine(ToolsDir, "yt-dlp.exe"), "yt-dlp", progress, ct);
+        await DownloadFileAsync(http, YtDlpDownloadUrl, Path.Combine(ToolsDir, "yt-dlp.exe"), "yt-dlp", progress, ct,
+            new Checksum(YtDlpSumsUrl, "yt-dlp.exe"));
 
         if (includeDeno)
         {
             string zip = Path.Combine(ToolsDir, "deno.zip");
-            await DownloadFileAsync(http, DenoDownloadUrl, zip, "الأداة المساعدة", progress, ct);
+            await DownloadFileAsync(http, DenoDownloadUrl, zip, "الأداة المساعدة", progress, ct, new Checksum(DenoDownloadUrl + ".sha256sum", null));
             progress.Report("جارٍ تجهيز الأداة المساعدة…");
             using (var archive = ZipFile.OpenRead(zip))
             {
@@ -399,7 +402,94 @@ public static partial class YtDlp
         progress.Report("الأدوات جاهزة ✓");
     }
 
+    /// <summary>
+    /// بصمة SHA-256 المنتظرة لملف يُنزَّل: ثابتة (<paramref name="Sha256"/>)، أو تُقرأ من ملف بصمات رسمي
+    /// (<paramref name="SumsUrl"/>: سطر فيه <paramref name="FileName"/>، أو ملف فيه بصمة واحدة حين يكون الاسم null).
+    /// </summary>
+    internal sealed record Checksum(string? SumsUrl, string? FileName, string? Sha256 = null);
+
+    /// <summary>البصمة (64 رقمًا ست عشريًّا) من نص ملف بصمات: سطر الملف المطلوب، أو البصمة الوحيدة في النص. null إن لم توجد بلا لبس.</summary>
+    internal static string? HashFromSums(string text, string? fileName)
+    {
+        var rx = new System.Text.RegularExpressions.Regex(@"(?<![0-9A-Fa-f])[0-9A-Fa-f]{64}(?![0-9A-Fa-f])");
+        if (fileName != null)
+        {
+            foreach (string line in text.Split('\n'))
+            {
+                var m = rx.Match(line);
+                if (!m.Success) continue;
+                // «بصمة  اسم» أو «بصمة *اسم»: الاسم كاملًا لا جزءًا من اسم آخر (yt-dlp.exe لا yt-dlp_x86.exe)
+                string name = line[(m.Index + m.Length)..].Trim().TrimStart('*').Trim();
+                if (string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase)) return m.Value.ToLowerInvariant();
+            }
+            return null;
+        }
+        var all = rx.Matches(text).Select(m => m.Value.ToLowerInvariant()).Distinct().ToList();
+        return all.Count == 1 ? all[0] : null;
+    }
+
+    private static async Task<string?> ExpectedHashAsync(HttpClient http, Checksum sum, string label, CancellationToken ct)
+    {
+        if (sum.Sha256 != null) return sum.Sha256.ToLowerInvariant();
+        if (sum.SumsUrl == null) return null;
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            using var r = await http.GetAsync(sum.SumsUrl, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            r.EnsureSuccessStatusCode();
+            if (r.Content.Headers.ContentLength is > 1_000_000) return null;
+            string text = await r.Content.ReadAsStringAsync(cts.Token);
+            string? hash = HashFromSums(text, sum.FileName);
+            if (hash == null) Log.Info($"download {label}: no checksum for it in the official list — not verified");
+            return hash;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            // ملف البصمات غير متاح الآن: التنزيل يكمل بلا مطابقة (يُسجَّل) — انقطاعه لا يعطّل الأداة
+            Log.Info($"download {label}: checksum list unavailable ({ex.Message}) — not verified");
+            return null;
+        }
+    }
+
+    internal static async Task<string> Sha256OfFileAsync(string file, CancellationToken ct)
+    {
+        await using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, useAsync: true);
+        return Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs, ct)).ToLowerInvariant();
+    }
+
+    /// <param name="sum">
+    /// بصمة رسمية يُطابَق بها الملف قبل اعتماده: عدم التطابق ← إعادة التنزيل مرة، ثم رفض الملف (لا يُشغَّل برنامج منزَّل
+    /// لا يطابق ما نشره صاحبه: تنزيل مبتور أو معدَّل في الطريق).
+    /// </param>
     internal static async Task DownloadFileAsync(HttpClient http, string url, string target, string label,
+        IProgress<string> progress, CancellationToken ct, Checksum? sum = null)
+    {
+        string? expected = sum == null ? null : await ExpectedHashAsync(http, sum, label, ct);
+        for (int attempt = 1; ; attempt++)
+        {
+            string tmp = await DownloadToTempAsync(http, url, target, label, progress, ct);
+            try
+            {
+                if (expected != null)
+                {
+                    string actual = await Sha256OfFileAsync(tmp, ct);
+                    if (actual != expected)
+                    {
+                        Log.Info($"download {label}: sha256 mismatch (attempt {attempt}) expected {expected[..12]}… got {actual[..12]}…");
+                        if (attempt < 2) continue;
+                        throw new InvalidDataException($"الملف المنزَّل ({label}) لا يطابق بصمته الرسمية، فلم يُستعمل. حاول مرة أخرى لاحقًا.");
+                    }
+                }
+                File.Move(tmp, target, overwrite: true);
+                return;
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        }
+    }
+
+    private static async Task<string> DownloadToTempAsync(HttpClient http, string url, string target, string label,
         IProgress<string> progress, CancellationToken ct)
     {
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -408,6 +498,7 @@ public static partial class YtDlp
 
         // اسم مؤقت فريد: تنزيلان لنفس الملف لا يتصادمان، وبقايا تنزيل منقطع لا تمنع التالي
         string tmp = $"{target}.{Guid.NewGuid():N}.download";
+        bool ok = false;
         try
         {
             await using (var input = await response.Content.ReadAsStreamAsync(ct))
@@ -428,9 +519,10 @@ public static partial class YtDlp
                     }
                 }
             }
-            File.Move(tmp, target, overwrite: true);
+            ok = true;
+            return tmp;
         }
-        finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        finally { if (!ok) try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
     }
 
     // =====================================================================

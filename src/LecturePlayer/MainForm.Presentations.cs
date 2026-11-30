@@ -267,8 +267,10 @@ internal partial class MainForm
         {
             var copy = AnnotatedCopyOf(b);
             string safe = NotesExporter.SafeFileName(b.Title, "عرض");
-            string target = copy?.LocalPath ?? Path.Combine(AnnotatedDir, safe + " — مشروح" + (Path.GetExtension(BookFile(b)).ToLowerInvariant() == ".ppt" ? ".ppt" : ".pptx"));
-            Directory.CreateDirectory(AnnotatedDir);
+            // عرض بلا نسخة مشروحة بعد: اسم لا يملكه كتاب آخر (عرضان بالعنوان نفسه من دورتين لا يكتب أحدهما فوق نسخة الآخر)
+            string target = copy != null && !string.IsNullOrEmpty(copy.LocalPath) ? copy.LocalPath
+                : FreeAnnotatedPath(safe + " — مشروح", Path.GetExtension(BookFile(b)).ToLowerInvariant() == ".ppt" ? ".ppt" : ".pptx", b);
+            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? AnnotatedDir);
             show.SaveCopyAs(target);
             if (copy == null)
             {
@@ -310,6 +312,8 @@ internal partial class MainForm
             height = q.SelectedIndex switch { 1 => 720, 2 => 480, _ => 1080 };
             seconds = (int)sec.Value; timings = tim.Checked;
         }
+        if (!HasLibrary) { ShowStatus("افتح مكتبة أولًا", 5); return; }
+        var library = _library;   // الإنشاء قد يستغرق دقائق كثيرة: الفيديو يدخل المكتبة التي طُلب منها فقط
         string dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_libraryPath)) ?? ".", "فيديوهات العروض");
         Directory.CreateDirectory(dir);
         string safe = NotesExporter.SafeFileName(b.Title, "عرض");
@@ -336,6 +340,12 @@ internal partial class MainForm
                 if (DateTime.UtcNow - started > TimeSpan.FromHours(2)) { status = PowerPointShow.VideoFailed; break; }
             }
             if (status != PowerPointShow.VideoDone || !File.Exists(mp4)) throw new Exception("لم يستطع PowerPoint إكمال الفيديو");
+            if (!ReferenceEquals(library, _library))
+            {
+                // المكتبة تبدّلت أو أُغلقت أثناء الإنشاء: الملف محفوظ في مكانه ولا يُضاف إلى مكتبة أخرى
+                ShowBanner("🎬 اكتمل فيديو العرض، لكن المكتبة تبدّلت أثناء إنشائه فلم يُضف إليها. الملف محفوظ هنا:\n" + mp4, BannerKind.Info, seconds: 0);
+                return;
+            }
             AddPresentationVideo(b, mp4, durations);
         }
         catch (Exception ex)

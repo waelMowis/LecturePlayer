@@ -436,6 +436,48 @@ public static class LibrarySync
     /// <summary>
     /// بعد التراجع: الهيكل بيرجع لورا، لكن حالة المشاهدة والعلامات والملاحظات الأحدث تفضل.
     /// </summary>
+    /// <summary>
+    /// التراجع يعيد لقطة أقدم من المكتبة، لكنه لا يتراجع عمّا في نوشن: صفوف أنشأتها المزامنة بعد اللقطة ما زالت هناك.
+    /// فما عاد من دورات ومحاضرات وفيديوهات موضوعٍ ربطُه بنوشن هو نفسه في اللقطة والآن (صفحة الموضوع نفسها) يأخذ معرّفات
+    /// صفوفه الحالية — وإلا أنشأت المزامنة التالية صفوفًا مكررة ووسمت الأصلية «اتشال من مسار».
+    /// الموضوع الذي لم يكن مربوطًا في اللقطة يبقى غير مربوط (التراجع عن الربط نفسه كما هو).
+    /// </summary>
+    public static void CarryNotionIds(CourseLibrary restored, CourseLibrary current)
+    {
+        foreach (var rt in restored.Topics)
+        {
+            if (rt.Notion is not { PageId.Length: > 0 } link) continue;
+            if (current.Topics.FirstOrDefault(x => x.Id == rt.Id)?.Notion is not { } now || now.PageId != link.PageId) continue;
+            // الربط نفسه: ما أُنشئ بعد اللقطة لصفحة الموضوع نفسها (قاعدة السجل، آخر سحب للخطة) يبقى
+            if (now.CoursesDsId == link.CoursesDsId)
+            {
+                link.LogDbId ??= now.LogDbId; link.LogDsId ??= now.LogDsId;
+                if (now.PlanPulledUtc > (link.PlanPulledUtc ?? DateTime.MinValue)) link.PlanPulledUtc = now.PlanPulledUtc;
+            }
+            foreach (var rc in restored.Courses.Where(c => c.TopicId == rt.Id))
+            {
+                var cc = current.Courses.FirstOrDefault(c => c.Id == rc.Id);
+                if (cc?.NotionPageId == null || cc.NotionDsId != link.CoursesDsId) continue;   // صف الدورة الحالي ليس في قاعدة هذا الموضوع
+                if (rc.NotionPageId == null || rc.NotionDsId != link.CoursesDsId)
+                { rc.NotionPageId = cc.NotionPageId; rc.NotionDsId = cc.NotionDsId; rc.NotionLecturesDbId = cc.NotionLecturesDbId; rc.NotionLecturesDsId = cc.NotionLecturesDsId; }
+                else if (rc.NotionPageId == cc.NotionPageId && rc.NotionLecturesDsId == null)
+                { rc.NotionLecturesDbId = cc.NotionLecturesDbId; rc.NotionLecturesDsId = cc.NotionLecturesDsId; }
+                if (rc.NotionPageId != cc.NotionPageId || rc.NotionLecturesDsId == null) continue;
+                foreach (var rg in rc.Groups)
+                {
+                    var cg = cc.Groups.FirstOrDefault(g => g.Id == rg.Id);
+                    if (cg?.NotionPageId == null || cg.NotionDsId != rc.NotionLecturesDsId) continue;
+                    if (rg.NotionPageId == null || rg.NotionDsId != rc.NotionLecturesDsId)
+                    { rg.NotionPageId = cg.NotionPageId; rg.NotionDsId = cg.NotionDsId; rg.NotionNotesBlockId = cg.NotionNotesBlockId; }
+                    if (rg.NotionPageId != cg.NotionPageId) continue;
+                    rg.NotionNotesBlockId ??= cg.NotionNotesBlockId;
+                    foreach (var rv in rg.Videos.Where(v => v.NotionBlockId == null))
+                        if (cg.Videos.FirstOrDefault(v => VideoKey(v) == VideoKey(rv))?.NotionBlockId is { } block) rv.NotionBlockId = block;
+                }
+            }
+        }
+    }
+
     public static int CopyNewerStates(CourseLibrary target, CourseLibrary source)
     {
         foreach (var tb in target.Books)

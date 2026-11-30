@@ -3,6 +3,7 @@ namespace LecturePlayer.UI;
 /// <summary>شريط التسجيل الصغير (فوق كل حاجة، ومابيظهرش في الفيديو).</summary>
 internal sealed class RecordBar : Form
 {
+    private readonly ToolTip _tips = new();   // مكوّن واحد للشريط كله يُهدم معه
     private readonly Label _time = new() { AutoSize = false, Size = new Size(86, 32), TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.White, Font = new Font("Segoe UI", 11f, FontStyle.Bold) };
     private readonly Label _dot = new() { AutoSize = false, Size = new Size(18, 32), TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(240, 60, 60), Text = "●", Font = new Font("Segoe UI", 12f) };
     private readonly Button _pause, _cam, _scene;
@@ -22,7 +23,7 @@ internal sealed class RecordBar : Form
         _p.Controls.Add(_dot);
         _p.Controls.Add(_time);
         _p.Controls.Add(_mic);
-        new ToolTip().SetToolTip(_mic, "مستوى الميكروفون");
+        _tips.SetToolTip(_mic, "مستوى الميكروفون");
         _pause = Btn("⏸", "إيقاف مؤقت / متابعة (Ctrl+Shift+F10)", "pause");
         Btn("⏹", "إنهاء التسجيل (Ctrl+Shift+F9)", "stop").BackColor = Color.FromArgb(200, 50, 50);
         Btn("🔖", "علامة هنا", "mark");
@@ -63,14 +64,14 @@ internal sealed class RecordBar : Form
         var b = new Button { Text = text, Size = new Size(36, 32), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = Color.FromArgb(54, 57, 63), Margin = new Padding(2), Font = new Font("Segoe UI Emoji", 11f) };
         b.FlatAppearance.BorderSize = 0;
         b.Click += (_, _) => Command?.Invoke(cmd);
-        new ToolTip().SetToolTip(b, tip);
+        _tips.SetToolTip(b, tip);
         _p.Controls.Add(b);
         return b;
     }
 
     protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x08000080; return cp; } }
     protected override bool ShowWithoutActivation => true;
-    protected override void Dispose(bool disposing) { if (disposing) _blink.Dispose(); base.Dispose(disposing); }
+    protected override void Dispose(bool disposing) { if (disposing) { _blink.Dispose(); _tips.Dispose(); } base.Dispose(disposing); }
 }
 
 /// <summary>تحديد جزء من الشاشة بالسحب (Esc يلغي).</summary>
@@ -99,7 +100,8 @@ internal sealed class RegionPicker : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        TextRenderer.DrawText(e.Graphics, "اسحب مستطيلًا حول الجزء الذي ستسجّله — Esc للإلغاء", new Font("Segoe UI", 16f), new Point(40, 40), Color.White);
+        using (var hint = new Font("Segoe UI", 16f))
+            TextRenderer.DrawText(e.Graphics, "اسحب مستطيلًا حول الجزء الذي ستسجّله — Esc للإلغاء", hint, new Point(40, 40), Color.White);
         if (_r.Width > 0) { using var p = new Pen(Color.FromArgb(79, 195, 247), 3); e.Graphics.DrawRectangle(p, _r); using var b = new SolidBrush(Color.FromArgb(60, 255, 255, 255)); e.Graphics.FillRectangle(b, _r); TextRenderer.DrawText(e.Graphics, $"{_r.Width}×{_r.Height}", Font, new Point(_r.X + 6, _r.Y + 6), Color.White); }
     }
 }

@@ -245,7 +245,7 @@ internal sealed partial class MainForm
                                                 || !online && !x.IsOnline && string.Equals(x.LocalPath, pathOrUrl, StringComparison.OrdinalIgnoreCase));
         if (b == null)
         {
-            Checkpoint("ملف من الكورس");
+            Checkpoint("ملف من الدورة");
             var shelf = _library.Shelves.FirstOrDefault(s => s.Name == CourseFilesShelfName && s.ParentId == null);
             if (shelf == null)
             {

@@ -66,11 +66,11 @@ internal sealed partial class MainForm
         addMenu.Items.Add(new ToolStripMenuItem("…"));
         var addButton = new PillButton("＋  إضافة", PillStyle.Ghost) { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(82), Margin = Padding.Empty, TabStop = false };
         addButton.Click += (_, _) => addMenu.Show(addButton, new Point(0, addButton.Height + 2));
-        _toolTip.SetToolTip(addButton, "رف جديد، أو كتب (PDF / EPUB) أو عروض PowerPoint من ملفات أو مجلد — تُوضع في الرف المحدد");
+        SetTip(addButton, "رف جديد، أو كتب (PDF / EPUB) أو عروض PowerPoint من ملفات أو مجلد — تُوضع في الرف المحدد");
         titleRow.Controls.Add(addButton);
         var searchAll = new GlyphButton(Glyphs.Search, 11f) { Size = new Size(LogicalToDeviceUnits(26), LogicalToDeviceUnits(24)), Dock = DockStyle.Left };
         searchAll.Click += (_, _) => ShowBookSearch();
-        _toolTip.SetToolTip(searchAll, "ابحث عن كلمة داخل كل الكتب");
+        SetTip(searchAll, "ابحث عن كلمة داخل كل الكتب");
         titleRow.Controls.Add(searchAll);
 
         var searchRow = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(38), Padding = new Padding(10, 2, 14, 8), BackColor = Theme.Panel };
@@ -156,9 +156,9 @@ internal sealed partial class MainForm
         _segCourses.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(false); };
         _segBooks.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowShelf(true); };
         _segLessons.Click += (_, _) => { if (_split.Panel2Collapsed) ToggleSidePanel(); ShowLessonsView(); };
-        _toolTip.SetToolTip(_segCourses, "الفيديوهات: الدورات والبرامج وقوائم يوتيوب وكل فيديو (يوتيوب، المنصات، مجلدات الجهاز)");
-        _toolTip.SetToolTip(_segBooks, "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
-        _toolTip.SetToolTip(_segLessons, "الحصص: كل حصة بكل محتواها — السبورات والدفتر والعروض والكتب والفيديوهات والروابط والتسجيلات");
+        SetTip(_segCourses, "الفيديوهات: الدورات والبرامج وقوائم يوتيوب وكل فيديو (يوتيوب، المنصات، مجلدات الجهاز)");
+        SetTip(_segBooks, "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
+        SetTip(_segLessons, "الحصص: كل حصة بكل محتواها — السبورات والدفتر والعروض والكتب والفيديوهات والروابط والتسجيلات");
         bar.Controls.Add(_segCourses, 0, 0);
         bar.Controls.Add(_segBooks, 1, 0);
         bar.Controls.Add(_segLessons, 2, 0);
@@ -179,7 +179,7 @@ internal sealed partial class MainForm
         {
             if (seg == null || seg.Enabled == !lessonLib) continue;
             seg.Enabled = !lessonLib;
-            _toolTip.SetToolTip(seg, lessonLib ? "هذه مكتبة الحصة: محتواها كله في «الحصص»"
+            SetTip(seg, lessonLib ? "هذه مكتبة الحصة: محتواها كله في «الحصص»"
                 : seg == _segCourses ? "الفيديوهات: الدورات والبرامج وقوائم يوتيوب وكل فيديو (يوتيوب، المنصات، مجلدات الجهاز)"
                 : "الكتب (PDF / EPUB) وعروض PowerPoint والسبورات والدفاتر (Ctrl+Shift+B)");
         }
@@ -1184,8 +1184,32 @@ internal sealed partial class MainForm
             var msg = new Message();
             ProcessCmdKey(ref msg, key);
         };
+        pane.Crashed += (fatal, kind) => { if (!IsDisposed && !_closing) BeginInvoke(() => OnReaderCrashed(pane, fatal, kind)); };
         _reader = pane;
         return pane;
+    }
+
+    /// <summary>
+    /// عملية عرض القارئ توقفت: الكتاب المعروض يُغلق (موضعه وما قُرئ وشرحه محفوظة أولًا بأول)، واللوحة تعود إلى العمل
+    /// (أو تُنشأ من جديد إن انتهت عملية المتصفح نفسها)، ويُعرض زر لفتح الكتاب من جديد — لا قارئ ميت حتى إعادة التشغيل.
+    /// </summary>
+    private void OnReaderCrashed(ReaderPane pane, bool fatal, string kind)
+    {
+        if (IsDisposed || _closing) return;
+        var book = ReaderShown && ReferenceEquals(_reader, pane) ? _currentBook : null;
+        Log.Info($"reader crashed ({kind}{(fatal ? ", browser process" : "")}){(book != null ? " while a book was shown" : "")}");
+        if (book != null)
+        {
+            try { CloseReader(showHome: true); } catch (Exception ex) { Log.Error("close reader after crash", ex); }
+        }
+        if (fatal && ReferenceEquals(_reader, pane))
+        {
+            _reader = null;
+            try { _videoArea.Controls.Remove(pane); pane.Dispose(); } catch (Exception ex) { Log.Error("dispose reader after crash", ex); }
+        }
+        ShowBanner("توقف قارئ الكتب فجأة" + (book != null ? $" أثناء عرض «{book.Title}»" : "") + " ثم عاد إلى العمل — موضعك وشرحك محفوظان.",
+            BannerKind.Warning, book != null ? "افتح الكتاب من جديد" : null,
+            book != null ? () => { if (LiveBook(book) is { } b) OpenBook(b); } : null, seconds: 0, key: "reader");
     }
 
     /// <summary>للفحص: يُنادى والكتاب الجديد قد صار «الحالي» وقبل أن يبدأ القارئ فتحه (لحقن حدث متأخر من الكتاب السابق).</summary>
@@ -1492,7 +1516,7 @@ internal sealed partial class MainForm
         }
         card.MouseEnter += (_, _) => card.Fill = card.BackColor = Modern.Blend(Theme.PanelLight, Color.White, 0.06);
         card.MouseLeave += (_, _) => { if (!card.ClientRectangle.Contains(card.PointToClient(Cursor.Position))) card.Fill = card.BackColor = Theme.PanelLight; };
-        _toolTip.SetToolTip(card, BookTooltip(b, false));
+        SetTip(card, BookTooltip(b, false));
         return card;
     }
 

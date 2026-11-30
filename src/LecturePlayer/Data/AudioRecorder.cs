@@ -193,7 +193,7 @@ internal sealed class WavParts : IDisposable
     /// </summary>
     public static async Task<string> JoinAsync(string ffmpeg, IReadOnlyList<string> parts, string workDir, string name)
     {
-        var ok = parts.Where(p => File.Exists(p) && new FileInfo(p).Length > 44).ToList();
+        var ok = parts.Where(p => File.Exists(p) && new FileInfo(p).Length > 64).ToList();
         if (ok.Count <= 1) return ok.FirstOrDefault() ?? parts[0];
         string list = Path.Combine(workDir, name + "-parts.txt"), outFile = Path.Combine(workDir, name + "-joined.mka");
         File.WriteAllLines(list, ok.Select(s => $"file '{s.Replace("'", "'\\''")}'"));

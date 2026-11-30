@@ -263,7 +263,7 @@ internal sealed partial class MainForm
     {
         _filterMenu.Renderer = new DarkRenderer();
         _filterButton = new GlyphButton(Glyphs.Filter, 11f) { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(30) };
-        _toolTip.SetToolTip(_filterButton, "تصفية الدورات حسب الحالة أو الوسم");
+        SetTip(_filterButton, "تصفية الدورات حسب الحالة أو الوسم");
         _filterButton.Click += (_, _) => _filterMenu.Show(_filterButton, new Point(0, _filterButton.Height + 2));
         row.Controls.Add(new Panel { Dock = DockStyle.Left, Width = 4, BackColor = Theme.Panel });
         row.Controls.Add(_filterButton);
@@ -304,7 +304,7 @@ internal sealed partial class MainForm
             foreach (var o in tags) Add(o);
         }
         _filterButton.Active = sel.Key != "all";
-        _toolTip.SetToolTip(_filterButton, sel.Key == "all" ? "تصفية الدورات حسب الحالة أو الوسم" : "التصفية: " + sel.Text + " (اضغط للتغيير)");
+        SetTip(_filterButton, sel.Key == "all" ? "تصفية الدورات حسب الحالة أو الوسم" : "التصفية: " + sel.Text + " (اضغط للتغيير)");
         _activeFilterText = sel.Key == "all" ? "" : sel.Text;
         UpdateLibraryHeader();
     }

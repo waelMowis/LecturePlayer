@@ -198,6 +198,11 @@ internal sealed partial class MainForm
         }
         new ReviewForm(due, it => PlayAt(it.Video, Math.Max(0, it.Bookmark.TimeMs - 5000)), (it, remembered) =>
         {
+            // بعد تراجع أو دمج تُستبدل كائنات المكتبة: التقييم يُسجَّل على العلامة نفسها في المكتبة الحالية (برقمها)
+            var video = LiveVideo(it.Video);
+            var mark = video?.Bookmarks.FirstOrDefault(b => ReferenceEquals(b, it.Bookmark)) ?? video?.Bookmarks.FirstOrDefault(b => b.Id == it.Bookmark.Id);
+            if (video == null || mark == null) { ShowStatus("هذه العلامة لم تعد في المكتبة المفتوحة — لم يُسجَّل تقييمها", 5); return; }
+            if (!ReferenceEquals(mark, it.Bookmark)) it = it with { Video = video, Bookmark = mark };
             if (remembered == null) ReviewScheduler.Unschedule(it.Bookmark);
             else
             {
@@ -334,7 +339,7 @@ internal sealed partial class MainForm
         if (c.WatchedCount == 0 && !force) return;
         string text = Recap.LocalRecap(c, DateTime.UtcNow);
         new TextViewerForm("ما سبق: " + c.Name, text, NotesExporter.SafeFileName(c.Name) + " - ما سبق.md",
-            Act("ملخص أذكى بـ Claude", text => { _ = RecapWithClaudeAsync(c); })).Show(this);
+            Act("ملخص أذكى بـ Claude", text => { _ = RecapWithClaudeAsync(c); })) { Tag = LibraryBoundTag }.Show(this);
     }
 
     private async Task RecapWithClaudeAsync(Course c)

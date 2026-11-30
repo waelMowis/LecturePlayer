@@ -99,7 +99,7 @@ internal sealed partial class MainForm
         Add("      المحاضرات", () => ExpandToLevel(3));
 
         var button = new GlyphButton(Glyphs.Fold, 11f) { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(30) };
-        _toolTip.SetToolTip(button, "طي وتوسيع: فتح الكل، أو إغلاق الكل، أو العرض حتى مستوى معيّن");
+        SetTip(button, "طي وتوسيع: فتح الكل، أو إغلاق الكل، أو العرض حتى مستوى معيّن");
         button.Click += (_, _) => _foldMenu.Show(button, new Point(0, button.Height + 2));
         row.Controls.Add(new Panel { Dock = DockStyle.Left, Width = 2, BackColor = Theme.Panel });
         row.Controls.Add(button);

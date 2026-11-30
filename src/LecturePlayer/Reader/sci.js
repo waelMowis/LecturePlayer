@@ -217,7 +217,7 @@ export const Sci = {
   grid(items) {
     return h("div", { cls: "sci-grid" }, items.map(([type, p, name]) => h("button", {
       title: name + " — انقر للإدراج، وانقر نقرًا مزدوجًا عليها في الصفحة لتعديلها", "data-shape": type + ":" + (p.s || p.type || ""),
-      onclick: async () => { try { await this.place({ k: "shape", type, p: { ...this.defaults(type), ...p }, sc: SHAPE_SC[pref("ssize", "m")]?.[0] }); } catch (e) { this.board?.toast?.(e.message); } }
+      onclick: async () => { try { await this.place({ k: "shape", type, p: { ...this.defaults(type), ...p }, sc: SHAPE_SC[pref("ssize", "m")]?.[0] }); } catch (e) { this.toast(e.message); } }
     }, this.thumb(type, p), h("small", {}, name))));
   },
   isOn() { return !!(this.panel && !this.panel.hidden); },
@@ -711,8 +711,10 @@ export const Sci = {
   },
 
   /** يرسم المصدر ويحطه على الصفحة (جديد في نص الجزء الظاهر، أو مكان القديم لو تعديل). */
-  async place(src, edit) {
-    const s = edit ? Ink.surfaces.get(edit.key) : (this.board?.curSurface?.() || Ink.visibleSurface());
+  /** surface (اختياري): الصفحة التي حُدِّدت لحظة الطلب — تُستعمل ما دامت موجودة، وإلا الصفحة الحالية. */
+  async place(src, edit, surface) {
+    const s = edit ? Ink.surfaces.get(edit.key)
+      : (surface && Ink.surfaces.get(surface.key) === surface ? surface : (this.board?.curSurface?.() || Ink.visibleSurface()));
     if (!s) throw new Error("افتح صفحة من السبورة أولًا");
     const base = src.c || Ink.currentColor() || "#111111";
     const r = await this.render(src, s.dark ? onDark(base) : base);

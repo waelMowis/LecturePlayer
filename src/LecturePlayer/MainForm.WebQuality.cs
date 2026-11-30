@@ -109,7 +109,7 @@ internal sealed partial class MainForm
         string tip = $"دقة الفيديو الآن: {s.VideoWidth}×{s.VideoHeight}" +
                      (s.Quality is { Max: > 0 } q ? $"\nأعلى اختيار في المشغّل: {q.Max}p" : "") +
                      $"\nالجودة: {WebQuality.Caps[WebQuality.CapIndex(_settings.WebQualityCap)].Label} — اضغط للتغيير";
-        if (_toolTip.GetToolTip(_qualityChip) != tip) _toolTip.SetToolTip(_qualityChip, tip);
+        if (_toolTip.GetToolTip(_qualityChip) != tip) SetTip(_qualityChip, tip);
         if (!_qualityChip.Visible) _qualityChip.Visible = true;
     }
 

@@ -165,7 +165,7 @@ internal sealed partial class MainForm
             _hotBookmarkIndex = i;
             _bookmarkList.Invalidate();
             string tip = i >= 0 && i < _bookmarkList.Items.Count && _bookmarkList.Items[i] is BookmarkRow r ? r.Tip : "";
-            _toolTip.SetToolTip(_bookmarkList, tip);
+            SetTip(_bookmarkList, tip);
         };
         _bookmarkList.MouseLeave += (_, _) => { _hotBookmarkIndex = -1; _bookmarkList.Invalidate(); };
         _bookmarkList.MouseUp += (_, e) =>
@@ -675,7 +675,7 @@ internal sealed partial class MainForm
             t.Click += (_, _) => click();
             t.DragEnter += OnExternalDragEnter;
             t.DragDrop += (_, e) => OnExternalDrop(e, null);
-            _toolTip.SetToolTip(t, subtitle);
+            SetTip(t, subtitle);
             return t;
         }
 
@@ -798,7 +798,7 @@ internal sealed partial class MainForm
             t.Click += (_, _) => click();
             t.DragEnter += OnExternalDragEnter;
             t.DragDrop += (_, e) => OnExternalDrop(e, null);
-            _toolTip.SetToolTip(t, subtitle);
+            SetTip(t, subtitle);
             return t;
         }
         _homeActions.Controls.Add(Tile(Glyphs.OpenFolder, "فتح مكتبة من ملف", "ملف .lpl على جهازك أو على Google Drive (أو اسحبه وأفلته هنا)", Theme.Folder, OpenLibraryDialog));
@@ -836,7 +836,7 @@ internal sealed partial class MainForm
         };
         card.Controls.Add(where);
         card.Controls.Add(title);
-        _toolTip.SetToolTip(card, e.Path);
+        SetTip(card, e.Path);
         if (e.Exists)
         {
             void Open(object? _, EventArgs __) { if (Environment.TickCount64 < ActionTile.GuardUntil) return; SwitchLibrary(e.Path); }

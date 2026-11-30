@@ -7,6 +7,10 @@ import { getStroke } from "./lib/perfect-freehand.mjs";
 
 export const W = 1000;
 const SVGNS = "http://www.w3.org/2000/svg";
+// بيانات الشرح قد تأتي من ملف مشترك (حصة أو رف من غيرك): الصورة مضمَّنة (data:image) فقط، واللون لون فقط —
+// رابط صورة خارجي أو «url(...)» في خانة لون كان يجعل القارئ يتصل بخادم خارجي عند فتح الصفحة.
+export const safeImg = u => typeof u === "string" && /^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml)[;,]/i.test(u);
+export const safeColor = c => typeof c === "string" && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|hsl)a?\([\d\s.,%\/]+\))$/i.test(c.trim());
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
 const now = () => Date.now();
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -226,7 +230,7 @@ function stickerElems(it, g) {
     const t = el("text", { x: x + w / 2, y: y + h * 0.82, "font-size": h * 0.9, "text-anchor": "middle" }, g);
     t.textContent = it.emoji; return;
   }
-  if (it.img) { el("image", { href: it.img, x, y, width: w, height: h, preserveAspectRatio: "xMidYMid meet" }, g); return; }
+  if (it.img) { if (safeImg(it.img)) el("image", { href: it.img, x, y, width: w, height: h, preserveAspectRatio: "xMidYMid meet" }, g); return; }
   if (it.stamp) {
     // ختم: إطار مزدوج بلونه وكلام في النص
     const c = it.c || "#e03131", rr = it.shape === "circle" ? Math.min(w, h) / 2 : it.shape === "rect" ? 2 : h * 0.25;
@@ -513,7 +517,7 @@ export const Ink = {
     if (it.t === "note") {
       d.className = "ink-note" + (it.open ? " open" : "");
       d.style.left = pct(it.x, W); d.style.top = pct(it.y, s.H);
-      d.style.setProperty("--nc", it.c || "#ffd43b");
+      d.style.setProperty("--nc", safeColor(it.c) ? it.c : "#ffd43b");
       const ic = document.createElement("div"); ic.className = "ic"; ic.textContent = "📝";
       ic.onclick = ev => { if (this.tool === "select" || !this.on || this.tool === "hand" || this.tool === "note") { ev.stopPropagation(); this.toggleNote(s, it.id); } };
       d.appendChild(ic);
@@ -535,7 +539,7 @@ export const Ink = {
     d.style.fontFamily = (it.font || "Segoe UI") + ", Tahoma, sans-serif";
     d.style.fontSize = `calc(var(--k) * ${it.size || 22}px)`;
     d.style.color = s.dark ? onDark(it.c || "#111111") : (it.c || "#111");
-    if (it.bg && it.t === "text") d.style.background = it.bg;
+    if (it.bg && it.t === "text" && safeColor(it.bg)) d.style.background = it.bg;
     if (it.bold) d.style.fontWeight = "700";
     d.style.textAlign = it.align || "start";
     d.dir = it.dir || "auto";
@@ -1125,7 +1129,9 @@ export const Ink = {
           self.render(s);
         },
         end() {
-          for (const i of self.doc.items(key)) if (self.sel.ids.has(i.id)) i.u = now();
+          // التحديد قد يُلغى أثناء السحب (اختصار لوحة مفاتيح): نختم ما تحرّك فعلًا — وإلا رمى هذا فلا يُحفظ النقل ولا يُسجَّل للتراجع
+          const moved = self.sel?.ids || new Set(orig.map(x => x.id));
+          for (const i of self.doc.items(key)) if (moved.has(i.id)) i.u = now();
           self.pushUndo(key, before); self.changed([key]); self.render(s);
         }
       };

@@ -121,7 +121,8 @@ internal sealed class NumberBox : StepBox
         get => _value;
         set
         {
-            var v = Math.Clamp(value, _min, Math.Max(_min, _max));
+            // الخانة تعرض أعدادًا صحيحة: القيمة تُقرَّب مثل المعروض — كتابة «3.7» كانت تعرض «4» وتُؤخذ 3
+            var v = Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), _min, Math.Max(_min, _max));
             bool changed = v != _value;
             _value = v;
             Box.Text = ThousandsSeparator ? v.ToString("N0", CultureInfo.InvariantCulture) : v.ToString("0", CultureInfo.InvariantCulture);
@@ -167,6 +168,7 @@ internal sealed class DateBox : StepBox
 {
     private DateTime _value = DateTime.Today;
     private static readonly CultureInfo Ar = CultureInfo.GetCultureInfo("ar-EG");
+    private static readonly DateTime MinDate = new(1900, 1, 1), MaxDate = new(2200, 12, 31);
 
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DateTime Value
@@ -174,7 +176,8 @@ internal sealed class DateBox : StepBox
         get => _value;
         set
         {
-            _value = value.Date;
+            // مدى معقول: تاريخ عند حدّي التقويم ثم ± كان يرمي استثناءً
+            _value = value.Date < MinDate ? MinDate : value.Date > MaxDate ? MaxDate : value.Date;
             Box.Text = $"{Ar.DateTimeFormat.GetDayName(_value.DayOfWeek)}  {_value.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)}";
             RaiseChanged();
         }
@@ -335,6 +338,8 @@ internal sealed class SelectBox : InputFrame
         _menu.Show(this, new Point(RightToLeft == RightToLeft.Yes ? Width : 0, Height + 2),
             RightToLeft == RightToLeft.Yes ? ToolStripDropDownDirection.BelowLeft : ToolStripDropDownDirection.BelowRight);
     }
+
+    protected override void Dispose(bool disposing) { if (disposing) _menu.Dispose(); base.Dispose(disposing); }
 }
 
 /// <summary>زرار حبة بيتعلّم/يتشال (أيام المذاكرة مثلًا).</summary>
@@ -422,6 +427,9 @@ internal sealed class OptionCard : Control
 /// <summary>جداول غامقة: عناوين أعمدة مرسومة، صفوف أعلى، والأعمدة من اليمين للشمال.</summary>
 internal static class DarkList
 {
+    /// <summary>خط عناوين الأعمدة: واحد للبرنامج كله (كان خطًّا جديدًا بلا تحرير في كل رسم لرأس عمود).</summary>
+    internal static readonly Font HeaderFont = new("Segoe UI", 9f, FontStyle.Bold);
+
     public static ListView Setup(ListView lv)
     {
         lv.View = View.Details;
@@ -441,7 +449,7 @@ internal static class DarkList
         {
             using (var bg = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(bg, e.Bounds);
             using (var line = new Pen(Theme.Border)) e.Graphics.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            TextRenderer.DrawText(e.Graphics, e.Header?.Text, new Font("Segoe UI", 9f, FontStyle.Bold), Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
+            TextRenderer.DrawText(e.Graphics, e.Header?.Text, HeaderFont, Rectangle.Inflate(e.Bounds, -6, 0), Theme.Muted,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.EndEllipsis);
         };
         lv.DrawItem += (_, _) => { };

@@ -197,7 +197,13 @@ export const PageEditor = {
     if (!url) return;
     const key = "m" + Object.keys(this.merges).length;
     const task = this.ctx.pdfjsLib.getDocument({ ...this.ctx.docOpts, url });
-    const d = await task.promise;
+    let d;
+    try { d = await task.promise; }
+    catch (e) {
+      try { task.destroy(); } catch (x) { }
+      this.say("تعذّر فتح هذا الملف: قد يكون تالفًا أو محميًّا بكلمة سر");
+      return;
+    }
     (this.mergeTasks ||= {})[key] = task;
     this.merges[key] = url; this.mergeDocs[key] = d;
     const list = [];
@@ -332,17 +338,21 @@ export const PageEditor = {
     if (!confirm("سيُطبع الشرح داخل نسخة العمل نفسها ولن يكون قابلًا للتعديل (لن يُمس الأصل). هل نتابع؟")) return;
     const save = await this.ctx.pick("save-self");
     if (!save) { this.say("متاح لنسخة العمل فقط"); return; }
+    const printed = [];
     const r = await this.run("جارٍ تثبيت الشرح", async () => {
       const plans = [];
       for (const [k, items] of pages) {
         const n = +k; if (!(n >= 1 && n <= this.doc.numPages)) continue;
         const vp = (await this.doc.getPage(n)).getViewport({ scale: 1 });
         plans.push({ index: n - 1, ...(await pagePlan(items, vp)) });
+        printed.push(k);
       }
       return runJob({ job: "edit", src: this.ctx.src, save, ops: [{ op: "flatten", plans }] });
     });
     if (!r) return;
-    for (const [k] of pages) Ink.clearPage(k, "all");
+    // يُحذف ما طُبع فقط: الستائر وعناصر الطبقة المؤقتة لا تُطبع (pagePlan يتخطاها) فتبقى، وصفحة خارج الملف لا تُمس
+    for (const k of printed) Ink.edit(String(k), items => items.filter(i => i.ly === "t" || i.tempPen || i.t === "curtain"));
+    Ink.setSel(null);
     Ink.flush();
     this.close(true);
     this.ctx.onSaved && this.ctx.onSaved(r);

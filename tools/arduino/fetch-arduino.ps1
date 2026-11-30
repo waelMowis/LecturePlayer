@@ -18,9 +18,10 @@ $ProgressPreference = 'SilentlyContinue'
 
 $CliVersion = '1.6.0'
 $CliSha256 = '2769B9B282CE597DB9679D8EC14D726D57004CA4205EF4D7A795BF36B6CDC9D8'
-$Core = 'arduino:avr@1.8.6'
+# 1.8.8: يصلح تجاوزَي مكدس في String مع الأعداد العشرية (CVE-2025-69209 و CVE-2026-48490 — نشرتا ASEC-26-001 و ASEC-26-003)
+$Core = 'arduino:avr@1.8.8'
 $Libs = @('Servo@1.2.2', 'LiquidCrystal@1.0.7')
-$Stamp = "cli=$CliVersion;core=$Core;libs=$($Libs -join ',');v=2"
+$Stamp = "cli=$CliVersion;core=$Core;libs=$($Libs -join ',');v=3"
 
 $Dest = [System.IO.Path]::GetFullPath($Dest)
 $stampFile = Join-Path $Dest '.masar-stamp'

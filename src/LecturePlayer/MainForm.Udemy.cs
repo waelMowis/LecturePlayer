@@ -39,6 +39,9 @@ internal sealed partial class MainForm
     internal void ForwardPageKey(Keys key)
     {
         if (IsDisposed) return;
+        // المفتاح يأتي من صفحة ويب (وقد تكون صفحة طرف ثالث داخل اللوحة): التراجع والإعادة لا يُقبلان منها —
+        // صفحة ترسل Ctrl+Z مرات متتالية كانت تتراجع عن تعديلات المكتبة كلها بلا علم المستخدم
+        if ((key & Keys.Control) != 0 && (key & Keys.KeyCode) is Keys.Z or Keys.Y) return;
         var msg = new Message();
         ProcessCmdKey(ref msg, key);
     }

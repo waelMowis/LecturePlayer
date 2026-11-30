@@ -163,6 +163,9 @@ internal sealed partial class MainForm
         inner.Controls.Add(box);
         f.Controls.Add(inner);
         List<CommandEntry> shown = new();
+        // خطوط الرسم تُنشأ مرة وتُحرَّر مع النافذة (كانت ثلاثة خطوط جديدة لكل عنصر في كل رسم بلا تحرير)
+        var titleFont = new Font("Segoe UI", 10f); var pathFont = new Font("Segoe UI", 8f); var keysFont = new Font("Segoe UI", 8.5f);
+        f.Disposed += (_, _) => { titleFont.Dispose(); pathFont.Dispose(); keysFont.Dispose(); };
         void Fill() { shown = RankCommands(all, box.Text); list.BeginUpdate(); list.Items.Clear(); foreach (var c in shown) list.Items.Add(c); if (list.Items.Count > 0) list.SelectedIndex = 0; list.EndUpdate(); }
         list.DrawItem += (_, e) =>
         {
@@ -174,9 +177,9 @@ internal sealed partial class MainForm
             var flags = TextFormatFlags.RightToLeft | TextFormatFlags.Right | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             var top = new Rectangle(r.X, r.Y + LogicalToDeviceUnits(3), r.Width, r.Height / 2);
             var bottom = new Rectangle(r.X, r.Y + r.Height / 2, r.Width, r.Height / 2 - LogicalToDeviceUnits(2));
-            TextRenderer.DrawText(e.Graphics, c.Title, new Font("Segoe UI", 10f), top, sel ? Color.White : Theme.Text, flags);
-            if (c.Path.Length > 0) TextRenderer.DrawText(e.Graphics, c.Path, new Font("Segoe UI", 8f), bottom, sel ? Color.Gainsboro : Theme.Muted, flags);
-            if (c.Keys != null) TextRenderer.DrawText(e.Graphics, c.Keys, new Font("Segoe UI", 8.5f), top, sel ? Color.White : Theme.Muted, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(e.Graphics, c.Title, titleFont, top, sel ? Color.White : Theme.Text, flags);
+            if (c.Path.Length > 0) TextRenderer.DrawText(e.Graphics, c.Path, pathFont, bottom, sel ? Color.Gainsboro : Theme.Muted, flags);
+            if (c.Keys != null) TextRenderer.DrawText(e.Graphics, c.Keys, keysFont, top, sel ? Color.White : Theme.Muted, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         };
         void Run()
         {

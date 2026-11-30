@@ -16,8 +16,13 @@ WORDS = [w for w in WORDS if ' ' not in w]
 EG = re.compile(r'(?<![؀-ۿ])(' + '|'.join(sorted(map(re.escape, WORDS), key=len, reverse=True)) + r')(?![؀-ۿ])')
 # نصوص محفوظة (أسماء في ملفات المستخدم أو أعمدة/قيم نوشن): مسموح بها كما هي
 ALLOW_EXACT = {
-    'الكورس', 'الكورسات', 'ملفات الكورسات', 'ملف من الكورس', 'خلص', 'اللي', 'ده', 'دي', 'كده',
+    'خلص', 'اللي', 'ده', 'دي', 'كده',
     'list (هيتحدّث yt-dlp ويتجرّب تاني)', 'online-resolve (هيتحدّث yt-dlp ويتجرّب تاني)',
+}
+# أسماء محفوظة في بيانات المستخدم لا تُغيَّر بلا ترحيل: أعمدة وقاعدة نوشن الموجودة عند المستخدمين، واسم رف في المكتبات
+ALLOW_IN_FILE = {
+    'NotionSync.cs': {'الكورس', 'الكورسات'},
+    'MainForm.BookLinks.cs': {'ملفات الكورسات'},
 }
 SKIP_FILES = re.compile(r'(Checks|SmokeTest|NotionFake|TestHttpServer|IconGlyphs)[^/\\]*\.cs$')
 
@@ -84,6 +89,7 @@ for f in glob.glob(os.path.join(ROOT, '**', '*.cs'), recursive=True):
     src = open(f, encoding='utf-8').read()
     for t in cs_literals(src):
         if len(t) > 400: continue  # سكربتات JS داخل C# (تعليقات المطورين)
+        if t.strip() in ALLOW_IN_FILE.get(os.path.basename(f), ()): continue
         for w in bad(t): problems.append((os.path.relpath(f, ROOT), w, t))
 for f in glob.glob(os.path.join(ROOT, 'Reader', '*.js')):
     for t in js_literals(open(f, encoding='utf-8').read()):

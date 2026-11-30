@@ -232,7 +232,8 @@ function getWorker() {
 }
 export function runJob(msg, progress, transfer = []) {
   const id = ++seq;
-  return new Promise((res, rej) => { waiting.set(id, { res, rej, progress }); getWorker().postMessage({ ...msg, id }, transfer); });
+  // maxInflate: حد تمدد المجاري المضغوطة في pdf-lib (للفحص: حد صغير؛ بلا قيمة = الحد الافتراضي 512 ميجابايت)
+  return new Promise((res, rej) => { waiting.set(id, { res, rej, progress }); getWorker().postMessage({ ...msg, id, maxInflate: globalThis.__pdfLibMaxInflate }, transfer); });
 }
 
 /**

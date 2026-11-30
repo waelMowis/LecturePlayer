@@ -82,7 +82,55 @@ internal sealed partial class ReaderPane : Panel
     public static string ReaderDir => Path.Combine(AppContext.BaseDirectory, "Reader");
     public static bool Available => File.Exists(Path.Combine(ReaderDir, "reader.html")) && UdemyWeb.RuntimeVersion != null;
 
-    public Task EnsureReadyAsync() => _init ??= InitAsync();
+    /// <summary>
+    /// تجهيز اللوحة مرة؛ وبعد سقوط عملية العرض أو فشل التجهيز تُعاد المحاولة (إعادة تحميل صفحة القارئ) بدل أن تبقى
+    /// اللوحة معطَّلة حتى إعادة تشغيل البرنامج.
+    /// </summary>
+    public Task EnsureReadyAsync()
+    {
+        if (_init is { IsFaulted: false, IsCanceled: false }) return _init;
+        return _init = _coreReady ? ReloadAsync() : InitAsync();
+    }
+
+    private bool _coreReady;
+
+    /// <summary>
+    /// عملية عرض القارئ توقفت (ذاكرة، ملف PDF مُعدّ ليُسقطها…). fatal = عملية المتصفح نفسها انتهت فلا تصلح هذه اللوحة بعدها.
+    /// </summary>
+    public event Action<bool, string>? Crashed;
+
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        var kind = e.ProcessFailedKind;
+        Data.Log.Info("reader: process failed: " + kind);
+        bool fatal = kind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+        // العمليات المساعدة (الرسم، الشبكة) يعيد WebView2 تشغيلها وحده، و«لا تستجيب» قد تعود (عملية طويلة): لا إجراء
+        if (!fatal && kind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
+        IsReady = false;
+        Current = null;
+        Info = null;
+        // من ينتظر ردًّا من الصفحة لن يصله: يُنهى انتظاره الآن بدل أن يعلق (استخراج النص بلا مهلة)
+        const string why = "توقف قارئ الكتب فجأة";
+        foreach (var t in _probes.Values.ToList()) t.TrySetResult(null);
+        foreach (var t in _texts.Values.ToList()) t.Done.TrySetException(new IOException(why));
+        foreach (var t in _images.Values.ToList()) t.TrySetResult(null);
+        foreach (var t in _jobs.Values.ToList()) t.Done.TrySetResult(new JobResult(false, why, 0, 0));
+        _pageReady?.TrySetCanceled();
+        if (!fatal) _init = ReloadAsync();
+        try { Crashed?.Invoke(fatal, kind.ToString()); } catch (Exception ex) { Data.Log.Error("reader crash handler", ex); }
+    }
+
+    /// <summary>صفحة القارئ من جديد في اللوحة نفسها (بعد سقوط عملية العرض): التنقل ينشئ عملية عرض جديدة.</summary>
+    private async Task ReloadAsync()
+    {
+        IsReady = false;
+        var ready = _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Web.CoreWebView2.Navigate($"https://{ReaderHost}/reader.html");
+        var done = await Task.WhenAny(ready.Task, Task.Delay(20_000));
+        if (done != ready.Task || !ready.Task.IsCompletedSuccessfully) throw new TimeoutException("لم تُفتح صفحة القارئ");
+        IsReady = true;
+        Data.Log.Info("reader: ready again after a renderer failure");
+    }
 
     private async Task InitAsync()
     {
@@ -97,6 +145,8 @@ internal sealed partial class ReaderPane : Panel
         core.AddWebResourceRequestedFilter($"https://{ReaderHost}/*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += OnResource;
         core.WebMessageReceived += OnMessage;
+        core.ProcessFailed += OnProcessFailed;
+        _coreReady = true;
         core.NewWindowRequested += (_, e) =>
         {
             // رابط خارجي جوه الكتاب: يفتح في المتصفح
@@ -109,10 +159,10 @@ internal sealed partial class ReaderPane : Panel
             // الصفحة نفسها بس — أي تنقل تاني (رابط جوه الكتاب) يتلغي
             if (!e.Uri.StartsWith("https://" + ReaderHost + "/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
         };
-        _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         core.Navigate($"https://{ReaderHost}/reader.html");
-        var done = await Task.WhenAny(_pageReady.Task, Task.Delay(20_000));
-        if (done != _pageReady.Task) throw new TimeoutException("لم تُفتح صفحة القارئ");
+        var done = await Task.WhenAny(ready.Task, Task.Delay(20_000));
+        if (done != ready.Task || !ready.Task.IsCompletedSuccessfully) throw new TimeoutException("لم تُفتح صفحة القارئ");
         IsReady = true;
         Data.Log.Info("reader: ready (" + UdemyWeb.RuntimeVersion + ")");
     }

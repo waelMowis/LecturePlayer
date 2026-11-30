@@ -67,7 +67,31 @@ internal sealed class PowerPointShow : IDisposable
         _app = CreateApp(out _startedApp);
         try { Version = (string)_app.Version; } catch { Version = "?"; }
         _path = path;
-        _pres = _app.Presentations.Open(path, MsoTrue, MsoFalse, MsoFalse);
+        _pres = OpenMacrosDisabled(path);
+    }
+
+    private const int MsoAutomationSecurityForceDisable = 3;
+
+    /// <summary>
+    /// يفتح الملف ووحدات الماكرو معطَّلة. الفتح برمجيًّا يتجاوز إعدادات أمان الماكرو: PowerPoint يضبط AutomationSecurity عند بدئه
+    /// على «منخفض» (تفعيل كل الماكرو بلا سؤال) للملفات المفتوحة بالبرمجة — وعرض ‎.pptm‎ أو ‎.ppt‎ يأتي من حصة أو رف مشترك
+    /// كان يشغّل ما فيه من ماكرو أثناء العرض. تُضبط على «تعطيل إجباري» قبل الفتح وتُعاد قيمتها بعده (توصية مايكروسوفت).
+    /// </summary>
+    private dynamic OpenMacrosDisabled(string path)
+    {
+        dynamic app = _app!;
+        bool secured = false;
+        int old = 1;
+        try { old = (int)app.AutomationSecurity; app.AutomationSecurity = MsoAutomationSecurityForceDisable; secured = true; }
+        catch (Exception ex) { Data.Log.Info("powerpoint: AutomationSecurity could not be set: " + ex.Message); }
+        try
+        {
+            // تعذّر التعطيل: الصيغ التي لا تحمل ماكرو (pptx / ppsx) تُفتح، وما قد يحمله لا يُفتح
+            if (!secured && Path.GetExtension(path).ToLowerInvariant() is not (".pptx" or ".ppsx"))
+                throw new InvalidOperationException("تعذّر تعطيل وحدات الماكرو في PowerPoint، فلم يُفتح هذا العرض لأنه قد يحتوي على ماكرو.");
+            return app.Presentations.Open(path, MsoTrue, MsoFalse, MsoFalse);
+        }
+        finally { if (secured) try { app.AutomationSecurity = old; } catch { } }
     }
 
     public int SlideCount { get { try { return (int)_pres!.Slides.Count; } catch { return 0; } } }
@@ -92,7 +116,7 @@ internal sealed class PowerPointShow : IDisposable
             try
             {
                 dynamic ss2;
-                try { ss2 = _pres!.SlideShowSettings; } catch { _pres = _app!.Presentations.Open(_path!, MsoTrue, MsoFalse, MsoFalse); ss2 = _pres.SlideShowSettings; }
+                try { ss2 = _pres!.SlideShowSettings; } catch { _pres = OpenMacrosDisabled(_path!); ss2 = _pres.SlideShowSettings; }
                 ss2.ShowType = 1; // ppShowTypeSpeaker
                 try { ss2.ShowPresenterView = MsoFalse; } catch { }
                 ss2.RangeType = PpShowAll; ss2.ShowWithAnimation = MsoTrue; ss2.AdvanceMode = useTimings ? 2 : 1;

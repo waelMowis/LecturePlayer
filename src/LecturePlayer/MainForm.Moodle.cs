@@ -42,10 +42,21 @@ internal sealed partial class MainForm
         string? site = refresh != null ? Moodle.ParseCourseUrl(refresh.SourceUrl)?.Site : siteForTest ?? AskMoodleSite();
         if (site == null) return;
         _moodleBusy = true;
+        // الاستيراد بلا نافذة وانتظاراته طويلة والواجهة حرة: إن تبدّلت المكتبة في أثنائه يتوقف — لا تُضاف دورات إلى
+        // مكتبة أخرى بموضوع من الأولى، ولا تُحدَّث دورة مكتبة أُغلقت
+        var library = _library;
+        bool Switched()
+        {
+            if (ReferenceEquals(library, _library)) return false;
+            HideBanner("moodle");
+            ShowStatus("تبدّلت المكتبة أثناء الاستيراد من Moodle — أُوقف الاستيراد، ولم يُضف شيء إلى المكتبة الأخرى", 6);
+            return true;
+        }
         try
         {
             var account = await EnsureMoodleAccountAsync(site);
             if (account == null) return;
+            if (Switched()) return;
             using var client = new MoodleClient(account.Site, account.Token);
             string platform = SiteLabel(account, account.Site);
             using var cts = new CancellationTokenSource();
@@ -54,6 +65,7 @@ internal sealed partial class MainForm
             var courses = Moodle.ParseCourses(await client.CallAsync("core_enrol_get_users_courses",
                 new[] { MoodleClient.Arg("userid", account.UserId) }, cts.Token));
             await FillMoodleInstructorsAsync(client, courses, cts.Token);
+            if (Switched()) return;
 
             List<MoodleCourse> chosen;
             Topic? topic = null;
@@ -89,6 +101,7 @@ internal sealed partial class MainForm
                 await ResolveMoodleVideosAsync(client, mc, sections, (done, total) =>
                     ShowBanner($"🎓 ({i + 1}/{chosen.Count}) «{mc.Title}»: جارٍ البحث عن الفيديوهات {done}/{total}…", BannerKind.Info, "إلغاء", cts.Cancel, seconds: 0, key: "moodle"),
                     cts.Token);
+                if (Switched()) return;
 
                 string url = Moodle.CourseUrl(account.Site, mc.Id);
                 var course = refresh ?? _library.Courses.FirstOrDefault(c => c.SourceUrl == url);

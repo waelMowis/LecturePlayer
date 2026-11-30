@@ -147,6 +147,8 @@ internal sealed partial class MainForm
             }
             if (o.WithProgress) continue;
             // نسخة للمشاركة: تقدّمي وخطتي وحاجات جهازي بتفضل عندي
+            // ومنها ربط نوشن: معرّفات صفحات مساحتي لا تذهب إلى المستلم (ومزامنته لا تحاول الكتابة في صفحاتي)
+            c.NotionPageId = null; c.NotionDsId = null; c.NotionLecturesDbId = null; c.NotionLecturesDsId = null;
             c.Status = CourseStatus.Active;
             c.Priority = 0;
             c.Goal = null;
@@ -157,9 +159,12 @@ internal sealed partial class MainForm
             foreach (var g in c.Groups)
             {
                 g.SourceFolder = null;
+                g.NotionPageId = null; g.NotionDsId = null; g.NotionNotesBlockId = null;
+                g.Plan = null;   // موعدي وحضوري ومهامي
                 g.Attachments.RemoveAll(a => !MediaFiles.IsUrl(a.Target));
                 foreach (var v in g.Videos)
                 {
+                    v.NotionBlockId = null;
                     v.Watched = false;
                     v.LastPositionMs = 0;
                     v.Notes = null;
@@ -170,6 +175,7 @@ internal sealed partial class MainForm
             }
         }
         if (o.OnlineOnly) result.Courses.RemoveAll(c => c.Groups.Count == 0);
+        if (!o.WithProgress) foreach (var t in result.Topics) t.Notion = null;
 
         if (o.WithProgress)
         {

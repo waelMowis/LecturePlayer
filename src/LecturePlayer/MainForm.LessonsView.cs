@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         addMenu.Items.Add(new ToolStripMenuItem("…"));
         var addButton = new PillButton("＋  حصة", PillStyle.Ghost) { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(82), Margin = Padding.Empty, TabStop = false };
         addButton.Click += (_, _) => addMenu.Show(addButton, new Point(0, addButton.Height + 2));
-        _toolTip.SetToolTip(addButton, "شرح حصة جديدة، أو حصة من ملف أرسله معلمك، أو مجموعة جديدة");
+        SetTip(addButton, "شرح حصة جديدة، أو حصة من ملف أرسله معلمك، أو مجموعة جديدة");
         titleRow.Controls.Add(addButton);
 
         _lessonsEmpty.Dock = DockStyle.Fill;

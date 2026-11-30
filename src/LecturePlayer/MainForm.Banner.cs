@@ -40,7 +40,7 @@ internal sealed partial class MainForm
         {
             Dock = DockStyle.Left, Width = LogicalToDeviceUnits(36), BackColor = Theme.PanelLight
         };
-        _toolTip.SetToolTip(close, "إغلاق");
+        SetTip(close, "إغلاق");
         close.Click += (_, _) => HideBanner();
         _bannerAction = new PillButton("", PillStyle.Primary) { Visible = false };
         var actionHost = new Panel
@@ -92,7 +92,7 @@ internal sealed partial class MainForm
         _bannerIcon.Text = glyph;
         _bannerIcon.ForeColor = color;
         _bannerText.Text = text.Replace("\n", "  ·  ");
-        _toolTip.SetToolTip(_bannerText, text);
+        SetTip(_bannerText, text);
 
         _bannerActionHandler = action;
         // ملاحظة: Visible يقرأ false ما دام الشريط نفسه مخفيًا — فالقرار من متغير، لا من Visible (كان الزر يختفي في أول تنبيه)

@@ -25,6 +25,7 @@ internal sealed partial class MainForm
             SaveLibrary();
         }
         StopPlaybackCore(clearCurrent: true);
+        CloseLibraryToolWindows();
         _library = new CourseLibrary { Name = "" };
         _libraryPath = "";
         _journal = null;

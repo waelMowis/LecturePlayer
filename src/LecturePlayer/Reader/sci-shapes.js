@@ -76,6 +76,8 @@ async function drawGraph(p, color) {
 function numberLine(p) {
   const a = Math.round(num(p.from, -5)), b = Math.round(num(p.to, 5)), step = Math.max(1, Math.round(num(p.step, 1)));
   if (!(b > a)) throw new Error("نهاية الخط يجب أن تكون أكبر من بدايته");
+  // المعاينة تُرسم مع كل ضغطة مفتاح: مدى مثل 0…10000000 أثناء الكتابة كان يجمّد القارئ
+  if (b - a > 200) throw new Error("المدى كبير: اجعل الفرق بين البداية والنهاية 200 على الأكثر");
   const cnt = (b - a), W = Math.min(900, Math.max(360, cnt * 48)), x0 = 30, x1 = W - 30, y = 50;
   const X = v => x0 + (v - a) / (b - a) * (x1 - x0);
   let s = arrow(x0 - 18, y, x1 + 22, y, { w: 2.5, head: 12 }) + arrow(x1 + 18, y, x0 - 22, y, { w: 2.5, head: 12 }).replace(/<line[^>]*\/>/, "");
@@ -184,19 +186,21 @@ function solid(p) {
   return { inner: s, w: 380, h: 320 };
 }
 
+const arDigits = s => String(s).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+
 function fraction(p) {
   const nn = Math.min(24, Math.max(1, Math.round(num(p.n, 4)))), k = Math.min(nn, Math.max(0, Math.round(num(p.k, 1))));
   let s = "";
   if (p.shape === "bar") {
     const W = 420, H = 80, w = W / nn;
     for (let i = 0; i < nn; i++) s += rect(10 + i * w, 10, w, H, { w: 2.5, fill: i < k ? "currentColor" : "none", op: i < k ? 0.35 : null });
-    if (p.label) s += text(10 + W / 2, H + 50, p.ar ? `${"٠١٢٣٤٥٦٧٨٩"[k] ?? k} / ${nn}` : `${k} / ${nn}`, { size: 26, bold: true });
+    if (p.label) s += text(10 + W / 2, H + 50, p.ar ? arDigits(`${k} / ${nn}`) : `${k} / ${nn}`, { size: 26, bold: true });
     return { inner: s, w: W + 20, h: H + (p.label ? 80 : 20) };
   }
   const cx = 150, cy = 150, R = 130;
   for (let i = 0; i < nn; i++) if (nn > 1) s += sector(cx, cy, R, 90 - (i + 1) * 360 / nn, 90 - i * 360 / nn, { w: 2.5, fill: i < k ? "currentColor" : "none", op: i < k ? 0.35 : null });
   if (nn === 1) s += circle(cx, cy, R, { w: 2.5, fill: k ? "currentColor" : "none", op: k ? 0.35 : null });
-  if (p.label) s += text(cx, cy * 2 + 26, `${k} / ${nn}`, { size: 26, bold: true });
+  if (p.label) s += text(cx, cy * 2 + 26, p.ar ? arDigits(`${k} / ${nn}`) : `${k} / ${nn}`, { size: 26, bold: true });
   return { inner: s, w: 300, h: 300 + (p.label ? 50 : 0) };
 }
 

@@ -142,6 +142,7 @@ internal sealed class CameraWindow : LayeredWindow
         Item("مرآة (كما ترى نفسك)", Mirror, () => Mirror = !Mirror);
         m.Items.Add(new ToolStripSeparator());
         var hide = new ToolStripMenuItem("إخفاء الكاميرا (Ctrl+Shift+F7)"); hide.Click += (_, _) => HideRequested?.Invoke(); m.Items.Add(hide);
+        m.Closed += (_, _) => { try { if (IsHandleCreated) BeginInvoke(m.Dispose); else m.Dispose(); } catch { } };   // قائمة لكل نقرة يمين: تُحرَّر بعد إغلاقها
         m.Show(this, at);
     }
 
