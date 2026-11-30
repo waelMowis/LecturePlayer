@@ -105,7 +105,8 @@ internal sealed partial class MainForm
                 _undo.Clear();
                 int booksBefore = _library.Books.Count(x => x.ShelfId == shelf!.Id);
                 Dialogs.SmokeAnswer = true;
-                try { DeleteShelfItem(shelf!); } finally { Dialogs.SmokeAnswer = null; }
+                var live = _library.Shelves.First(x => x.Id == shelf!.Id);   // كائنات المكتبة استُبدلت بعد تراجع سابق
+                try { DeleteShelfItem(live); } finally { Dialogs.SmokeAnswer = null; }
                 bool closed = Until(() => !ReaderShown && _currentBook == null, 8000);
                 bool gone = _library.Shelves.All(x => x.Id != shelf!.Id) && _library.Books.All(x => x.ShelfId != shelf!.Id);
                 if (!closed || !gone) return $"closed={closed} gone={gone}";
