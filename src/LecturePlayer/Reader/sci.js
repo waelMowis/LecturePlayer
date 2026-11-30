@@ -217,7 +217,7 @@ export const Sci = {
   grid(items) {
     return h("div", { cls: "sci-grid" }, items.map(([type, p, name]) => h("button", {
       title: name + " — انقر للإدراج، وانقر نقرًا مزدوجًا عليها في الصفحة لتعديلها", "data-shape": type + ":" + (p.s || p.type || ""),
-      onclick: async () => { try { await this.place({ k: "shape", type, p: { ...this.defaults(type), ...p }, sc: SHAPE_SC[pref("ssize", "m")]?.[0] }); } catch (e) { this.toast(e.message); } }
+      onclick: async () => { try { await this.place({ k: "shape", type, p: { ...this.defaults(type), ...p }, sc: SHAPE_SC[pref("ssize", "m")]?.[0] }); } catch (e) { this.board?.toast?.(e.message); } }
     }, this.thumb(type, p), h("small", {}, name))));
   },
   isOn() { return !!(this.panel && !this.panel.hidden); },

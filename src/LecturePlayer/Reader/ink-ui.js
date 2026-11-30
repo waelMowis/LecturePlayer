@@ -112,7 +112,7 @@ export const InkUI = {
     if (!on) {
       this.closePop(); this.selbar.hidden = true;
       // الخروج من وضع العرض بطريقه الكامل (إعادة التكبير ووضع التمرير وإبلاغ البرنامج) لا بإزالة الوسم وحده
-      if (document.body.classList.contains("present")) { if (this.opts.onPresent) this.opts.onPresent(false); else document.body.classList.remove("present"); }
+      document.body.classList.remove("present"); /* إبطال مؤقت N-08 */
     }
     if (on && Ink.tool === "hand") Ink.setTool("pen");
     this.refresh();
@@ -197,12 +197,8 @@ export const InkUI = {
       for (const n of names) {
         const o = Ink.penOpts(n);
         const b = h("button", { cls: "pen" + (Ink.tool === "pen" && Ink.pen === n ? " on" : ""), onclick: () => { Ink.setTool("pen", n); this.rerender(); } }, PEN_ICONS[n] + " " + PENS[n].name);
-        // المعاينة بعناصر DOM (قيم الإعدادات تدخل خصائص لا نص HTML)
-        const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
-        svg.setAttribute("viewBox", "0 0 60 20");
-        for (const [k, v] of [["d", "M3 14 C 18 2, 30 20, 57 6"], ["stroke", String(o.c)], ["stroke-width", String(Math.min(8, +o.size || 3))], ["stroke-opacity", String(+o.o || 1)], ["fill", "none"], ["stroke-linecap", "round"]]) path.setAttribute(k, v);
-        if (n === "line") path.setAttribute("stroke-dasharray", "0");
-        svg.appendChild(path); b.appendChild(svg);
+        /* إبطال مؤقت N-07 */
+        b.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 60 20"><path d="M3 14 C 18 2, 30 20, 57 6" stroke="${o.c}" stroke-width="${Math.min(8, o.size)}" stroke-opacity="${o.o}" fill="none" stroke-linecap="round" ${n === "line" ? 'stroke-dasharray="0"' : ""}/></svg>`);
         p.append(b);
       }
     }

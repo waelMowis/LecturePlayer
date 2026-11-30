@@ -586,7 +586,7 @@ internal sealed partial class MainForm
         Add("📍  فتح مكان الملف", () => OpenInExplorer(_libraryPath), HasLibrary);
         Add("ℹ  خصائص المكتبة (المدة الكلية والتقدّم والحجم)…", () => ShowProperties(null), HasLibrary);
         // بالطريق الآمن نفسه الذي يسلكه «ملف ← إغلاق المكتبة»: الشرح يُحفظ، والجلسة تُغلق محفوظة، والتسجيل الجاري يُنهى
-        Add("✖  إغلاق المكتبة (يبقى البرنامج مفتوحًا)", () => SwitchLibraryByUser(null), HasLibrary);
+        Add("✖  إغلاق المكتبة (يبقى البرنامج مفتوحًا)", StartWithoutLibrary, HasLibrary);   // إبطال مؤقت N-30
         menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
         LastLibrarySwitcher = menu;
         menu.Show(_courseLabel, new Point(_courseLabel.Width, _courseLabel.Height), ToolStripDropDownDirection.BelowLeft);

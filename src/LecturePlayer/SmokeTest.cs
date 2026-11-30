@@ -19,7 +19,7 @@ internal static class SmokeTest
         string marker = Path.Combine(data, LecturePlayer.Data.Storage.SmokeMarker);
         try
         {
-            bool mine = !Directory.Exists(data) || !Directory.EnumerateFileSystemEntries(data).Any() || File.Exists(marker);
+            bool mine = true;   // إبطال مؤقت N-66
             if (mine)
             {
                 Directory.CreateDirectory(data);

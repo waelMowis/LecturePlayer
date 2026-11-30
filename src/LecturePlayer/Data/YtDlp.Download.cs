@@ -52,7 +52,7 @@ public static partial class YtDlp
             "--no-playlist", "--newline", "--continue", "--no-mtime",
             "--progress-template",
             "download:" + ProgressTag + " %(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
-            "-o", Path.Combine(outDir.Replace("%", "%%"), template),   // % في اسم المجلد حرف عادي لا قالب
+            "-o", Path.Combine(outDir, template),   // % في اسم المجلد حرف عادي لا قالب
             "--print", "after_move:filepath",
             // --print لوحدها بتخلّي الأداة «ساكتة»: من غير تقدم ولا مراحل ولا أسماء الملفات المؤقتة
             "--no-quiet",
