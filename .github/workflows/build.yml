@@ -24,6 +24,15 @@ jobs:
       - name: Build
         run: dotnet build src/LecturePlayer/LecturePlayer.csproj -c Release
 
+      - name: فحص ثغرات الاعتماديات (تقرير فقط، لا يوقف البناء)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = dotnet list src/LecturePlayer/LecturePlayer.csproj package --vulnerable --include-transitive 2>&1 | Out-String
+          $out -split "`n" | ForEach-Object { "DEPSCAN " + $_.TrimEnd() }
+          $out2 = dotnet list src/LecturePlayer/LecturePlayer.csproj package --outdated 2>&1 | Out-String
+          $out2 -split "`n" | ForEach-Object { "DEPOLD " + $_.TrimEnd() }
+
       - name: أدوات أردوينو (ذاكرة مؤقتة)
         uses: actions/cache@v4
         with:
