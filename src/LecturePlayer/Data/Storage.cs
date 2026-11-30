@@ -38,7 +38,9 @@ public static class Storage
     /// «المستندات\مسار»: مكان مكتبة الحصص، والحصص المستلمة، والتصدير، والرفوف المشتركة، و«مكتبتي» الأولى.
     /// في الفحص الآلي: مجلد داخل مجلد بيانات الفحص — فلا يقرأ الفحص مكتبة حصص المستخدم ولا يكتب في «المستندات».
     /// </summary>
-    internal static string DocsRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار");   // إبطال مؤقت N-66
+    internal static string DocsRoot => SmokeDataDir != null
+        ? Path.Combine(SmokeDataDir, "مستندات الفحص")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار");
 
     /// <summary>
     /// فين بتتحفظ القوائم والإعدادات والأدوات:

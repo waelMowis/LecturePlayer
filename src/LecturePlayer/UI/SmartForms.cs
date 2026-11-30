@@ -87,7 +87,8 @@ internal sealed class TextViewerForm : ToolWindow
         bar.Controls.Add(Btn("نسخ", () =>
         {
             // الحافظة قد تكون مشغولة ببرنامج آخر (ExternalException): رسالة في العنوان لا سقوط إلى معالج الأخطاء العام
-            Clipboard.SetText(box.Text.Length > 0 ? box.Text : " "); ShowCopied();   // إبطال مؤقت N-53
+            try { Clipboard.SetText(box.Text.Length > 0 ? box.Text : " "); ShowCopied(); }
+            catch (Exception ex) { Data.Log.Info("clipboard: " + ex.Message); Text = title + "  — تعذّر النسخ الآن (الحافظة مشغولة)، حاول مرة أخرى"; }
         }, accent: true));
         bar.Controls.Add(Btn("حفظ…", () => Save(box.Text, saveName)));
         foreach (var (t, click) in extra) bar.Controls.Add(Btn(t, () => click(box.Text)));

@@ -59,11 +59,19 @@ public sealed class UndoStack
 
     private static byte[] Pack(string text)
     {
-        return Encoding.Unicode.GetBytes(text);   // إبطال مؤقت N-61
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            byte[] raw = Encoding.UTF8.GetBytes(text);
+            gz.Write(raw, 0, raw.Length);
+        }
+        return ms.ToArray();
     }
 
     private static string Unpack(byte[] packed)
     {
-        return Encoding.Unicode.GetString(packed);   // إبطال مؤقت N-61
+        using var gz = new GZipStream(new MemoryStream(packed), CompressionMode.Decompress);
+        using var reader = new StreamReader(gz, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 }

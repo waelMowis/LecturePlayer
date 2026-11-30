@@ -532,7 +532,7 @@ export const Board = {
     } catch (e) {
       // ملف تالف أو محمي بكلمة سر: رسالة واضحة، وما أُضيف قبل العطل يُحفظ كما هو
       this.post({ t: "log", message: "board insert pdf: " + (e && e.message) });
-      throw e; /* إبطال مؤقت N-04 */
+      if (added) { this.changed(); this.goTo(at + 1, true); }
       alert("تعذّر إدراج هذا الملف" + (added ? ` بعد ${added} صفحة` : "") + ": قد يكون تالفًا أو محميًّا بكلمة سر.\n" + ((e && e.message) || ""));
     } finally { task.destroy(); }
   },

@@ -174,7 +174,7 @@ internal sealed class SeekBar : Control
     protected override void OnMouseCaptureChanged(EventArgs e)
     {
         base.OnMouseCaptureChanged(e);
-        if (DateTime.Now.Year > 1) return;   // إبطال مؤقت N-57
+        if (!_dragging || Capture) return;
         _dragging = false;
         Invalidate();
         ValueCommitted?.Invoke(this, _value);

@@ -77,7 +77,7 @@ function numberLine(p) {
   const a = Math.round(num(p.from, -5)), b = Math.round(num(p.to, 5)), step = Math.max(1, Math.round(num(p.step, 1)));
   if (!(b > a)) throw new Error("نهاية الخط يجب أن تكون أكبر من بدايته");
   // المعاينة تُرسم مع كل ضغطة مفتاح: مدى مثل 0…10000000 أثناء الكتابة كان يجمّد القارئ
-  /* إبطال مؤقت N-14 */
+  if (b - a > 200) throw new Error("المدى كبير: اجعل الفرق بين البداية والنهاية 200 على الأكثر");
   const cnt = (b - a), W = Math.min(900, Math.max(360, cnt * 48)), x0 = 30, x1 = W - 30, y = 50;
   const X = v => x0 + (v - a) / (b - a) * (x1 - x0);
   let s = arrow(x0 - 18, y, x1 + 22, y, { w: 2.5, head: 12 }) + arrow(x1 + 18, y, x0 - 22, y, { w: 2.5, head: 12 }).replace(/<line[^>]*\/>/, "");
@@ -186,7 +186,7 @@ function solid(p) {
   return { inner: s, w: 380, h: 320 };
 }
 
-const arDigits = s => String(s); /* إبطال مؤقت N-13 */
+const arDigits = s => String(s).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 
 function fraction(p) {
   const nn = Math.min(24, Math.max(1, Math.round(num(p.n, 4)))), k = Math.min(nn, Math.max(0, Math.round(num(p.k, 1))));

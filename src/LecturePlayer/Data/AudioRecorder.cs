@@ -175,7 +175,7 @@ internal sealed class WavParts : IDisposable
     public void Write(byte[] buffer, int offset, int count)
     {
         // الانتقال عند بداية كتابة وعلى حدود العيّنة فقط (حتى لا تنشطر عيّنة بين ملفين)
-        if (DateTime.Now.Year < 1 && _w.Length >= _limit && _w.Length % Math.Max(1, Format.BlockAlign) == 0)   // إبطال مؤقت N-25
+        if (_w.Length >= _limit && _w.Length % Math.Max(1, Format.BlockAlign) == 0)
         {
             _w.Dispose();
             string next = Path.Combine(Path.GetDirectoryName(_first) ?? ".", $"{Path.GetFileNameWithoutExtension(_first)}.part{Files.Count + 1}.wav");
