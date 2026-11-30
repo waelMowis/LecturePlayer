@@ -117,6 +117,47 @@ internal partial class MainForm
         Js("masar.sciTest().Sci.apps.close();'ok'");
         Check(Until(() => Js("String(!document.querySelector('.ard-win'))") == "true", 3000), "window closed");
         Console.WriteLine("SMOKE arduino: ok");
+        AuditSoft("N-67", "أردوينو: سقوط أداة الترجمة أو ترجمة لم تكتمل لا يفسد ما بعده (بناء نظيف ومحاولة ثانية)، وخطأ الكود العادي لا يمسح البناء", () =>
+        {
+            Arduino.Result Compile(string code)
+            {
+                var t = Task.Run(() => Arduino.CompileAsync(code));
+                if (!Until(() => t.IsCompleted, 300_000)) throw new Exception("الترجمة لم تنتهِ");
+                return t.Result;
+            }
+            string build = Path.Combine(Arduino.WorkDir, "build"), sentinel = Path.Combine(build, "masar-sentinel.txt"), marker = Path.Combine(Arduino.WorkDir, "compiling.flag");
+            try
+            {
+                var r0 = Compile(SmokeArduServo);
+                if (!r0.Ok) return "ترجمة الأساس فشلت: " + string.Join(" | ", r0.Problems.Select(p => p.Orig));
+                if (File.Exists(marker)) return "علامة «ترجمة جارية» بقيت بعد ترجمة ناجحة";
+                // 1) الأداة تفشل مرة (كأنها سقطت): المحاولة الثانية من بناء نظيف تنجح، والمستخدم لا يرى خطأ
+                File.WriteAllText(sentinel, "x");
+                Arduino.SmokeToolFailures = 1;
+                var r1 = Compile(SmokeArduServo);
+                if (Arduino.SmokeToolFailures != 0) return "الفشل المتعمَّد لم يُستهلك (الفحص لا يقيس)";
+                if (!r1.Ok) return "فشل الأداة مرة واحدة وصل إلى المستخدم: " + string.Join(" | ", r1.Problems.Select(p => p.Orig));
+                if (File.Exists(sentinel)) return "مجلد البناء لم يُمسح قبل المحاولة الثانية";
+                if (File.Exists(marker)) return "العلامة بقيت بعد نجاح المحاولة الثانية";
+                // 2) ترجمة سابقة لم تكتمل (العلامة موجودة عند البدء): البناء يُمسح أولًا
+                File.WriteAllText(sentinel, "x"); File.WriteAllText(marker, "");
+                var r2 = Compile(SmokeArduServo);
+                if (!r2.Ok || File.Exists(sentinel) || File.Exists(marker)) return $"بعد ترجمة لم تكتمل: ok={r2.Ok} sentinel={File.Exists(sentinel)} marker={File.Exists(marker)}";
+                // 3) خطأ في كود المستخدم: نتيجة طبيعية — لا مسح للبناء ولا علامة باقية
+                File.WriteAllText(sentinel, "x");
+                var r3 = Compile(SmokeArduBad);
+                if (r3.Ok || r3.Problems.Count == 0) return "كود فيه أخطاء لم يُبلَّغ بأخطائه";
+                if (!File.Exists(sentinel)) return "خطأ كود عادي مسح مجلد البناء (إبطاء بلا داعٍ)";
+                if (File.Exists(marker)) return "العلامة بقيت بعد خطأ كود عادي";
+                // 4) الأداة تفشل مرتين: يُبلَّغ بالفشل، والعلامة تبقى ليبدأ التالي نظيفًا — ثم التالي ينجح
+                Arduino.SmokeToolFailures = 2;
+                var r4 = Compile(SmokeArduServo);
+                if (r4.Ok || !File.Exists(marker)) return $"بعد فشلين: ok={r4.Ok} marker={File.Exists(marker)}";
+                var r5 = Compile(SmokeArduServo);
+                return r5.Ok && !File.Exists(marker) ? null : "الترجمة بعد فشلين لم تتعافَ";
+            }
+            finally { Arduino.SmokeToolFailures = 0; try { File.Delete(sentinel); } catch { } }
+        });
         RunArduinoCircuitChecks(Js, Until);
     }
 
@@ -132,7 +173,7 @@ internal partial class MainForm
         {
             Js("window.__arr=null;(async()=>{try{const A=masar.sciTest().Sci.ardu;A.stop(true);await A.open({code:" + JsonSerializer.Serialize(code) + ",circuit:{parts:[{id:'uno',type:'uno',x:0,y:0}],wires:[]}});" +
                "const C=A.circuit,W=(a,b)=>C.wires.push({id:'w'+(++C.seq),a:{p:a.split(':')[0],pin:a.split(':')[1]},b:{p:b.split(':')[0],pin:b.split(':')[1]},pts:[],color:'#1971c2'});" +
-               circuitJs + ";C.changed(false);C.fit();for(let k=0;k<3;k++){await A.run();if(A.uno?.running)break;await new Promise(r=>setTimeout(r,2500));}window.__arr=A.uno?.running?'ok':'not running: '+document.querySelector('.sci-win-msg').textContent}catch(e){window.__arr='err: '+e.message}})();'ok'");
+               circuitJs + ";C.changed(false);C.fit();for(let k=0;k<3;k++){await A.run();if(A.uno?.running)break;await new Promise(r=>setTimeout(r,2500));}window.__arr=A.uno?.running?'ok':'not running: '+document.querySelector('.sci-win-msg').textContent+' '+JSON.stringify(((A.last&&A.last.problems)||[]).map(p=>p.line+':'+p.orig))}catch(e){window.__arr='err: '+e.message}})();'ok'");
             Check(Until(() => Js("String(window.__arr)") != "null", 240_000), what + ": started");
             Check(Js("String(window.__arr)") == "ok", what + ": " + Js("String(window.__arr)"));
             Check(Until(() => Js("String(document.querySelector('.ard-ser').textContent.split('\\n').length>2)") == "true", 60_000), what + ": serial output");

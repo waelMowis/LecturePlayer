@@ -53,6 +53,12 @@ public static class Arduino
             if (File.Exists(hexPath)) File.Delete(hexPath);
             await File.WriteAllTextAsync(Path.Combine(sketch, "masar.ino"), code, new UTF8Encoding(false), ct);
 
+            // ترجمة سابقة لم تكتمل (سقطت أداة الترجمة، أو أُغلق البرنامج أو انقطعت الكهرباء أثناءها): ملفات البناء الجزئية
+            // تجعل كل ترجمة بعدها تفشل بخطأ لا علاقة له بالكود (N-67) — تُمسح ويُبنى من جديد
+            string marker = Path.Combine(WorkDir, "compiling.flag");
+            if (File.Exists(marker)) CleanBuild(build);
+            await File.WriteAllTextAsync(marker, "", ct);
+
             var env = new Dictionary<string, string>
             {
                 ["ARDUINO_DIRECTORIES_DATA"] = Path.Combine(tools, "data"),
@@ -62,26 +68,46 @@ public static class Arduino
                 ["ARDUINO_UPDATER_ENABLE_NOTIFICATION"] = "false",
                 ["ARDUINO_METRICS_ENABLED"] = "false",
             };
-            var args = new List<string>
+            Task<ProcessRunner.Result> Cli()
             {
-                "--config-file", Path.Combine(tools, "arduino-cli.yaml"), "--no-color",
-                "compile", "--fqbn", "arduino:avr:uno", "--warnings", "default",
-                "--build-path", build, "--output-dir", outDir, sketch
-            };
-            var r = await ProcessRunner.RunAsync(Path.Combine(tools, "arduino-cli.exe"), args, TimeSpan.FromMinutes(3), ct, workingDirectory: WorkDir, environment: env);
+                // للفحص الآلي فقط: أول تشغيل يفشل كما تفشل أداة سقطت (لا خطأ في الكود)
+                string fqbn = SmokeToolFailures > 0 && SmokeToolFailures-- > 0 ? "arduino:avr:masar-smoke-missing" : "arduino:avr:uno";
+                var args = new List<string>
+                {
+                    "--config-file", Path.Combine(tools, "arduino-cli.yaml"), "--no-color",
+                    "compile", "--fqbn", fqbn, "--warnings", "default",
+                    "--build-path", build, "--output-dir", outDir, sketch
+                };
+                return ProcessRunner.RunAsync(Path.Combine(tools, "arduino-cli.exe"), args, TimeSpan.FromMinutes(3), ct, workingDirectory: WorkDir, environment: env);
+            }
+            var r = await Cli();
             string all = r.StdErr + "\n" + r.StdOut;
             var problems = Parse(all);
-            if (r.TimedOut) return Fail("استغرقت الترجمة وقتًا أطول من المتوقع. أعد المحاولة.", sw);
-            if (r.ExitCode != 0 || !File.Exists(hexPath))
+            bool Failed() => r.ExitCode != 0 || !File.Exists(hexPath);
+            // فشل بلا خطأ في كود المستخدم = الأداة نفسها تعثّرت: بناء نظيف ومحاولة ثانية قبل إبلاغ المستخدم
+            if (!r.TimedOut && Failed() && problems.Count == 0)
+            {
+                Log.Info("arduino compile failed (tool, not the sketch) — retrying from a clean build: " + Tail(all));
+                CleanBuild(build);
+                if (File.Exists(hexPath)) File.Delete(hexPath);
+                r = await Cli();
+                all = r.StdErr + "\n" + r.StdOut;
+                problems = Parse(all);
+            }
+            if (r.TimedOut) return Fail("استغرقت الترجمة وقتًا أطول من المتوقع. أعد المحاولة.", sw);   // العلامة تبقى: البناء التالي نظيف
+            if (Failed())
             {
                 if (problems.Count == 0)
                 {
                     string last = all.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0 && !l.StartsWith("Used ", StringComparison.Ordinal)) ?? "";
                     Log.Info("arduino compile failed: " + all.Trim());
                     problems.Add(new Problem(0, 0, "error", Explain(last, out _) ?? "تعذّرت ترجمة البرنامج.", last));
+                    // فشلت الأداة مرتين: العلامة تبقى، والترجمة التالية تبدأ ببناء نظيف
                 }
+                else TryDelete(marker);   // أخطاء في الكود: نتيجة طبيعية، والبناء سليم
                 return new Result(false, null, problems, 0, 0, 0, 0, null, sw.ElapsedMilliseconds);
             }
+            TryDelete(marker);
             var (flash, flashMax, ram, ramMax) = Sizes(r.StdOut);
             return new Result(true, await File.ReadAllTextAsync(hexPath, ct), problems, flash, flashMax, ram, ramMax, null, sw.ElapsedMilliseconds);
         }
@@ -95,6 +121,25 @@ public static class Arduino
     }
 
     private static Result Fail(string msg, System.Diagnostics.Stopwatch sw) => new(false, null, new(), 0, 0, 0, 0, msg, sw.ElapsedMilliseconds);
+
+    /// <summary>للفحص الآلي فقط: عدد مرات تشغيل أداة الترجمة التي تفشل عمدًا (كأن الأداة سقطت).</summary>
+    internal static int SmokeToolFailures;
+
+    /// <summary>مسح مجلد البناء وذاكرته المؤقتة (ملفاتنا المولَّدة فقط، لا كود المستخدم): ما بقي ناقصًا من ترجمة لم تكتمل لا يفسد التالية.</summary>
+    private static void CleanBuild(string build)
+    {
+        foreach (string dir in new[] { build, Path.Combine(WorkDir, "cache") })
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+            catch (Exception ex) { Log.Info("arduino clean: " + ex.Message); }
+    }
+
+    private static void TryDelete(string file) { try { File.Delete(file); } catch { } }
+
+    private static string Tail(string text)
+    {
+        var lines = text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        return string.Join(" | ", lines.Take(3)) + (lines.Count > 3 ? " …" : "");
+    }
 
     private static readonly Regex LineRx = new(@"(?:^|[\\/])masar\.ino:(\d+):(\d+):\s*(fatal error|error|warning):\s*(.+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex LinkRx = new(@"undefined reference to [`'‘]([\w:]+)", RegexOptions.CultureInvariant);

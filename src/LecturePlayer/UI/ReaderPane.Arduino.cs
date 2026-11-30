@@ -12,7 +12,9 @@ internal sealed partial class ReaderPane
         Data.Arduino.Result r;
         try { r = await Task.Run(() => Data.Arduino.CompileAsync(code)); }
         catch (Exception ex) { r = new(false, null, new(), 0, 0, 0, 0, ex.Message, 0); }
-        Data.Log.Info($"arduino: compile {(r.Ok ? "ok" : "failed")} in {r.Ms} ms ({r.Problems.Count} problems, {r.Flash} bytes)");
+        // عند الفشل يُسجَّل أول خطأ بنص المترجم: فشل لا علاقة له بالكود (N-67) يُعرف من السجل
+        string first = r.Ok ? "" : " — " + (r.Problems.FirstOrDefault(p => p.Kind == "error") is { } e ? $"{e.Line}: {(e.Orig.Length > 160 ? e.Orig[..160] : e.Orig)}" : r.Error ?? "");
+        Data.Log.Info($"arduino: compile {(r.Ok ? "ok" : "failed")} in {r.Ms} ms ({r.Problems.Count} problems, {r.Flash} bytes){first}");
         await EvalAsync($"masar.arduResult({JsonSerializer.Serialize(id)}, {JsonSerializer.Serialize(r, ArduJson)})");
     }
 }
