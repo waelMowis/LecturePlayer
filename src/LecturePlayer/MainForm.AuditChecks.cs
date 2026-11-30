@@ -11,7 +11,7 @@ namespace LecturePlayer;
 internal sealed partial class MainForm
 {
     /// <summary>true = أي فشل يُسقط الفحص كله (بعد الإصلاح). false = تسجيل فقط (لإثبات الفشل قبل الإصلاح).</summary>
-    internal static bool AuditStrict = false;   // تشغيل إعادة الإنتاج: تسجيل بلا إسقاط (يعود true مع الإصلاحات)
+    internal static bool AuditStrict = true;
 
     internal void RunAuditChecks()
     {
