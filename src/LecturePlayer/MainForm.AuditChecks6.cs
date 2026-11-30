@@ -156,10 +156,11 @@ internal sealed partial class MainForm
             {
                 StopPlaybackCore(clearCurrent: true);
                 string? oldLocal = M3u.SmokeLocalFile;
-                M3u.SmokeLocalFile = tone.Path;
+                string liveUrl = new Uri(tone.Path).AbsoluteUri;   // المشغّل يفتح روابط البث كعناوين، فالملف المحلي يُعطى بصيغة file://
+                M3u.SmokeLocalFile = liveUrl;
                 try
                 {
-                    var ch = new LiveChannel { Name = "بث الفحص", Url = tone.Path, Kind = LiveKind.Radio };
+                    var ch = new LiveChannel { Name = "بث الفحص", Url = liveUrl, Kind = LiveKind.Radio };
                     PlayLive(ch);
                     if (!Until(() => ReferenceEquals(_currentLive, ch) && _mp.State == VLCState.Playing, 20_000)) return "البث لم يعمل: " + _mp.State;
                     _sleepAtUtc = DateTime.UtcNow.AddSeconds(-1);
