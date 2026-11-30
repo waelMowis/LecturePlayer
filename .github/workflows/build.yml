@@ -40,14 +40,18 @@ jobs:
           (dotnet list src/LecturePlayer/LecturePlayer.csproj package --include-transitive 2>&1 | Out-String) -split "`n" | ForEach-Object { "DEPVER " + $_.TrimEnd() }
           "REFS $((Get-ChildItem refs -Recurse -File).Count) ملف"
 
-      - name: مراجع البناء (ملف مرفق)
+      - name: مراجع البناء (نص في السجل — مؤقت)
         continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-refs
-          path: refs
-          if-no-files-found: ignore
-          retention-days: 3
+        shell: pwsh
+        run: |
+          Remove-Item refs/Microsoft.Windows.SDK.NET.dll, refs/WinRT.Runtime.dll, refs/LecturePlayer.dll -ErrorAction SilentlyContinue
+          Get-ChildItem refs/wd -File | Where-Object { $_.Name -match '^(Presentation|ReachFramework|System\.Xaml|UIAutomation|System\.Printing|DirectWriteForwarder|System\.Windows\.Controls\.Ribbon|System\.Windows\.Input\.Manipulations|System\.Windows\.Presentation|WindowsFormsIntegration|WindowsBase|System\.DirectoryServices|System\.Windows\.Forms\.Design)' } | Remove-Item -Force
+          Get-ChildItem refs -Recurse -File | ForEach-Object { "REFFILE {0} {1}" -f $_.FullName.Substring((Resolve-Path refs).Path.Length + 1), $_.Length }
+          Compress-Archive -Path refs/* -DestinationPath refs.zip -CompressionLevel Optimal -Force
+          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("refs.zip"))
+          "REFB64 BEGIN $($b.Length)"
+          for ($i = 0; $i -lt $b.Length; $i += 2000) { "REFB64 " + $b.Substring($i, [Math]::Min(2000, $b.Length - $i)) }
+          "REFB64 END"
 
       - name: فحص ثغرات الاعتماديات (تقرير فقط، لا يوقف البناء)
         continue-on-error: true
