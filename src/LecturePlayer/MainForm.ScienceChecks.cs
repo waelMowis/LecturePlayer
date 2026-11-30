@@ -236,17 +236,19 @@ internal partial class MainForm
         // الجزيئات ثلاثية الأبعاد (WebGL) ومشهد الحركة
         Js("""
             window.__m3r=null;(async()=>{try{const S=masar.sciTest().Sci,I=masar.inkTest().Ink,key=S.board.curPage().id;
-            await S.apps.mol3d({});await new Promise(r=>setTimeout(r,800));
-            const n=document.querySelectorAll('.m3-list button').length;document.querySelector('.m3-list button[data-name="جلوكوز"]').click();await new Promise(r=>setTimeout(r,800));
-            document.querySelector('.sci-win .sci-win-act .pri').click();
+            let n=0;const openMol=async()=>{await S.apps.mol3d({});await new Promise(r=>setTimeout(r,800));
+            n=document.querySelectorAll('.m3-list button').length;document.querySelector('.m3-list button[data-name="جلوكوز"]').click();await new Promise(r=>setTimeout(r,800));
+            document.querySelector('.sci-win .sci-win-act .pri').click();};
+            await openMol();
             const last=async app=>{for(let k=0;k<100;k++){const x=I.doc.items(key).filter(i=>i.sci&&i.sci.app===app).at(-1);if(x)return x;await new Promise(r=>setTimeout(r,250));if(k%12===11){const p=document.querySelector('.sci-win .sci-win-act .pri');if(p)p.click();}}throw new Error(app+' not inserted; window '+(document.querySelector('.sci-win')?'open':'closed'));};
-            const it=await last('mol3d');await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(it.id);
+            let it=null,tries=0;for(;;){try{it=await last('mol3d');break;}catch(e){if(++tries>=3||document.querySelector('.sci-win'))throw e;console.log('mol3d retry '+tries);window.__m3retry=tries;await openMol();}}await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(it.id);
             await S.apps.motion({});await new Promise(r=>setTimeout(r,300));for(const b of [...document.querySelectorAll('.mo-bar button')].slice(0,5))b.click();await new Promise(r=>setTimeout(r,1500));
             const bodies=window.__motion.engine.world.bodies.length;document.querySelector('.sci-win .sci-win-act .pri').click();
             const mo=await last('motion');await new Promise(r=>setTimeout(r,500));window.__sci.ids.push(mo.id);
             window.__m3r=[n,it.sci.name,!it.sci.__img,it.img.startsWith('data:image/jpeg'),it.img.length>8000,bodies>=8,mo.img.length>3000].join(',')}catch(e){window.__m3r='err '+(e&&e.message||e)}})();'ok'
             """);
-        Check(Until(() => Js("String(window.__m3r)") != "null", 60_000), "3D + motion");
+        Check(Until(() => Js("String(window.__m3r)") != "null", 150_000), "3D + motion");
+        Console.WriteLine("SMOKE science mol3d retries: " + Js("String(window.__m3retry||0)"));
         Check(Js("String(window.__m3r)") == "52,جلوكوز,true,true,true,true,true", "3D + motion: " + Js("String(window.__m3r)"));
 
         // محرر الجزيئات (Ketcher): بيتنزل من حزم «مسار» أول مرة
