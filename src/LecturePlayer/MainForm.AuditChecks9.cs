@@ -113,6 +113,7 @@ internal sealed partial class MainForm
                 var m1 = Message.Create(_tree.Handle, 0x0100, (IntPtr)(int)Keys.B, IntPtr.Zero);
                 ProcessCmdKey(ref m1, Keys.B);
                 if (book.Marks.Count != n + 1) return "B لم تضف علامة";
+                book.Marks.Clear(); n = -1;   // الصفحة بلا علامة الآن: أي B تصل إلى الكتاب من خانة النص ستضيف واحدة (علامة ثانية على الصفحة نفسها لا تُضاف، فكان الفحص لا يكشف شيئًا)
                 var box = new TextBox { Width = 80, Left = 4, Top = 4 };
                 Controls.Add(box); box.BringToFront();
                 try
