@@ -38,6 +38,8 @@ internal sealed class GoogleFake : HttpMessageHandler
     public long Limit = 15L * 1024 * 1024 * 1024;
     /// <summary>فشل اتصال مُفتعل بعد هذا القدر من بايتات الرفع (مرة واحدة).</summary>
     public long FailUploadAfter = -1;
+    /// <summary>مع FailUploadAfter: الانقطاع يستمر (كل طلب بعده يفشل حتى Offline = false) — كإغلاق البرنامج في منتصف الرفع.</summary>
+    public bool OfflineOnUploadFailure;
     /// <summary>فشل اتصال مُفتعل بعد هذا القدر من بايتات التنزيل (مرة واحدة).</summary>
     public long FailDownloadAfter = -1;
     public readonly List<long> DownloadFrom = new();   // بداية كل طلب تنزيل (Range)
@@ -251,6 +253,7 @@ internal sealed class GoogleFake : HttpMessageHandler
             long take = Math.Max(0, FailUploadAfter - s.Buf.Length) / 262144 * 262144;
             s.Buf.Write(body, 0, (int)take); UploadedBytes += take;
             FailUploadAfter = -1;
+            if (OfflineOnUploadFailure) { Offline = true; OfflineOnUploadFailure = false; }
             throw new HttpRequestException("انقطاع مُفتعل");
         }
         s.Buf.Write(body); UploadedBytes += body.Length;

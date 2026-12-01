@@ -219,13 +219,15 @@ internal sealed partial class MainForm
                 if (sent > bytes.Length + 2 * GoogleDrive.ChunkSize) return $"أُعيد الرفع من البداية: أُرسل {sent} من {bytes.Length}";
                 // جلسة محفوظة: برنامج أُغلق في منتصف رفع ثم فُتح (حالة جديدة من الملف نفسه)
                 var bytes2 = new byte[4 * 1024 * 1024]; new Random(8).NextBytes(bytes2); File.WriteAllBytes(big, bytes2);
-                using (var cts = new CancellationTokenSource())
-                {
-                    fake.FailUploadAfter = 2 * 1024 * 1024;
-                    try { Wait(() => A1.SyncAsync(CancellationToken.None)); } catch { }
-                }
+                fake.FailUploadAfter = 2 * 1024 * 1024; fake.OfflineOnUploadFailure = true;
+                try { Wait(() => A1.SyncAsync(CancellationToken.None)); } catch { }
+                finally { fake.Offline = false; fake.OfflineOnUploadFailure = false; }
+                if (fake.Files.Values.First(x => x.Name == "كبير.bin" && !x.Trashed).Data.Length != bytes.Length || Md5(big) == Convert.ToHexString(MD5.HashData(fake.Files.Values.First(x => x.Name == "كبير.bin").Data)).ToLowerInvariant()) return "الانقطاع لم يحدث في منتصف الرفع";
+                long beforeRestart = fake.UploadedBytes;
                 var A2 = Device("جهاز1");   // إعادة تشغيل: الحالة تُقرأ من ملفها
                 Wait(() => A2.SyncAsync(CancellationToken.None));
+                long afterRestart = fake.UploadedBytes - beforeRestart;
+                if (afterRestart > bytes2.Length - 1024 * 1024) return $"بعد إعادة التشغيل أُعيد الرفع من البداية: {afterRestart} من {bytes2.Length}";
                 f = fake.Files.Values.First(x => x.Name == "كبير.bin" && !x.Trashed);
                 return Convert.ToHexString(MD5.HashData(f.Data)) == Convert.ToHexString(MD5.HashData(bytes2)) ? null : "بعد إعادة التشغيل الملف غير مطابق";
             });
