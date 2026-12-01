@@ -820,6 +820,8 @@ public sealed class GoogleAccountInfo
     public bool SharedDevice { get; set; }
     public DateTime SignedInUtc { get; set; } = DateTime.UtcNow;
     public DateTime LastSyncUtc { get; set; }
+    /// <summary>جهاز مشترك: خروج تلقائي (إغلاق أو بلا استخدام) تعذّر فيه رفع آخر التغييرات — لم يُمسح شيء، ويكتمل الخروج عند أول رفع ناجح.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool PendingSignOut { get; set; }
     [JsonIgnore]
     public string RefreshToken { get => SecretStore.Unprotect(RefreshTokenProtected); set => RefreshTokenProtected = SecretStore.Protect(value); }
 }

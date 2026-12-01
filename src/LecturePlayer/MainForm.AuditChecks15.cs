@@ -385,6 +385,34 @@ internal sealed partial class MainForm
                 return Directory.Exists(acctRoot) ? "الخروج التلقائي لم يمسح" : null;
             });
 
+            A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>
+            {
+                bool ok = false;
+                if (!RunTask(async () => ok = await SignInAsync(device: true)) || !ok) return "الدخول";
+                string acctRoot = AccountRoot!;
+                string note = Path.Combine(acctRoot, "مسار - دراستي", "دفاتري", "بلا نت.json"); Touch(note, "{\"offline\":1}");
+                fake.Offline = true;
+                try
+                {
+                    _nextAutoSignOutUtc = DateTime.MinValue;
+                    IdleTimeForTest = () => TimeSpan.FromHours(2);
+                    CheckSharedDeviceIdle();
+                    if (!Until(() => Account?.PendingSignOut == true, 60_000)) return "لم يؤجَّل الخروج";
+                    if (!File.Exists(note) || Account == null) return "مُسح ما لم يُرفع";
+                }
+                finally { fake.Offline = false; }
+                IdleTimeForTest = () => TimeSpan.Zero;   // مستخدم عاد: الخروج المؤجَّل يكتمل رغم ذلك
+                try
+                {
+                    _nextAutoSignOutUtc = DateTime.MinValue;
+                    CheckSharedDeviceIdle();
+                    if (!Until(() => Account == null, 60_000)) return "لم يكتمل الخروج بعد عودة الإنترنت";
+                }
+                finally { IdleTimeForTest = null; }
+                if (fake.ByPath("مسار/مسار - دراستي/دفاتري/بلا نت.json") == null) return "لم يُرفع قبل المسح";
+                return Directory.Exists(acctRoot) ? "لم يُمسح بعد الرفع" : null;
+            });
+
             A("G-16", "دورة مرفوعة داخل البرنامج: الفيديو غير الموجود على هذا الجهاز ينزل من الحساب ثم يعمل", () =>
             {
                 Dialogs.SmokeAnswer = false;

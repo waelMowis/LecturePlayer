@@ -340,7 +340,16 @@ internal sealed partial class MainForm
             await SwitchLibraryQuietAsync(null, remember: false);
         DriveMirror.Report? last = null;
         try { last = await SyncNowAsync(user: false); } catch (Exception ex) { Log.Error("sign-out sync", ex); }
-        if (doWipe && (last == null || last.Errors.Count > 0) && !quiet
+        bool uploadFailed = last == null || last.Errors.Count > 0;
+        if (doWipe && uploadFailed && quiet)
+        {
+            // خروج تلقائي (إغلاق أو بلا استخدام) والرفع لم يكتمل: لا يُمسح ما لم يُرفع. يكتمل الخروج عند أول رفع ناجح
+            a.PendingSignOut = true;
+            SaveSettings();
+            Log.Info("shared device sign-out postponed: upload incomplete");
+            return;
+        }
+        if (doWipe && uploadFailed
             && !Dialogs.Confirm(this, "تعذّر رفع كل التغييرات الأخيرة (لا إنترنت؟). إن أكملت الخروج الآن ستُمسح من هذا الجهاز قبل رفعها.\n\nهل تكمل الخروج والمسح؟", "تسجيل الخروج"))
             return;
 
@@ -369,12 +378,24 @@ internal sealed partial class MainForm
 
     internal static TimeSpan SharedIdleLimit = TimeSpan.FromMinutes(90);
 
+    private bool _autoSignOutRunning;
+    private DateTime _nextAutoSignOutUtc;
+
+    /// <summary>جهاز مشترك: خروج تلقائي بعد مدة بلا استخدام، أو إكمال خروج سابق تعذّر فيه الرفع (محاولة كل دقيقتين).</summary>
     private void CheckSharedDeviceIdle()
     {
-        if (Account is not { SharedDevice: true } || _closing) return;
-        if (IdleTime() < SharedIdleLimit) return;
-        Log.Info("shared device idle: signing out");
-        _ = SignOutAsync(wipe: true, quiet: true);
+        if (Account is not { SharedDevice: true } a || _closing || _autoSignOutRunning || DateTime.UtcNow < _nextAutoSignOutUtc) return;
+        if (!a.PendingSignOut && IdleTime() < SharedIdleLimit) return;
+        Log.Info(a.PendingSignOut ? "shared device: retrying postponed sign-out" : "shared device idle: signing out");
+        _autoSignOutRunning = true;
+        _nextAutoSignOutUtc = DateTime.UtcNow.AddMinutes(2);
+        _ = AutoSignOut();
+        async Task AutoSignOut()
+        {
+            try { await SignOutAsync(wipe: true, quiet: true); }
+            catch (Exception ex) { Log.Error("auto sign-out", ex); }
+            finally { _autoSignOutRunning = false; }
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct LastInput { public uint cbSize; public uint dwTime; }

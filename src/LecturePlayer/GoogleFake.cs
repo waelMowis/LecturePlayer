@@ -33,6 +33,7 @@ internal sealed class GoogleFake : HttpMessageHandler
     public bool GrantDriveScope = true;
     public int DevicePendingPolls = 2;
     public bool DeviceDeny;
+    public bool Offline;        // كل طلب يفشل كأن الإنترنت مقطوع
     public int PageSize = 7;    // صفحات صغيرة: السرد على صفحات يُفحص
     public long Limit = 15L * 1024 * 1024 * 1024;
     /// <summary>فشل اتصال مُفتعل بعد هذا القدر من بايتات الرفع (مرة واحدة).</summary>
@@ -105,6 +106,7 @@ internal sealed class GoogleFake : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
+        if (Offline) throw new HttpRequestException("offline (fake)");
         string path = req.RequestUri!.AbsolutePath;
         var q = Data.GoogleAuth.Query(req.RequestUri.Query.Length > 0 ? "?" + req.RequestUri.Query.TrimStart('?') : "");
         byte[] body = req.Content == null ? Array.Empty<byte>() : await req.Content.ReadAsByteArrayAsync(ct);
