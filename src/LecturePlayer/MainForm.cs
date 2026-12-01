@@ -769,6 +769,7 @@ internal sealed partial class MainForm : Form
             BuildAccountMenu(),
             Item("نقل المكتبة إلى OneDrive / Google Drive (مزامنة بين الأجهزة)…", MoveLibraryToCloudDialog),
             Item("جمع المكتبة وملفاتها في مجلد واحد…", () => _ = PackageCurrentLibraryAsync(offer: false)),
+            Item("ابحث عن الملفات غير الموجودة على هذا الجهاز…", FindMissingFilesDialog),
             Item("استرجاع نسخة احتياطية…", RestoreBackupDialog),
             new ToolStripSeparator(),
             Item("فتح مكان ملف المكتبة", () => { if (HasLibrary) OpenInExplorer(_libraryPath); }),

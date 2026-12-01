@@ -322,7 +322,7 @@ public sealed class DriveMirror
         await Upload(rel, rf.Id, ct);
     }
 
-    /// <summary>ملف غير المكتبة تغيّر في الجهتين: ما هنا يبقى ويُرفع، وما هناك ينزل نسخة بجواره (لا يضيع شيء).</summary>
+    /// <summary>ملف غير المكتبة تغيّر في الجهتين: ما هنا يبقى ويُرفع، وما هناك ينزل نسخة بجواره وتُرفع النسخة أيضًا (لا يضيع شيء).</summary>
     private async Task KeepBoth(string rel, GoogleDrive.RemoteFile rf, CancellationToken ct)
     {
         string path = Full(rel);
@@ -331,6 +331,9 @@ public sealed class DriveMirror
         for (int i = 2; File.Exists(copy); i++) copy = Path.Combine(dir, $"{name} (نسخة من جهاز آخر {DateTime.Now:yyyy-MM-dd HHmm} {i}){ext}");
         await _drive.DownloadAsync(rf.Id, copy, ct);
         await Upload(rel, rf.Id, ct);
+        // النسخة تُرفع الآن: تصل إلى الجهاز الآخر في مزامنته التالية (لا بعد مزامنتين)
+        int slash = rel.LastIndexOf('/');
+        await Upload((slash < 0 ? "" : rel[..(slash + 1)]) + Path.GetFileName(copy), null, ct);
     }
 
     private static string Md5(string path)

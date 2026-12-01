@@ -281,6 +281,39 @@ internal sealed partial class MainForm
                 return SamePath(copy.Books[0].Path, Path.Combine(dst, "سبوراتي", "س.json")) && File.Exists(copy.Books[0].Path) ? null : "مسار النسخة: " + copy.Books[0].Path;
             });
 
+            A("G-17", "«ابحث عن الملفات غير الموجودة»: مسارات من جهاز آخر تُوجد باسمها، والاسم المكرر يُحسم بالمجلدات أو يُترك بلا تخمين، والمسار المكتوب لا يتغير", () =>
+            {
+                string home = Path.Combine(dir, "قرص آخر");
+                string v1 = Path.Combine(home, "دورات", "بايثون", "الأسبوع 1", "مقدمة.wav"); Directory.CreateDirectory(Path.GetDirectoryName(v1)!); WriteToneWav(v1, 1);
+                string v2a = Path.Combine(home, "دورات", "بايثون", "الأسبوع 2", "تمرين.wav"); Directory.CreateDirectory(Path.GetDirectoryName(v2a)!); WriteToneWav(v2a, 1);
+                string v2b = Path.Combine(home, "نسخ قديمة", "تمرين.wav"); Directory.CreateDirectory(Path.GetDirectoryName(v2b)!); WriteToneWav(v2b, 1);
+                string d1 = Path.Combine(home, "أ", "نفس.wav"), d2 = Path.Combine(home, "ب", "نفس.wav");
+                foreach (string f in new[] { d1, d2 }) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); WriteToneWav(f, 1); }
+                string book = Path.Combine(home, "كتب", "مرجع.pdf"); Touch(book, "%PDF-1.4 x");
+                var lib = new CourseLibrary { Name = "بحث" };
+                lib.Courses.Add(new Course { Name = "بايثون", Groups = { new LectureGroup { Name = "م", Videos = {
+                    new VideoItem { Path = @"Z:\Users\other\دورات\بايثون\الأسبوع 1\مقدمة.wav", Title = "مقدمة" },
+                    new VideoItem { Path = @"Z:\Users\other\دورات\بايثون\الأسبوع 2\تمرين.wav", Title = "تمرين" },
+                    new VideoItem { Path = @"Z:\x\ج\نفس.wav", Title = "نفس" },
+                    new VideoItem { Path = @"Z:\x\غائب.wav", Title = "غائب" } } } } });
+                lib.Books.Add(new Book { Title = "مرجع", Path = @"Z:\Users\other\Desktop\مرجع.pdf" });
+                string lf = Path.Combine(dir, "بحث", "بحث" + Storage.LibraryExtension);
+                Storage.SaveLibrary(lf, lib);
+                if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false))) return "لم تُفتح";
+                MissingResult? r = null;
+                if (!RunTask(async () => r = await FindMissingFilesAsync(home)) || r == null) return "البحث لم يكتمل";
+                var vs = _library.AllVideos.ToDictionary(v => v.Title);
+                if (r.Missing != 5 || r.Found != 3) return $"النتيجة: {r.Found}/{r.Missing}";
+                if (!SamePath(vs["مقدمة"].LocalPath, v1) || !SamePath(vs["تمرين"].LocalPath, v2a) || !SamePath(_library.Books[0].LocalPath, book)) return "اختيار خاطئ";
+                if (!r.Ambiguous.SequenceEqual(new[] { "نفس" }) || !r.NotFound.SequenceEqual(new[] { "غائب" })) return "غير المحسوم/غير الموجود: " + string.Join(",", r.Ambiguous) + " / " + string.Join(",", r.NotFound);
+                if (!vs["مقدمة"].Path.StartsWith("Z:")) return "تغيّر المسار المكتوب";
+                // بعد إعادة الفتح: التحويل المسجّل يكفي
+                if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false))) return "إعادة الفتح";
+                bool ok = SamePath(_library.AllVideos.First(v => v.Title == "مقدمة").LocalPath, v1);
+                _settings.PathMappings.RemoveAll(m => m.From.StartsWith("Z:"));
+                return ok ? null : "لم يبقَ بعد إعادة الفتح";
+            });
+
             // ---------- داخل البرنامج ----------
             OpenBrowserForTest = url =>
             {
