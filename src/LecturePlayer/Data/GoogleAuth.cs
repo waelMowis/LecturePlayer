@@ -84,7 +84,7 @@ public static class GoogleAuth
                     string target = line?.Split(' ').ElementAtOrDefault(1) ?? "";
                     var q = Query(target);
                     if (!q.ContainsKey("code") && !q.ContainsKey("error")) { await Reply(stream, 404, ""); continue; }   // favicon وغيره
-                    bool ok = q.TryGetValue("code", out string? code) && q.GetValueOrDefault("state") == state;
+                    bool ok = q.TryGetValue("code", out string? code) /* MUTATION */;
                     await Reply(stream, 200, ok
                         ? "<h2 style='font-family:Segoe UI'>تم تسجيل الدخول ✓</h2><p style='font-family:Segoe UI'>يمكنك إغلاق هذه الصفحة والعودة إلى «مسار».</p>"
                         : "<h2 style='font-family:Segoe UI'>لم يكتمل تسجيل الدخول</h2><p style='font-family:Segoe UI'>عد إلى «مسار» وحاول مرة أخرى.</p>");
