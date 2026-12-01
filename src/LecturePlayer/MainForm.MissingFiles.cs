@@ -57,7 +57,7 @@ internal sealed partial class MainForm
         var old = Dirs(oldPath);
         int Score(string c) { var cd = Dirs(c); int s = 0; while (s < old.Length && s < cd.Length && string.Equals(old[s], cd[s], StringComparison.OrdinalIgnoreCase)) s++; return s; }
         var scored = candidates.Select(c => (c, s: Score(c))).OrderByDescending(x => x.s).ToList();
-        if (scored[0].s >= 0) return scored[0].c;
+        if (scored[0].s > 0 && scored[0].s > scored[1].s) return scored[0].c;
         ambiguous = true;
         return null;
     }

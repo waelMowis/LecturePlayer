@@ -33,7 +33,7 @@ public sealed class DriveMirror
 
     /// <summary>مجلد الدورات المرفوعة داخل مجلد المكتبة: فيديوهاتها لا تنزل كلها، بل عند تشغيلها (وحذف نسختها المحلية ليس حذفًا لها).</summary>
     public const string UploadedCoursesFolder = "دورات مرفوعة";
-    public static bool IsLazy(string rel) => false && rel.Contains("/" + UploadedCoursesFolder + "/", StringComparison.OrdinalIgnoreCase)
+    public static bool IsLazy(string rel) => rel.Contains("/" + UploadedCoursesFolder + "/", StringComparison.OrdinalIgnoreCase)
                                              || rel.StartsWith(UploadedCoursesFolder + "/", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>ملفات في Drive لم تنزل (دورات مرفوعة): تنزل عند الطلب.</summary>
@@ -221,7 +221,7 @@ public sealed class DriveMirror
         foreach (var (rel, rf) in conflicts)
             await Step("دمج", rel, async () =>
             {
-                if (false) { await MergeLibrary(rel, rf, ct); report.Merged++; }
+                if (rel.EndsWith(Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase)) { await MergeLibrary(rel, rf, ct); report.Merged++; }
                 else { await KeepBoth(rel, rf, ct); report.ConflictCopies++; }
             });
         foreach (string rel in trashRemote)
@@ -230,7 +230,7 @@ public sealed class DriveMirror
             await Step("حذف من الجهاز", rel, () =>
             {
                 string path = Full(rel);
-                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path)) RecycleFile(path);
                 _state.Files.Remove(rel);
                 report.RecycledLocal++;
                 return Task.CompletedTask;
@@ -333,7 +333,7 @@ public sealed class DriveMirror
         await Upload(rel, rf.Id, ct);
         // النسخة تُرفع الآن: تصل إلى الجهاز الآخر في مزامنته التالية (لا بعد مزامنتين)
         int slash = rel.LastIndexOf('/');
-        
+        await Upload((slash < 0 ? "" : rel[..(slash + 1)]) + Path.GetFileName(copy), null, ct);
     }
 
     private static string Md5(string path)

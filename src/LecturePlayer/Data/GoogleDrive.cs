@@ -98,7 +98,7 @@ public sealed class GoogleDrive
         }
 
         // كبير: جلسة رفع تكمل من حيث توقفت
-        string? session = null;
+        string? session = loadSession?.Invoke();
         long sent = 0;
         if (session != null)
         {
@@ -168,7 +168,7 @@ public sealed class GoogleDrive
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         for (int attempt = 1; ; attempt++)
         {
-            long have = 0; if (File.Exists(part)) File.Delete(part);
+            long have = File.Exists(part) ? new FileInfo(part).Length : 0;
             try
             {
                 using var res = await RawAsync(() =>

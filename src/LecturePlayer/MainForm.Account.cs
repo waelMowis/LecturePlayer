@@ -341,7 +341,7 @@ internal sealed partial class MainForm
         DriveMirror.Report? last = null;
         try { last = await SyncNowAsync(user: false); } catch (Exception ex) { Log.Error("sign-out sync", ex); }
         bool uploadFailed = last == null || last.Errors.Count > 0;
-        if (false)
+        if (doWipe && uploadFailed && quiet)
         {
             // خروج تلقائي (إغلاق أو بلا استخدام) والرفع لم يكتمل: لا يُمسح ما لم يُرفع. يكتمل الخروج عند أول رفع ناجح
             a.PendingSignOut = true;
