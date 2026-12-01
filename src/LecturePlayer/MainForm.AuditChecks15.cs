@@ -218,7 +218,7 @@ internal sealed partial class MainForm
                 long sent = fake.UploadedBytes - before;
                 if (sent > bytes.Length + 2 * GoogleDrive.ChunkSize) return $"أُعيد الرفع من البداية: أُرسل {sent} من {bytes.Length}";
                 // جلسة محفوظة: برنامج أُغلق في منتصف رفع ثم فُتح (حالة جديدة من الملف نفسه)
-                var bytes2 = new byte[6 * 1024 * 1024 + 777];   // أكبر من 5 ميجابايت: جلسة رفع لا رفع بطلب واحد new Random(8).NextBytes(bytes2); File.WriteAllBytes(big, bytes2);
+                var bytes2 = new byte[6 * 1024 * 1024 + 777]; new Random(8).NextBytes(bytes2); File.WriteAllBytes(big, bytes2);   // أكبر من 5 ميجابايت: جلسة رفع لا رفع بطلب واحد
                 fake.FailUploadAfter = 2 * 1024 * 1024; fake.OfflineOnUploadFailure = true;
                 try { Wait(() => A1.SyncAsync(CancellationToken.None)); } catch { }
                 finally { fake.Offline = false; fake.OfflineOnUploadFailure = false; }
