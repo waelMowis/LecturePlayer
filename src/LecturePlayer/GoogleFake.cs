@@ -40,6 +40,7 @@ internal sealed class GoogleFake : HttpMessageHandler
     public long FailUploadAfter = -1;
     /// <summary>فشل اتصال مُفتعل بعد هذا القدر من بايتات التنزيل (مرة واحدة).</summary>
     public long FailDownloadAfter = -1;
+    public readonly List<long> DownloadFrom = new();   // بداية كل طلب تنزيل (Range)
     private readonly Dictionary<string, (FakeFile? Existing, JsonObject Meta, MemoryStream Buf, long Total)> _sessions = new();
     private int _seq, _devicePolls;
     private readonly object _lock = new();
@@ -268,6 +269,7 @@ internal sealed class GoogleFake : HttpMessageHandler
     private HttpResponseMessage Media(FakeFile f, HttpRequestMessage req)
     {
         long from = req.Headers.Range?.Ranges.FirstOrDefault()?.From ?? 0;
+        DownloadFrom.Add(from);
         if (from > f.Data.Length) return new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable);
         byte[] slice = f.Data[(int)from..];
         if (FailDownloadAfter >= 0 && slice.Length > FailDownloadAfter)

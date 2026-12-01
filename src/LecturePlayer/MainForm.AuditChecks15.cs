@@ -234,7 +234,9 @@ internal sealed partial class MainForm
             {
                 string big = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "تسجيلاتي", "كبير.bin");
                 fake.FailDownloadAfter = 1024 * 1024;
+                fake.DownloadFrom.Clear();
                 var r = Wait(() => B1.SyncAsync(CancellationToken.None));
+                if (!fake.DownloadFrom.Any(x => x > 0)) return "بعد الانقطاع بدأ التنزيل من أوله: " + string.Join(",", fake.DownloadFrom);
                 string got = Path.Combine(B1.LocalRoot, "مسار - مكتبتي", "تسجيلاتي", "كبير.bin");
                 if (!File.Exists(got) || Md5(got) != Md5(big)) return "التنزيل غير مطابق: " + r;
                 var leftovers = Directory.GetFiles(B1.LocalRoot, "*.masar-*", SearchOption.AllDirectories);
