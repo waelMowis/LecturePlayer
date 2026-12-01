@@ -361,7 +361,7 @@ internal sealed partial class MainForm
         if (root != null && _settings.LastLibraryPath?.StartsWith(root, StringComparison.OrdinalIgnoreCase) == true) _settings.LastLibraryPath = null;
         if (doWipe)
         {
-            try { if (root != null && Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+            try { }
             catch (Exception ex) { Log.Error("sign-out wipe", ex); }
             try { File.Delete(AccountStateFile(a)); } catch { }
             _settings.WipeWebViewOnStart = true;   // جلسات يوديمي والمنصات في المتصفح الداخلي: تُمسح قبل التشغيل التالي

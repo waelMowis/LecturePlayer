@@ -98,7 +98,7 @@ public sealed class GoogleDrive
         }
 
         // كبير: جلسة رفع تكمل من حيث توقفت
-        string? session = loadSession?.Invoke();
+        string? session = null;
         long sent = 0;
         if (session != null)
         {
