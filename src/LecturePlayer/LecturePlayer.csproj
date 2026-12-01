@@ -48,6 +48,15 @@
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" GeneratePathProperty="true" />
   </ItemGroup>
 
+  <!-- معرّفات تطبيق Google (تسجيل الدخول والمزامنة عبر Drive): من أسرار GitHub وقت البناء (متغيرات البيئة)، لا من المستودع.
+       بلا قيم: «تسجيل الدخول بحساب Google» يقول إنه غير مُعدّ في هذه النسخة. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="GoogleDesktopClientId" Value="$(GOOGLE_DESKTOP_CLIENT_ID)" />
+    <AssemblyMetadata Include="GoogleDesktopClientSecret" Value="$(GOOGLE_DESKTOP_CLIENT_SECRET)" />
+    <AssemblyMetadata Include="GoogleTvClientId" Value="$(GOOGLE_TV_CLIENT_ID)" />
+    <AssemblyMetadata Include="GoogleTvClientSecret" Value="$(GOOGLE_TV_CLIENT_SECRET)" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(LpGitHubRepo)' != ''">
     <!-- بيتكتب جوه البرنامج: UpdateChecker.BuiltInRepo -->
     <AssemblyMetadata Include="UpdateRepo" Value="$(LpGitHubRepo)" />

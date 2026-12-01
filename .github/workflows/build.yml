@@ -15,6 +15,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    # معرّفات تطبيق Google تُكتب في البرنامج وقت البناء (LecturePlayer.csproj ← AssemblyMetadata)، لا في المستودع
+    env:
+      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+      GOOGLE_TV_CLIENT_ID: ${{ secrets.GOOGLE_TV_CLIENT_ID }}
+      GOOGLE_TV_CLIENT_SECRET: ${{ secrets.GOOGLE_TV_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
 

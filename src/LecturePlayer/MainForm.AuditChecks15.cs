@@ -1,0 +1,399 @@
+using System.Security.Cryptography;
+using LecturePlayer.Data;
+using LecturePlayer.UI;
+
+namespace LecturePlayer;
+
+/// <summary>
+/// فحوص حساب Google والمزامنة (المعرّف G-) على خادم Google وهمي (<see cref="GoogleFake"/>): تسجيل الدخول بالمتصفح وبالكود،
+/// والتجديد والإلغاء، والمزامنة بين «جهازين» (مجلدين محليين)، والتعارض والدمج، والحذف وحده، والرفع والتنزيل يكملان من حيث توقفا،
+/// والدورات المرفوعة تنزل عند التشغيل، والجهاز المشترك يُمسح عند الخروج. لا حساب حقيقي ولا إنترنت.
+/// </summary>
+internal sealed partial class MainForm
+{
+    private void RunAccountChecks(Action<string, string, Func<string?>> A, string dir, string libPath, Func<Func<Task>, bool> RunTask)
+    {
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
+        T Wait<T>(Func<Task<T>> f, int ms = 120_000)
+        {
+            var t = Task.Run(f);
+            if (!Until(() => t.IsCompleted, ms)) throw new Exception("انتهت المهلة");
+            return t.GetAwaiter().GetResult();
+        }
+        static void Touch(string f, string text) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); }
+        static string Md5(string f) => Convert.ToHexString(MD5.HashData(File.ReadAllBytes(f))).ToLowerInvariant();
+
+        string root = Path.Combine(dir, "حساب");
+        var fake = new GoogleFake();
+        fake.Install();
+        Console.WriteLine($"SMOKE google client configured in this build: desktop={(Meta("GoogleDesktopClientId").Length > 0 ? "yes" : "no")} tv={(Meta("GoogleTvClientId").Length > 0 ? "yes" : "no")}");
+        static string Meta(string key) => typeof(MainForm).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+            .Cast<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value ?? "";
+
+        // «جهاز» = مجلد محلي + ملف حالة، على حساب الخادم الوهمي نفسه
+        string token = "";
+        async Task<string> Tok(bool force, CancellationToken ct)
+        {
+            if (force || token.Length == 0 || !fake.AccessTokens.Contains(token))
+            {
+                string rt = fake.RefreshTokens.First();
+                token = (await GoogleAuth.RefreshAsync(rt, false, ct))!.Value.Access;
+            }
+            return token;
+        }
+        DriveMirror Device(string name) => new(new GoogleDrive(new HttpClient(fake, false), Tok), Path.Combine(root, name), Path.Combine(root, name + ".state.json"));
+        var recycled = new List<string>();
+        var oldRecycle = DriveMirror.RecycleFile;
+        DriveMirror.RecycleFile = p => { recycled.Add(p); File.Delete(p); };
+        int? oldDelay = GoogleDrive.DelayForTest; GoogleDrive.DelayForTest = 10;
+        int oldChunk = GoogleDrive.ChunkSize;
+        var oldOpen = OpenBrowserForTest;
+        try
+        {
+            A("G-01", "الدخول من المتصفح: الرد يعود إلى «مسار» برمز دائم وبريد الحساب؛ والرفض وحالة مزوّرة وغياب صلاحية Drive تُرفض", () =>
+            {
+                // المستخدم «يوافق» في صفحة Google: المتصفح يُحوَّل إلى منفذ «مسار» المحلي بالكود
+                void Approve(string url, string code, bool badState = false)
+                {
+                    var q = GoogleAuth.Query(url);
+                    string target = $"{q["redirect_uri"]}/?code={code}&state={(badState ? "forged" : Uri.EscapeDataString(q["state"]))}";
+                    if (code == "deny") target = $"{q["redirect_uri"]}/?error=access_denied&state={Uri.EscapeDataString(q["state"])}";
+                    if (q.GetValueOrDefault("code_challenge_method") != "S256" || q.GetValueOrDefault("scope") != GoogleAuth.Scopes || q.GetValueOrDefault("access_type") != "offline")
+                        throw new Exception("طلب الدخول ناقص: " + url);
+                    _ = Task.Run(async () => { using var h = new HttpClient(); await h.GetStringAsync(target); });
+                }
+                var ok = Wait(() => GoogleAuth.SignInDesktopAsync(u => Approve(u, "good-code"), CancellationToken.None));
+                if (ok.Email != fake.Email || ok.Subject != fake.Subject || ok.RefreshToken.Length == 0 || ok.Device) return "نتيجة الدخول: " + ok;
+                foreach (var (code, bad, expect) in new[] { ("deny", false, "رفضت"), ("good-code", true, "غير صحيح") })
+                {
+                    try { Wait(() => GoogleAuth.SignInDesktopAsync(u => Approve(u, code, bad), CancellationToken.None)); return "قُبل دخول كان يجب رفضه: " + code; }
+                    catch (GoogleAuth.AuthException ex) when (ex.Message.Contains(expect)) { }
+                }
+                fake.GrantDriveScope = false;
+                try { Wait(() => GoogleAuth.SignInDesktopAsync(u => Approve(u, "good-code"), CancellationToken.None)); return "قُبل دخول بلا صلاحية Drive"; }
+                catch (GoogleAuth.AuthException ex) when (ex.Message.Contains("صلاحية")) { }
+                finally { fake.GrantDriveScope = true; }
+                return null;
+            });
+
+            A("G-02", "الدخول بكود من الهاتف: ينتظر الموافقة ثم يدخل؛ والرفض من الهاتف يُبلَّغ", () =>
+            {
+                fake.DevicePendingPolls = 2; fake.DeviceDeny = false;
+                var dc = Wait(() => GoogleAuth.StartDeviceAsync(CancellationToken.None));
+                if (dc.UserCode != "ABCD-EFGH" || !dc.VerificationUrl.Contains("google.com/device")) return "الكود: " + dc;
+                var r = Wait(() => GoogleAuth.WaitDeviceAsync(dc, CancellationToken.None, 20));
+                if (!r.Device || r.Email != fake.Email) return "النتيجة: " + r;
+                fake.DeviceDeny = true;
+                try { var dc2 = Wait(() => GoogleAuth.StartDeviceAsync(CancellationToken.None)); Wait(() => GoogleAuth.WaitDeviceAsync(dc2, CancellationToken.None, 20)); return "قُبل رغم الرفض"; }
+                catch (GoogleAuth.AuthException ex) when (ex.Message.Contains("رُفض")) { }
+                finally { fake.DeviceDeny = false; }
+                return null;
+            });
+
+            A("G-03", "رمز الوصول المنتهي يُجدَّد وحده ويكمل الطلب؛ ورمز التجديد الملغى يعني «سجّل الدخول من جديد»", () =>
+            {
+                var drive = new GoogleDrive(new HttpClient(fake, false), Tok);
+                Wait(() => drive.ListAllAsync(CancellationToken.None));
+                fake.ExpireAccess();
+                var list = Wait(() => drive.ListAllAsync(CancellationToken.None));   // 401 ← تجديد ← نجاح
+                string rt = fake.RefreshTokens.First();
+                Wait(async () => { await GoogleAuth.RevokeAsync(rt); return 0; });
+                var after = Wait(() => GoogleAuth.RefreshAsync(rt, false, CancellationToken.None));
+                fake.RefreshTokens.Add(rt);   // للفحوص التالية
+                return after == null ? null : "رمز ملغى ما زال يعمل";
+            });
+
+            var A1 = Device("جهاز1");
+            var B1 = Device("جهاز2");
+            string LibA = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "مكتبتي" + Storage.LibraryExtension);
+            string LibB = Path.Combine(B1.LocalRoot, "مسار - مكتبتي", "مكتبتي" + Storage.LibraryExtension);
+            string BoardA = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "سبوراتي", "سبورة.json");
+            string BoardB = Path.Combine(B1.LocalRoot, "مسار - مكتبتي", "سبوراتي", "سبورة.json");
+
+            A("G-04", "مكتبة على جهاز تظهر كما هي على الجهاز الآخر، ومجلد «مسار» في Drive واحد، والسرد على صفحات", () =>
+            {
+                var lib = new CourseLibrary { Name = "مكتبتي" };
+                lib.Courses.Add(new Course { Name = "د", Groups = { new LectureGroup { Name = "م", Videos = { new VideoItem { Path = @"C:\v\1.mp4", Title = "1" }, new VideoItem { Path = @"C:\v\2.mp4", Title = "2" } } } } });
+                Storage.SaveLibrary(LibA, lib);
+                Touch(BoardA, "{\"v\":1}");
+                for (int i = 0; i < 12; i++) Touch(Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "دفاتري", $"د{i}.json"), "{}");   // أكثر من صفحة سرد
+                Touch(Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "مكتبتي.sessions.PC-A.jsonl"), "{\"s\":1}\n");
+                var ra = Wait(() => A1.SyncAsync(CancellationToken.None));
+                var rb = Wait(() => B1.SyncAsync(CancellationToken.None));
+                if (ra.Errors.Count + rb.Errors.Count > 0) return "أخطاء: " + string.Join(" | ", ra.Errors.Concat(rb.Errors));
+                foreach (string f in Directory.EnumerateFiles(A1.LocalRoot, "*", SearchOption.AllDirectories))
+                {
+                    string other = Path.Combine(B1.LocalRoot, Path.GetRelativePath(A1.LocalRoot, f));
+                    if (!File.Exists(other) || Md5(other) != Md5(f)) return "لم يصل كما هو: " + Path.GetRelativePath(A1.LocalRoot, f);
+                }
+                int roots = fake.Files.Values.Count(f => f.IsFolder && f.Name == DriveMirror.RootName && f.Parents.Count == 0 && !f.Trashed);
+                if (roots != 1) return "عدد مجلدات «مسار» في Drive: " + roots;
+                int writes = fake.Writes;
+                var again = Wait(() => B1.SyncAsync(CancellationToken.None));
+                var againA = Wait(() => A1.SyncAsync(CancellationToken.None));
+                return again.Changes == 0 && againA.Changes == 0 && fake.Writes == writes ? null : $"مزامنة بلا تغييرات كتبت: {again} / {againA}";
+            });
+
+            A("G-05", "تعديل على جهاز واحد يصل إلى الآخر (في الاتجاهين)", () =>
+            {
+                Touch(BoardB, "{\"v\":2}");
+                Wait(() => B1.SyncAsync(CancellationToken.None));
+                var r = Wait(() => A1.SyncAsync(CancellationToken.None));
+                if (File.ReadAllText(BoardA) != "{\"v\":2}" || r.Downloaded < 1) return "التعديل لم يصل إلى الجهاز الأول";
+                Touch(BoardA, "{\"v\":3}");
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                Wait(() => B1.SyncAsync(CancellationToken.None));
+                return File.ReadAllText(BoardB) == "{\"v\":3}" ? null : "التعديل لم يصل إلى الجهاز الثاني";
+            });
+
+            A("G-06", "المكتبة عُدّلت على الجهازين قبل المزامنة: تُدمج ولا يضيع شيء من أيهما", () =>
+            {
+                var la = Storage.LoadLibrary(LibA); var va = la.AllVideos.First(v => v.Title == "1");
+                va.LastPositionMs = 123_000; va.Touch(); Storage.SaveLibrary(LibA, la);
+                var lb = Storage.LoadLibrary(LibB); var vb = lb.AllVideos.First(v => v.Title == "2");
+                vb.Watched = true; vb.Bookmarks.Add(new Bookmark { TimeMs = 5000, Note = "علامة من الجهاز الثاني" }); vb.Touch(); Storage.SaveLibrary(LibB, lb);
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                var rb = Wait(() => B1.SyncAsync(CancellationToken.None));
+                if (rb.Merged != 1) return "لم يُدمج على الجهاز الثاني: " + rb;
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                foreach (var (name, file) in new[] { ("الأول", LibA), ("الثاني", LibB) })
+                {
+                    var l = Storage.LoadLibrary(file);
+                    var v1 = l.AllVideos.First(v => v.Title == "1"); var v2 = l.AllVideos.First(v => v.Title == "2");
+                    if (v1.LastPositionMs != 123_000 || !v2.Watched || !v2.Bookmarks.Any(b => b.Note == "علامة من الجهاز الثاني")) return "الجهاز " + name + " ينقصه تعديل";
+                }
+                return null;
+            });
+
+            A("G-07", "ملف غير المكتبة عُدّل على الجهازين: يبقى ما هنا، وما هناك نسخة بجواره — على الجهازين", () =>
+            {
+                Touch(BoardA, "{\"from\":\"A\"}"); Touch(BoardB, "{\"from\":\"B\"}");
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                var rb = Wait(() => B1.SyncAsync(CancellationToken.None));
+                if (rb.ConflictCopies != 1) return "لا نسخة تعارض: " + rb;
+                Wait(() => A1.SyncAsync(CancellationToken.None)); Wait(() => B1.SyncAsync(CancellationToken.None));
+                string dirA = Path.GetDirectoryName(BoardA)!, dirB = Path.GetDirectoryName(BoardB)!;
+                var texts = Directory.GetFiles(dirB).Select(File.ReadAllText).ToList();
+                if (!texts.Contains("{\"from\":\"A\"}") || !texts.Contains("{\"from\":\"B\"}")) return "ضاعت نسخة على الجهاز الثاني";
+                var textsA = Directory.GetFiles(dirA).Select(File.ReadAllText).ToList();
+                return textsA.Contains("{\"from\":\"A\"}") && textsA.Contains("{\"from\":\"B\"}") ? null : "الجهاز الأول ينقصه أحد الإصدارين";
+            });
+
+            A("G-08", "الحذف: إلى سلة Drive وسلة ويندوز لا حذف نهائي؛ وتعديل في جهة يغلب حذفًا في الأخرى؛ والحذف الكثير ينتظر الموافقة", () =>
+            {
+                string f1 = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "دفاتري", "د0.json");
+                File.Delete(f1);
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                var trashed = fake.Files.Values.FirstOrDefault(f => f.Name == "د0.json");
+                if (trashed == null || !trashed.Trashed) return "لم يذهب إلى سلة Drive";
+                recycled.Clear();
+                Wait(() => B1.SyncAsync(CancellationToken.None));
+                if (!recycled.Any(p => p.EndsWith("د0.json"))) return "لم يُحذف من الجهاز الثاني إلى سلة ويندوز";
+                // حُذف على الأول وعُدّل على الثاني قبل المزامنة: التعديل يغلب ويعود الملف
+                string fa = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "دفاتري", "د1.json"), fb = Path.Combine(B1.LocalRoot, "مسار - مكتبتي", "دفاتري", "د1.json");
+                File.Delete(fa); Touch(fb, "{\"edited\":true}");
+                Wait(() => B1.SyncAsync(CancellationToken.None));
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                if (!File.Exists(fa) || File.ReadAllText(fa) != "{\"edited\":true}") return "الحذف غلب التعديل";
+                // حذف كثير دفعة واحدة: لا شيء يُحذف حتى الموافقة
+                var many = Directory.GetFiles(Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "دفاتري")).Take(11).ToList();
+                foreach (string f in many) File.Delete(f);
+                var held = Wait(() => A1.SyncAsync(CancellationToken.None));
+                if (held.HeldDeletions != many.Count || held.TrashedRemote != 0) return "الحذف الكثير لم يُوقف: " + held;
+                var go = Wait(() => A1.SyncAsync(CancellationToken.None, null, allowMassDelete: true));
+                return go.TrashedRemote == many.Count ? null : "بعد الموافقة: " + go;
+            });
+
+            A("G-09", "رفع ملف كبير ينقطع في منتصفه يكمل من حيث توقف (ولو بعد إعادة تشغيل)، والملف في Drive مطابق", () =>
+            {
+                GoogleDrive.ChunkSize = 256 * 1024;
+                string big = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "تسجيلاتي", "كبير.bin");
+                Directory.CreateDirectory(Path.GetDirectoryName(big)!);
+                var bytes = new byte[6 * 1024 * 1024 + 12345]; new Random(7).NextBytes(bytes); File.WriteAllBytes(big, bytes);
+                fake.FailUploadAfter = 3 * 1024 * 1024;
+                long before = fake.UploadedBytes;
+                var r = Wait(() => A1.SyncAsync(CancellationToken.None));
+                var f = fake.Files.Values.FirstOrDefault(x => x.Name == "كبير.bin" && !x.Trashed);
+                if (f == null || Convert.ToHexString(MD5.HashData(f.Data)) != Convert.ToHexString(MD5.HashData(bytes))) return "الملف في Drive غير مطابق: " + r;
+                long sent = fake.UploadedBytes - before;
+                if (sent > bytes.Length + 2 * GoogleDrive.ChunkSize) return $"أُعيد الرفع من البداية: أُرسل {sent} من {bytes.Length}";
+                // جلسة محفوظة: برنامج أُغلق في منتصف رفع ثم فُتح (حالة جديدة من الملف نفسه)
+                var bytes2 = new byte[4 * 1024 * 1024]; new Random(8).NextBytes(bytes2); File.WriteAllBytes(big, bytes2);
+                using (var cts = new CancellationTokenSource())
+                {
+                    fake.FailUploadAfter = 2 * 1024 * 1024;
+                    try { Wait(() => A1.SyncAsync(CancellationToken.None)); } catch { }
+                }
+                var A2 = Device("جهاز1");   // إعادة تشغيل: الحالة تُقرأ من ملفها
+                Wait(() => A2.SyncAsync(CancellationToken.None));
+                f = fake.Files.Values.First(x => x.Name == "كبير.bin" && !x.Trashed);
+                return Convert.ToHexString(MD5.HashData(f.Data)) == Convert.ToHexString(MD5.HashData(bytes2)) ? null : "بعد إعادة التشغيل الملف غير مطابق";
+            });
+
+            A("G-10", "تنزيل ينقطع في منتصفه يكمل من حيث توقف، والملف مطابق، ولا تبقى أجزاء مؤقتة", () =>
+            {
+                string big = Path.Combine(A1.LocalRoot, "مسار - مكتبتي", "تسجيلاتي", "كبير.bin");
+                fake.FailDownloadAfter = 1024 * 1024;
+                var r = Wait(() => B1.SyncAsync(CancellationToken.None));
+                string got = Path.Combine(B1.LocalRoot, "مسار - مكتبتي", "تسجيلاتي", "كبير.bin");
+                if (!File.Exists(got) || Md5(got) != Md5(big)) return "التنزيل غير مطابق: " + r;
+                var leftovers = Directory.GetFiles(B1.LocalRoot, "*.masar-*", SearchOption.AllDirectories);
+                return leftovers.Length == 0 ? null : "بقيت ملفات مؤقتة: " + string.Join(", ", leftovers.Select(Path.GetFileName));
+            });
+
+            A("G-11", "دورة مرفوعة: لا تنزل كلها على الجهاز الآخر بل الفيديو عند طلبه، وحذف نسخته المحلية لا يحذفه من Drive", () =>
+            {
+                string rel = "مسار - مكتبتي/" + DriveMirror.UploadedCoursesFolder + "/دورة/درس.wav";
+                string onA = Path.Combine(A1.LocalRoot, rel.Replace('/', '\\'));
+                Directory.CreateDirectory(Path.GetDirectoryName(onA)!); WriteToneWav(onA, 1);
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                Wait(() => B1.SyncAsync(CancellationToken.None));
+                string onB = Path.Combine(B1.LocalRoot, rel.Replace('/', '\\'));
+                if (File.Exists(onB)) return "نزلت الدورة كلها";
+                if (!B1.RemoteOnly.ContainsKey(rel)) return "الفيديو غير معروف كمتاح في Drive";
+                if (!Wait(() => B1.DownloadLazyAsync(rel, CancellationToken.None)) || !File.Exists(onB) || Md5(onB) != Md5(onA)) return "لم ينزل عند الطلب";
+                File.Delete(onB);
+                Wait(() => B1.SyncAsync(CancellationToken.None));
+                var f = fake.Files.Values.First(x => x.Name == "درس.wav");
+                return !f.Trashed && B1.RemoteOnly.ContainsKey(rel) ? null : "حذف النسخة المحلية حذفه من Drive";
+            });
+
+            A("G-12", "الملفات المؤقتة (أجزاء تنزيل، أقفال Office، tmp) لا تُرفع", () =>
+            {
+                string d = Path.Combine(A1.LocalRoot, "مسار - مكتبتي");
+                Touch(Path.Combine(d, "~$عرض.pptx"), "lock"); Touch(Path.Combine(d, "x.tmp"), "t"); Touch(Path.Combine(d, "y.masar-part"), "p");
+                Wait(() => A1.SyncAsync(CancellationToken.None));
+                var bad = fake.Files.Values.Where(f => f.Name is "~$عرض.pptx" or "x.tmp" or "y.masar-part").Select(f => f.Name).ToList();
+                return bad.Count == 0 ? null : "رُفع: " + string.Join(", ", bad);
+            });
+
+            A("G-13", "نسخ مجلد مكتبة إلى مكان آخر (مكتبة الحصص إلى الحساب): الأصل كما هو، ومسارات النسخة تشير إلى داخلها", () =>
+            {
+                string src = Path.Combine(dir, "حصص محلية", "حصصي"), dst = Path.Combine(dir, "حصص الحساب", "حصصي");
+                string board = Path.Combine(src, "سبوراتي", "س.json"); Touch(board, "{}");
+                string lf = Path.Combine(src, "حصصي" + Storage.LibraryExtension);
+                var lib = new CourseLibrary { Name = "حصصي" }; lib.Books.Add(new Book { Title = "س", Path = board, LocalPath = board });
+                Storage.SaveLibrary(lf, lib);
+                string before = File.ReadAllText(lf);
+                string target = LibraryPackage.CopyLibraryFolder(lf, dst);
+                if (File.ReadAllText(lf) != before || !File.Exists(board)) return "الأصل تغيّر";
+                var copy = Storage.LoadLibrary(target);
+                return SamePath(copy.Books[0].Path, Path.Combine(dst, "سبوراتي", "س.json")) && File.Exists(copy.Books[0].Path) ? null : "مسار النسخة: " + copy.Books[0].Path;
+            });
+
+            // ---------- داخل البرنامج ----------
+            OpenBrowserForTest = url =>
+            {
+                var q = GoogleAuth.Query(url);
+                _ = Task.Run(async () => { using var h = new HttpClient(); await h.GetStringAsync($"{q["redirect_uri"]}/?code=good-code&state={Uri.EscapeDataString(q["state"])}"); });
+            };
+            SmokeDeviceIntervalMs = 30;
+            var savedAccount = _settings.Account;
+            string? lastBefore = _settings.LastLibraryPath;
+
+            A("G-14", "من داخل البرنامج: الدخول، ونقل المكتبة إلى الحساب، والكتاب من خارج الحساب يُنسخ إليه، والكل في Drive، و«مكتباتك» تعرضها، والخروج يلغي الإذن ويبقي الملفات", () =>
+            {
+                _settings.Account = null;
+                Dialogs.SmokeAnswer = false;   // ليس جهازًا مشتركًا
+                bool ok = false;
+                if (!RunTask(async () => ok = await SignInAsync(device: false)) || !ok || Account == null) return "لم يكتمل الدخول";
+                if (Account.Email != fake.Email || Account.SharedDevice || Account.RefreshTokenProtected.Contains(fake.RefreshTokens.Last())) return "بيانات الحساب أو حفظ الرمز";
+                if (OperatingSystem.IsWindows() && !Account.RefreshTokenProtected.StartsWith("dpapi:")) return "رمز الدخول غير مشفّر";
+                if (Storage.Serialize(_library).Contains("ref-")) return "رمز في المكتبة";
+                string acctRoot = AccountRoot!;
+                if (!SamePath(Path.GetDirectoryName(TeachingLibraryPath)!, Path.Combine(acctRoot, TeachingName))) return "مكتبة الحصص ليست في الحساب";
+                // مكتبة محلية فيها كتاب من سطح المكتب
+                string d = Path.Combine(dir, "محلية"); Directory.CreateDirectory(d);
+                string book = Path.Combine(dir, "سطح المكتب", "كتاب.pdf"); Touch(book, "%PDF-1.4 test");
+                var lib = new CourseLibrary { Name = "دراستي" }; lib.Books.Add(new Book { Title = "كتاب", Path = book, LocalPath = book });
+                string lf = Path.Combine(d, "مسار - دراستي", "دراستي" + Storage.LibraryExtension);
+                Storage.SaveLibrary(lf, lib);
+                if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: true))) return "لم تُفتح المكتبة المحلية";
+                Dialogs.SmokeAnswer = true;
+                MoveLibraryToAccount();
+                string inAcct = Path.Combine(acctRoot, "مسار - دراستي", "دراستي" + Storage.LibraryExtension);
+                if (!SamePath(_libraryPath, inAcct)) return "لم تُنقل: " + _libraryPath;
+                DriveMirror.Report? rep = null;
+                if (!RunTask(async () => rep = await SyncNowAsync(user: true)) || rep == null || rep.Errors.Count > 0) return "المزامنة: " + rep;
+                string copied = Path.Combine(acctRoot, "مسار - دراستي", "ملفات الكتب", "كتاب.pdf");
+                if (!File.Exists(copied) || !SamePath(_library.Books[0].LocalPath, copied) || !File.Exists(book)) return "الكتاب لم يُنسخ إلى الحساب (أو مُس الأصل)";
+                if (fake.ByPath("مسار/مسار - دراستي/دراستي" + Storage.LibraryExtension) == null || fake.ByPath("مسار/مسار - دراستي/ملفات الكتب/كتاب.pdf") == null) return "ليس في Drive";
+                if (!_settings.RecentFiles.Any(f => SamePath(f, inAcct))) return "لا تظهر في «مكتباتك»";
+                string rt = fake.RefreshTokens.Last();
+                Dialogs.SmokeAnswer = true;
+                if (!RunTask(() => SignOutAsync(wipe: false))) return "الخروج لم يكتمل";
+                if (Account != null || fake.RefreshTokens.Contains(rt)) return "الخروج لم يلغِ الإذن";
+                return File.Exists(inAcct) ? null : "الخروج من جهاز شخصي مسح الملفات";
+            });
+
+            A("G-15", "جهاز مشترك (دخول بكود): الخروج يرفع ثم يمسح ملفات الحساب من الجهاز وجلسات المنصات؛ وبعد ساعة ونصف بلا استخدام يخرج وحده", () =>
+            {
+                fake.DevicePendingPolls = 1;
+                bool ok = false;
+                if (!RunTask(async () => ok = await SignInAsync(device: true)) || !ok || Account is not { SharedDevice: true, Device: true }) return "لم يكتمل الدخول بالكود";
+                string acctRoot = AccountRoot!;
+                if (!File.Exists(Path.Combine(acctRoot, "مسار - دراستي", "دراستي" + Storage.LibraryExtension))) return "مكتبات الحساب لم تنزل على الشاشة";
+                string note = Path.Combine(acctRoot, "مسار - دراستي", "دفاتري", "من الفصل.json"); Touch(note, "{\"class\":1}");
+                string state = AccountStateFile(Account);
+                Dialogs.SmokeAnswer = true;
+                if (!RunTask(() => SignOutAsync())) return "الخروج لم يكتمل";
+                if (Directory.Exists(acctRoot) || File.Exists(state)) return "ملفات الحساب بقيت على الجهاز المشترك";
+                if (fake.ByPath("مسار/مسار - دراستي/دفاتري/من الفصل.json") == null) return "ما كُتب في الفصل لم يُرفع قبل المسح";
+                if (_settings.RecentFiles.Any(f => f.StartsWith(acctRoot, StringComparison.OrdinalIgnoreCase))) return "مكتبات الحساب بقيت في «مكتباتك»";
+                // الخروج التلقائي بعد مدة بلا استخدام
+                if (!RunTask(async () => ok = await SignInAsync(device: true)) || !ok) return "الدخول الثاني";
+                IdleTimeForTest = () => TimeSpan.FromHours(2);
+                try
+                {
+                    CheckSharedDeviceIdle();
+                    if (!Until(() => Account == null, 60_000)) return "لم يخرج بعد مدة بلا استخدام";
+                }
+                finally { IdleTimeForTest = null; }
+                return Directory.Exists(acctRoot) ? "الخروج التلقائي لم يمسح" : null;
+            });
+
+            A("G-16", "دورة مرفوعة داخل البرنامج: الفيديو غير الموجود على هذا الجهاز ينزل من الحساب ثم يعمل", () =>
+            {
+                Dialogs.SmokeAnswer = false;
+                bool ok = false;
+                if (!RunTask(async () => ok = await SignInAsync(device: false)) || !ok) return "الدخول";
+                string acctRoot = AccountRoot!;
+                // «جهاز آخر» رفع مكتبة فيها دورة مرفوعة
+                var other = new DriveMirror(new GoogleDrive(new HttpClient(fake, false), Tok), Path.Combine(root, "جهاز آخر"), Path.Combine(root, "جهاز آخر.state.json"));
+                string otherLib = Path.Combine(other.LocalRoot, "مسار - فيديو", "فيديو" + Storage.LibraryExtension);
+                string otherVid = Path.Combine(other.LocalRoot, "مسار - فيديو", DriveMirror.UploadedCoursesFolder, "دورة", "درس.wav");
+                Directory.CreateDirectory(Path.GetDirectoryName(otherVid)!); WriteToneWav(otherVid, 6);
+                string here = Path.Combine(acctRoot, "مسار - فيديو", DriveMirror.UploadedCoursesFolder, "دورة", "درس.wav");
+                var lib = new CourseLibrary { Name = "فيديو" };
+                lib.Courses.Add(new Course { Name = "دورة", Groups = { new LectureGroup { Name = "م", Videos = { new VideoItem { Path = here, Title = "درس" } } } } });
+                Storage.SaveLibrary(otherLib, lib);
+                Wait(() => other.SyncAsync(CancellationToken.None));
+                if (!RunTask(() => SyncNowAsync(user: false))) return "المزامنة";
+                string libHere = Path.Combine(acctRoot, "مسار - فيديو", "فيديو" + Storage.LibraryExtension);
+                if (!File.Exists(libHere) || File.Exists(here)) return "المكتبة لم تنزل أو نزلت الدورة كلها";
+                if (!RunTask(() => SwitchLibraryQuietAsync(libHere, remember: false))) return "لم تُفتح";
+                var g = _library.AllGroups.First(); var v = g.Videos[0];
+                PlayVideo(g, v);
+                if (!Until(() => File.Exists(here) && _currentVideo == v && _mp.State == LibVLCSharp.Shared.VLCState.Playing, 60_000)) return "لم ينزل ويعمل: " + _mp.State;
+                StopPlaybackCore(clearCurrent: true);
+                return null;
+            });
+        }
+        finally
+        {
+            Dialogs.SmokeAnswer = null;
+            OpenBrowserForTest = oldOpen;
+            SmokeDeviceIntervalMs = null;
+            DriveMirror.RecycleFile = oldRecycle;
+            GoogleDrive.DelayForTest = oldDelay;
+            GoogleDrive.ChunkSize = oldChunk;
+            try { StopPlaybackCore(clearCurrent: true); } catch { }
+            if (Account != null) { try { RunTask(() => SignOutAsync(wipe: false, quiet: true)); } catch { } }
+            _settings.Account = null; _mirror = null; _accessToken = null;
+            _settings.RecentFiles.RemoveAll(f => f.StartsWith(dir, StringComparison.OrdinalIgnoreCase) || f.StartsWith(Storage.DocsRoot, StringComparison.OrdinalIgnoreCase) && f.Contains("حساب Google"));
+            _settings.LastLibraryPath = _settings.LastLibraryPath != null && _settings.LastLibraryPath.Contains("حساب Google") ? null : _settings.LastLibraryPath;
+            GoogleFake.Uninstall();
+            if (!SamePath(_libraryPath, libPath)) RunTask(() => SwitchLibraryQuietAsync(libPath, remember: false));
+        }
+    }
+}

@@ -806,8 +806,31 @@ public sealed class ClassGroup
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>حساب Google المسجَّل في «مسار» على هذا الجهاز (المزامنة عبر Drive الخاص بالمستخدم).</summary>
+public sealed class GoogleAccountInfo
+{
+    public string Subject { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>رمز التجديد مشفّرًا بحساب ويندوز (DPAPI): لا يُقرأ على جهاز آخر.</summary>
+    public string RefreshTokenProtected { get; set; } = "";
+    /// <summary>دخل بكود من الهاتف (معرّف الشاشات المشتركة).</summary>
+    public bool Device { get; set; }
+    /// <summary>جهاز مشترك (شاشة فصل، معمل): الخروج يمسح ملفات الحساب من الجهاز، ويخرج تلقائيًا عند الإغلاق أو بعد مدة بلا استخدام.</summary>
+    public bool SharedDevice { get; set; }
+    public DateTime SignedInUtc { get; set; } = DateTime.UtcNow;
+    public DateTime LastSyncUtc { get; set; }
+    [JsonIgnore]
+    public string RefreshToken { get => SecretStore.Unprotect(RefreshTokenProtected); set => RefreshTokenProtected = SecretStore.Protect(value); }
+}
+
 public sealed class AppSettings
 {
+    /// <summary>حساب Google المسجَّل (null = لا حساب).</summary>
+    public GoogleAccountInfo? Account { get; set; }
+    /// <summary>جهاز مشترك خرج منه حساب: جلسات المنصات (يوديمي وغيرها) في المتصفح الداخلي تُمسح عند التشغيل التالي.</summary>
+    public bool WipeWebViewOnStart { get; set; }
+
     /// <summary>التبويبات المفتوحة لكل مكتبة (المفتاح = مسار ملف المكتبة).</summary>
     public Dictionary<string, TabsState> OpenTabs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

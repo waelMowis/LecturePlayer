@@ -266,6 +266,8 @@ internal sealed partial class MainForm
         };
         if (c.AllVideos.Any(v => v.IsDownloadable))
             share.Add(MenuItem("⬇  تنزيل الدورة كلها (فيديو أو MP3)…", () => DownloadCourse(c)));
+        if (SignedIn && c.AllVideos.Any(v => !v.IsOnline))
+            share.Add(MenuItem("☁  ارفع الدورة إلى حسابي (لتعمل على أجهزتك الأخرى)…", () => _ = UploadCourseToAccountAsync(c)));
         items.Add(SubMenuOf("📤  حفظ ومشاركة", share.ToArray()));
         // المصدر: الفولدر على الجهاز أو صفحة الكورس على المنصة
         var source = new List<ToolStripItem>();

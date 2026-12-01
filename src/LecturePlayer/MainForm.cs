@@ -161,6 +161,7 @@ internal sealed partial class MainForm : Form
             EnableKeyInput = false
         };
 
+        WipeWebViewIfPending();
         BuildUi();
         BuildMenus();
         BuildTray();
@@ -187,6 +188,8 @@ internal sealed partial class MainForm : Form
         else LoadLibrary(path);
         // «مكان العودة» من حصة سابقة لا معنى له إن بدأ البرنامج خارج مكتبة الحصص ومكتبات الحصص المستلمة
         if (!IsTeachingLibrary && !IsLessonLibrary && _settings.LessonReturnLibrary != null) LessonReturnLibrary = null;
+
+        StartAccount();
 
         _uiTimer.Tick += (_, _) => OnUiTick();
         _uiTimer.Start();
@@ -763,6 +766,7 @@ internal sealed partial class MainForm : Form
             Item("حفظ", () => { SaveLibrary(); ShowStatus("حُفظ ✓"); }, Keys.Control | Keys.S),
             Item("حفظ المكتبة باسم…", SaveLibraryAsDialog, Keys.Control | Keys.Shift | Keys.S),
             new ToolStripSeparator(),
+            BuildAccountMenu(),
             Item("نقل المكتبة إلى OneDrive / Google Drive (مزامنة بين الأجهزة)…", MoveLibraryToCloudDialog),
             Item("جمع المكتبة وملفاتها في مجلد واحد…", () => _ = PackageCurrentLibraryAsync(offer: false)),
             Item("استرجاع نسخة احتياطية…", RestoreBackupDialog),
@@ -1586,6 +1590,16 @@ internal sealed partial class MainForm : Form
             // الاختصارات العامة أُزيلت في أول الإغلاق: تُسجَّل من جديد، وإلا بقيت اختصارات التسجيل معطَّلة حتى إعادة التشغيل
             try { RegisterGlobalHotkeys(); } catch (Exception ex) { Log.Error("hotkeys after a cancelled close", ex); }
             return;
+        }
+        // حساب Google: آخر رفع قبل الإغلاق (بحد زمني)، وعلى الجهاز المشترك خروج ومسح
+        if (Account != null)
+        {
+            try
+            {
+                if (Account.SharedDevice) await SignOutAsync(wipe: true, quiet: true, closing: true).WaitAsync(TimeSpan.FromSeconds(60));
+                else await SyncNowAsync(user: false).WaitAsync(TimeSpan.FromSeconds(20));
+            }
+            catch (Exception ex) { Log.Error("close: account", ex); }
         }
         SaveSettings();
         _uiTimer.Stop();

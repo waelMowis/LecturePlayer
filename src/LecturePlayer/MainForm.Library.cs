@@ -203,7 +203,7 @@ internal sealed partial class MainForm
             Filter = Storage.LibraryFilter,
             DefaultExt = Storage.LibraryExtension,
             FileName = "مكتبة جديدة" + Storage.LibraryExtension,
-            InitialDirectory = Storage.AppDataDir, // فولدر Data جنب البرنامج
+            InitialDirectory = AccountRoot is { } accountDir && Directory.CreateDirectory(accountDir).Exists ? accountDir : Storage.AppDataDir, // حساب Google: مجلده، وإلا فولدر Data جنب البرنامج
             OverwritePrompt = true
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -428,6 +428,7 @@ internal sealed partial class MainForm
             _dirty = false;
             _positionDirty = false;
             HideBanner("save-error");
+            AccountAfterSave();   // مكتبة في حساب Google: تُرفع قريبًا
             return true;
         }
         catch (Exception ex)

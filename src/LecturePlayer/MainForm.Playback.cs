@@ -137,6 +137,7 @@ internal sealed partial class MainForm
         {
             // مقطع مؤقت حُذف ملفه أو نُقل: لا «مكان جديد» يُحفظ له (ليس من المكتبة)
             if (IsTemp(v)) { ShowStatus("الملف لم يعد موجودًا: " + Path.GetFileName(v.Path), 5); return; }
+            if (FetchFromAccount(g, v, startAtMs)) return;   // دورة مرفوعة إلى الحساب: ينزل الفيديو ثم يعمل
             if (Dialogs.Confirm(this, $"الملف غير موجود:\n{v.Path}\n\nهل تريد تحديد مكانه الجديد؟"))
             {
                 RelocateMissing(v);

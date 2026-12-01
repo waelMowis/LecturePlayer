@@ -201,14 +201,24 @@ public static class LibraryPackage
         // المسارات التي تشير إلى ما نُقل (كتب الدفاتر والسبورات والمشروحة، والتسجيلات، وفيديوهات العروض)
         // (والمنسوخ لأن مكتبة أخرى تشير إليه أيضًا: هذه المكتبة تشير إلى نسختها داخل مجلدها)
         var maps = done.Where(d => !string.Equals(d.From, plan.Library, StringComparison.OrdinalIgnoreCase)).Select(d => (d.From, d.To)).ToList();
+        var (rewritten, rekeyed) = FixPaths(plan.Target, plan.Folder, maps);
+        return new Result(plan.Target, moved, copied, rewritten, rekeyed, kept);
+    }
+
+    /// <summary>
+    /// بعد نقل أو نسخ ملفات مكتبة: يصحّح المسارات التي تشير إلى ما انتقل (ملف المكتبة وسجل المذاكرة في مجلدها)،
+    /// ويعيد تسمية نصوص الفيديوهات التي تغيّر مسارها. لا يرمي.
+    /// </summary>
+    internal static (int Rewritten, int Rekeyed) FixPaths(string libraryFile, string folder, IReadOnlyList<(string From, string To)> maps)
+    {
         int rewritten = 0, rekeyed = 0;
         var changed = new List<(string Old, string New)>();
         try
         {
-            rewritten += RewriteFile(plan.Target, maps, changed, jsonLines: false);
-            foreach (string s in Directory.EnumerateFiles(plan.Folder, Path.GetFileNameWithoutExtension(plan.Target) + ".sessions.*.jsonl"))
+            rewritten += RewriteFile(libraryFile, maps, changed, jsonLines: false);
+            foreach (string s in Directory.EnumerateFiles(folder, Path.GetFileNameWithoutExtension(libraryFile) + ".sessions.*.jsonl"))
                 rewritten += RewriteFile(s, maps, null, jsonLines: true);
-            string transcripts = Path.Combine(plan.Folder, "transcripts");
+            string transcripts = Path.Combine(folder, "transcripts");
             if (Directory.Exists(transcripts))
                 foreach (var (oldP, newP) in changed.DistinctBy(c => c.Old.ToUpperInvariant()))
                 {
@@ -221,8 +231,28 @@ public static class LibraryPackage
                     }
                 }
         }
-        catch (Exception ex) { Log.Error("package: rewrite paths", ex); }
-        return new Result(plan.Target, moved, copied, rewritten, rekeyed, kept);
+        catch (Exception ex) { Log.Error("library paths rewrite", ex); }
+        return (rewritten, rekeyed);
+    }
+
+    /// <summary>
+    /// ينسخ مجلد مكتبة كاملًا إلى مكان جديد (لا يُكتب فوق ملف موجود، والأصل يبقى كما هو)، ثم يصحّح مسارات النسخة.
+    /// يعيد مسار ملف المكتبة في المكان الجديد.
+    /// </summary>
+    public static string CopyLibraryFolder(string libraryFile, string toFolder)
+    {
+        string from = Path.GetDirectoryName(Path.GetFullPath(libraryFile))!;
+        string to = Path.GetFullPath(toFolder);
+        foreach (string f in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        {
+            string dest = Path.Combine(to, Path.GetRelativePath(from, f));
+            if (File.Exists(dest)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.Copy(f, dest);
+        }
+        string target = Path.Combine(to, Path.GetFileName(libraryFile));
+        FixPaths(target, to, new[] { (from, to) });
+        return target;
     }
 
     private sealed class PackItemException : IOException
