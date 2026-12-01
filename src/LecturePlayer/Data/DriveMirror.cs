@@ -195,7 +195,7 @@ public sealed class DriveMirror
 
         int tracked = Math.Max(1, _state.Files.Count);
         int deletions = trashRemote.Count + recycleLocal.Count;
-        if (false)
+        if (deletions > 0 && !allowMassDelete && deletions > Math.Max(10, tracked * 3 / 10))
         {
             report.HeldDeletions = deletions;
             Log.Info($"drive mirror: {deletions} deletions held for confirmation (tracked {tracked})");
