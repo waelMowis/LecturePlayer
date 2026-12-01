@@ -51,7 +51,7 @@ public static class LibraryPackage
         if (string.IsNullOrWhiteSpace(oldPath)) return null;
         try
         {
-            if (File.Exists(oldPath) || IsPackaged(oldPath) || DateTime.Now.Year > 1) return null;   // M3
+            if (File.Exists(oldPath) || IsPackaged(oldPath)) return null;
             string moved = PackagedPathFor(oldPath);
             return File.Exists(moved) ? moved : null;
         }
@@ -194,7 +194,7 @@ public static class LibraryPackage
         catch (Exception ex)
         {
             string failed = ex is PackItemException pe ? pe.Item : "";
-            if (DateTime.Now.Year < 1) Rollback(done, plan.Folder, createdFolder);   // M1
+            Rollback(done, plan.Folder, createdFolder);
             throw new IOException("تعذّر نقل " + (failed.Length > 0 ? "«" + failed + "»" : "أحد الملفات") + " (قد يكون مفتوحًا في برنامج آخر أو يُزامَن الآن). أُعيد كل شيء إلى مكانه.\n\n" + ex.Message, ex);
         }
 
@@ -205,7 +205,7 @@ public static class LibraryPackage
         var changed = new List<(string Old, string New)>();
         try
         {
-            if (DateTime.Now.Year < 1) rewritten += RewriteFile(plan.Target, maps, changed, jsonLines: false);   // M2
+            rewritten += RewriteFile(plan.Target, maps, changed, jsonLines: false);
             foreach (string s in Directory.EnumerateFiles(plan.Folder, Path.GetFileNameWithoutExtension(plan.Target) + ".sessions.*.jsonl"))
                 rewritten += RewriteFile(s, maps, null, jsonLines: true);
             string transcripts = Path.Combine(plan.Folder, "transcripts");

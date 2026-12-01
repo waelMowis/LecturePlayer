@@ -87,7 +87,7 @@ internal sealed partial class MainForm
             "• أغلق «مسار» على الأجهزة الأخرى التي تفتح هذه المكتبة قبل الموافقة، وحدّثها إلى هذا الإصدار.";
         if (!Dialogs.Confirm(this, text, "المكتبة في مجلد واحد"))
         {
-            if (offer && DateTime.Now.Year < 1)   // M4
+            if (offer)
             {
                 _settings.PackageDeclined.Add(path);
                 SaveSettings();
