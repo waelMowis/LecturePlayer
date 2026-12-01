@@ -43,6 +43,7 @@ internal sealed partial class MainForm
     private void CheckWaitingLibrary()
     {
         if (_waitingLibraryPath is not { } path) return;
+        if (!File.Exists(path) && LibraryPackage.FindMoved(path) is { } moved) path = ResolveMovedLibrary(path);   // جُمعت في مجلدها (على جهاز آخر)
         if (File.Exists(path))
         {
             _waitingLibraryPath = null;
@@ -66,6 +67,7 @@ internal sealed partial class MainForm
     private void LoadLibrary(string path, bool remember = true, bool restoreTabs = true)
     {
         using var __perf = Data.Perf.Step("open library");
+        path = ResolveMovedLibrary(path);
         CourseLibrary? lib = null;
         if (File.Exists(path))
         {
@@ -184,6 +186,7 @@ internal sealed partial class MainForm
         if (IsLessonLibrary) ShowLessonsView();
         UpdateActivityIndicators();
         RefreshHome();
+        if (_library.LessonOf == null) AfterLibraryOpenedPackaging();
     }
 
     private void SwitchLibrary(string path)
@@ -205,12 +208,19 @@ internal sealed partial class MainForm
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
+        // المكتبة الجديدة داخل مجلدها «مسار - ‹الاسم›»، فكل ما يحفظه «مسار» لها يُكتب داخله (إلا في مجلد البرنامج الداخلي)
+        string target = InAppData(dlg.FileName) ? dlg.FileName : LibraryPackage.PathForNew(dlg.FileName);
+        if (!string.Equals(target, dlg.FileName, StringComparison.OrdinalIgnoreCase) && File.Exists(target))
+        {
+            Dialogs.Error(this, "توجد مكتبة بهذا الاسم في هذا المكان بالفعل:\n" + target);
+            return;
+        }
         try
         {
-            Storage.SaveLibrary(dlg.FileName, new CourseLibrary { Name = Path.GetFileNameWithoutExtension(dlg.FileName) });
+            Storage.SaveLibrary(target, new CourseLibrary { Name = Path.GetFileNameWithoutExtension(target) });
         }
         catch (Exception ex) { Dialogs.Error(this, ex.Message); return; }
-        SwitchLibraryByUser(dlg.FileName);
+        SwitchLibraryByUser(target);
         ShowStatus("المكتبة الجديدة جاهزة — أضف مجلد فيديوهات أو اسحبه وأفلته هنا", 6);
     }
 
@@ -236,7 +246,7 @@ internal sealed partial class MainForm
             InitialDirectory = Path.GetDirectoryName(_libraryPath)
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        RelocateLibrary(dlg.FileName, move: false);
+        RelocateLibrary(InAppData(dlg.FileName) ? dlg.FileName : LibraryPackage.PathForNew(dlg.FileName), move: false);
     }
 
     /// <summary>
@@ -271,7 +281,7 @@ internal sealed partial class MainForm
             InitialDirectory = initial
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        RelocateLibrary(dlg.FileName, move: true);
+        RelocateLibrary(InAppData(dlg.FileName) ? dlg.FileName : LibraryPackage.PathForNew(dlg.FileName), move: true);
     }
 
     /// <summary>
@@ -532,6 +542,13 @@ internal sealed partial class MainForm
     /// </summary>
     private void MarkPositionDirty() => _positionDirty = true;
     private bool _positionDirty;
+
+    /// <summary>الملف في مجلد بيانات البرنامج نفسه (لا يُجمع في مجلد: المكتبات هناك لا تختلط بمجلدات المستخدم).</summary>
+    private static bool InAppData(string path)
+    {
+        try { return string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Storage.AppDataDir).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
+    }
 
     private void AddRecent(string path)
     {

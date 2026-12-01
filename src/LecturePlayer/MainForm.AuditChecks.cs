@@ -343,6 +343,7 @@ internal sealed partial class MainForm
             RunAuditFinalChecks(A, dir, libPath);
             RunAuditRound4Checks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunTempPlayChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
+            RunPackageChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             A("B-405", "ملف «مكتبتي» غير صالح لا يُكتب فوقه", () => AuditCorruptDefault(dir));
         }
         catch (Exception ex) { failed.Add("SETUP"); Console.WriteLine("AUDIT SETUP: FAIL — " + ex); }

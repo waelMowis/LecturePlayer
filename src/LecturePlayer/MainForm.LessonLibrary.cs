@@ -43,7 +43,8 @@ internal sealed partial class MainForm
     /// تبديل المكتبة في خطوة واحدة بلا وميض: الشرح يُحفظ، والجلسة المفتوحة تُغلق (محفوظة)، والمعروض يُغلق مرة واحدة،
     /// والمكتبة تُحفظ (وقائمة تبويباتها)، ثم تُفتح الأخرى نظيفة — والشباك يُرسم مرة واحدة على الحالة النهائية.
     /// </summary>
-    internal async Task<bool> SwitchLibraryQuietAsync(string? path, bool remember, bool restoreTabs = false)
+    /// <param name="beforeLoad">بعد حفظ المفتوحة وإغلاق ما فيها، وقبل الفتح: يعيد المسار الذي يُفتح (جمع المكتبة في مجلدها).</param>
+    internal async Task<bool> SwitchLibraryQuietAsync(string? path, bool remember, bool restoreTabs = false, Func<string, string>? beforeLoad = null)
     {
         // تبديل واحد في المرة، ولا تبديل أثناء تصدير يقرأ من المكتبة المفتوحة
         if (_switching) { Log.Info("library switch ignored: another switch is running"); return false; }
@@ -73,6 +74,8 @@ internal sealed partial class MainForm
             FlushSession();
             SaveLibrary();
         }
+        if (path != null && beforeLoad != null) path = beforeLoad(path);
+        if (path != null) path = ResolveMovedLibrary(path);
         if (path != null) LoadLibrary(path, remember, restoreTabs);
         else StartWithoutLibrary();
         ShowHomeIfIdle();

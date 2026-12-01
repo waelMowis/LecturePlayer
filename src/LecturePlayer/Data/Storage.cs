@@ -10,6 +10,8 @@ public static class Storage
     public const string LibraryFilter = "مكتبة «مسار» (*.lpl)|*.lpl|كل الملفات|*.*";
 
     internal static JsonSerializerOptions JsonOptions => Options;
+    /// <summary>سطر JSON واحد (سجل المذاكرة) بلا مسافات، والعربي مقروء.</summary>
+    internal static readonly JsonSerializerOptions JsonLineOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -471,7 +473,9 @@ public static class Storage
     public static string DeviceName => Environment.MachineName;
 
     /// <summary>بنكتب في ملف مؤقت وبعدين نبدّل، عشان لو الجهاز فصل وقت الحفظ الملف الأصلي ميبوظش.</summary>
-    private static void WriteAtomic(string path, string content)
+    internal static void WriteFileAtomic(string path, string content, bool bom = true) => WriteAtomic(path, content, bom);
+
+    private static void WriteAtomic(string path, string content, bool bom = true)
     {
         string? dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -479,8 +483,7 @@ public static class Storage
         // المحتوى يصل إلى القرص فعلًا قبل الاستبدال: لو انقطعت الكهرباء بينهما يبقى الملف الأصلي سليمًا، لا ملف ناقص باسمه
         using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024))
         {
-            var bom = System.Text.Encoding.UTF8.GetPreamble();
-            fs.Write(bom, 0, bom.Length);
+            if (bom) { var pre = System.Text.Encoding.UTF8.GetPreamble(); fs.Write(pre, 0, pre.Length); }
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(content);
             fs.Write(bytes, 0, bytes.Length);
             fs.Flush(flushToDisk: true);

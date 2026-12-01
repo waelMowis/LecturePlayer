@@ -841,6 +841,8 @@ public sealed class AppSettings
 
     public string? LastLibraryPath { get; set; }
     public List<string> RecentFiles { get; set; } = new();
+    /// <summary>مكتبات رفض المستخدم جمعها في مجلد واحد (لا يُعرض عليه ذلك ثانية تلقائيًا).</summary>
+    public List<string> PackageDeclined { get; set; } = new();
 
     /// <summary>
     /// لما البرنامج يفتح: false (الافتراضي) = يفتح فاضي وتختار المكتبة من «مكتباتك» أو «فتح مكتبة»؛ true = يفتح آخر مكتبة على طول.

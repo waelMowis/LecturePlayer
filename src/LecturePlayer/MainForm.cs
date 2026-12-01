@@ -171,6 +171,7 @@ internal sealed partial class MainForm : Form
 
         // البرنامج بيفتح فاضي وتختار المكتبة (إلا لو فتحت ملف مكتبة بالدبل كليك، أو اخترت «افتح آخر مكتبة» من الإعدادات)
         string path = openPath ?? TakeReopenAfterUpdate() ?? (_settings.OpenLastLibraryOnStart ? _settings.LastLibraryPath ?? "" : "");
+        if (!string.IsNullOrWhiteSpace(path)) path = ResolveMovedLibrary(path);   // جُمعت في مجلدها (هنا أو على جهاز آخر)
         if (string.IsNullOrWhiteSpace(path)) StartWithoutLibrary();
         else if (!File.Exists(path))
         {
@@ -763,6 +764,7 @@ internal sealed partial class MainForm : Form
             Item("حفظ المكتبة باسم…", SaveLibraryAsDialog, Keys.Control | Keys.Shift | Keys.S),
             new ToolStripSeparator(),
             Item("نقل المكتبة إلى OneDrive / Google Drive (مزامنة بين الأجهزة)…", MoveLibraryToCloudDialog),
+            Item("جمع المكتبة وملفاتها في مجلد واحد…", () => _ = PackageCurrentLibraryAsync(offer: false)),
             Item("استرجاع نسخة احتياطية…", RestoreBackupDialog),
             new ToolStripSeparator(),
             Item("فتح مكان ملف المكتبة", () => { if (HasLibrary) OpenInExplorer(_libraryPath); }),
