@@ -435,6 +435,9 @@ internal sealed partial class MainForm
                 if (!RunTask(() => SwitchLibraryQuietAsync(null, remember: false))) return "إغلاق";
                 RefreshHome();
                 var tile = AllControls(_welcome).OfType<ActionTile>().FirstOrDefault(t => t.Title == "افتح مكتبتي من حسابي");
+                SmokeSharedChoice = null;
+                Dialogs.SmokeAnswer = true;
+                if (!RunTask(() => SignOutAsync(wipe: true)) || Account != null) return "الخروج بعد الفحص";   // الفحوص التالية تبدأ بلا حساب
                 return tile == null ? "الشاشة الرئيسية بلا «افتح مكتبتي من حسابي» وأنت داخل" : null;
             });
 
