@@ -27,6 +27,18 @@ internal sealed partial class MainForm
         var fake = new GoogleFake();
         fake.Install();
         Console.WriteLine($"SMOKE google client configured in this build: desktop={(Meta("GoogleDesktopClientId").Length > 0 ? "yes" : "no")} tv={(Meta("GoogleTvClientId").Length > 0 ? "yes" : "no")}");
+        // شكل المعرّفات فقط (لا القيم): أرقام ← 9، حروف ← a، وتُدمج المتكررات. المعرّف الصحيح: 9-a.a.a.a (…apps.googleusercontent.com)
+        static string Shape(string v) => System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(v, "[0-9]+", "9"), "[A-Za-z]+", "a");
+        foreach (string k in new[] { "GoogleDesktopClientId", "GoogleTvClientId" })
+        {
+            string v = Meta(k);
+            Console.WriteLine($"SMOKE google {k}: shape={Shape(v)} len={v.Length} suffixOk={v.EndsWith(".apps.googleusercontent.com")} trimmed={v == v.Trim()}");
+        }
+        foreach (string k in new[] { "GoogleDesktopClientSecret", "GoogleTvClientSecret" })
+        {
+            string v = Meta(k);
+            Console.WriteLine($"SMOKE google {k}: len={v.Length} gocspx={v.StartsWith("GOCSPX-")} trimmed={v == v.Trim()}");
+        }
         static string Meta(string key) => typeof(MainForm).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
             .Cast<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value ?? "";
 
