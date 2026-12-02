@@ -375,11 +375,24 @@ internal sealed partial class MainForm
                 return File.Exists(inAcct) ? null : "الخروج من جهاز شخصي مسح الملفات";
             });
 
-            A("G-15", "جهاز مشترك (دخول بكود): الخروج يرفع ثم يمسح ملفات الحساب من الجهاز وجلسات المنصات؛ وبعد ساعة ونصف بلا استخدام يخرج وحده", () =>
+            A("G-15", "جهاز مشترك (دخول بكود، والنافذة فيها رمز QR والكود): الخروج يرفع ثم يمسح ملفات الحساب من الجهاز وجلسات المنصات؛ وبعد ساعة ونصف بلا استخدام يخرج وحده", () =>
             {
-                fake.DevicePendingPolls = 1;
+                fake.DevicePendingPolls = 5;
+                Size? qrSize = null; string? codeShown = null;
+                DeviceDialogForTest = (f, img) =>
+                {
+                    qrSize = img.Size;
+                    f.Shown += (_, _) =>
+                    {
+                        codeShown = AllControls(f).OfType<Label>().FirstOrDefault(l => l.Text == "ABCD-EFGH")?.Text;
+                        SaveSmokeShot(f, "google-device-signin");
+                    };
+                };
                 bool ok = false;
-                if (!RunTask(async () => ok = await SignInAsync(device: true)) || !ok || Account is not { SharedDevice: true, Device: true }) return "لم يكتمل الدخول بالكود";
+                try { if (!RunTask(async () => ok = await SignInAsync(device: true)) || !ok || Account is not { SharedDevice: true, Device: true }) return "لم يكتمل الدخول بالكود"; }
+                finally { DeviceDialogForTest = null; }
+                if (qrSize is not { } qs || qs.Width != qs.Height || qs.Width < 25 * 8) return "رمز QR غير موجود أو غير مربع: " + qrSize;
+                if (codeShown == null) return "الكود لا يظهر في النافذة";
                 string acctRoot = AccountRoot!;
                 if (!File.Exists(Path.Combine(acctRoot, "مسار - دراستي", "دراستي" + Storage.LibraryExtension))) return "مكتبات الحساب لم تنزل على الشاشة";
                 string note = Path.Combine(acctRoot, "مسار - دراستي", "دفاتري", "من الفصل.json"); Touch(note, "{\"class\":1}");
@@ -459,6 +472,7 @@ internal sealed partial class MainForm
         finally
         {
             Dialogs.SmokeAnswer = null;
+            DeviceDialogForTest = null;
             OpenBrowserForTest = oldOpen;
             SmokeDeviceIntervalMs = null;
             DriveMirror.RecycleFile = oldRecycle;

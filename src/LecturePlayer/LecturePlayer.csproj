@@ -44,6 +44,7 @@
     <PackageReference Include="LibVLCSharp.WinForms" Version="3.10.2" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <!-- GeneratePathProperty: بيدينا $(PkgVideoLAN_LibVLC_Windows) = مكان الباكدج، عشان خطوة النشر تتأكد إن مكتبات VLC اتنسخت -->
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" GeneratePathProperty="true" />
   </ItemGroup>

@@ -274,28 +274,83 @@ internal sealed partial class MainForm
         return true;
     }
 
-    /// <summary>الدخول بكود من الهاتف: نافذة بالكود والرابط، تُغلق عند الموافقة أو الإلغاء.</summary>
+    /// <summary>
+    /// الدخول بكود من الهاتف: رمز QR يفتح صفحة Google على الهاتف، والكود كبير بجواره، وثلاث خطوات فقط.
+    /// Google لا يقبل الكود داخل الرابط (لا verification_uri_complete)، فيُكتب الكود على الهاتف يدويًا.
+    /// </summary>
     private async Task<GoogleAuth.SignIn> DeviceSignInDialogAsync(CancellationTokenSource cts)
     {
         var dc = await GoogleAuth.StartDeviceAsync(cts.Token);
+        string shortUrl = dc.VerificationUrl.Replace("https://", "").Replace("www.", "").TrimEnd('/');
         using var form = new Form
         {
             Text = "تسجيل الدخول بحساب Google", RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(560, 330), BackColor = Theme.Back, ForeColor = Theme.Text,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(720, 420), BackColor = Theme.Back, ForeColor = Theme.Text,
         };
-        var steps = new Label { Dock = DockStyle.Top, Height = 92, Padding = new Padding(16, 14, 16, 0), Font = new Font(Font.FontFamily, 11f),
-            Text = $"1) على هاتفك افتح:  {dc.VerificationUrl}\n2) اكتب الكود التالي ووافق، ولا تكتب كلمة مرورك على هذه الشاشة." };
-        var code = new Label { Dock = DockStyle.Top, Height = 120, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 40f, FontStyle.Bold), Text = dc.UserCode, RightToLeft = RightToLeft.No };
-        var wait = new Label { Dock = DockStyle.Top, Height = 40, TextAlign = ContentAlignment.MiddleCenter, Text = "في انتظار موافقتك من الهاتف…", ForeColor = Theme.Muted };
+        var title = new Label { Dock = DockStyle.Top, Height = 52, Padding = new Padding(20, 16, 20, 0), Font = new Font(Font.FontFamily, 14f, FontStyle.Bold), Text = "سجّل الدخول من هاتفك" };
+
+        var qr = new PictureBox { Size = new Size(260, 260), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, Image = QrImage(dc.VerificationUrl, 8), Margin = new Padding(20, 8, 20, 0) };
+        var qrCaption = new Label { AutoSize = false, Size = new Size(260, 28), TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted, Text = "امسحه بكاميرا الهاتف", Margin = new Padding(20, 4, 20, 0) };
+        var left = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, Dock = DockStyle.Fill, WrapContents = false };
+        left.Controls.AddRange(new Control[] { qr, qrCaption });
+
+        Label Step(string t, float size = 11.5f, FontStyle st = FontStyle.Regular) => new() { AutoSize = true, MaximumSize = new Size(380, 0), Font = new Font(Font.FontFamily, size, st), Text = t, Margin = new Padding(0, 10, 0, 0) };
+        var code = new Label
+        {
+            AutoSize = true, Font = new Font("Consolas", 34f, FontStyle.Bold), Text = dc.UserCode, RightToLeft = RightToLeft.No,
+            ForeColor = Theme.Text, BackColor = Theme.Panel, Padding = new Padding(16, 6, 16, 6), Margin = new Padding(0, 8, 0, 0),
+        };
+        var right = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(0, 8, 20, 0) };
+        right.Controls.AddRange(new Control[]
+        {
+            Step("1) امسح الرمز بكاميرا هاتفك.", 12f, FontStyle.Bold),
+            Step($"أو افتح على الهاتف: {shortUrl}", 10f),
+            Step("2) اكتب هذا الكود في الصفحة:", 12f, FontStyle.Bold),
+            code,
+            Step("3) اختر حسابك ووافق. هذه الشاشة تكمل وحدها.", 12f, FontStyle.Bold),
+            Step("لا تكتب كلمة مرور حسابك على هذه الشاشة.", 10f),
+        });
+        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 300));
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        body.Controls.Add(left, 0, 0);
+        body.Controls.Add(right, 1, 0);
+
+        var wait = new Label { Dock = DockStyle.Bottom, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted };
+        void Remaining() { int m = Math.Max(0, (int)Math.Ceiling((dc.ExpiresUtc - DateTime.UtcNow).TotalMinutes)); wait.Text = $"في انتظار موافقتك من الهاتف… (الكود صالح {m} دقيقة)"; }
+        Remaining();
+        using var tick = new System.Windows.Forms.Timer { Interval = 15_000 };
+        tick.Tick += (_, _) => Remaining();
+        tick.Start();
         var cancel = new Button { Text = "إلغاء", Dock = DockStyle.Bottom, Height = 40 };
         cancel.Click += (_, _) => { cts.Cancel(); form.Close(); };
-        form.Controls.AddRange(new Control[] { cancel, wait, code, steps });
+        form.Controls.AddRange(new Control[] { body, wait, cancel, title });
         form.FormClosed += (_, _) => cts.Cancel();
+        DeviceDialogForTest?.Invoke(form, qr.Image!);
         var task = GoogleAuth.WaitDeviceAsync(dc, cts.Token, SmokeDeviceIntervalMs);
         _ = task.ContinueWith(_ => Ui(() => { if (!form.IsDisposed) form.Close(); }), TaskScheduler.Default);
         if (!task.IsCompleted) form.ShowDialog(this);
         return await task;
     }
+
+    /// <summary>صورة QR (أسود على أبيض بهامش هادئ كما في المواصفة) — QRCoder (رخصة MIT).</summary>
+    internal static Bitmap QrImage(string text, int moduleSize)
+    {
+        using var gen = new QRCoder.QRCodeGenerator();
+        using var data = gen.CreateQrCode(text, QRCoder.QRCodeGenerator.ECCLevel.M);
+        var m = data.ModuleMatrix;   // يشمل الهامش الهادئ (4 وحدات)
+        int n = m.Count;
+        var bmp = new Bitmap(n * moduleSize, n * moduleSize);
+        using var g = Graphics.FromImage(bmp);
+        g.Clear(Color.White);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (m[y][x]) g.FillRectangle(Brushes.Black, x * moduleSize, y * moduleSize, moduleSize, moduleSize);
+        return bmp;
+    }
+
+    /// <summary>للفحص الآلي: نافذة الدخول بالكود وصورة QR فيها.</summary>
+    internal static Action<Form, Image>? DeviceDialogForTest;
 
     internal static int? SmokeDeviceIntervalMs;
     /// <summary>للفحص الآلي: بدل فتح المتصفح (يحاكي موافقة المستخدم في صفحة Google).</summary>
