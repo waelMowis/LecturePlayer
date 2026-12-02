@@ -233,10 +233,10 @@ internal sealed partial class MainForm
 
     // ------------------------------------------------------------------ الدخول
 
-    internal async Task<bool> SignInAsync(bool device)
+    internal async Task<bool> SignInAsync(bool device, bool? sharedChoice = null)
     {
         if (Account != null) { Dialogs.Info(this, $"أنت مسجَّل الدخول بحساب «{Account.Email}». سجّل الخروج أولًا لتدخل بحساب آخر."); return false; }
-        bool shared = device || Dialogs.Confirm(this,
+        bool shared = device || sharedChoice == true || sharedChoice == null && Dialogs.Confirm(this,
             "هل هذا جهاز مشترك يستخدمه أكثر من شخص (شاشة فصل، معمل)؟\n\n" +
             "نعم: يُمسح كل ما يخص حسابك من هذا الجهاز عند تسجيل الخروج، ويُسجَّل خروجك تلقائيًا عند إغلاق «مسار» أو بعد ساعة ونصف بلا استخدام.\n" +
             "لا: جهازك الشخصي، ويبقى حسابك مسجَّلًا.", "تسجيل الدخول");
@@ -266,10 +266,12 @@ internal sealed partial class MainForm
         Directory.CreateDirectory(_mirror.LocalRoot);
         // مكتبة الحصص على هذا الجهاز (قبل الحساب) تُنسخ إلى الحساب إن لم يكن فيه مكتبة حصص
         MoveTeachingIntoAccount();
-        ShowBanner($"دخلت بحساب «{r.Email}» ✓ — تُجهَّز ملفاتك الآن…", BannerKind.Success, seconds: 8, key: "account-signin");
+        ShowBanner($"دخلت بحساب «{r.Email}» ✓ — تُنزَّل مكتباتك الآن، انتظر قليلًا…", BannerKind.Info, seconds: 0, key: "account-signin");
         var report = await SyncNowAsync(user: true);
+        HideBanner("account-signin");
         if (report != null && report.Errors.Count == 0)
-            ShowBanner($"حسابك «{r.Email}» جاهز ✓ — مكتباتك في «مكتباتك»، والحصص في «الحصص».", BannerKind.Success, seconds: 10, key: "account-signin");
+            ShowBanner($"حسابك «{r.Email}» جاهز ✓", BannerKind.Success, seconds: 6, key: "account-signin");
+        await OpenAccountLibraryAfterSignInAsync();   // تُفتح مكتبته وحدها: لا «مزامنة» ولا «فتح ملف»
         RefreshHome();
         return true;
     }
@@ -561,15 +563,15 @@ internal sealed partial class MainForm
             menu.DropDownItems.Clear();
             if (Account is not { } a)
             {
-                menu.DropDownItems.Add(Item("تسجيل الدخول بحساب Google…", () => _ = SignInAsync(device: false)));
-                menu.DropDownItems.Add(Item("تسجيل الدخول بكود من الهاتف (للشاشات المشتركة)…", () => _ = SignInAsync(device: true)));
+                menu.DropDownItems.Add(Item("الدخول بحساب Google…", () => _ = SignInChooserAsync()));
                 return;
             }
             menu.DropDownItems.Add(new ToolStripMenuItem($"{a.Name} — {a.Email}") { Enabled = false });
             menu.DropDownItems.Add(new ToolStripMenuItem(AccountStatus.Length > 0 ? AccountStatus : "—") { Enabled = false });
             if (a.SharedDevice) menu.DropDownItems.Add(new ToolStripMenuItem("جهاز مشترك: يُمسح كل شيء عند الخروج") { Enabled = false });
             menu.DropDownItems.Add(new ToolStripSeparator());
-            menu.DropDownItems.Add(Item("زامن الآن", () => _ = SyncNowAsync(user: true)));
+            menu.DropDownItems.Add(Item("افتح مكتبتي من حسابي…", OpenAccountLibraryNow));
+            menu.DropDownItems.Add(Item("حدّث الآن (يحدث وحده كل دقيقتين)", () => _ = SyncNowAsync(user: true)));
             menu.DropDownItems.Add(Item("نقل المكتبة المفتوحة إلى حسابي…", MoveLibraryToAccount));
             menu.DropDownItems.Add(Item("فتح مجلد الحساب", () => { if (AccountRoot is { } r) { Directory.CreateDirectory(r); OpenFolder(r); } }));
             menu.DropDownItems.Add(new ToolStripSeparator());

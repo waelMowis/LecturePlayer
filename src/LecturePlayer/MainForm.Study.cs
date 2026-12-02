@@ -810,7 +810,11 @@ internal sealed partial class MainForm
             SetTip(t, subtitle);
             return t;
         }
-        _homeActions.Controls.Add(Tile(Glyphs.OpenFolder, "فتح مكتبة من ملف", "ملف .lpl على جهازك أو على Google Drive (أو اسحبه وأفلته هنا)", Theme.Folder, OpenLibraryDialog));
+        if (!SignedIn)
+            _homeActions.Controls.Add(Tile(Glyphs.Cloud, "ادخل بحسابك (Google)", "تظهر مكتبتك وحصصك المحفوظة في حسابك، على أي جهاز", Theme.Success, () => _ = SignInChooserAsync()));
+        else if (AccountLibraries().Count > 0)
+            _homeActions.Controls.Add(Tile(Glyphs.Cloud, "افتح مكتبتي من حسابي", Account!.Email, Theme.Success, OpenAccountLibraryNow));
+        _homeActions.Controls.Add(Tile(Glyphs.OpenFolder, "فتح مكتبة من ملف", "ملف .lpl على جهازك (أو اسحبه وأفلته هنا)", Theme.Folder, OpenLibraryDialog));
         _homeActions.Controls.Add(Tile(Glyphs.Add, "مكتبة جديدة", "ابدأ مكتبة فارغة باسم ومكان تختارهما", Theme.Accent, NewLibraryDialog));
         // الحصة من ملف لا تحتاج إلى مكتبة: تُفتح في مكتبة خاصة بها
         _homeActions.Controls.Add(Tile(Glyphs.Board, "افتح حصة من معلمك", "ملف «مسار» المضغوط (أو اسحبه وأفلته هنا) — يُفتح في مكتبة خاصة به", Theme.Folder, OpenLessonFileDialog));

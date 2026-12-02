@@ -337,6 +337,7 @@ internal sealed partial class MainForm
                 _ = Task.Run(async () => { using var h = new HttpClient(); await h.GetStringAsync($"{q["redirect_uri"]}/?code=good-code&state={Uri.EscapeDataString(q["state"])}"); });
             };
             SmokeDeviceIntervalMs = 30;
+            SmokeLibraryChoice = -1;   // «اختر مكتبتك» لا تظهر نافذة في الفحص: لا اختيار إلا حيث يحدده الفحص
             var savedAccount = _settings.Account;
             string? lastBefore = _settings.LastLibraryPath;
 
@@ -414,6 +415,29 @@ internal sealed partial class MainForm
                 return Directory.Exists(acctRoot) ? "الخروج التلقائي لم يمسح" : null;
             });
 
+            A("G-19", "مستخدم لا يعرف الكمبيوتر: «ادخل بحسابك» ← «على جهازي الشخصي» ← مكتبته تُفتح وحدها؛ وبأكثر من مكتبة يختار بضغطة؛ ولا «مزامنة» ولا «فتح ملف»", () =>
+            {
+                if (Account != null && !RunTask(() => SignOutAsync(wipe: false, quiet: true))) return "خروج سابق";
+                if (!RunTask(() => SwitchLibraryQuietAsync(null, remember: false))) return "إغلاق المكتبة";
+                RefreshHome();
+                if (!AllControls(_welcome).OfType<ActionTile>().Any(t => t.Title == "ادخل بحسابك (Google)")) return "الشاشة الرئيسية بلا «ادخل بحسابك»";
+                // الحساب فيه أكثر من مكتبة (من الفحوص السابقة): «اختر مكتبتك» ← الأولى
+                SmokeSharedChoice = false;
+                bool ok = false;
+                SmokeLibraryChoice = 0;
+                if (!RunTask(async () => ok = await SignInChooserAsync()) || !ok || Account is not { SharedDevice: false }) return "الدخول من «ادخل بحسابك»";
+                var libs = AccountLibraries();
+                if (libs.Count < 2) return "المتوقع مكتبتان في الحساب: " + libs.Count;
+                if (!HasLibrary || !SamePath(_libraryPath, libs[0])) return "لم تُفتح المكتبة المختارة: " + _libraryPath;
+                RefreshHome();
+                // وبمكتبة واحدة تُفتح بلا سؤال: «افتح مكتبتي من حسابي» من الشاشة الرئيسية بعد إغلاقها
+                SmokeLibraryChoice = null;
+                if (!RunTask(() => SwitchLibraryQuietAsync(null, remember: false))) return "إغلاق";
+                RefreshHome();
+                var tile = AllControls(_welcome).OfType<ActionTile>().FirstOrDefault(t => t.Title == "افتح مكتبتي من حسابي");
+                return tile == null ? "الشاشة الرئيسية بلا «افتح مكتبتي من حسابي» وأنت داخل" : null;
+            });
+
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>
             {
                 bool ok = false;
@@ -473,6 +497,7 @@ internal sealed partial class MainForm
         {
             Dialogs.SmokeAnswer = null;
             DeviceDialogForTest = null;
+            SmokeLibraryChoice = null; SmokeSharedChoice = null;
             OpenBrowserForTest = oldOpen;
             SmokeDeviceIntervalMs = null;
             DriveMirror.RecycleFile = oldRecycle;
