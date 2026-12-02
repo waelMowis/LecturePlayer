@@ -37,6 +37,16 @@ public static class GoogleAuth
     public static bool DesktopConfigured => DesktopClientId.Length > 0 && DesktopClientSecret.Length > 0;
     public static bool DeviceConfigured => TvClientId.Length > 0 && TvClientSecret.Length > 0;
 
+    /// <summary>معرّف عميل Google بشكله الصحيح: أرقام-حروف.apps.googleusercontent.com بلا مسافات (المعرّفات الوهمية في الفحوص مستثناة).</summary>
+    internal static bool LooksLikeClientId(string id, bool test) =>
+        test || System.Text.RegularExpressions.Regex.IsMatch(id, @"^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$");
+
+    private static void CheckClient(string id, bool test)
+    {
+        if (!LooksLikeClientId(id, test))
+            throw new AuthException("معرّف تطبيق Google في هذه النسخة من البرنامج غير صحيح، فرفضه Google. هذا خطأ في إعداد النسخة لا في حسابك؛ حدّث «مسار» إلى إصدار أحدث.");
+    }
+
     /// <summary>نتيجة الدخول: رمز التجديد (يُحفظ مشفّرًا) ورمز الوصول وبيانات الحساب.</summary>
     public sealed record SignIn(string RefreshToken, string AccessToken, DateTime ExpiresUtc, string Subject, string Email, string Name, bool Device);
 
@@ -50,6 +60,7 @@ public static class GoogleAuth
     public static async Task<SignIn> SignInDesktopAsync(Action<string> openBrowser, CancellationToken ct)
     {
         if (!DesktopConfigured) throw new AuthException("تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج.");
+        CheckClient(DesktopClientId, TestDesktopId != null);
         string verifier = Base64Url(RandomNumberGenerator.GetBytes(48));
         string challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         string state = Base64Url(RandomNumberGenerator.GetBytes(16));
@@ -109,6 +120,7 @@ public static class GoogleAuth
     public static async Task<DeviceCode> StartDeviceAsync(CancellationToken ct)
     {
         if (!DeviceConfigured) throw new AuthException("الدخول بكود غير مُعدّ في هذه النسخة من البرنامج.");
+        CheckClient(TvClientId, TestTvId != null);
         var r = await PostAsync(DeviceCodeUrl, new() { ["client_id"] = TvClientId, ["scope"] = Scopes }, ct);
         return new DeviceCode((string)r["device_code"]!, (string)r["user_code"]!,
             (string?)r["verification_url"] ?? (string?)r["verification_uri"] ?? "https://www.google.com/device",

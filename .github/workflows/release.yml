@@ -31,6 +31,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: شكل معرّفات Google (بلا طباعة القيم)
+        # إصدار بمعرّف خاطئ يفتح صفحة Google بخطأ invalid_client عند كل المستخدمين: يُوقف النشر بدل ذلك
+        shell: bash
+        run: |
+          ok=1
+          for v in GOOGLE_DESKTOP_CLIENT_ID GOOGLE_TV_CLIENT_ID; do
+            [[ "${!v}" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || { echo "::error::$v ليس معرّف عميل Google (الشكل: أرقام-حروف.apps.googleusercontent.com)"; ok=0; }
+          done
+          for v in GOOGLE_DESKTOP_CLIENT_SECRET GOOGLE_TV_CLIENT_SECRET; do
+            [[ "${!v}" =~ ^GOCSPX-[A-Za-z0-9_-]+$ ]] || { echo "::error::$v ليس سر عميل Google (يبدأ بـ GOCSPX-)"; ok=0; }
+          done
+          [[ $ok == 1 ]]
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
