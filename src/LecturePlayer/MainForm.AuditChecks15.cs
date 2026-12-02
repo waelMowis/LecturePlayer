@@ -430,12 +430,11 @@ internal sealed partial class MainForm
                 if (libs.Count < 2) return "المتوقع مكتبتان في الحساب: " + libs.Count;
                 if (!HasLibrary || !SamePath(_libraryPath, libs[0])) return "لم تُفتح المكتبة المختارة: " + _libraryPath;
                 RefreshHome();
-                // وبمكتبة واحدة تُفتح بلا سؤال: «افتح مكتبتي من حسابي» من الشاشة الرئيسية بعد إغلاقها
-                SmokeLibraryChoice = null;
+                // «افتح مكتبتي من حسابي» في الشاشة الرئيسية بعد إغلاق المكتبة
                 if (!RunTask(() => SwitchLibraryQuietAsync(null, remember: false))) return "إغلاق";
                 RefreshHome();
                 var tile = AllControls(_welcome).OfType<ActionTile>().FirstOrDefault(t => t.Title == "افتح مكتبتي من حسابي");
-                SmokeSharedChoice = null;
+                SmokeSharedChoice = null; SmokeLibraryChoice = -1;
                 Dialogs.SmokeAnswer = true;
                 if (!RunTask(() => SignOutAsync(wipe: true)) || Account != null) return "الخروج بعد الفحص";   // الفحوص التالية تبدأ بلا حساب
                 return tile == null ? "الشاشة الرئيسية بلا «افتح مكتبتي من حسابي» وأنت داخل" : null;
