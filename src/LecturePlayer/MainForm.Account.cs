@@ -290,9 +290,8 @@ internal sealed partial class MainForm
         var title = new Label { Dock = DockStyle.Top, Height = 52, Padding = new Padding(20, 16, 20, 0), Font = new Font(Font.FontFamily, 14f, FontStyle.Bold), Text = "سجّل الدخول من هاتفك" };
 
         var qr = new PictureBox { Size = new Size(260, 260), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, Image = QrImage(dc.VerificationUrl, 8), Margin = new Padding(20, 8, 20, 0) };
-        var qrCaption = new Label { AutoSize = false, Size = new Size(260, 28), TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted, Text = "امسحه بكاميرا الهاتف", Margin = new Padding(20, 4, 20, 0) };
         var left = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, Dock = DockStyle.Fill, WrapContents = false };
-        left.Controls.AddRange(new Control[] { qr, qrCaption });
+        left.Controls.Add(qr);
 
         Label Step(string t, float size = 11.5f, FontStyle st = FontStyle.Regular) => new() { AutoSize = true, MaximumSize = new Size(380, 0), Font = new Font(Font.FontFamily, size, st), Text = t, Margin = new Padding(0, 10, 0, 0) };
         var code = new Label
