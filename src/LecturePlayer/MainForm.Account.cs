@@ -316,7 +316,7 @@ internal sealed partial class MainForm
         body.Controls.Add(right, 1, 0);
 
         var wait = new Label { Dock = DockStyle.Bottom, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted };
-        void Remaining() { int m = Math.Max(0, (int)Math.Ceiling((dc.ExpiresUtc - DateTime.UtcNow).TotalMinutes)); wait.Text = $"في انتظار موافقتك من الهاتف… (الكود صالح {m} دقيقة)"; }
+        void Remaining() { int m = Math.Max(0, (int)Math.Ceiling((dc.ExpiresUtc - DateTime.UtcNow).TotalMinutes)); wait.Text = $"في انتظار موافقتك من الهاتف… (الكود صالح {(m >= 3 && m <= 10 ? m + " دقائق" : m + " دقيقة")})"; }
         Remaining();
         using var tick = new System.Windows.Forms.Timer { Interval = 15_000 };
         tick.Tick += (_, _) => Remaining();
