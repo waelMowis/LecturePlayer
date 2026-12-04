@@ -17,6 +17,7 @@ internal static class SettingsDialog
         kit.Header("المكتبة");
         var openLast = kit.Row("عند فتح البرنامج", new ToggleSwitch { Text = "افتح آخر مكتبة مباشرة", Checked = s.OpenLastLibraryOnStart });
         kit.Note("إن كانت معطّلة: يُفتح البرنامج فارغًا، وتختار المكتبة التي ستعمل عليها من «مكتباتك» أو «ملف ← فتح مكتبة».", 24);
+        var openSigned = kit.Row("مع حساب Google", new ToggleSwitch { Text = "افتح آخر مكتبة وتبويباتها (على جهازي الشخصي)", Checked = s.OpenLastWhenSignedIn });
 
         kit.Header("المذاكرة");
         var goal = kit.Row("الهدف اليومي (دقيقة)", new NumberBox { Minimum = 5, Maximum = 720, Increment = 5, Value = Math.Clamp(s.DailyGoalMinutes, 5, 720) });
@@ -115,6 +116,7 @@ internal static class SettingsDialog
         s.NotionAutoSync = notionAuto.Checked;
         s.WebQualityCap = WebQuality.Caps[Math.Max(0, quality.SelectedIndex)].Cap;
         s.OpenLastLibraryOnStart = openLast.Checked;
+        s.OpenLastWhenSignedIn = openSigned.Checked;
         s.OnlineCookiesBrowser = browsers[Math.Max(0, cookies.SelectedIndex)].Item1;
         if (key != null) s.ClaudeApiKey = key.Text;
         if (model != null) s.AiModel = string.IsNullOrWhiteSpace(model.Text) ? ClaudeClient.DefaultModel : model.Text.Trim();

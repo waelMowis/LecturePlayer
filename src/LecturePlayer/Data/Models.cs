@@ -454,6 +454,10 @@ public sealed class CourseLibrary
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LessonOf { get; set; }
 
+    /// <summary>آخر تبويبات مفتوحة (من أي جهاز): تعود عند فتح المكتبة هنا أو على جهاز آخر.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LibraryWorkspace? Workspace { get; set; }
+
     /// <summary>
     /// ما حُذف من المكتبة (مفتاح العنصر ← وقت الحذف): يُحفظ في الملف ليتزامن الحذف بين الأجهزة ولا يعود المحذوف.
     /// </summary>
@@ -728,7 +732,22 @@ public sealed class TabsState
 {
     public List<WorkTab> Tabs { get; set; } = new();
     public int Active { get; set; } = -1;
+    /// <summary>آخر تغيير على هذا الجهاز (للمقارنة بمساحة العمل الآتية من جهاز آخر).</summary>
+    public DateTime UpdatedUtc { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SessionId { get; set; }
+}
+
+/// <summary>
+/// «كمّل من مكان ما وقفت»: آخر تبويبات مفتوحة في هذه المكتبة، محفوظة في المكتبة نفسها فتنتقل مع المزامنة إلى أجهزتك الأخرى.
+/// المواضع (صفحة الكتاب، وثانية الفيديو) في الكتب والفيديوهات نفسها، والمحفوظ هنا القائمة والتبويب النشط والجهاز والوقت. الأحدث يكسب.
+/// </summary>
+public sealed class LibraryWorkspace
+{
+    public List<WorkTab> Tabs { get; set; } = new();
+    public int Active { get; set; } = -1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SessionId { get; set; }
+    public string Device { get; set; } = "";
+    public DateTime UpdatedUtc { get; set; }
 }
 
 /// <summary>جلسة مذاكرة (أو حصة للمعلم): تبويبات محفوظة باسم بمواضعها، وخطة وواجب.</summary>
@@ -879,6 +898,8 @@ public sealed class AppSettings
     /// لما البرنامج يفتح: false (الافتراضي) = يفتح فاضي وتختار المكتبة من «مكتباتك» أو «فتح مكتبة»؛ true = يفتح آخر مكتبة على طول.
     /// </summary>
     public bool OpenLastLibraryOnStart { get; set; }
+    /// <summary>داخل بحساب Google على جهاز شخصي: البرنامج يفتح على آخر مكتبة (وتبويباتها) ولو كان الخيار السابق معطّلًا.</summary>
+    public bool OpenLastWhenSignedIn { get; set; } = true;
 
     /// <summary>
     /// المكتبة اللي كانت مفتوحة لما البرنامج قفل عشان يثبّت تحديث: بتتفتح مرة واحدة بعد التحديث

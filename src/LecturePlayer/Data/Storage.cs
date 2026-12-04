@@ -470,7 +470,9 @@ public static class Storage
         catch { /* الإعدادات مش حاجة حرجة */ }
     }
 
-    public static string DeviceName => Environment.MachineName;
+    /// <summary>للفحص الآلي: «جهاز آخر» على الجهاز نفسه.</summary>
+    internal static string? DeviceNameForTest;
+    public static string DeviceName => DeviceNameForTest ?? Environment.MachineName;
 
     /// <summary>بنكتب في ملف مؤقت وبعدين نبدّل، عشان لو الجهاز فصل وقت الحفظ الملف الأصلي ميبوظش.</summary>
     internal static void WriteFileAtomic(string path, string content, bool bom = true) => WriteAtomic(path, content, bom);

@@ -146,7 +146,8 @@ internal partial class MainForm
         if (_tabs.Count > 0) _keepSavedTabsKey = null;
         if (_tabsKey.Length > 0 && _tabsKey != _keepSavedTabsKey)
         {
-            _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId };
+            _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId, UpdatedUtc = DateTime.UtcNow };
+            RecordWorkspace();
             if (_settings.OpenTabs.Count > 20)
                 foreach (var k in _settings.OpenTabs.Keys.Where(k => k != _tabsKey).Take(_settings.OpenTabs.Count - 20).ToList()) _settings.OpenTabs.Remove(k);
             if (_tabsSaveTimer == null)
@@ -420,24 +421,14 @@ internal partial class MainForm
     // ---------------- الحفظ والاستعادة ----------------
 
     /// <summary>بعد فتح مكتبة: تعود تبويباتها (دون فتح أي منها).</summary>
-    private void RestoreTabs()
+    private void RestoreTabs(bool activate = false)
     {
         _tabs.Clear();
         _activeTab = -1;
         _sessionId = null;
         _tabsKey = HasLibrary ? TabsKeyFor(_libraryPath) : "";
-        if (_tabsKey.Length > 0 && _settings.OpenTabs.TryGetValue(_tabsKey, out var st) && st?.Tabs != null)
-        {
-            foreach (var t in st.Tabs)
-            {
-                if (t == null || string.IsNullOrEmpty(t.Ref)) continue;
-                bool ok = t.Kind == WorkTab.BookKind ? _library.Books.Any(b => b.Id == t.Ref)
-                    : _library.Courses.Any(c => c.Id == t.Ref) || (t.ItemPath != null && _library.AllVideos.Any(v => v.Path == t.ItemPath));
-                if (ok && !_tabs.Any(x => x.Same(t))) _tabs.Add(t.Copy());
-            }
-            if (st.SessionId != null && _library.Sessions.Any(s => s.Id == st.SessionId)) _sessionId = st.SessionId;
-        }
-        RefreshTabStrip();
+        if (_tabsKey.Length == 0 || IsLessonLibrary) { RefreshTabStrip(); if (_tabsKey.Length == 0) return; }
+        RestoreWorkspace(activate);   // تبويبات هذا الجهاز، أو الأحدث من جهاز آخر — ويُفتح الأخير
     }
 
     /// <summary>قبل الإغلاق: موضع المعروض يدخل تبويبه وجلسته.</summary>
@@ -455,6 +446,7 @@ internal partial class MainForm
         }
         _tabsSaveTimer?.Stop();
         MirrorSession();
-        _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId };
+        _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId, UpdatedUtc = DateTime.UtcNow };
+        RecordWorkspace();
     }
 }

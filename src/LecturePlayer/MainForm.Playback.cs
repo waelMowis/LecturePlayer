@@ -24,7 +24,7 @@ internal sealed partial class MainForm
 
     private void WirePlayerEvents()
     {
-        _mp.Playing += (_, _) => Ui(() => { OnPlaying(); AdaptUiTimer(); });
+        _mp.Playing += (_, _) => Ui(() => { OnPlaying(); AdaptUiTimer(); PauseIfRestoredPlaying(); });
         _mp.Paused += (_, _) => Ui(UpdatePlayButton);
         _mp.Stopped += (_, _) => Ui(UpdatePlayButton);
         // كل حدث يحمل رقم الوسائط التي أصدرته: حدث متأخر من فيديو سابق لا يُطبَّق على الفيديو الحالي

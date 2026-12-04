@@ -172,7 +172,7 @@ internal sealed partial class MainForm
 
         QueueProbe(_library.AllVideos);
         if (_dirty) SaveLibrary();
-        if (restoreTabs) RestoreTabs();
+        if (restoreTabs) RestoreTabs(activate: true);
         else
         {
             _tabs.Clear();

@@ -81,7 +81,7 @@ internal sealed partial class MainForm
         if (HasLibrary && libs.Any(l => SamePath(l, _libraryPath))) return;   // مفتوحة أصلًا
         string? pick = libs.Count == 1 ? libs[0] : ChooseAccountLibrary(libs);
         if (pick == null) return;
-        if (await SwitchLibraryQuietAsync(pick, remember: true))
+        if (await SwitchLibraryQuietAsync(pick, remember: true, restoreTabs: true))
             ShowBanner($"فُتحت مكتبتك «{_library.Name}» من حسابك ✓", BannerKind.Success, seconds: 8, key: "account-signin");
     }
 

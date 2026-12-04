@@ -171,7 +171,9 @@ internal sealed partial class MainForm : Form
         InitAdvancedMode();
 
         // البرنامج بيفتح فاضي وتختار المكتبة (إلا لو فتحت ملف مكتبة بالدبل كليك، أو اخترت «افتح آخر مكتبة» من الإعدادات)
-        string path = openPath ?? TakeReopenAfterUpdate() ?? (_settings.OpenLastLibraryOnStart ? _settings.LastLibraryPath ?? "" : "");
+        // وداخل بحساب Google على جهاز شخصي: يفتح على آخر مكتبة وتبويباتها (يُعطَّل من الإعدادات)
+        bool openLast = ShouldOpenLastOnStart(_settings);
+        string path = openPath ?? TakeReopenAfterUpdate() ?? (openLast ? _settings.LastLibraryPath ?? "" : "");
         if (!string.IsNullOrWhiteSpace(path)) path = ResolveMovedLibrary(path);   // جُمعت في مجلدها (هنا أو على جهاز آخر)
         // جلسة جهاز مشترك لم تُغلق: مكتباتها لا تُفتح (تُمسح أو يرفعها صاحبها أولًا)
         if (_settings.Account is { SharedDevice: true } leftover && path.StartsWith(AccountRootFor(leftover), StringComparison.OrdinalIgnoreCase)) path = "";

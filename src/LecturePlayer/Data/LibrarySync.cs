@@ -24,6 +24,8 @@ public static class LibrarySync
         public int AddedLive;
         public int AddedBooks;
         public int UpdatedBooks;
+        /// <summary>مساحة العمل (آخر تبويبات) جاءت أحدث من الجهاز الآخر — ليست تغييرًا يُعلن عنه.</summary>
+        public bool UpdatedWorkspace;
         public int Total => UpdatedVideos + AddedCourses + AddedGroups + AddedVideos + UpdatedInfo + AddedTopics + AddedPlaces + AddedLive + AddedBooks + UpdatedBooks;
     }
 
@@ -203,6 +205,12 @@ public static class LibrarySync
 
         BreakShelfCycles(local);
         MergeNotion(local, remote, localVideos);
+        // مساحة العمل: الأحدث يكسب
+        if (remote.Workspace != null && (local.Workspace == null || remote.Workspace.UpdatedUtc > local.Workspace.UpdatedUtc))
+        {
+            local.Workspace = remote.Workspace;
+            result.UpdatedWorkspace = true;
+        }
         return result;
     }
 
