@@ -206,7 +206,7 @@ public static class LibrarySync
         BreakShelfCycles(local);
         MergeNotion(local, remote, localVideos);
         // مساحة العمل: الأحدث يكسب
-        if (remote.Workspace != null)
+        if (remote.Workspace != null && (local.Workspace == null || remote.Workspace.UpdatedUtc > local.Workspace.UpdatedUtc))
         {
             local.Workspace = remote.Workspace;
             result.UpdatedWorkspace = true;
