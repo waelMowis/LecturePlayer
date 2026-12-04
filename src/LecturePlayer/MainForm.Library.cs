@@ -68,6 +68,7 @@ internal sealed partial class MainForm
     {
         using var __perf = Data.Perf.Step("open library");
         path = ResolveMovedLibrary(path);
+        path = RedirectToAccountCopy(path);   // نسخة أخرى من مكتبة في الحساب (G: أو الأصل القديم): نسخة الحساب
         CourseLibrary? lib = null;
         if (File.Exists(path))
         {

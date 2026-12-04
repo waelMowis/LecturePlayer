@@ -100,7 +100,7 @@ internal sealed partial class MainForm
             candidates.Add(Path.Combine(Storage.DocsRoot, TeachingName, TeachingName + Storage.LibraryExtension));   // «حصصي» قبل الحساب
             foreach (string lib in candidates)
             {
-                if (!File.Exists(lib) || AccountCopyOf(lib) == null) continue;
+                if (!File.Exists(lib) || AccountCopyOf(lib) == null || InCloudFolder(lib)) continue;
                 string folder = Path.GetDirectoryName(Path.GetFullPath(lib))!;
                 string name = Path.GetFileName(folder);
                 if (!name.StartsWith(LibraryPackage.Prefix, StringComparison.Ordinal) && name != TeachingName) continue;   // مجلد مكتبة فقط
@@ -121,7 +121,7 @@ internal sealed partial class MainForm
         {
             var list = g.ToList();
             if (list.Count < 2) continue;
-            var empty = list.Where(b => IsEmptyBoard(b)).ToList();
+            var empty = list.Where(b => IsEmptyBoard(b) && !Referenced(b)).ToList();
             int keepFromEmpty = empty.Count == list.Count ? 1 : 0;   // كلها فارغة: تبقى أقدمها
             remove.AddRange(empty.OrderBy(b => list.IndexOf(b)).Skip(keepFromEmpty));
         }
