@@ -341,7 +341,7 @@ internal sealed partial class MainForm
             var savedAccount = _settings.Account;
             string? lastBefore = _settings.LastLibraryPath;
 
-            A("G-14", "من داخل البرنامج: الدخول، ونقل المكتبة إلى الحساب، والكتاب من خارج الحساب يُنسخ إليه، والكل في Drive، و«مكتباتك» تعرضها، والخروج يلغي الإذن ويبقي الملفات", () =>
+            A("G-14", "من داخل البرنامج: الدخول، ونقل المكتبة إلى الحساب، والكتاب من خارج الحساب يُنسخ إليه، والكل في Drive، و«مكتباتك» تعرضها، والخروج لا يلغي الإذن عند Google (فلا تخرج أجهزته الأخرى) ويبقي الملفات", () =>
             {
                 _settings.Account = null;
                 Dialogs.SmokeAnswer = false;   // ليس جهازًا مشتركًا
@@ -370,9 +370,11 @@ internal sealed partial class MainForm
                 if (fake.ByPath("مسار/مسار - دراستي/دراستي" + Storage.LibraryExtension) == null || fake.ByPath("مسار/مسار - دراستي/ملفات الكتب/كتاب.pdf") == null) return "ليس في Drive";
                 if (!_settings.RecentFiles.Any(f => SamePath(f, inAcct))) return "لا تظهر في «مكتباتك»";
                 string rt = fake.RefreshTokens.Last();
+                int revokesBefore = fake.Revokes;
                 Dialogs.SmokeAnswer = true;
                 if (!RunTask(() => SignOutAsync(wipe: false))) return "الخروج لم يكتمل";
-                if (Account != null || fake.RefreshTokens.Contains(rt)) return "الخروج لم يلغِ الإذن";
+                if (Account != null) return "الخروج لم يكتمل";
+                if (!fake.RefreshTokens.Contains(rt) || fake.Revokes > revokesBefore) return "الخروج ألغى الإذن عند Google (يُخرج كل أجهزة المستخدم)";
                 return File.Exists(inAcct) ? null : "الخروج من جهاز شخصي مسح الملفات";
             });
 
@@ -438,6 +440,87 @@ internal sealed partial class MainForm
                 Dialogs.SmokeAnswer = true;
                 if (!RunTask(() => SignOutAsync(wipe: true)) || Account != null) return "الخروج بعد الفحص";   // الفحوص التالية تبدأ بلا حساب
                 return tile == null ? "الشاشة الرئيسية بلا «افتح مكتبتي من حسابي» وأنت داخل" : null;
+            });
+
+            bool SignInPersonal()
+            {
+                bool ok = false;
+                SmokeLibraryChoice = -1;
+                return RunTask(async () => ok = await SignInAsync(device: false, sharedChoice: false)) && ok && Account != null;
+            }
+            bool SignOutClean() { Dialogs.SmokeAnswer = true; return Account == null || RunTask(() => SignOutAsync(wipe: true, quiet: true)) && Account == null; }
+
+            A("G-20", "الدخول ينتهي (أُلغي الإذن من جهاز آخر أو من Google): رسالة واحدة ولا محاولات كل دقيقتين؛ و«تسجيل الدخول» في الرسالة يدخل بالحساب نفسه بلا خروج ولا مسح", () =>
+            {
+                if (!SignInPersonal()) return "الدخول";
+                string acctRoot = AccountRoot!;
+                fake.RefreshTokens.Clear(); fake.ExpireAccess(); _accessToken = null;   // أُلغي الإذن في مكان آخر
+                RunTask(() => SyncNowAsync(user: false));
+                if (!_authExpired) return "لم يُعرف أن الدخول انتهى";
+                int req = fake.Requests;
+                _syncDueUtc = DateTime.MinValue;
+                for (int i = 0; i < 3; i++) { if (!RunTask(() => SyncNowAsync(user: false))) return "مزامنة"; }
+                if (fake.Requests != req) return $"محاولات مزامنة بعد انتهاء الدخول: {fake.Requests - req} طلب";
+                if (!Directory.Exists(acctRoot)) return "انتهاء الدخول مسح الملفات";
+                // زر «تسجيل الدخول» في الرسالة
+                bool ok = false;
+                if (!RunTask(async () => ok = await SignInAsync(device: false)) || !ok) return "إعادة الدخول رُفضت (طُلب الخروج أولًا؟)";
+                if (_authExpired || Account == null || !Directory.Exists(acctRoot)) return "بعد إعادة الدخول";
+                DriveMirror.Report? rep = null;
+                if (!RunTask(async () => rep = await SyncNowAsync(user: false)) || rep == null || rep.Errors.Count > 0) return "المزامنة بعد إعادة الدخول";
+                return SignOutClean() ? null : "الخروج";
+            });
+
+            A("G-21", "مكتبة الحساب تُفتح من مكان آخر (مجلد «مسار» في Google Drive للكمبيوتر أو نسختها القديمة): تُفتح نسخة الحساب؛ ومكتبة أخرى بالاسم نفسه لا تُمس", () =>
+            {
+                if (!SignInPersonal()) return "الدخول";
+                string acct = AccountLibraries().FirstOrDefault(l => Path.GetFileName(Path.GetDirectoryName(l)!) == "مسار - دراستي") ?? "";
+                if (acct.Length == 0) return "لا مكتبة «دراستي» في الحساب";
+                string g = Path.Combine(dir, "G", "My Drive", DriveMirror.RootName, "مسار - دراستي", "دراستي" + Storage.LibraryExtension);
+                Directory.CreateDirectory(Path.GetDirectoryName(g)!); File.Copy(acct, g, overwrite: true);
+                if (!RunTask(() => SwitchLibraryQuietAsync(g, remember: true))) return "فتح";
+                if (!SamePath(_libraryPath, acct)) return "لم تُفتح نسخة الحساب: " + _libraryPath;
+                if (_settings.RecentFiles.Any(f => SamePath(f, g))) return "النسخة الأخرى بقيت في «مكتباتك»";
+                string other = Path.Combine(dir, "قرص آخر", DriveMirror.RootName, "مسار - دراستي", "دراستي" + Storage.LibraryExtension);
+                var lib = new CourseLibrary { Name = "دراستي" }; lib.Courses.Add(new Course { Name = "مختلفة" });
+                Storage.SaveLibrary(other, lib);
+                if (!RunTask(() => SwitchLibraryQuietAsync(other, remember: false))) return "فتح الأخرى";
+                if (!SamePath(_libraryPath, other)) return "مكتبة مختلفة بالاسم نفسه حُوّلت إلى الحساب";
+                _settings.RecentFiles.Add(g);   // لـ G-22: نسخة سحابية في «مكتباتك» لا تُنقل
+                return null;
+            });
+
+            A("G-22", "«رتّب مكتباتي»: الأصل القديم على الجهاز يُنقل إلى الأرشيف (لا حذف)، ونسخة Google Drive لا تُمس، والسبورات الفارغة المكررة تُجمع إلا المذكورة في حصة أو المكتوب فيها", () =>
+            {
+                if (Account == null && !SignInPersonal()) return "الدخول";
+                string acctTeach = Path.Combine(AccountRoot!, TeachingName);
+                string oldTeach = Path.Combine(Storage.DocsRoot, TeachingName);
+                if (!Directory.Exists(acctTeach)) return "لا «حصصي» في الحساب";
+                if (!Directory.Exists(oldTeach))
+                {
+                    Directory.CreateDirectory(oldTeach);
+                    foreach (string f in Directory.GetFiles(acctTeach)) File.Copy(f, Path.Combine(oldTeach, Path.GetFileName(f)));
+                }
+                string acct = AccountLibraries().First(l => Path.GetFileName(Path.GetDirectoryName(l)!) == "مسار - دراستي");
+                if (!RunTask(() => SwitchLibraryQuietAsync(acct, remember: false))) return "فتح";
+                var bs = Enumerable.Range(0, 4).Select(_ => CreateBoardBook("سبورة مكررة", 0, 0, 0, null, null)).ToList();
+                File.WriteAllText(bs[3].LocalPath, File.ReadAllText(bs[3].LocalPath).Replace("\"pages\"", "\"items\":[1],\"pages\""));   // مكتوب فيها
+                _library.Sessions.Add(new StudySession { Name = "حصة", BoardId = bs[1].Id });   // مذكورة في حصة
+                SaveLibrary();
+                var plan = BuildTidyPlan();
+                if (!plan.OldFolders.Any(f => SamePath(f, oldTeach))) return "الأصل القديم لـ «حصصي» ليس في الخطة";
+                if (plan.OldFolders.Any(InCloudFolder)) return "نسخة Google Drive في الخطة: " + string.Join(", ", plan.OldFolders);
+                var ids = plan.EmptyDuplicateBoards.Select(b => b.Id).ToHashSet();
+                if (!ids.SetEquals(new[] { bs[0].Id, bs[2].Id })) return "السبورات المختارة: " + string.Join(",", plan.EmptyDuplicateBoards.Select(b => bs.IndexOf(b)));
+                var (folders, boards, failed) = ApplyTidy(plan);
+                if (failed.Count > 0) return "فشل: " + string.Join(" | ", failed);
+                string archived = Directory.GetDirectories(Path.Combine(Storage.DocsRoot, ArchiveFolderName)).Select(d => Path.Combine(d, TeachingName)).FirstOrDefault(Directory.Exists) ?? "";
+                if (Directory.Exists(oldTeach) || archived.Length == 0 || !File.Exists(Path.Combine(archived, TeachingName + Storage.LibraryExtension))) return "الأصل القديم لم يُنقل إلى الأرشيف";
+                if (!File.Exists(Path.Combine(dir, "G", "My Drive", DriveMirror.RootName, "مسار - دراستي", "دراستي" + Storage.LibraryExtension))) return "مُست نسخة Google Drive";
+                if (_library.Books.Contains(bs[0]) || _library.Books.Contains(bs[2]) || !_library.Books.Contains(bs[1]) || !_library.Books.Contains(bs[3])) return "السبورات بعد الترتيب";
+                if (File.Exists(bs[0].LocalPath) || !File.Exists(bs[1].LocalPath)) return "ملفات السبورات";
+                _settings.RecentFiles.RemoveAll(f => f.StartsWith(dir, StringComparison.OrdinalIgnoreCase));
+                return SignOutClean() ? null : "الخروج";
             });
 
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>

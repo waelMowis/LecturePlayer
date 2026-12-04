@@ -32,6 +32,8 @@ internal sealed partial class MainForm
     private CancellationTokenSource? _syncCts;
     private System.Windows.Forms.Timer? _syncTimer;
     private DateTime _syncDueUtc = DateTime.MaxValue;
+    /// <summary>رفض Google رمز التجديد: لا مزامنة تلقائية ولا رسالة متكررة حتى يدخل من جديد.</summary>
+    private bool _authExpired;
     private bool _massDeleteAllowedOnce;
     internal DriveMirror.Report? LastSyncReport;
     internal string AccountStatus = "";
@@ -69,7 +71,7 @@ internal sealed partial class MainForm
         _syncTimer.Tick += (_, _) =>
         {
             if (Account == null || _closing) return;
-            if (DateTime.UtcNow >= _syncDueUtc) _ = SyncNowAsync(user: false);
+            if (DateTime.UtcNow >= _syncDueUtc && !_authExpired) _ = SyncNowAsync(user: false);
             CheckSharedDeviceIdle();
         };
         _syncTimer.Start();
@@ -104,7 +106,9 @@ internal sealed partial class MainForm
             var r = await GoogleAuth.RefreshAsync(a.RefreshToken, a.Device, ct);
             if (r == null)
             {
-                Ui(() => ShowBanner($"انتهى تسجيل دخول «{a.Email}» في «مسار» (أُلغي الإذن من حساب Google أو انتهت صلاحيته). سجّل الدخول مرة أخرى؛ ملفاتك على هذا الجهاز لم تُمس.",
+                bool first = !_authExpired;
+                _authExpired = true;   // لا محاولات كل دقيقتين ولا رسالة متكررة حتى يدخل من جديد
+                if (first) Ui(() => ShowBanner($"انتهى تسجيل دخول «{a.Email}» في «مسار» (أُلغي الإذن من حساب Google أو انتهت صلاحيته). سجّل الدخول مرة أخرى؛ ملفاتك على هذا الجهاز لم تُمس.",
                     BannerKind.Warning, "تسجيل الدخول", () => _ = SignInAsync(device: a.Device), seconds: 0, key: "account-expired"));
                 throw new GoogleAuth.AuthException("انتهى تسجيل الدخول");
             }
@@ -120,6 +124,7 @@ internal sealed partial class MainForm
     internal async Task<DriveMirror.Report?> SyncNowAsync(bool user)
     {
         if (Account == null || _mirror == null) return null;
+        if (_authExpired && !user) return null;
         if (_syncTask is { IsCompleted: false }) { if (user) ShowStatus("المزامنة تعمل الآن…"); return await _syncTask; }
         _syncDueUtc = DateTime.UtcNow.AddMinutes(2);   // التلقائية التالية
 
@@ -147,6 +152,7 @@ internal sealed partial class MainForm
         RegisterAccountLibraries();
         if (HasLibrary) MergeExternalChanges();   // ما نزل من جهاز آخر يُدمج في المفتوحة
         if (_waitingLibraryPath != null) CheckWaitingLibrary();
+        OfferTidyOnce();
         if (report.HeldDeletions > 0)
             ShowBanner($"المزامنة ستحذف {report.HeldDeletions} ملفًا دفعة واحدة (حُذفت على جهاز أو في Drive). لم يُحذف شيء بعد.",
                 BannerKind.Warning, "متابعة الحذف", () => { _massDeleteAllowedOnce = true; _ = SyncNowAsync(user: true); }, seconds: 0, key: "account-mass-delete");
@@ -235,8 +241,10 @@ internal sealed partial class MainForm
 
     internal async Task<bool> SignInAsync(bool device, bool? sharedChoice = null)
     {
-        if (Account != null) { Dialogs.Info(this, $"أنت مسجَّل الدخول بحساب «{Account.Email}». سجّل الخروج أولًا لتدخل بحساب آخر."); return false; }
-        bool shared = device || sharedChoice == true || sharedChoice == null && Dialogs.Confirm(this,
+        var old = Account;
+        bool reauth = old != null && _authExpired;   // «انتهى تسجيل الدخول» ← زر «تسجيل الدخول»: الحساب نفسه من جديد، بلا خروج
+        if (old != null && !reauth) { Dialogs.Info(this, $"أنت مسجَّل الدخول بحساب «{old.Email}». سجّل الخروج أولًا لتدخل بحساب آخر."); return false; }
+        bool shared = reauth ? old!.SharedDevice : device || sharedChoice == true || sharedChoice == null && Dialogs.Confirm(this,
             "هل هذا جهاز مشترك يستخدمه أكثر من شخص (شاشة فصل، معمل)؟\n\n" +
             "نعم: يُمسح كل ما يخص حسابك من هذا الجهاز عند تسجيل الخروج، ويُسجَّل خروجك تلقائيًا عند إغلاق «مسار» أو بعد ساعة ونصف بلا استخدام.\n" +
             "لا: جهازك الشخصي، ويبقى حسابك مسجَّلًا.", "تسجيل الدخول");
@@ -255,6 +263,13 @@ internal sealed partial class MainForm
         catch (OperationCanceledException) { ShowStatus("أُلغي تسجيل الدخول"); return false; }
         catch (Exception ex) { Log.Error("google sign-in", ex); Dialogs.Error(this, ex is GoogleAuth.AuthException ? ex.Message : "تعذّر تسجيل الدخول:\n" + ex.Message); return false; }
 
+        if (reauth && r.Subject != old!.Subject)
+        {
+            Dialogs.Error(this, $"دخلت بحساب «{r.Email}»، وهذا الجهاز مسجَّل بحساب «{old.Email}».\n\nادخل بالحساب نفسه، أو سجّل الخروج أولًا ثم ادخل بالحساب الآخر.");
+            return false;
+        }
+        _authExpired = false;
+        HideBanner("account-expired");
         var a = new GoogleAccountInfo { Subject = r.Subject, Email = r.Email, Name = r.Name, Device = r.Device, SharedDevice = shared };
         a.RefreshToken = r.RefreshToken;
         _settings.Account = a;
@@ -410,8 +425,10 @@ internal sealed partial class MainForm
             return;
 
         _syncCts?.Cancel();
-        await GoogleAuth.RevokeAsync(a.RefreshToken);
-        _settings.Account = null;
+        // لا إلغاء للإذن عند Google: الإلغاء يُبطل الدخول على كل أجهزة المستخدم (الإذن واحد لكل عملاء المشروع).
+        // يكفي أن يُنسى رمز هذا الجهاز؛ وإلغاء الإذن كله من صفحة حساب Google لمن أراده.
+        Log.Info("sign-out: local token forgotten (grant not revoked: it would sign out every device)");
+        _settings.Account = null; _authExpired = false; HideBanner("account-expired");
         _mirror = null; _accessToken = null;
         if (root != null) _settings.RecentFiles.RemoveAll(f => f.StartsWith(root, StringComparison.OrdinalIgnoreCase));
         if (root != null && _settings.LastLibraryPath?.StartsWith(root, StringComparison.OrdinalIgnoreCase) == true) _settings.LastLibraryPath = null;
@@ -571,6 +588,7 @@ internal sealed partial class MainForm
             if (a.SharedDevice) menu.DropDownItems.Add(new ToolStripMenuItem("جهاز مشترك: يُمسح كل شيء عند الخروج") { Enabled = false });
             menu.DropDownItems.Add(new ToolStripSeparator());
             menu.DropDownItems.Add(Item("افتح مكتبتي من حسابي…", OpenAccountLibraryNow));
+            menu.DropDownItems.Add(Item("رتّب مكتباتي (النسخ القديمة والسبورات المكررة)…", () => TidyLibrariesDialog()));
             menu.DropDownItems.Add(Item("حدّث الآن (يحدث وحده كل دقيقتين)", () => _ = SyncNowAsync(user: true)));
             menu.DropDownItems.Add(Item("نقل المكتبة المفتوحة إلى حسابي…", MoveLibraryToAccount));
             menu.DropDownItems.Add(Item("فتح مجلد الحساب", () => { if (AccountRoot is { } r) { Directory.CreateDirectory(r); OpenFolder(r); } }));

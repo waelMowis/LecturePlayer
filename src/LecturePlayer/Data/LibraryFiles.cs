@@ -77,6 +77,7 @@ public static class LibraryFiles
             string full = Path.GetFullPath(path);
             string dir = Path.GetDirectoryName(full) ?? "";
             if (dir.StartsWith(Path.GetFullPath(Storage.AppDataDir), StringComparison.OrdinalIgnoreCase)) return "على الجهاز";
+            if (full.Contains(Path.DirectorySeparatorChar + "حساب Google - ")) return "في حسابك (Google)";   // مجلد حساب «مسار» (يُزامَن وحده)
             string low = full.ToLowerInvariant();
             if (low.Contains("my drive") || low.Contains("google drive") || low.Contains(".shortcut-targets-by-id") || low.Contains("shared drives"))
                 return "Google Drive";

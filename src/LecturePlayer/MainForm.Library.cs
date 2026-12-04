@@ -68,6 +68,7 @@ internal sealed partial class MainForm
     {
         using var __perf = Data.Perf.Step("open library");
         path = ResolveMovedLibrary(path);
+        path = RedirectToAccountCopy(path);   // نسخة أخرى من مكتبة في الحساب (G: أو الأصل القديم): نسخة الحساب
         CourseLibrary? lib = null;
         if (File.Exists(path))
         {
@@ -584,10 +585,26 @@ internal sealed partial class MainForm
             return i;
         }
 
-        menu.Items.Add(new ToolStripLabel("مكتباتك") { ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) });
         bool anyMissing = false;
-        foreach (var e in RecentLibraries(8))
+        // مع حساب Google: مكتبات الحساب أولًا (كلها، ولو لم تُفتح على هذا الجهاز بعد)، ثم ما على هذا الجهاز فقط
+        var recents = RecentLibraries(8);
+        if (SignedIn)
         {
+            foreach (string lib in AccountLibraries())
+                if (!recents.Any(r => SamePath(r.Path, lib)))
+                    recents.Add(new RecentLibrary(lib, Modern.Bidi(LibraryFiles.PeekName(lib)) + "   ·   " + LibraryFiles.LocationLabel(lib), false, true));
+            recents = recents.OrderBy(r => InAccount(r.Path) ? 0 : 1).ToList();
+        }
+        bool? lastGroup = null;
+        foreach (var e in recents)
+        {
+            bool inAcct = SignedIn && InAccount(e.Path);
+            if (lastGroup != inAcct)
+            {
+                string head = !SignedIn ? "مكتباتك" : inAcct ? "في حسابك (تظهر على كل أجهزتك)" : "على هذا الجهاز فقط";
+                menu.Items.Add(new ToolStripLabel(head) { ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) });
+                lastGroup = inAcct;
+            }
             string path = e.Path;
             var item = Add((e.Current ? "✓  " : "      ") + e.Text, () => { if (!e.Current) SwitchLibrary(path); }, e.Exists);
             item.ToolTipText = path;

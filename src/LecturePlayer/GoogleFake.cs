@@ -26,6 +26,8 @@ internal sealed class GoogleFake : HttpMessageHandler
 
     public readonly Dictionary<string, FakeFile> Files = new();
     public readonly HashSet<string> RefreshTokens = new(), AccessTokens = new();
+    public int Revokes;
+    public int Requests;
     public readonly List<string> Log = new();
     public int Writes;          // طلبات تكتب في Drive (لا قراءة)
     public long UploadedBytes;  // بايتات المحتوى المستلمة في الرفع
@@ -109,6 +111,7 @@ internal sealed class GoogleFake : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
+        Interlocked.Increment(ref Requests);
         if (Offline) throw new HttpRequestException("offline (fake)");
         string path = req.RequestUri!.AbsolutePath;
         var q = Data.GoogleAuth.Query(req.RequestUri.Query.Length > 0 ? "?" + req.RequestUri.Query.TrimStart('?') : "");
@@ -170,7 +173,8 @@ internal sealed class GoogleFake : HttpMessageHandler
 
     private HttpResponseMessage Auth(string path, Dictionary<string, string> form)
     {
-        if (path == "/revoke") { RefreshTokens.Remove(form.GetValueOrDefault("token") ?? ""); return Json(HttpStatusCode.OK, new JsonObject()); }
+        // كما في Google: إلغاء رمز واحد يُلغي الإذن كله — كل رموز الحساب على كل الأجهزة (وكل عملاء المشروع)
+        if (path == "/revoke") { Revokes++; RefreshTokens.Clear(); return Json(HttpStatusCode.OK, new JsonObject()); }
         if (path == "/device/code")
         {
             _devicePolls = 0;
