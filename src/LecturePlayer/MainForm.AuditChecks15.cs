@@ -24,7 +24,7 @@ internal sealed partial class MainForm
         static string Md5(string f) => Convert.ToHexString(MD5.HashData(File.ReadAllBytes(f))).ToLowerInvariant();
 
         string root = Path.Combine(dir, "حساب");
-        bool shelfBefore = _shelfMode;   // فتح مكتبات كتب في الفحوص يحوّل اللوحة إلى «الكتب»: تعود كما كانت
+        bool shelfBefore = _shelfMode, panelCollapsedBefore = _split.Panel2Collapsed;   // فتح مكتبات كتب في الفحوص يحوّل اللوحة إلى «الكتب»: تعود كما كانت
         var fake = new GoogleFake();
         fake.Install();
         Console.WriteLine($"SMOKE google client configured in this build: desktop={(Meta("GoogleDesktopClientId").Length > 0 ? "yes" : "no")} tv={(Meta("GoogleTvClientId").Length > 0 ? "yes" : "no")}");
@@ -602,7 +602,8 @@ internal sealed partial class MainForm
             _settings.LastLibraryPath = _settings.LastLibraryPath != null && _settings.LastLibraryPath.Contains("حساب Google") ? null : _settings.LastLibraryPath;
             GoogleFake.Uninstall();
             if (!SamePath(_libraryPath, libPath)) RunTask(() => SwitchLibraryQuietAsync(libPath, remember: false));
-            if (_shelfMode != shelfBefore) ToggleShelf();
+            if (_shelfMode != shelfBefore && !IsLessonLibrary) ShowShelf(shelfBefore);   // ShowShelf لا ToggleShelf: الأخيرة تخفي اللوحة بدل التبديل
+            if (_split.Panel2Collapsed != panelCollapsedBefore) ToggleSidePanel();
         }
     }
 }
