@@ -293,7 +293,6 @@ internal sealed partial class MainForm
                 return false;
             }
         }
-        if (!shared && !reauth) OfferRemoveOtherAccounts();
         // مكتبة الحصص على هذا الجهاز (قبل الحساب) تُنسخ إلى الحساب إن لم يكن فيه مكتبة حصص
         if (!_recovering) MoveTeachingIntoAccount();
         ShowBanner($"دخلت بحساب «{r.Email}» ✓ — تُنزَّل مكتباتك الآن، انتظر قليلًا…", BannerKind.Info, seconds: 0, key: "account-signin");
@@ -301,7 +300,7 @@ internal sealed partial class MainForm
         HideBanner("account-signin");
         if (report != null && report.Errors.Count == 0)
             ShowBanner($"حسابك «{r.Email}» جاهز ✓", BannerKind.Success, seconds: 6, key: "account-signin");
-        if (!_recovering) await OpenAccountLibraryAfterSignInAsync();   // تُفتح مكتبته وحدها: لا «مزامنة» ولا «فتح ملف»
+        await OpenAccountLibraryAfterSignInAsync();   // تُفتح مكتبته وحدها: لا «مزامنة» ولا «فتح ملف»
         RefreshHome();
         return true;
     }
