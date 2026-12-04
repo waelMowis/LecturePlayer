@@ -82,7 +82,7 @@ internal partial class MainForm
         int prev = _activeTab;
         if (cur == null)
         {
-            if (prev >= 0) { CaptureTab(prev); _activeTab = -1; TabsChanged(); }
+            if (prev >= 0) { CaptureTab(prev); _lastActiveRef = _tabs[prev]; _activeTab = -1; TabsChanged(); }
             return;
         }
         int i = _tabs.FindIndex(t => t.Same(cur));
@@ -138,15 +138,20 @@ internal partial class MainForm
         }
     }
 
+    /// <summary>آخر تبويب كان نشطًا (يبقى بعد إخفاء المعروض، كالرجوع إلى الرئيسية أو تبديل المكتبة)، ليُفتح عند العودة.</summary>
+    private WorkTab? _lastActiveRef;
+    private int ActiveForSave() => _activeTab >= 0 ? _activeTab : _lastActiveRef != null ? _tabs.IndexOf(_lastActiveRef) : -1;
+
     private void TabsChanged()
     {
+        if (_activeTab >= 0 && _activeTab < _tabs.Count) _lastActiveRef = _tabs[_activeTab];
         RefreshTabStrip();
         MirrorSession();
         RefreshLessonsView();
         if (_tabs.Count > 0) _keepSavedTabsKey = null;
         if (_tabsKey.Length > 0 && _tabsKey != _keepSavedTabsKey)
         {
-            _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId, UpdatedUtc = DateTime.UtcNow };
+            _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = ActiveForSave(), SessionId = _sessionId, UpdatedUtc = DateTime.UtcNow };
             RecordWorkspace();
             if (_settings.OpenTabs.Count > 20)
                 foreach (var k in _settings.OpenTabs.Keys.Where(k => k != _tabsKey).Take(_settings.OpenTabs.Count - 20).ToList()) _settings.OpenTabs.Remove(k);
@@ -446,7 +451,7 @@ internal partial class MainForm
         }
         _tabsSaveTimer?.Stop();
         MirrorSession();
-        _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId, UpdatedUtc = DateTime.UtcNow };
+        _settings.OpenTabs[_tabsKey] = new TabsState { Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = ActiveForSave(), SessionId = _sessionId, UpdatedUtc = DateTime.UtcNow };
         RecordWorkspace();
     }
 }

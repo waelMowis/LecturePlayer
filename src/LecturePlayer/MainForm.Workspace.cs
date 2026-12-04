@@ -25,11 +25,12 @@ internal sealed partial class MainForm
     {
         if (!HasLibrary || _library.LessonOf != null || _restoringTabs) return;
         var ws = _library.Workspace;
-        if (ws != null && ws.Device == Storage.DeviceName && ws.Active == _activeTab && ws.SessionId == _sessionId
+        int active = ActiveForSave();
+        if (ws != null && ws.Device == Storage.DeviceName && ws.Active == active && ws.SessionId == _sessionId
             && ws.Tabs.Count == _tabs.Count && ws.Tabs.Zip(_tabs).All(p => p.First.SameItem(p.Second))) return;
         _library.Workspace = new LibraryWorkspace
         {
-            Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = _activeTab, SessionId = _sessionId,
+            Tabs = _tabs.Select(t => t.Copy()).ToList(), Active = active, SessionId = _sessionId,
             Device = Storage.DeviceName, UpdatedUtc = DateTime.UtcNow,
         };
         MarkPositionDirty();
@@ -63,6 +64,7 @@ internal sealed partial class MainForm
         _tabs.Clear();
         _tabs.AddRange(tabs);
         _activeTab = -1;
+        _lastActiveRef = active >= 0 && active < tabs.Count ? tabs[active] : null;
         _sessionId = sessionId != null && _library.Sessions.Any(s => s.Id == sessionId) ? sessionId : null;
         RefreshTabStrip();
         return active;
