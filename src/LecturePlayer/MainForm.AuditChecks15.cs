@@ -495,12 +495,16 @@ internal sealed partial class MainForm
                 if (Account == null && !SignInPersonal()) return "الدخول";
                 string acctTeach = Path.Combine(AccountRoot!, TeachingName);
                 string oldTeach = Path.Combine(Storage.DocsRoot, TeachingName);
-                if (!Directory.Exists(acctTeach)) return "لا «حصصي» في الحساب";
-                if (!Directory.Exists(oldTeach))
+                string acctTeachLib = Path.Combine(acctTeach, TeachingName + Storage.LibraryExtension);
+                if (!File.Exists(acctTeachLib))
                 {
-                    Directory.CreateDirectory(oldTeach);
-                    foreach (string f in Directory.GetFiles(acctTeach)) File.Copy(f, Path.Combine(oldTeach, Path.GetFileName(f)));
+                    var t = new CourseLibrary { Name = TeachingName };
+                    t.Courses.Add(new Course { Name = TeachingName });
+                    Storage.SaveLibrary(acctTeachLib, t);
                 }
+                // الأصل القديم على الجهاز (قبل الحساب): نسخة من المكتبة نفسها
+                Directory.CreateDirectory(oldTeach);
+                File.Copy(acctTeachLib, Path.Combine(oldTeach, TeachingName + Storage.LibraryExtension), overwrite: true);
                 string acct = AccountLibraries().First(l => Path.GetFileName(Path.GetDirectoryName(l)!) == "مسار - دراستي");
                 if (!RunTask(() => SwitchLibraryQuietAsync(acct, remember: false))) return "فتح";
                 var bs = Enumerable.Range(0, 4).Select(_ => CreateBoardBook("سبورة مكررة", 0, 0, 0, null, null)).ToList();
@@ -525,6 +529,7 @@ internal sealed partial class MainForm
 
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>
             {
+                if (Account != null && !SignOutClean()) return "خروج من فحص سابق";
                 bool ok = false;
                 if (!RunTask(async () => ok = await SignInAsync(device: true)) || !ok) return "الدخول";
                 string acctRoot = AccountRoot!;
@@ -553,6 +558,7 @@ internal sealed partial class MainForm
 
             A("G-16", "دورة مرفوعة داخل البرنامج: الفيديو غير الموجود على هذا الجهاز ينزل من الحساب ثم يعمل", () =>
             {
+                if (Account != null && !SignOutClean()) return "خروج من فحص سابق";
                 Dialogs.SmokeAnswer = false;
                 bool ok = false;
                 if (!RunTask(async () => ok = await SignInAsync(device: false)) || !ok) return "الدخول";
