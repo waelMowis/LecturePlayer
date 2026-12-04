@@ -127,7 +127,7 @@ internal sealed partial class MainForm
             _settings.ReadSeconds = 1;
             if (_split.Panel2Collapsed) ToggleSidePanel();
             ToggleShelf();
-            Check(_shelfMode && _shelfCard.Visible && !_treeCard.Visible && _activityExplorer.Active && _segBooks!.Style == PillStyle.Primary && _segCourses!.Style != PillStyle.Primary, "books panel shown (unified library switch)");
+            Check(_shelfMode && _shelfCard.Visible && !_treeCard.Visible && _activityExplorer.Active && _segBooks!.Style == PillStyle.Primary && _segCourses!.Style != PillStyle.Primary, $"books panel shown (unified library switch) [shelf {_shelfMode} card {_shelfCard.Visible} tree {_treeCard.Visible} explorer {_activityExplorer.Active} books {_segBooks!.Style} courses {_segCourses!.Style} wasShelf {wasShelf} lib {Path.GetFileName(_libraryPath)} lesson {IsLessonLibrary}]");
             _segCourses.PerformClick();
             Check(!_shelfMode && _treeCard.Visible && _activityExplorer.Active && _segCourses.Style == PillStyle.Primary && _segBooks.Style != PillStyle.Primary, "back to courses");
             OnExplorerActivity();
