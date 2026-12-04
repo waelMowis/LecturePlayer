@@ -822,8 +822,14 @@ public sealed class GoogleAccountInfo
     public DateTime LastSyncUtc { get; set; }
     /// <summary>جهاز مشترك: خروج تلقائي (إغلاق أو بلا استخدام) تعذّر فيه رفع آخر التغييرات — لم يُمسح شيء، ويكتمل الخروج عند أول رفع ناجح.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool PendingSignOut { get; set; }
+    /// <summary>الجهاز المشترك: رمز التجديد في الذاكرة فقط، لا يُكتب على القرص (إن انطفأ الجهاز ضاع الرمز معه، فلا يدخل به أحد بعده).</summary>
+    [JsonIgnore] public string? MemoryToken { get; set; }
     [JsonIgnore]
-    public string RefreshToken { get => SecretStore.Unprotect(RefreshTokenProtected); set => RefreshTokenProtected = SecretStore.Protect(value); }
+    public string RefreshToken
+    {
+        get => SharedDevice ? MemoryToken ?? "" : SecretStore.Unprotect(RefreshTokenProtected);
+        set { if (SharedDevice) { MemoryToken = value; RefreshTokenProtected = ""; } else RefreshTokenProtected = SecretStore.Protect(value); }
+    }
 }
 
 public sealed class AppSettings

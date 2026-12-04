@@ -173,6 +173,8 @@ internal sealed partial class MainForm : Form
         // البرنامج بيفتح فاضي وتختار المكتبة (إلا لو فتحت ملف مكتبة بالدبل كليك، أو اخترت «افتح آخر مكتبة» من الإعدادات)
         string path = openPath ?? TakeReopenAfterUpdate() ?? (_settings.OpenLastLibraryOnStart ? _settings.LastLibraryPath ?? "" : "");
         if (!string.IsNullOrWhiteSpace(path)) path = ResolveMovedLibrary(path);   // جُمعت في مجلدها (هنا أو على جهاز آخر)
+        // جلسة جهاز مشترك لم تُغلق: مكتباتها لا تُفتح (تُمسح أو يرفعها صاحبها أولًا)
+        if (_settings.Account is { SharedDevice: true } leftover && path.StartsWith(AccountRootFor(leftover), StringComparison.OrdinalIgnoreCase)) path = "";
         if (string.IsNullOrWhiteSpace(path)) StartWithoutLibrary();
         else if (!File.Exists(path))
         {
@@ -1150,6 +1152,7 @@ internal sealed partial class MainForm : Form
         {
             // مراقب التعليق، ووقت التشغيل حتى يصير البرنامج جاهزًا (في السجل)
             Perf.StartWatchdog(this);
+            if (_recoverOnShown) { _recoverOnShown = false; BeginInvoke(new Action(async () => { try { await RecoverLeftoverSharedSessionAsync(); } catch (Exception ex) { Log.Error("leftover recovery", ex); } })); }
             BeginInvoke(new Action(() =>
             {
                 try

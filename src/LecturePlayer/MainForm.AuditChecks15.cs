@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Security.Cryptography;
 using LecturePlayer.Data;
 using LecturePlayer.UI;
@@ -339,6 +340,9 @@ internal sealed partial class MainForm
             };
             SmokeDeviceIntervalMs = 30;
             SmokeLibraryChoice = -1;   // «اختر مكتبتك» لا تظهر نافذة في الفحص: لا اختيار إلا حيث يحدده الفحص
+            SmokePin = "1234";
+            string cacheRoot = Path.Combine(dir, "ذاكرة مؤقتة");
+            SharedCacheRootForTest = cacheRoot;
             var savedAccount = _settings.Account;
             string? lastBefore = _settings.LastLibraryPath;
 
@@ -528,6 +532,105 @@ internal sealed partial class MainForm
                 return SignOutClean() ? null : "الخروج";
             });
 
+            bool SignInShared()
+            {
+                bool ok = false;
+                fake.DevicePendingPolls = 1;
+                SmokeLibraryChoice = -1;
+                return RunTask(async () => ok = await SignInAsync(device: true)) && ok && Account is { SharedDevice: true };
+            }
+
+            A("G-23", "الجهاز المشترك: رمز الدخول في الذاكرة فقط (لا في ملف الإعدادات)؛ والجهاز الشخصي مشفّر على القرص", () =>
+            {
+                if (Account != null && !SignOutClean()) return "خروج سابق";
+                if (!SignInShared()) return "الدخول";
+                string json = JsonSerializer.Serialize(_settings, Storage.JsonOptions);
+                if (Account!.RefreshTokenProtected.Length > 0 || fake.RefreshTokens.Any(json.Contains)) return "رمز الجهاز المشترك مكتوب في الإعدادات";
+                if (Account.RefreshToken.Length == 0) return "الرمز ليس في الذاكرة";
+                DriveMirror.Report? rep = null;
+                if (!RunTask(async () => rep = await SyncNowAsync(user: false)) || rep == null) return "المزامنة بالرمز من الذاكرة";
+                return SignOutClean() ? null : "الخروج";
+            });
+
+            A("G-24", "جلسة مشتركة لم تُغلق (انطفأ الجهاز): عند التشغيل التالي تُمسح قبل أي استخدام — الملفات والذاكرة المؤقتة، وإعدادات الجلسة تعود كما كانت، والسجل بلا البريد", () =>
+            {
+                string before = _settings.MoodleLastSite ?? "";
+                if (!SignInShared()) return "الدخول";
+                var a = Account!;
+                string acctRoot = AccountRoot!;
+                _settings.MoodleLastSite = "https://جلسة-المعلم.example";   // شيء غيّره المعلم أثناء الجلسة
+                Touch(Path.Combine(cacheRoot, "offline", "فيديو المعلم.mp4"), "x");
+                Touch(Path.Combine(cacheRoot, "book-text", "كتاب.txt"), "x");
+                Log.Info("audit: " + a.Email + " " + acctRoot);
+                SaveSettings();
+                // «انطفأ الجهاز»: الحساب في الإعدادات بلا رمز (كان في الذاكرة)
+                a.MemoryToken = null; _mirror = null; _accessToken = null;
+                if (!LeftoverSharedSession) return "لم تُعرف الجلسة السابقة";
+                SmokeRecoveryOwner = false;
+                if (!RunTask(RecoverLeftoverSharedSessionAsync)) return "المعالجة";
+                SmokeRecoveryOwner = null;
+                if (Account != null || Directory.Exists(acctRoot)) return "ملفات الجلسة بقيت";
+                if (Directory.Exists(Path.Combine(cacheRoot, "offline")) || Directory.Exists(Path.Combine(cacheRoot, "book-text"))) return "الذاكرة المؤقتة بقيت";
+                if ((_settings.MoodleLastSite ?? "") != before) return "إعدادات الجلسة لم تعد كما كانت: " + _settings.MoodleLastSite;
+                string logs = string.Join("\n", Directory.GetFiles(Path.Combine(Storage.AppDataDir, "logs"), "*.log").Select(File.ReadAllText));
+                return logs.Contains(a.Email, StringComparison.OrdinalIgnoreCase) || logs.Contains(acctRoot, StringComparison.OrdinalIgnoreCase) ? "البريد أو مسار المجلد بقي في السجل" : null;
+            });
+
+            A("G-25", "جلسة لم تُغلق وصاحبها حاضر: يدخل بالحساب نفسه من هاتفه، فيُرفع ما كتبه بعد آخر رفع ثم يُمسح، ولا تُفتح مكتباته", () =>
+            {
+                if (!SignInShared()) return "الدخول";
+                var a = Account!;
+                string acctRoot = AccountRoot!;
+                string note = Path.Combine(acctRoot, "مسار - دراستي", "دفاتري", "قبل الانطفاء.json"); Touch(note, "{\"x\":1}");
+                a.MemoryToken = null; _mirror = null; _accessToken = null;
+                if (!RunTask(() => SwitchLibraryQuietAsync(libPath, remember: false))) return "مكتبة الفحص";
+                SmokeRecoveryOwner = true;
+                if (!RunTask(RecoverLeftoverSharedSessionAsync)) return "المعالجة";
+                SmokeRecoveryOwner = null;
+                if (fake.ByPath("مسار/مسار - دراستي/دفاتري/قبل الانطفاء.json") == null) return "لم يُرفع ما كُتب قبل الانطفاء";
+                if (Account != null || Directory.Exists(acctRoot)) return "لم يُمسح بعد الرفع";
+                return SamePath(_libraryPath, libPath) ? null : "فُتحت مكتبة من الجلسة: " + _libraryPath;
+            });
+
+            A("G-26", "القفل بالرقم السري: بعد 5 دقائق بلا استخدام يُقفل ويخفي النوافذ؛ الرقم الصحيح يفتح؛ 5 أخطاء = خروج ومسح", () =>
+            {
+                if (!SignInShared()) return "الدخول";
+                string acctRoot = AccountRoot!;
+                using var other = new Form { Text = "نافذة قارئ", ShowInTaskbar = false, Size = new Size(200, 120) };
+                other.Show(this);
+                try
+                {
+                    IdleTimeForTest = () => TimeSpan.FromMinutes(4);
+                    CheckPinLock();
+                    if (Locked) return "قُفل قبل 5 دقائق";
+                    IdleTimeForTest = () => TimeSpan.FromMinutes(6);
+                    CheckPinLock();
+                    if (!Locked || other.Visible) return "لم يُقفل أو بقيت النافذة الأخرى ظاهرة";
+                    if (TryUnlock("0000") || !Locked) return "فُتح برقم خاطئ";
+                    if (!TryUnlock("1234") || Locked || !other.Visible) return "لم يُفتح بالرقم الصحيح";
+                    LockNow();
+                    for (int i = 0; i < PinMaxFails; i++) TryUnlock("9999");
+                    if (!Until(() => Account == null, 60_000)) return "5 أخطاء لم تُخرج";
+                    if (Directory.Exists(acctRoot)) return "5 أخطاء لم تمسح";
+                    return Until(() => !Locked, 5000) ? null : "القفل بقي بعد الخروج";
+                }
+                finally { IdleTimeForTest = null; if (!other.IsDisposed) other.Close(); }
+            });
+
+            A("G-27", "الجهاز الشخصي: الخروج يسأل ويمسح نسخة الملفات إن اخترت؛ ودخول حساب بعد آخر يعرض مسح ملفات الحساب السابق", () =>
+            {
+                if (Account != null && !SignOutClean()) return "خروج سابق";
+                string otherAcct = Path.Combine(Storage.DocsRoot, "حساب Google - someone@example.com");
+                Touch(Path.Combine(otherAcct, "مسار - س", "س.lpl"), "{}");
+                Dialogs.SmokeAnswer = true;
+                if (!SignInPersonal()) return "الدخول";
+                if (Directory.Exists(otherAcct)) return "ملفات الحساب الآخر بقيت بعد الموافقة";
+                string acctRoot = AccountRoot!;
+                Dialogs.SmokeAnswer = true;
+                if (!RunTask(() => SignOutAsync())) return "الخروج";
+                return Account == null && !Directory.Exists(acctRoot) ? null : "لم تُمسح الملفات رغم الاختيار";
+            });
+
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>
             {
                 if (Account != null && !SignOutClean()) return "خروج من فحص سابق";
@@ -589,7 +692,8 @@ internal sealed partial class MainForm
         {
             Dialogs.SmokeAnswer = null;
             DeviceDialogForTest = null;
-            SmokeLibraryChoice = null; SmokeSharedChoice = null;
+            SmokeLibraryChoice = null; SmokeSharedChoice = null; SmokePin = null; SmokeRecoveryOwner = null; SharedCacheRootForTest = null;
+            if (Locked) Unlock();
             OpenBrowserForTest = oldOpen;
             SmokeDeviceIntervalMs = null;
             DriveMirror.RecycleFile = oldRecycle;

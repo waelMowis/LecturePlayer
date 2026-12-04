@@ -49,9 +49,12 @@ internal sealed partial class MainForm
     }
 
     /// <summary>بعد فتح البرنامج: حساب مسجَّل ← المزامنة تبدأ.</summary>
+    private bool _recoverOnShown, _recovering;
+
     private void StartAccount()
     {
         if (Account == null) return;
+        if (LeftoverSharedSession) { _recoverOnShown = true; return; }   // جلسة مشتركة لم تُغلق: تُعالج قبل أي استخدام
         try
         {
             _mirror = NewMirror(Account);
@@ -71,8 +74,9 @@ internal sealed partial class MainForm
         _syncTimer.Tick += (_, _) =>
         {
             if (Account == null || _closing) return;
-            if (DateTime.UtcNow >= _syncDueUtc && !_authExpired) _ = SyncNowAsync(user: false);
+            if (DateTime.UtcNow >= _syncDueUtc && !_authExpired && !_recovering) _ = SyncNowAsync(user: false);
             CheckSharedDeviceIdle();
+            CheckPinLock();
         };
         _syncTimer.Start();
     }
@@ -91,7 +95,7 @@ internal sealed partial class MainForm
     {
         if (Account == null || _mirror == null || !HasLibrary) return;
         if (_mirror.RelativeOf(_libraryPath) == null) return;
-        ScheduleSync(TimeSpan.FromSeconds(20));
+        ScheduleSync(TimeSpan.FromSeconds(Account.SharedDevice ? 10 : 20));   // الجهاز المشترك: يُرفع أسرع (انقطاع الكهرباء)
     }
 
     // ------------------------------------------------------------------ رمز الوصول
@@ -275,18 +279,29 @@ internal sealed partial class MainForm
         _settings.Account = a;
         _accessToken = r.AccessToken; _accessExpiresUtc = r.ExpiresUtc;
         SaveSettings();
-        Log.Info($"google signed in: {r.Email} (device {r.Device}, shared {shared})");
+        Log.Info(shared ? $"google signed in (shared device, device {r.Device})" : $"google signed in: {r.Email} (device {r.Device}, shared {shared})");
 
         _mirror = NewMirror(a);
         Directory.CreateDirectory(_mirror.LocalRoot);
+        if (shared && !reauth)
+        {
+            SaveSharedSnapshot();   // الإعدادات تعود كما هي الآن عند الخروج
+            if (!ChoosePin())
+            {
+                ShowStatus("أُلغي الدخول: الرقم السري مطلوب على الجهاز المشترك");
+                await SignOutAsync(wipe: true, quiet: true);
+                return false;
+            }
+        }
+        if (!shared && !reauth) OfferRemoveOtherAccounts();
         // مكتبة الحصص على هذا الجهاز (قبل الحساب) تُنسخ إلى الحساب إن لم يكن فيه مكتبة حصص
-        MoveTeachingIntoAccount();
+        if (!_recovering) MoveTeachingIntoAccount();
         ShowBanner($"دخلت بحساب «{r.Email}» ✓ — تُنزَّل مكتباتك الآن، انتظر قليلًا…", BannerKind.Info, seconds: 0, key: "account-signin");
         var report = await SyncNowAsync(user: true);
         HideBanner("account-signin");
         if (report != null && report.Errors.Count == 0)
             ShowBanner($"حسابك «{r.Email}» جاهز ✓", BannerKind.Success, seconds: 6, key: "account-signin");
-        await OpenAccountLibraryAfterSignInAsync();   // تُفتح مكتبته وحدها: لا «مزامنة» ولا «فتح ملف»
+        if (!_recovering) await OpenAccountLibraryAfterSignInAsync();   // تُفتح مكتبته وحدها: لا «مزامنة» ولا «فتح ملف»
         RefreshHome();
         return true;
     }
@@ -402,8 +417,11 @@ internal sealed partial class MainForm
         bool doWipe = wipe ?? a.SharedDevice;
         if (!quiet && !Dialogs.Confirm(this, doWipe
                 ? $"تسجيل الخروج من «{a.Email}»؟\n\nتُرفع آخر التغييرات أولًا، ثم تُمسح ملفات حسابك من هذا الجهاز. ملفاتك في Google Drive تبقى."
-                : $"تسجيل الخروج من «{a.Email}»؟\n\nتُرفع آخر التغييرات أولًا. تبقى نسخة ملفاتك على هذا الجهاز ولا تُزامَن بعد الخروج.", "تسجيل الخروج"))
+                : $"تسجيل الخروج من «{a.Email}»؟\n\nتُرفع آخر التغييرات أولًا. أجهزتك الأخرى تبقى داخلة.", "تسجيل الخروج"))
             return;
+        // الجهاز الشخصي: الملفات تبقى أو تُمسح باختيارك
+        if (!quiet && wipe == null && !a.SharedDevice)
+            doWipe = Dialogs.Confirm(this, "هل تمسح نسخة ملفات حسابك من هذا الجهاز أيضًا؟\n\nنعم: تُمسح من الجهاز بعد رفعها (تبقى في Google Drive).\nلا: تبقى على الجهاز ولا تُزامَن حتى تدخل مرة أخرى.", "ملفات الحساب على هذا الجهاز");
 
         // المفتوح من مجلد الحساب يُغلق أولًا (يُحفظ)، ثم مزامنة أخيرة
         string? root = AccountRoot;
@@ -432,17 +450,15 @@ internal sealed partial class MainForm
         _mirror = null; _accessToken = null;
         if (root != null) _settings.RecentFiles.RemoveAll(f => f.StartsWith(root, StringComparison.OrdinalIgnoreCase));
         if (root != null && _settings.LastLibraryPath?.StartsWith(root, StringComparison.OrdinalIgnoreCase) == true) _settings.LastLibraryPath = null;
-        if (doWipe)
+        if (doWipe && a.SharedDevice) WipeSharedSessionLocal(a);   // كل آثار الجلسة: الملفات والذاكرة المؤقتة والإعدادات والسجل
+        else if (doWipe)
         {
             try { if (root != null && Directory.Exists(root)) Directory.Delete(root, recursive: true); }
             catch (Exception ex) { Log.Error("sign-out wipe", ex); }
             try { File.Delete(AccountStateFile(a)); } catch { }
-            _settings.WipeWebViewOnStart = true;   // جلسات يوديمي والمنصات في المتصفح الداخلي: تُمسح قبل التشغيل التالي
-            try { if (Directory.Exists(UdemyWeb.ProfileDir)) Directory.Delete(UdemyWeb.ProfileDir, recursive: true); _settings.WipeWebViewOnStart = false; }
-            catch { /* مفتوح الآن: يُمسح في التشغيل التالي */ }
         }
         SaveSettings();
-        Log.Info($"google signed out: {a.Email} (wipe {doWipe})");
+        Log.Info(a.SharedDevice ? $"google signed out (shared device, wipe {doWipe})" : $"google signed out: {a.Email} (wipe {doWipe})");
         if (!closing) RefreshHome();
         if (!quiet) ShowBanner(doWipe ? "خرجت من حسابك، ومُسحت ملفاته من هذا الجهاز ✓" : "خرجت من حسابك ✓", BannerKind.Success, seconds: 8, key: "account-signin");
     }
@@ -587,6 +603,7 @@ internal sealed partial class MainForm
             menu.DropDownItems.Add(new ToolStripMenuItem(AccountStatus.Length > 0 ? AccountStatus : "—") { Enabled = false });
             if (a.SharedDevice) menu.DropDownItems.Add(new ToolStripMenuItem("جهاز مشترك: يُمسح كل شيء عند الخروج") { Enabled = false });
             menu.DropDownItems.Add(new ToolStripSeparator());
+            if (Account.SharedDevice) menu.DropDownItems.Add(Item("اقفل الآن (بالرقم السري)", LockNow));
             menu.DropDownItems.Add(Item("افتح مكتبتي من حسابي…", OpenAccountLibraryNow));
             menu.DropDownItems.Add(Item("رتّب مكتباتي (النسخ القديمة والسبورات المكررة)…", () => TidyLibrariesDialog()));
             menu.DropDownItems.Add(Item("حدّث الآن (يحدث وحده كل دقيقتين)", () => _ = SyncNowAsync(user: true)));

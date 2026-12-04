@@ -5,7 +5,7 @@ namespace LecturePlayer.Data;
 /// <summary>سجل بسيط في Data\logs\yyyy-MM.log — عشان أي مشكلة يتعرف سببها.</summary>
 public static class Log
 {
-    private static readonly object Gate = new();
+    internal static readonly object Gate = new();
 
     public static string LogDir => Path.Combine(Storage.AppDataDir, "logs");
 
