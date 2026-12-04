@@ -72,6 +72,7 @@ internal sealed partial class MainForm
             try { string p = Path.Combine(SharedCacheRoot, d); if (Directory.Exists(p)) Directory.Delete(p, recursive: true); } catch (Exception ex) { Log.Error("wipe cache " + d, ex); }
         foreach (string f in SharedCacheFiles)
             try { File.Delete(Path.Combine(SharedCacheRoot, f)); } catch { }
+        RestoreSharedSnapshot();
         foreach (var k in _settings.OfflineFiles.Where(kv => !File.Exists(kv.Value)).Select(kv => kv.Key).ToList()) _settings.OfflineFiles.Remove(k);
         foreach (var k in _settings.OpenTabs.Keys.Where(k => k.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList()) _settings.OpenTabs.Remove(k);
         _settings.RecentFiles.RemoveAll(f => f.StartsWith(root, StringComparison.OrdinalIgnoreCase));
@@ -88,6 +89,7 @@ internal sealed partial class MainForm
         if (_lockForm is { } lf) { _lockForm = null; lf.Hide(); lf.Dispose(); }
         SaveSettings();
         Log.Info("shared device session wiped");
+        RedactLogs(a.Email, root);
     }
 
     /// <summary>السجل لا يحتفظ ببريد الحساب ولا بمسار مجلده بعد خروج الجهاز المشترك.</summary>
@@ -211,7 +213,7 @@ internal sealed partial class MainForm
     {
         if (Account is not { SharedDevice: true } || _pinHash == null || Locked || _closing) return;
         if (_mp.IsPlaying) return;
-        if (IdleTime() >= PinIdleLimit * 100) LockNow();
+        if (IdleTime() >= PinIdleLimit) LockNow();
     }
 
     internal void LockNow()

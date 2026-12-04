@@ -828,7 +828,7 @@ public sealed class GoogleAccountInfo
     public string RefreshToken
     {
         get => SharedDevice ? MemoryToken ?? "" : SecretStore.Unprotect(RefreshTokenProtected);
-        set { MemoryToken = value; RefreshTokenProtected = SecretStore.Protect(value); }
+        set { if (SharedDevice) { MemoryToken = value; RefreshTokenProtected = ""; } else RefreshTokenProtected = SecretStore.Protect(value); }
     }
 }
 
