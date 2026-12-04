@@ -28,7 +28,7 @@ internal sealed partial class MainForm
             string rel = Path.GetFileName(full);
             while (dir != null)
             {
-                if (dir.Name == DriveMirror.RootName)
+                if (dir.Name == DriveMirror.RootName || SamePath(dir.FullName, Storage.DocsRoot))   // «المستندات\مسار» أو مجلد «مسار» في Drive
                 {
                     string first = rel.Split(Path.DirectorySeparatorChar)[0];
                     if (!first.StartsWith(LibraryPackage.Prefix, StringComparison.Ordinal) && first != TeachingName) return null;
