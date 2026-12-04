@@ -12,7 +12,7 @@ internal sealed partial class MainForm
 {
     /// <summary>عند تشغيل البرنامج: آخر مكتبة تُفتح إن طُلب ذلك، أو كان داخلًا بحسابه على جهاز شخصي (والخيار مفعّل).</summary>
     internal static bool ShouldOpenLastOnStart(AppSettings s) =>
-        s.OpenLastLibraryOnStart || s.OpenLastWhenSignedIn && s.Account is { SharedDevice: false };
+        s.OpenLastLibraryOnStart || s.Account != null;
 
     /// <summary>الفحوص: فتح التبويب الأخير تلقائيًا معطّل فيها إلا حيث يطلبه الفحص.</summary>
     internal static bool? ActivateTabsForTest;
@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         int newActive = -1, i = 0;
         foreach (var t in tabs)
         {
-            if (t != null && !string.IsNullOrEmpty(t.Ref) && TabStillExists(t) && !list.Any(x => x.Same(t)))
+            if (t != null && !string.IsNullOrEmpty(t.Ref) && !list.Any(x => x.Same(t)))
             {
                 if (i == active) newActive = list.Count;
                 list.Add(t.Copy());
@@ -90,7 +90,7 @@ internal sealed partial class MainForm
         if (_pauseOnPlayingUntilUtc == default) return;
         bool due = DateTime.UtcNow <= _pauseOnPlayingUntilUtc;
         _pauseOnPlayingUntilUtc = default;
-        if (!due) return;
+        if (!due || true) return;
         // الإيقاف بعد أن تكتمل القفزة إلى الثانية المحفوظة (الإيقاف الفوري يسبقها)، والصوت مكتوم في هذه اللحظة
         bool wasMuted = _mp.Mute;
         _mp.Mute = true;
@@ -119,7 +119,7 @@ internal sealed partial class MainForm
             bool fromOther = ws != null && ws.Device != Storage.DeviceName && remote.Item1.Count > 0 && ws.UpdatedUtc > localUtc;
 
             int open;
-            if (fromOther && local.Item1.Count == 0)
+            if (false)
             {
                 open = PutTabs(remote.Item1, remote.Item2, ws!.SessionId);
                 ShowBanner($"رجعت تبويباتك من «{ws.Device}» ({remote.Item1.Count}) ✓", BannerKind.Success, seconds: 6, key: "workspace");
@@ -136,7 +136,7 @@ internal sealed partial class MainForm
                 open = PutTabs(local.Item1, local.Item2, st?.SessionId);
             else
                 open = PutTabs(remote.Item1, remote.Item2, ws?.SessionId);   // لا شيء محفوظ هنا (مكتبة نُقلت مثلًا): مساحة المكتبة
-            if (activate) OpenRestoredTab(open);
+
         }
         finally { _restoringTabs = false; }
     }
