@@ -54,7 +54,8 @@ internal sealed partial class MainForm
                 if (!Open(lf)) return "إعادة الفتح";
                 if (_tabs.Count != 2) return "عدد التبويبات: " + _tabs.Count;
                 if (!Until(() => Playing(v2) && _mp.State is VLCState.Paused, 20_000)) return $"الأخير لم يُفتح متوقفًا: {_currentVideo?.Title} {_mp.State}";
-                if (_mp.Time < 5_000) return "لم يعد إلى ثانيته: " + _mp.Time;
+                if (!Until(() => _mp.Time > 5_000, 5_000)) return "لم يعد إلى ثانيته: " + _mp.Time;
+                if (_mp.Mute) return "بقي الصوت مكتومًا بعد الإيقاف";
                 StopPlaybackCore(clearCurrent: true);
                 return null;
             });

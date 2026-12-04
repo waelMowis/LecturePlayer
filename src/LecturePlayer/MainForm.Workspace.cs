@@ -90,7 +90,17 @@ internal sealed partial class MainForm
         if (_pauseOnPlayingUntilUtc == default) return;
         bool due = DateTime.UtcNow <= _pauseOnPlayingUntilUtc;
         _pauseOnPlayingUntilUtc = default;
-        if (due && _mp.IsPlaying) _mp.SetPause(true);
+        if (!due) return;
+        // الإيقاف بعد أن تكتمل القفزة إلى الثانية المحفوظة (الإيقاف الفوري يسبقها)، والصوت مكتوم في هذه اللحظة
+        bool wasMuted = _mp.Mute;
+        _mp.Mute = true;
+        var t = new System.Windows.Forms.Timer { Interval = 400 };
+        t.Tick += (_, _) =>
+        {
+            t.Stop(); t.Dispose();
+            try { if (_mp.IsPlaying) _mp.SetPause(true); } finally { _mp.Mute = wasMuted; }
+        };
+        t.Start();
     }
 
     /// <summary>
