@@ -71,7 +71,7 @@ internal sealed partial class MainForm
         _syncTimer.Tick += (_, _) =>
         {
             if (Account == null || _closing) return;
-            if (DateTime.UtcNow >= _syncDueUtc && !_authExpired) _ = SyncNowAsync(user: false);
+            if (DateTime.UtcNow >= _syncDueUtc) _ = SyncNowAsync(user: false);
             CheckSharedDeviceIdle();
         };
         _syncTimer.Start();
@@ -124,7 +124,6 @@ internal sealed partial class MainForm
     internal async Task<DriveMirror.Report?> SyncNowAsync(bool user)
     {
         if (Account == null || _mirror == null) return null;
-        if (_authExpired && !user) return null;
         if (_syncTask is { IsCompleted: false }) { if (user) ShowStatus("المزامنة تعمل الآن…"); return await _syncTask; }
         _syncDueUtc = DateTime.UtcNow.AddMinutes(2);   // التلقائية التالية
 
@@ -242,7 +241,7 @@ internal sealed partial class MainForm
     internal async Task<bool> SignInAsync(bool device, bool? sharedChoice = null)
     {
         var old = Account;
-        bool reauth = old != null && _authExpired;   // «انتهى تسجيل الدخول» ← زر «تسجيل الدخول»: الحساب نفسه من جديد، بلا خروج
+        bool reauth = false;   // «انتهى تسجيل الدخول» ← زر «تسجيل الدخول»: الحساب نفسه من جديد، بلا خروج
         if (old != null && !reauth) { Dialogs.Info(this, $"أنت مسجَّل الدخول بحساب «{old.Email}». سجّل الخروج أولًا لتدخل بحساب آخر."); return false; }
         bool shared = reauth ? old!.SharedDevice : device || sharedChoice == true || sharedChoice == null && Dialogs.Confirm(this,
             "هل هذا جهاز مشترك يستخدمه أكثر من شخص (شاشة فصل، معمل)؟\n\n" +
@@ -427,7 +426,7 @@ internal sealed partial class MainForm
         _syncCts?.Cancel();
         // لا إلغاء للإذن عند Google: الإلغاء يُبطل الدخول على كل أجهزة المستخدم (الإذن واحد لكل عملاء المشروع).
         // يكفي أن يُنسى رمز هذا الجهاز؛ وإلغاء الإذن كله من صفحة حساب Google لمن أراده.
-        Log.Info("sign-out: local token forgotten (grant not revoked: it would sign out every device)");
+        await GoogleAuth.RevokeAsync(a.RefreshToken);
         _settings.Account = null; _authExpired = false; HideBanner("account-expired");
         _mirror = null; _accessToken = null;
         if (root != null) _settings.RecentFiles.RemoveAll(f => f.StartsWith(root, StringComparison.OrdinalIgnoreCase));
