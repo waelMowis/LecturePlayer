@@ -123,8 +123,11 @@ internal sealed partial class MainForm
 
             A("W-07", "تبويب مستعاد لم يعمل فيديوه: الفيديو الذي تشغّله بعده لا يقف وحده", () =>
             {
-                if (!SamePath(_libraryPath, lf) && !Open(lf)) return "فتح";
+                // بلا استعادة: لا تبويب مستعاد معلّق يغيّر الحالة أثناء الفحص
+                if (!RunTask(() => SwitchLibraryQuietAsync(libPath, remember: false))) return "مكتبة أخرى";
+                if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false)) || !SamePath(_libraryPath, lf)) return "فتح";
                 StopPlaybackCore(clearCurrent: true);
+                Until(() => false, 600);
                 _pauseOnPlayingUntilUtc = DateTime.UtcNow.AddSeconds(15);   // كما يتركه OpenRestoredTab
                 _pauseOnPlayingPath = Path.Combine(wdir, "غير-موجود.wav");
                 var g = _library.Courses[0].Groups[0];
