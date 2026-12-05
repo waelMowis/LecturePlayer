@@ -121,6 +121,21 @@ internal sealed partial class MainForm
                 return null;
             });
 
+            A("W-07", "تبويب مستعاد لم يعمل فيديوه: الفيديو الذي تشغّله بعده لا يقف وحده", () =>
+            {
+                if (!SamePath(_libraryPath, lf) && !Open(lf)) return "فتح";
+                StopPlaybackCore(clearCurrent: true);
+                _pauseOnPlayingUntilUtc = DateTime.UtcNow.AddSeconds(15);   // كما يتركه OpenRestoredTab
+                _pauseOnPlayingPath = Path.Combine(wdir, "غير-موجود.wav");
+                var g = _library.Courses[0].Groups[0];
+                PlayVideo(g, g.Videos[0]);
+                if (!Until(() => Playing(v1) && _mp.IsPlaying, 20_000)) return "التشغيل";
+                Thread.Sleep(900); Application.DoEvents();
+                string? r = _mp.IsPlaying ? null : "وقف الفيديو وحده: " + _mp.State;
+                StopPlaybackCore(clearCurrent: true);
+                return r;
+            });
+
             A("W-06", "فتح آخر مكتبة عند التشغيل: داخل بحسابه على جهاز شخصي نعم (ويُعطَّل من الإعدادات)، وعلى الجهاز المشترك لا", () =>
             {
                 var s = new AppSettings();
@@ -136,6 +151,7 @@ internal sealed partial class MainForm
         finally
         {
             ActivateTabsForTest = oldActivate;
+            _pauseOnPlayingUntilUtc = default; _pauseOnPlayingPath = null;
             Storage.DeviceNameForTest = oldDevice;
             try { StopPlaybackCore(clearCurrent: true); } catch { }
             _settings.OpenTabs.Remove(TabsKeyFor(lf));

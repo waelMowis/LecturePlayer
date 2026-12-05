@@ -19,6 +19,8 @@ internal sealed partial class MainForm
     private static bool AllowActivateTabs => Storage.SmokeDataDir == null || ActivateTabsForTest == true;
     private bool _restoringTabs;
     private DateTime _pauseOnPlayingUntilUtc;
+    /// <summary>فيديو التبويب المستعاد: الإيقاف له وحده (لا لفيديو يشغّله المستخدم بعده إن لم يعمل المستعاد).</summary>
+    private string? _pauseOnPlayingPath;
 
     /// <summary>بعد كل تغيير في التبويبات: مساحة العمل في المكتبة (وتُحفظ مع حفظ المواضع، لا فورًا).</summary>
     private void RecordWorkspace()
@@ -79,7 +81,7 @@ internal sealed partial class MainForm
         void Go()
         {
             if (active >= _tabs.Count || !ReferenceEquals(_tabs[active], t)) return;
-            if (t.Kind == WorkTab.CourseKind) _pauseOnPlayingUntilUtc = DateTime.UtcNow.AddSeconds(15);
+            if (t.Kind == WorkTab.CourseKind) { _pauseOnPlayingUntilUtc = DateTime.UtcNow.AddSeconds(15); _pauseOnPlayingPath = t.ItemPath; }
             try { ActivateTab(active); } catch (Exception ex) { Log.Error("open restored tab", ex); }
         }
         // عند بدء البرنامج تُفتح المكتبة قبل أن توجد النافذة (BeginInvoke يرمي استثناءً): يُؤجَّل إلى ظهورها
@@ -97,8 +99,10 @@ internal sealed partial class MainForm
     private void PauseIfRestoredPlaying()
     {
         if (_pauseOnPlayingUntilUtc == default) return;
-        bool due = DateTime.UtcNow <= _pauseOnPlayingUntilUtc;
+        bool due = DateTime.UtcNow <= _pauseOnPlayingUntilUtc
+                   && (_pauseOnPlayingPath == null || _currentVideo != null && SamePath(_currentVideo.Path, _pauseOnPlayingPath));
         _pauseOnPlayingUntilUtc = default;
+        _pauseOnPlayingPath = null;
         if (!due) return;
         // الإيقاف بعد أن تكتمل القفزة إلى الثانية المحفوظة (الإيقاف الفوري يسبقها)، والصوت مكتوم في هذه اللحظة
         bool wasMuted = _mp.Mute;

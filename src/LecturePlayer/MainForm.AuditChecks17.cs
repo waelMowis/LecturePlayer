@@ -36,7 +36,7 @@ internal sealed partial class MainForm
         public string? LastUrl; public Func<HttpResponseMessage>? Reply;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            LastUrl = request.RequestUri!.ToString();
+            LastUrl = request.RequestUri!.AbsoluteUri;
             return Task.FromResult(Reply!());
         }
     }
