@@ -222,6 +222,7 @@ public sealed class DriveMirror
             await Step("دمج", rel, async () =>
             {
                 if (rel.EndsWith(Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase)) { await MergeLibrary(rel, rf, ct); report.Merged++; }
+                else if (rel.EndsWith(IbadaLog.Extension, StringComparison.OrdinalIgnoreCase)) { await MergeIbada(rel, rf, ct); report.Merged++; }
                 else { await KeepBoth(rel, rf, ct); report.ConflictCopies++; }
             });
         foreach (string rel in trashRemote)
@@ -317,6 +318,21 @@ public sealed class DriveMirror
             var theirs = Storage.LoadLibrary(tmp);
             LibrarySync.Merge(mine, theirs);
             Storage.SaveLibrary(path, mine);
+        }
+        finally { try { File.Delete(tmp); } catch { } }
+        await Upload(rel, rf.Id, ct);
+    }
+
+    /// <summary>سجل «عبادتي» تغيّر في الجهتين: دمج (العلامة الأحدث تكسب، والعدّادات لكل جهاز) ثم رفع الناتج.</summary>
+    private async Task MergeIbada(string rel, GoogleDrive.RemoteFile rf, CancellationToken ct)
+    {
+        string path = Full(rel), tmp = path + ".masar-dl";
+        await _drive.DownloadAsync(rf.Id, tmp, ct);
+        try
+        {
+            var mine = IbadaLog.Load(path);
+            mine.Merge(IbadaLog.Load(tmp));
+            mine.Save(path);
         }
         finally { try { File.Delete(tmp); } catch { } }
         await Upload(rel, rf.Id, ct);

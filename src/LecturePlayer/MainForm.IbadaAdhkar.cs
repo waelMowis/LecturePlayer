@@ -62,8 +62,7 @@ internal sealed partial class MainForm
     private bool AdhkarDone(DateOnly day, string categoryId) => _adhkarDoneToday.Contains($"{day:yyyy-MM-dd}|{categoryId}") || IbadaAdhkarDoneElsewhere(day, categoryId);
 
     /// <summary>أُتمّ على جهاز آخر (من سجل المتابعة المتزامن).</summary>
-    private bool IbadaAdhkarDoneElsewhere(DateOnly day, string categoryId) => IbadaLogHasAdhkar?.Invoke(day, categoryId) == true;
-    private Func<DateOnly, string, bool>? IbadaLogHasAdhkar;
+    private bool IbadaAdhkarDoneElsewhere(DateOnly day, string categoryId) => IbadaLogNow()?.HasAdhkar(day, categoryId) == true;
 
     /// <summary>من فحص التذكير: أذكار الصباح بعد الفجر (حتى الشروق)، والمساء بعد العصر (حتى المغرب).</summary>
     private void IbadaAdhkarCheck(IbadaSettings s, PrayerTimes.Day day, DateTime now)

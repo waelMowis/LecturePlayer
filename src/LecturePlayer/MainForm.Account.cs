@@ -157,6 +157,7 @@ internal sealed partial class MainForm
         if (HasLibrary) MergeExternalChanges();   // ما نزل من جهاز آخر يُدمج في المفتوحة
         if (_waitingLibraryPath != null) CheckWaitingLibrary();
         OfferTidyOnce();
+        IbadaAfterSync();
         if (report.HeldDeletions > 0)
             ShowBanner($"المزامنة ستحذف {report.HeldDeletions} ملفًا دفعة واحدة (حُذفت على جهاز أو في Drive). لم يُحذف شيء بعد.",
                 BannerKind.Warning, "متابعة الحذف", () => { _massDeleteAllowedOnce = true; _ = SyncNowAsync(user: true); }, seconds: 0, key: "account-mass-delete");
