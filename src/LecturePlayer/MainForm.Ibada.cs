@@ -52,7 +52,8 @@ internal sealed partial class MainForm
         _ibadaForm = f;
         f.Show(this);
         if (page != null) f.ShowPage(page);
-        if (_settings.Ibada.Place == null && ChooseIbadaCity(f)) f.RefreshPrayer();
+        // المدينة تُطلب عند فتح المواقيت فقط (من يفتح المصحف أو الأذكار لا يُسأل)
+        if (_settings.Ibada.Place == null && (page is null or "prayer") && ChooseIbadaCity(f)) f.RefreshPrayer();
     }
 
     /// <summary>صفحات «عبادتي» الأخرى (الأذكار، المتابعة، المصحف).</summary>
