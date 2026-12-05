@@ -132,7 +132,7 @@ public sealed class IbadaLog
         MaxMerge(QadaDone, other.QadaDone);
         if (other.QuranGoalUpdatedUtc > QuranGoalUpdatedUtc) { QuranGoal = other.QuranGoal; QuranGoalUpdatedUtc = other.QuranGoalUpdatedUtc; }
         if (other.QuranPageUpdatedUtc > QuranPageUpdatedUtc) { QuranPage = other.QuranPage; QuranPageUpdatedUtc = other.QuranPageUpdatedUtc; }
-        if (other.MarkUpdatedUtc < MarkUpdatedUtc) { MarkSura = other.MarkSura; MarkAya = other.MarkAya; MarkUpdatedUtc = other.MarkUpdatedUtc; }
+        if (other.MarkUpdatedUtc > MarkUpdatedUtc) { MarkSura = other.MarkSura; MarkAya = other.MarkAya; MarkUpdatedUtc = other.MarkUpdatedUtc; }
     }
 
     private static void MaxMerge(Dictionary<string, Dictionary<string, int>> mine, Dictionary<string, Dictionary<string, int>> theirs)

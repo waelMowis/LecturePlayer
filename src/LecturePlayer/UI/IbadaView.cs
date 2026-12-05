@@ -175,7 +175,7 @@ internal sealed class IbadaView : Panel
             if (mark == null) { _mark.Visible = false; return; }
             _mark.Text = mark;
             _mark.Style = mark.StartsWith("✓") ? PillStyle.Primary : PillStyle.Ghost;
-            _mark.Enabled = true;
+            _mark.Enabled = canMark;
             _mark.Visible = true;
         }
     }
