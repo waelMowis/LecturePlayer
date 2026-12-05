@@ -117,8 +117,11 @@ internal sealed partial class MainForm
                 var page = _quranPage!;
                 try
                 {
+                    page.SetModeForTest("page");
+                    if (Storage.LoadSettings().Ibada.QuranMode != "page") return "لم يُحفظ الاختيار في الملف (الصفحات)";
                     page.SetModeForTest("sura");
                     if (_settings.Ibada.QuranMode != "sura" || page.ModeForTest != "sura") return "لم يُحفظ الاختيار";
+                    if (Storage.LoadSettings().Ibada.QuranMode != "sura") return "لم يُحفظ الاختيار في الملف (السورة)";
                     page.ShowAt(2, 1, count: false);
                     string h = page.HtmlForTest;
                     if (!h.Contains("id=\"a2_1\"") || !h.Contains("id=\"a2_2\"") || h.Contains("id=\"a1_3\"")) return "آيات السورة";
