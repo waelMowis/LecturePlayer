@@ -74,6 +74,7 @@ internal static class SmokeTest
             };
             Application.Run(form);
             if (failure == null) failure = StartupLayoutCheck();
+            if (failure == null) failure = StartupRestoreCheck();
         }
         catch (Exception ex) { failure ??= ex; }
 
@@ -285,6 +286,69 @@ internal static class SmokeTest
         if (problems.Count > 0)
             throw new Exception("formats:\n  " + string.Join("\n  ", problems));
         Console.WriteLine("SMOKE formats OK");
+    }
+
+    /// <summary>
+    /// بدء البرنامج على مكتبة فيها تبويبات محفوظة (4.3.123 تعطّل هنا: المكتبة تُفتح قبل أن توجد النافذة).
+    /// يجب أن يبدأ البرنامج، ويُفتح التبويب الأخير بعد ظهور النافذة.
+    /// </summary>
+    private static Exception? StartupRestoreCheck()
+    {
+        var saved = LecturePlayer.Data.Storage.LoadSettings();
+        string savedJson = System.Text.Json.JsonSerializer.Serialize(saved);
+        string dir = Path.Combine(Path.GetTempPath(), "masar-smoke-restore");
+        Directory.CreateDirectory(dir);
+        string video = Path.Combine(dir, "أ.wav");
+        MainForm.WriteToneWav(video, 20);
+        string lib = Path.Combine(dir, "مساحة.lpl");
+        var l = new LecturePlayer.Data.CourseLibrary { Name = "مساحة" };
+        var c = new LecturePlayer.Data.Course { Name = "الأولى" };
+        var g = new LecturePlayer.Data.LectureGroup { Name = "م" };
+        g.Videos.Add(new LecturePlayer.Data.VideoItem { Path = video, Title = "أ" });
+        c.Groups.Add(g); l.Courses.Add(c);
+        l.Workspace = new LecturePlayer.Data.LibraryWorkspace
+        {
+            Tabs = { new LecturePlayer.Data.WorkTab { Kind = LecturePlayer.Data.WorkTab.CourseKind, Ref = c.Id, GroupId = g.Id, ItemPath = video, Title = c.Name } },
+            Active = 0, Device = "جهاز آخر", UpdatedUtc = DateTime.UtcNow,
+        };
+        LecturePlayer.Data.Storage.SaveLibrary(lib, l);
+
+        var oldActivate = MainForm.ActivateTabsForTest;
+        Exception? result = null;
+        try
+        {
+            var s = System.Text.Json.JsonSerializer.Deserialize<LecturePlayer.Data.AppSettings>(savedJson)!;
+            s.OpenLastLibraryOnStart = false;
+            LecturePlayer.Data.Storage.SaveSettings(s);
+            MainForm.ActivateTabsForTest = true;
+            string? opened = null;
+            using (var form = new MainForm(lib, Array.Empty<string>()))
+            {
+                form.Shown += (_, _) =>
+                {
+                    var t = new System.Windows.Forms.Timer { Interval = 300 };
+                    var until = DateTime.UtcNow.AddSeconds(20);
+                    t.Tick += (_, _) =>
+                    {
+                        opened = form.CurrentVideoPathForTest;
+                        if (opened == null && DateTime.UtcNow < until) return;
+                        t.Stop(); form.Close();
+                    };
+                    t.Start();
+                };
+                Application.Run(form);
+            }
+            bool ok = opened != null && string.Equals(Path.GetFullPath(opened), Path.GetFullPath(video), StringComparison.OrdinalIgnoreCase);
+            Console.WriteLine($"SMOKE startup restore: {(ok ? "OK" : "BROKEN")} — opened {opened ?? "(none)"}");
+            if (!ok) result = new Exception("startup restore: last tab not opened");
+        }
+        catch (Exception ex) { result = new Exception("startup restore: " + ex.Message, ex); }
+        finally
+        {
+            MainForm.ActivateTabsForTest = oldActivate;
+            LecturePlayer.Data.Storage.SaveSettings(System.Text.Json.JsonSerializer.Deserialize<LecturePlayer.Data.AppSettings>(savedJson)!);
+        }
+        return result;
     }
 
     /// <summary>

@@ -76,13 +76,22 @@ internal sealed partial class MainForm
         if (!AllowActivateTabs || active < 0 || active >= _tabs.Count) return;
         var t = _tabs[active];
         if (t.Kind == WorkTab.LiveKind) return;
-        BeginInvoke(new Action(() =>
+        void Go()
         {
             if (active >= _tabs.Count || !ReferenceEquals(_tabs[active], t)) return;
             if (t.Kind == WorkTab.CourseKind) _pauseOnPlayingUntilUtc = DateTime.UtcNow.AddSeconds(15);
             try { ActivateTab(active); } catch (Exception ex) { Log.Error("open restored tab", ex); }
-        }));
+        }
+        // عند بدء البرنامج تُفتح المكتبة قبل أن توجد النافذة (BeginInvoke يرمي استثناءً): يُؤجَّل إلى ظهورها
+        if (IsHandleCreated) BeginInvoke(new Action(Go));
+        else _openRestoredOnShown = Go;
     }
+
+    /// <summary>تبويب مستعاد ينتظر ظهور النافذة (المكتبة فُتحت أثناء بدء البرنامج).</summary>
+    private Action? _openRestoredOnShown;
+
+    /// <summary>للفحص: مسار الفيديو المفتوح الآن.</summary>
+    internal string? CurrentVideoPathForTest => _currentVideo?.Path;
 
     /// <summary>أول «تشغيل» بعد فتح تبويب مستعاد: يتوقف (الفيديو جاهز على ثانيته ولا يبدأ بصوت).</summary>
     private void PauseIfRestoredPlaying()

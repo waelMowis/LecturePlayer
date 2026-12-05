@@ -579,7 +579,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>ملف صوت WAV بسيط (نغمة 440 هرتز) للفحص.</summary>
-    private static void WriteToneWav(string path, int seconds)
+    internal static void WriteToneWav(string path, int seconds)
     {
         const int rate = 22050;
         int samples = rate * seconds;

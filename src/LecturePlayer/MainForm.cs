@@ -1155,6 +1155,7 @@ internal sealed partial class MainForm : Form
             // مراقب التعليق، ووقت التشغيل حتى يصير البرنامج جاهزًا (في السجل)
             Perf.StartWatchdog(this);
             if (_recoverOnShown) { _recoverOnShown = false; BeginInvoke(new Action(async () => { try { await RecoverLeftoverSharedSessionAsync(); } catch (Exception ex) { Log.Error("leftover recovery", ex); } })); }
+            if (_openRestoredOnShown is { } openTab) { _openRestoredOnShown = null; BeginInvoke(openTab); }
             BeginInvoke(new Action(() =>
             {
                 try
