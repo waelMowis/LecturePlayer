@@ -44,6 +44,36 @@ internal sealed partial class MainForm
             return QuranPage.ArabicDigits(286) == "٢٨٦" ? null : "الأرقام";
         });
 
+        A("I-22", "النصوص المضمّنة كما اعتُمدت: المصحف (Tanzil) 6236 آية و114 سورة و604 صفحات، والأذكار بأعدادها ومراجعها، وآياتها مطابقة لنص المصحف", () =>
+        {
+            const string QuranTextHash = "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8";
+            const string QuranDataHash = "6d2d0357a378be2ad523aa779b41b0fed864b37c163269d308036f07cfcb821d";
+            const string AdhkarHash = "4f6d488487cded67c456ffbb9e24ee8fa19b7a77a4e0a96c1d021e304b0af9ab";
+            if (Quran.Hash(Quran.TextResource) != QuranTextHash) return "نص المصحف تغيّر أو لم يُضمَّن: " + Quran.Hash(Quran.TextResource);
+            if (Quran.Hash(Quran.DataResource) != QuranDataHash) return "بيانات الصفحات: " + Quran.Hash(Quran.DataResource);
+            if (AdhkarBook.EmbeddedHash() != AdhkarHash) return "ملف الأذكار تغيّر أو لم يُضمَّن: " + AdhkarBook.EmbeddedHash();
+            var old = Quran.ForTest; Quran.ForTest = null;
+            try
+            {
+                var real = Quran.Current;
+                if (real == null) return "المصحف لم يُقرأ";
+                if (real.AyahCount != 6236 || real.Suras.Count != 114 || real.PageCount != 604) return $"العدد {real.AyahCount}/{real.Suras.Count}/{real.PageCount}";
+                if (!real.Notice.Any(l => l.Contains("Tanzil Project"))) return "إشعار Tanzil";
+                if (real.Page(1).Count != 7 || real.PageOf(2, 255) != 42 || real.Page(604).First().Sura != 112 || real.SuraName(36) != "يس") return "حدود الصفحات";
+                var book = AdhkarBook.Current;
+                var ids = book.Categories.Select(c => c.Id).ToList();
+                if (!ids.SequenceEqual(new[] { AdhkarBook.Morning, AdhkarBook.Evening, "after-prayer", "sleep", "waking" })) return "الأقسام: " + string.Join(",", ids);
+                var bad = book.Categories.SelectMany(c => c.Items).FirstOrDefault(d => string.IsNullOrWhiteSpace(d.Text) || d.Count < 1 || string.IsNullOrWhiteSpace(d.Reference));
+                if (bad != null) return "ذكر ناقص: " + bad.Text;
+                string Sura(int n) => string.Join(" ", Enumerable.Range(1, real.Suras[n - 1].Ayas).Select(a => real.Page(real.PageOf(n, a)).First(x => x.Sura == n && x.Aya == a).Text));
+                var m = book[AdhkarBook.Morning]!;
+                if (m.Items[0].Text != Sura(112) || m.Items[2].Text != Sura(114) || m.Items[0].Count != 3) return "المعوّذات في أذكار الصباح لا تطابق نص المصحف";
+                var kursi = book["sleep"]!.Items.First(d => d.Virtue == "آية الكرسي");
+                return kursi.Text == real.Page(42).First(x => x.Sura == 2 && x.Aya == 255).Text ? null : "آية الكرسي لا تطابق نص المصحف";
+            }
+            finally { Quran.ForTest = old; }
+        });
+
         var oldQ = Quran.ForTest; var oldAcc = _settings.Account; var oldNow = QuranPage.NowForTest;
         string logBackup = LocalIbadaLogPath + ".before-quran-test";
         try
