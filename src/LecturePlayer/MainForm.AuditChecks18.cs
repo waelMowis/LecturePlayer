@@ -40,8 +40,14 @@ internal sealed partial class MainForm
         var oldIbada = _settings.Ibada;
         var oldNow = IbadaNowForTest;
         var riyadh = new IbadaPlace { Name = "الرياض", CountryCode = "SA", Latitude = 24.68773, Longitude = 46.72185, TimeZone = "Asia/Riyadh" };
+        // سجل المتابعة فارغ أثناء الفحص (إتمام الأذكار يُسجَّل فيه ويمنع تذكيرها)، ويعود كما كان بعده
+        string logBackup = LocalIbadaLogPath + ".before-adhkar-test";
+        var oldAcc = _settings.Account;
         try
         {
+            _settings.Account = null;
+            if (File.Exists(LocalIbadaLogPath)) File.Move(LocalIbadaLogPath, logBackup, overwrite: true);
+            _ibadaLog = null;
             AdhkarBook.ForTest = TestAdhkarBook();
             _settings.Ibada = new IbadaSettings { Place = riyadh, Remind = false };
             var day = _settings.Ibada.For(new DateOnly(2026, 12, 5))!;
@@ -83,6 +89,8 @@ internal sealed partial class MainForm
             A("I-13", "تذكير الأذكار: الصباح بعد الفجر حتى الشروق، والمساء بعد العصر حتى المغرب، ولا تذكير بعد الإتمام أو عند تعطيله", () =>
             {
                 _adhkarDoneToday.Clear(); _ibadaFired.Clear(); HideBanner();
+                try { File.Delete(LocalIbadaLogPath); } catch { }
+                _ibadaLog = null;
                 At(day.Fajr.AddMinutes(_settings.Ibada.AdhkarAfter + 5));
                 IbadaCheck(_settings.Ibada);
                 if (!BannerNow().Contains("أذكار الصباح") || _bannerAction.Text != "اقرأها") return "الصباح: " + BannerNow();
@@ -115,6 +123,10 @@ internal sealed partial class MainForm
             _adhkarDoneToday.Clear(); _adhkarProgress.Clear(); _ibadaFired.Clear();
             HideBanner("ibada");
             _ibadaForm?.Close();
+            _settings.Account = oldAcc;
+            _ibadaLog = null;
+            try { File.Delete(LocalIbadaLogPath); } catch { }
+            if (File.Exists(logBackup)) File.Move(logBackup, LocalIbadaLogPath, overwrite: true);
         }
     }
 }
