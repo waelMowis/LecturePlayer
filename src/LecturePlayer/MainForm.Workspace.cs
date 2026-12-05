@@ -83,7 +83,8 @@ internal sealed partial class MainForm
             try { ActivateTab(active); } catch (Exception ex) { Log.Error("open restored tab", ex); }
         }
         // عند بدء البرنامج تُفتح المكتبة قبل أن توجد النافذة (BeginInvoke يرمي استثناءً): يُؤجَّل إلى ظهورها
-        BeginInvoke(new Action(Go));
+        if (IsHandleCreated) BeginInvoke(new Action(Go));
+        else _openRestoredOnShown = Go;
     }
 
     /// <summary>تبويب مستعاد ينتظر ظهور النافذة (المكتبة فُتحت أثناء بدء البرنامج).</summary>
