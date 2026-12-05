@@ -70,6 +70,11 @@
     <EmbeddedResource Include="Help\Guide.html" LogicalName="Guide.html" />
     <EmbeddedResource Include="Help\ReadexPro.ttf" LogicalName="ReadexPro.ttf" />
     <EmbeddedResource Include="Ibada\adhkar.json" LogicalName="adhkar.json" Condition="Exists('Ibada\adhkar.json')" />
+    <EmbeddedResource Include="Ibada\quran-uthmani.txt" LogicalName="quran-uthmani.txt" Condition="Exists('Ibada\quran-uthmani.txt')" />
+    <EmbeddedResource Include="Ibada\quran-data.xml" LogicalName="quran-data.xml" Condition="Exists('Ibada\quran-data.xml')" />
+    <!-- خط Amiri Quran (SIL OFL 1.1، github.com/aliftype/amiri) للمصحف، ونص الرخصة بجانب البرنامج -->
+    <EmbeddedResource Include="Ibada\fonts\AmiriQuran.ttf" LogicalName="AmiriQuran.ttf" />
+    <Content Include="Ibada\fonts\Amiri-OFL.txt" Link="licenses\Amiri-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
