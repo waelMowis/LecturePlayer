@@ -69,6 +69,7 @@
     <!-- دليل الاستخدام (مساعدة ← دليل الاستخدام / F1) -->
     <EmbeddedResource Include="Help\Guide.html" LogicalName="Guide.html" />
     <EmbeddedResource Include="Help\ReadexPro.ttf" LogicalName="ReadexPro.ttf" />
+    <EmbeddedResource Include="Ibada\adhkar.json" LogicalName="adhkar.json" Condition="Exists('Ibada\adhkar.json')" />
   </ItemGroup>
 
   <ItemGroup>

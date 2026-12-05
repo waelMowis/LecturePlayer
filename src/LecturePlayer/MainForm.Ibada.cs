@@ -199,6 +199,10 @@ internal sealed partial class MainForm
         };
         kit.Note("على شاشة الفصل وأثناء التسجيل: شريط صامت فقط، فلا صوت ولا إيقاف للعرض.");
 
+        kit.Header("الأذكار");
+        var adhkar = kit.Row("التذكير", new ToggleSwitch { Text = "ذكّرني بأذكار الصباح بعد الفجر، وبأذكار المساء بعد العصر", Checked = s.RemindAdhkar });
+        var after = kit.Row("بعد الصلاة (دقيقة)", new NumberBox { Minimum = 0, Maximum = 120, Increment = 5, Value = Math.Clamp(s.AdhkarAfter, 0, 120) });
+
         kit.Buttons();
         if (kit.Show(owner) != DialogResult.OK) return false;
         s.Method = methods[Math.Max(0, method.SelectedIndex)];
@@ -211,6 +215,8 @@ internal sealed partial class MainForm
         s.Sound = sounds[Math.Max(0, sound.SelectedIndex)].Item1;
         if (s.Sound == "file" && file == null) s.Sound = "tone";
         s.SoundFile = file;
+        s.RemindAdhkar = adhkar.Checked;
+        s.AdhkarAfter = (int)after.Value;
         _ibadaFired.Clear();
         SaveSettings();
         return true;
@@ -224,7 +230,7 @@ internal sealed partial class MainForm
     {
         if (!Due(ref _dueIbada, 1000)) return;
         var s = _settings.Ibada;
-        if (s.Place == null || !s.Remind) return;
+        if (s.Place == null || !(s.Remind || s.RemindAdhkar)) return;
         try { IbadaCheck(s); }
         catch (Exception ex) { Log.Error("ibada tick", ex); _dueIbada = Environment.TickCount64 + 60_000; }
     }
@@ -234,7 +240,7 @@ internal sealed partial class MainForm
         var tz = s.Place!.Zone();
         var now = TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), tz);
         var day = s.For(DateOnly.FromDateTime(now))!;
-        foreach (var p in new[] { Prayer.Fajr, Prayer.Dhuhr, Prayer.Asr, Prayer.Maghrib, Prayer.Isha })
+        foreach (var p in s.Remind ? new[] { Prayer.Fajr, Prayer.Dhuhr, Prayer.Asr, Prayer.Maghrib, Prayer.Isha } : Array.Empty<Prayer>())
         {
             var at = day[p];
             string name = PrayerTimes.Names[(int)p];
@@ -249,6 +255,7 @@ internal sealed partial class MainForm
                     ShowBanner($"بقي {IbadaForm.Span(at - now)} على صلاة {name} ({IbadaForm.Clock(at)})", BannerKind.Info, seconds: 30, key: "ibada");
             }
         }
+        IbadaAdhkarCheck(s, day, now);
         if (_ibadaFired.Count > 200) _ibadaFired.Clear();
     }
 

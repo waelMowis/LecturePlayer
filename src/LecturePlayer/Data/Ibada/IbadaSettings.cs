@@ -48,6 +48,11 @@ public sealed class IbadaSettings
     public string Sound { get; set; } = "tone";
     public string? SoundFile { get; set; }
 
+    /// <summary>تذكير بأذكار الصباح بعد الفجر، وبأذكار المساء بعد العصر.</summary>
+    public bool RemindAdhkar { get; set; } = true;
+    /// <summary>بعد الفجر أو العصر بعدد دقائق.</summary>
+    public int AdhkarAfter { get; set; } = 20;
+
     public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
 
     public PrayerTimes.Day? Today(DateTime nowAtPlace) => Place == null ? null : For(DateOnly.FromDateTime(nowAtPlace));
