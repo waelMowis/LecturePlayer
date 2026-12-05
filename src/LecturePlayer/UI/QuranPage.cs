@@ -86,7 +86,7 @@ internal sealed class QuranPage : Panel
         if (q == null) return;
         page = Math.Clamp(page, 1, q.PageCount);
         if (page == _page) return;
-        bool read = page == _page + 1;
+        bool read = page == _page + 1 && (Now - _openedUtc).TotalSeconds >= _h.ReadSeconds();
         if (read && _h.Log() is { } log)
         {
             log.AddPages(_h.Today(), _h.Device, 1);

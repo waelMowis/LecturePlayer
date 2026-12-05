@@ -116,7 +116,7 @@ public sealed class IbadaLog
         {
             if (!Days.TryGetValue(key, out var d)) { Days[key] = Clone(od); continue; }
             foreach (var (p, om) in od.Prayers)
-                if (true) d.Prayers[p] = new PrayerMark { Status = om.Status, UpdatedUtc = om.UpdatedUtc };
+                if (!d.Prayers.TryGetValue(p, out var m) || om.UpdatedUtc > m.UpdatedUtc) d.Prayers[p] = new PrayerMark { Status = om.Status, UpdatedUtc = om.UpdatedUtc };
             foreach (var (c, t) in od.Adhkar)
                 if (!d.Adhkar.TryGetValue(c, out var mine) || t < mine) d.Adhkar[c] = t;
             foreach (var (dev, n) in od.QuranPages)

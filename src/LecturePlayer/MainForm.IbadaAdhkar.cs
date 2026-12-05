@@ -59,7 +59,7 @@ internal sealed partial class MainForm
     /// <summary>المتابعة (المرحلة التالية) تسجّل الإتمام.</summary>
     partial void IbadaRecordAdhkar(string categoryId);
 
-    private bool AdhkarDone(DateOnly day, string categoryId) => _adhkarDoneToday.Contains($"{day:yyyy-MM-dd}|{categoryId}");
+    private bool AdhkarDone(DateOnly day, string categoryId) => _adhkarDoneToday.Contains($"{day:yyyy-MM-dd}|{categoryId}") || IbadaAdhkarDoneElsewhere(day, categoryId);
 
     /// <summary>أُتمّ على جهاز آخر (من سجل المتابعة المتزامن).</summary>
     private bool IbadaAdhkarDoneElsewhere(DateOnly day, string categoryId) => IbadaLogNow()?.HasAdhkar(day, categoryId) == true;
