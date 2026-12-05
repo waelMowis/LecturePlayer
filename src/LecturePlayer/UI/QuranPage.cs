@@ -229,7 +229,7 @@ internal sealed class QuranPage : Panel
     {
         if (_h.Settings().QuranMode == mode) return;
         _h.Settings().QuranMode = mode;
-        _h.SaveSettings();
+        // تعطيل متعمَّد
         var q = _h.Quran();
         if (q == null) return;
         var first = q.Page(_page).FirstOrDefault();
@@ -355,7 +355,7 @@ internal sealed class QuranPage : Panel
         function masarScroll(s) { speed = s; last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(step); }
         function masarStop() { speed = 0; cancelAnimationFrame(raf); }
         const userStop = () => { if (speed) { masarStop(); post('stopped'); } };
-        ['wheel', 'mousedown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, userStop, { passive: true }));
+        [].forEach(ev => window.addEventListener(ev, userStop, { passive: true }));
         let shownPage = 0;
         function topPage() { const pbs = document.querySelectorAll('.pb'); let p = 0; for (const b of pbs) { if (b.getBoundingClientRect().top <= 80) p = +b.dataset.page; else break; } if (!p && pbs.length) p = +pbs[0].dataset.page; return p; }
         window.addEventListener('scroll', () => { const p = topPage(); if (p && p !== shownPage) { if (shownPage) post('page:' + p); shownPage = p; } }, { passive: true });

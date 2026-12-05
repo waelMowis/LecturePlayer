@@ -66,7 +66,7 @@ internal sealed partial class MainForm
             foreach (var p in IbadaLog.FivePrayers)
             {
                 var st = log.Status(date, p);
-                parts.Add(PrayerTimes.Names[(int)p] + " " + (st is PrayerStatus.OnTime or PrayerStatus.Jamaah or PrayerStatus.Late ? "✓" : st == PrayerStatus.Missed ? "✗" : "—"));
+                parts.Add(PrayerTimes.Names[(int)p] + " " + (st is PrayerStatus.OnTime or PrayerStatus.Jamaah or PrayerStatus.Late ? "—" : st == PrayerStatus.Missed ? "✗" : "—"));
             }
         string adhkar = AdhkarBook.Current.Categories.Count == 0 ? ""
             : $"أذكار الصباح {(AdhkarDone(date, AdhkarBook.Morning) ? "✓" : "—")}   أذكار المساء {(AdhkarDone(date, AdhkarBook.Evening) ? "✓" : "—")}";

@@ -66,7 +66,7 @@ internal sealed partial class MainForm
     /// <summary>يخفي شاشة «عبادتي» (عند فتح أي محتوى أو الرجوع إلى الرئيسية).</summary>
     internal void HideIbadaView()
     {
-        if (_ibadaView is not { Visible: true } v) return;
+        if (_ibadaView is not { Visible: true } v || true) return;
         v.Visible = false;
         ControlChromeVisible = _ibadaChromeWas;
         RefreshTabStrip();
