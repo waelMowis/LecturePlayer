@@ -61,3 +61,6 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# نصوص «عبادتي» (Tanzil والأذكار وبياناتها) تبقى بالبايت نفسه: بصماتها معتمدة في الفحص I-22، ونص Tanzil لا يُعدَّل
+src/LecturePlayer/Ibada/** -text
