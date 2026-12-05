@@ -12,7 +12,18 @@ internal sealed class TabStrip : Control
 
     private List<Item> _items = new();
     private readonly List<(Rectangle Tab, Rectangle Close)> _rects = new();
-    private Rectangle _sessionRect, _moreRect, _actionRect;
+    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect;
+    private bool _hoverPin;
+
+    /// <summary>تبويب «عبادتي» المثبّت في أول الشريط (لا يُغلق). فارغ = لا يظهر.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string PinText { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string PinTip { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool PinActive { get; set; }
+    public event Action? PinClicked;
+    internal Rectangle PinRectForTest => _pinRect;
     private int _hover = -1;
     private bool _hoverClose, _hoverSession, _hoverMore, _hoverAction;
     private int _visible;
@@ -71,11 +82,19 @@ internal sealed class TabStrip : Control
         int h = Height - S(6);
         int y = S(4);
         // زر الجلسة على اليسار
-        int sw = Math.Min(S(260), TextRenderer.MeasureText(SessionText, Font).Width + S(24));
-        _sessionRect = new Rectangle(S(4), y, sw, h);
+        int sw = SessionText.Length == 0 ? 0 : Math.Min(S(260), TextRenderer.MeasureText(SessionText, Font).Width + S(24));
+        _sessionRect = sw == 0 ? Rectangle.Empty : new Rectangle(S(4), y, sw, h);
         _actionRect = ActionText.Length == 0 ? Rectangle.Empty
             : new Rectangle(_sessionRect.Right + S(6), y, Math.Min(S(180), TextRenderer.MeasureText(ActionText, Font).Width + S(22)), h);
         int right = Width - S(4);
+        // «عبادتي» المثبّت أولًا (على اليمين)
+        _pinRect = Rectangle.Empty;
+        if (PinText.Length > 0)
+        {
+            int pw = Math.Min(S(300), TextRenderer.MeasureText(PinText, Font).Width + S(28));
+            _pinRect = new Rectangle(right - pw, y, pw, h);
+            right = _pinRect.Left - S(8);
+        }
         int left = (_actionRect.IsEmpty ? _sessionRect.Right : _actionRect.Right) + S(10);
         int moreW = S(46);
         int avail = right - left;
@@ -120,7 +139,24 @@ internal sealed class TabStrip : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(BackColor);
 
+        if (!_pinRect.IsEmpty)
+        {
+            using var path = Round(_pinRect, S(8));
+            using var fill = new SolidBrush(PinActive ? Theme.AccentDark : _hoverPin ? Theme.PanelLight : Theme.Panel);
+            using var pen = new Pen(PinActive ? Theme.Success : Theme.Border);
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+            if (PinActive)
+            {
+                using var acc = new SolidBrush(Theme.Success);
+                g.FillRectangle(acc, _pinRect.Left + S(8), _pinRect.Bottom - S(3), _pinRect.Width - S(16), S(3));
+            }
+            TextRenderer.DrawText(g, PinText, Font, _pinRect, PinActive ? Color.White : Theme.Text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
+        }
+
         // زر الجلسة
+        if (!_sessionRect.IsEmpty)
         using (var path = Round(_sessionRect, S(8)))
         using (var fill = new SolidBrush(_hoverSession ? Theme.PanelLight : SessionActive ? Theme.AccentDark : Theme.Panel))
         using (var pen = new Pen(SessionActive ? Theme.Accent : Theme.Border))
@@ -206,27 +242,29 @@ internal sealed class TabStrip : Control
         bool hc = h >= 0 && _rects[h].Close.Contains(e.Location);
         bool hs = _sessionRect.Contains(e.Location), hm = !_moreRect.IsEmpty && _moreRect.Contains(e.Location);
         bool ha = !_actionRect.IsEmpty && _actionRect.Contains(e.Location);
-        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction)
+        bool hp = !_pinRect.IsEmpty && _pinRect.Contains(e.Location);
+        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin)
         {
-            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha;
+            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp;
             Invalidate();
         }
-        string tip = h >= 0 && h < _items.Count ? (hc ? "إغلاق التبويب (Ctrl+W)" : _items[h].Tip) : hs ? SessionTip : ha ? ActionTip : "";
+        string tip = h >= 0 && h < _items.Count ? (hc ? "إغلاق التبويب (Ctrl+W)" : _items[h].Tip) : hs ? SessionTip : ha ? ActionTip : hp ? PinTip : "";
         if (tip != _lastTip) { _lastTip = tip; _tip.SetToolTip(this, tip); }
-        Cursor = h >= 0 || hs || hm || ha ? Cursors.Hand : Cursors.Default;
+        Cursor = h >= 0 || hs || hm || ha || hp ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = false;
+        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = false;
         Invalidate();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (_sessionRect.Contains(e.Location)) { SessionClicked?.Invoke(PointToScreen(new Point(_sessionRect.Left, _sessionRect.Bottom))); return; }
+        if (!_pinRect.IsEmpty && _pinRect.Contains(e.Location)) { if (e.Button == MouseButtons.Left) PinClicked?.Invoke(); return; }
+        if (!_sessionRect.IsEmpty && _sessionRect.Contains(e.Location)) { SessionClicked?.Invoke(PointToScreen(new Point(_sessionRect.Left, _sessionRect.Bottom))); return; }
         if (!_actionRect.IsEmpty && _actionRect.Contains(e.Location)) { if (e.Button == MouseButtons.Left) ActionClicked?.Invoke(); return; }
         if (!_moreRect.IsEmpty && _moreRect.Contains(e.Location)) { MoreClicked?.Invoke(PointToScreen(new Point(_moreRect.Left, _moreRect.Bottom))); return; }
         int h = HitTab(e.Location);

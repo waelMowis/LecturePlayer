@@ -39,6 +39,8 @@ internal partial class MainForm
             else EndLessonDialog(s);
         };
         _tabStrip.MoreClicked += ShowMoreTabsMenu;
+        _tabStrip.PinClicked += () => { if (IbadaShown) HideIbadaView(); else ShowIbada(); };
+        _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك";
         _videoCard.Controls.Add(_tabStrip);
         _tabStrip.SendToBack(); // Dock=Top فوق _videoArea (Fill)
     }
@@ -203,6 +205,9 @@ internal partial class MainForm
         _tabStrip.ActionText = lesson ? "⏹  إنهاء الحصة" : received ? "⏹  إغلاق الحصة" : "";
         _tabStrip.ActionTip = received ? "إغلاق الحصة: يُحفظ شرحك وتقدّمك فيها، وتُغلق ملفاتها، ويعود البرنامج إلى مكتبتك — وتجدها في «الحصص ← حصص فتحتها»"
             : "إنهاء الحصة: اكتب الواجب واحفظ ملفها للطلاب — وتُغلق ملفاتها، والحصة القادمة لهذه المجموعة تبدأ من هنا";
+        if (!HasLibrary) { _tabStrip.SessionText = ""; _tabStrip.ActionText = ""; }
+        _tabStrip.PinText = IbadaPinText();
+        _tabStrip.PinActive = IbadaShown;
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
         UpdateTabStripVisible();
@@ -211,7 +216,7 @@ internal partial class MainForm
     private void UpdateTabStripVisible()
     {
         if (_tabStrip == null) return;
-        bool show = HasLibrary && !_fullscreen && !_miniMode;   // زر «الحصص» دايمًا (البرنامج واحد للجميع)
+        bool show = !_fullscreen && !_miniMode;   // زر «الحصص» دايمًا مع مكتبة، و«عبادتي» دايمًا
         if (_tabStrip.Visible != show) _tabStrip.Visible = show;
     }
 
@@ -222,6 +227,7 @@ internal partial class MainForm
         using var __perf = Data.Perf.Step("open tab");
         if (i < 0 || i >= _tabs.Count) return;
         var t = _tabs[i];
+        if (IbadaShown) HideIbadaView();
         if (i == _activeTab && CurrentItemTab()?.Same(t) == true) return;
         if (_activeTab >= 0) CaptureTab(_activeTab);
         bool saved = _sessionId != null;   // داخل جلسة: موضع الجلسة (لكل مجموعة موضعها)

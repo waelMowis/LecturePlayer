@@ -11,18 +11,17 @@ internal sealed partial class MainForm
     private readonly HashSet<string> _adhkarDoneToday = new();
     private readonly Dictionary<string, (DateOnly Day, AdhkarProgress P)> _adhkarProgress = new();
 
-    partial void AddIbadaPages(IbadaForm f)
+    partial void AddIbadaPages(IbadaView f)
     {
         var page = new AdhkarPage(() => AdhkarBook.Current, IbadaToday, _adhkarProgress);
         page.Completed += OnAdhkarCompleted;
         _adhkarPage = page;
-        f.AddPage("adhkar", "الأذكار", page, () => page.OnShown(IbadaIsMorning()));
-        f.FormClosed += (_, _) => _adhkarPage = null;
+        f.AddPage("adhkar", "📿", "الأذكار", page, () => page.OnShown(IbadaIsMorning()));
         AddIbadaTrackingPages(f);
     }
 
     /// <summary>صفحات المرحلة التالية (المتابعة والمصحف).</summary>
-    partial void AddIbadaTrackingPages(IbadaForm f);
+    partial void AddIbadaTrackingPages(IbadaView f);
 
     internal AdhkarPage? AdhkarPageForTest => _adhkarPage;
 

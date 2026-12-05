@@ -108,7 +108,7 @@ internal partial class MainForm
             if (ReaderShown) CloseReader(showHome: false);
             _presSuspended = null;
             _presBook = b;
-            _welcome.Visible = false; _videoView.Visible = false; ControlChromeVisible = false;
+            _welcome.Visible = false; HideIbadaView(); _videoView.Visible = false; ControlChromeVisible = false;
             sp.Resume();
             _presSlideSince = DateTime.UtcNow;
             b.LastOpenedUtc = DateTime.UtcNow;
@@ -121,7 +121,7 @@ internal partial class MainForm
         if (ReaderShown) CloseReader(showHome: false);
         if (_fullscreen && _miniMode) ToggleMiniMode();
         var pane = EnsurePresentationPane();
-        _welcome.Visible = false;
+        _welcome.Visible = false; HideIbadaView();
         _videoView.Visible = false;
         ControlChromeVisible = false;
         int from = Math.Max(1, slide ?? b.LastPage);
@@ -133,7 +133,7 @@ internal partial class MainForm
         if (error != null)
         {
             _presBook = null;
-            _videoView.Visible = true; ControlChromeVisible = true; _welcome.Visible = true;
+            _videoView.Visible = true; ControlChromeVisible = true; _welcome.Visible = true; HideIbadaView();
             ShowBanner("تعذّر عرض الملف: " + error, BannerKind.Warning, "افتحه بالبرنامج المعتاد", () => OpenExternally(b), seconds: 0, key: "pptx");
             return;
         }
@@ -255,7 +255,7 @@ internal partial class MainForm
             _videoView.Visible = true;
             if (!_fullscreen) ControlChromeVisible = true;
         }
-        if (showHome) { _welcome.Visible = true; RefreshHome(); }
+        if (showHome) { _welcome.Visible = true; HideIbadaView(); RefreshHome(); }
         if (_shelfMode) RefreshBookRows(b);
         MarkPositionDirty();
         UpdateTitle();

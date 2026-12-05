@@ -180,7 +180,7 @@ internal sealed partial class MainForm
 
         // نقفل الفيديو الحالي (بعد ما نحفظ مكانه) ونشغّل البث مكانه
         StopPlaybackCore(clearCurrent: true);
-        _welcome.Visible = false;
+        _welcome.Visible = false; HideIbadaView();
         _currentLive = ch;
         UpdateBookmarkButton();
         _liveNowPlaying = null;

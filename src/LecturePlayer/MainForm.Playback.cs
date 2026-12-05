@@ -184,7 +184,7 @@ internal sealed partial class MainForm
                 ? v.LastPositionMs
                 : 0);
 
-        _welcome.Visible = false;
+        _welcome.Visible = false; HideIbadaView();
         int request = ++_playRequest;
 
         string? localFile = v.IsWebLesson ? null : PlayableLocalFile(v); // فيديو نت متنزّل = يتشغل من الجهاز
@@ -384,7 +384,7 @@ internal sealed partial class MainForm
         if (PresentationShown) SuspendPresentation();
         CloseReader(showHome: false);
         HideUdemyPane();
-        _welcome.Visible = false;
+        _welcome.Visible = false; HideIbadaView();
         _videoView.Visible = true;
         _currentGroup = g;
         _currentVideo = v;

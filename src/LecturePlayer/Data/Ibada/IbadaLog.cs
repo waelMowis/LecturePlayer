@@ -49,6 +49,12 @@ public sealed class IbadaLog
     /// <summary>آخر صفحة وصلت إليها في المصحف (1..604).</summary>
     public int QuranPage { get; set; }
     public DateTime QuranPageUpdatedUtc { get; set; }
+    /// <summary>علامة «وقفت هنا» على آية بعينها (0 = لا علامة)، وتُفتح عليها على أي جهاز.</summary>
+    public int MarkSura { get; set; }
+    public int MarkAya { get; set; }
+    public DateTime MarkUpdatedUtc { get; set; }
+
+    public void SetMark(int sura, int aya, DateTime nowUtc) { MarkSura = sura; MarkAya = aya; MarkUpdatedUtc = Later(MarkUpdatedUtc, nowUtc); }
 
     public static readonly Prayer[] FivePrayers = { Prayer.Fajr, Prayer.Dhuhr, Prayer.Asr, Prayer.Maghrib, Prayer.Isha };
 
@@ -126,6 +132,7 @@ public sealed class IbadaLog
         MaxMerge(QadaDone, other.QadaDone);
         if (other.QuranGoalUpdatedUtc > QuranGoalUpdatedUtc) { QuranGoal = other.QuranGoal; QuranGoalUpdatedUtc = other.QuranGoalUpdatedUtc; }
         if (other.QuranPageUpdatedUtc > QuranPageUpdatedUtc) { QuranPage = other.QuranPage; QuranPageUpdatedUtc = other.QuranPageUpdatedUtc; }
+        if (other.MarkUpdatedUtc > MarkUpdatedUtc) { MarkSura = other.MarkSura; MarkAya = other.MarkAya; MarkUpdatedUtc = other.MarkUpdatedUtc; }
     }
 
     private static void MaxMerge(Dictionary<string, Dictionary<string, int>> mine, Dictionary<string, Dictionary<string, int>> theirs)

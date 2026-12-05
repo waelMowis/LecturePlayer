@@ -1274,7 +1274,7 @@ internal sealed partial class MainForm
         _pagesSessionStartUtc = DateTime.UtcNow;
         MarkPositionDirty();
 
-        _welcome.Visible = false;
+        _welcome.Visible = false; HideIbadaView();
         _videoView.Visible = false;
         pane.Visible = true;
         pane.BringToFront();
@@ -1315,7 +1315,7 @@ internal sealed partial class MainForm
         if (b != null) QueueAnnotated(b);
         _videoView.Visible = true;
         if (!_fullscreen) ControlChromeVisible = true;
-        if (showHome) { _welcome.Visible = true; RefreshHome(); }
+        if (showHome) { _welcome.Visible = true; HideIbadaView(); RefreshHome(); }
         if (b != null && _shelfMode) RefreshBookRows(b);
         UpdateTitle();
     }

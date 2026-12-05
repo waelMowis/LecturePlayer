@@ -18,7 +18,9 @@ internal sealed class IbadaTrackPage : Panel
     private readonly PillButton _prevDay = new("‹ اليوم السابق"), _nextDay = new("اليوم التالي ›");
     private readonly PillButton[,] _marks = new PillButton[5, 4];
     private readonly Label[] _qada = new Label[5];
-    private readonly Panel _week = new() { Height = 150 };
+    private readonly Panel _week = new() { Height = 190 };
+    private readonly List<Card> _cardsOrder = new();
+    private const int Days = 30;
     private readonly Panel _content = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Window };
     private static readonly (PrayerStatus S, string T)[] Statuses = { (PrayerStatus.OnTime, "في وقتها"), (PrayerStatus.Jamaah, "جماعة"), (PrayerStatus.Late, "متأخرة"), (PrayerStatus.Missed, "فاتت") };
 
@@ -50,8 +52,8 @@ internal sealed class IbadaTrackPage : Panel
         {
             var c = new Card { Fill = Theme.Panel, BackColor = Theme.Panel };
             c.SetBounds(4, y, w, height);
-            c.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _content.Controls.Add(c);
+            _cardsOrder.Add(c);
             y += height + 8;
             return c;
         }
@@ -120,13 +122,36 @@ internal sealed class IbadaTrackPage : Panel
 
         // ---- آخر سبعة أيام ----
         var week = NewCard(_week.Height + 44);
-        L(week, "آخر سبعة أيام", 300, 8, 160, bold: true);
+        L(week, "آخر ثلاثين يومًا", 300, 8, 160, bold: true);
         _week.SetBounds(12, 36, w - 24, _week.Height);
         _week.Paint += PaintWeek;
         week.Controls.Add(_week);
 
         _where.SetBounds(4, y, w, 24); _where.ForeColor = Theme.Muted; _where.TextAlign = ContentAlignment.MiddleRight;
         _content.Controls.Add(_where);
+        _content.Resize += (_, _) => Arrange();
+    }
+
+    /// <summary>الشاشة العريضة: عمودان متجاوران (الصلوات والورد | القضاء والشهر) في وسط الشاشة؛ والضيقة: عمود واحد.</summary>
+    private void Arrange()
+    {
+        if (_cardsOrder.Count < 4) return;
+        int w = _cardsOrder[0].Width, gap = 16;
+        bool two = _content.ClientSize.Width >= 2 * w + gap + 24;
+        int total = two ? 2 * w + gap : w;
+        int x0 = Math.Max(4, (_content.ClientSize.Width - total) / 2);
+        int yA = 4, yB = 4;
+        void Place(Card c, bool right)
+        {
+            // العمود الأيمن أولًا (العربية)
+            int x = two ? (right ? x0 + w + gap : x0) : x0;
+            if (two && !right) { c.Location = new Point(x, yB); yB += c.Height + 8; }
+            else { c.Location = new Point(x, yA); yA += c.Height + 8; }
+        }
+        Place(_cardsOrder[0], true); Place(_cardsOrder[1], true);
+        Place(_cardsOrder[2], false); Place(_cardsOrder[3], false);
+        _where.Location = new Point(x0, Math.Max(yA, yB));
+        _where.Width = total;
     }
 
     private void Mark(Prayer p, PrayerStatus s)
@@ -154,6 +179,9 @@ internal sealed class IbadaTrackPage : Panel
         _h.Save();
         RefreshAll();
     }
+
+    /// <summary>عند فتح الصفحة: اليوم الحالي (الصفحة تبقى مفتوحة بين الأيام).</summary>
+    public void ShowToday() { _day = _h.Today(); RefreshAll(); }
 
     public void RefreshAll()
     {
@@ -193,7 +221,7 @@ internal sealed class IbadaTrackPage : Panel
         var g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         var today = _h.Today();
-        int nameW = 70, cols = 7;
+        int nameW = 70, cols = Days;
         float cw = (_week.Width - nameW) / (float)cols, rh = (_week.Height - 22) / 5f;
         using var f = new Font("Segoe UI", 8.5f);
         using var muted = new SolidBrush(Theme.Muted);
@@ -203,7 +231,7 @@ internal sealed class IbadaTrackPage : Panel
         {
             var d = today.AddDays(-c);
             float x = _week.Width - nameW - (c + 1) * cw;
-            g.DrawString(d.ToString("ddd", CultureInfo.GetCultureInfo("ar-SA")), f, muted, new RectangleF(x, 0, cw, 20), center);
+            if (c % 5 == 0) g.DrawString(c == 0 ? "اليوم" : d.Day.ToString(CultureInfo.InvariantCulture), f, muted, new RectangleF(x - cw, 0, cw * 3, 20), center);
             for (int r = 0; r < 5; r++)
             {
                 var st = log.Status(d, IbadaLog.FivePrayers[r]);
@@ -216,7 +244,7 @@ internal sealed class IbadaTrackPage : Panel
                     _ => Theme.Back,
                 };
                 using var b = new SolidBrush(color);
-                g.FillRectangle(b, x + 3, 22 + r * rh + 2, cw - 6, rh - 4);
+                g.FillRectangle(b, x + 1, 22 + r * rh + 2, cw - 2, rh - 4);
             }
         }
         for (int r = 0; r < 5; r++)

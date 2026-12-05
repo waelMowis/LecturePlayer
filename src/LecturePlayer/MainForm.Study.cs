@@ -655,6 +655,7 @@ internal sealed partial class MainForm
         _welcome.Controls.Add(_homeTitle);
         BuildHomeRole();
         _welcome.Controls.Add(_homeRole);   // أعلى الرئيسية: «حصص اليوم» للمعلم، و«جلساتي» للطالب
+        BuildHomeIbada();                   // وفوقها: «عبادتي»
     }
 
     /// <summary>
@@ -727,6 +728,7 @@ internal sealed partial class MainForm
         RefreshLessonsView();
         if (!_welcome.Visible) return;
         StatHomeBuilds++;
+        RefreshHomeIbada();
         RefreshHomeRole();
         if (!HasLibrary) { RefreshHomeNoLibrary(); return; }
 
@@ -954,6 +956,7 @@ internal sealed partial class MainForm
     /// <summary>يقفل الفيديو ويرجع للشاشة الرئيسية.</summary>
     private void GoHome()
     {
+        HideIbadaView();
         if (_fullscreen) ToggleFullscreen();
         StopPlaybackCore(clearCurrent: true);
         RefreshHome();

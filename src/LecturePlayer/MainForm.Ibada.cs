@@ -12,7 +12,8 @@ namespace LecturePlayer;
 /// </summary>
 internal sealed partial class MainForm
 {
-    private IbadaForm? _ibadaForm;
+    private IbadaView? _ibadaView;
+    private bool _ibadaChromeWas;
     private long _dueIbada;
     /// <summary>ما نُبِّه به: «التاريخ|الصلاة|قبل أو عند».</summary>
     private readonly HashSet<string> _ibadaFired = new();
@@ -25,7 +26,9 @@ internal sealed partial class MainForm
     internal static Action<string>? IbadaSoundForTest;
     /// <summary>للفحص: المدينة بدل نافذة الاختيار (null = أُلغي).</summary>
     internal static Func<IbadaPlace?>? SmokeIbadaCity;
-    internal IbadaForm? IbadaFormForTest => _ibadaForm;
+    internal IbadaView? IbadaViewForTest => _ibadaView;
+    /// <summary>شاشة «عبادتي» ظاهرة الآن في مساحة العرض.</summary>
+    internal bool IbadaShown => _ibadaView is { Visible: true };
 
     private static DateTime IbadaUtcNow() => IbadaNowForTest?.Invoke() ?? DateTime.UtcNow;
 
@@ -36,28 +39,79 @@ internal sealed partial class MainForm
     //  النافذة
     // =====================================================================
 
+    /// <summary>
+    /// يفتح شاشة «عبادتي» الكاملة في مساحة العرض (التبويب المثبّت). الفيديو الشغّال يقف على ثانيته،
+    /// وأي فيديو أو كتاب أو بث يُفتح بعدها يعيد مساحة العرض له.
+    /// </summary>
     internal void ShowIbada(string? page = null)
     {
-        if (_ibadaForm is { IsDisposed: false })
+        var v = EnsureIbadaView();
+        if (!v.Visible)
         {
-            if (page != null) _ibadaForm.ShowPage(page);
-            _ibadaForm.Activate();
-            return;
+            if (_fullscreen) ToggleFullscreen();
+            if (PlayingNow) PausePlayback();
+            _ibadaChromeWas = ControlChromeVisible;
+            ControlChromeVisible = false;
+            v.Visible = true;
+            v.BringToFront();
+            _radioVisual.SendToBack();
         }
-        var f = new IbadaForm(_settings, IbadaUtcNow);
-        f.ChangeCityRequested += () => { if (ChooseIbadaCity(f)) f.RefreshPrayer(); };
-        f.PrefsRequested += () => { if (IbadaPrefsDialog(f)) f.RefreshPrayer(); };
-        AddIbadaPages(f);
-        f.FormClosed += (_, _) => _ibadaForm = null;
-        _ibadaForm = f;
-        f.Show(this);
-        if (page != null) f.ShowPage(page);
+        v.ShowPage(page ?? v.CurrentPage ?? "prayer");
+        if (page is null or "prayer") v.RefreshPrayer();
+        RefreshTabStrip();
         // المدينة تُطلب عند فتح المواقيت فقط (من يفتح المصحف أو الأذكار لا يُسأل)
-        if (_settings.Ibada.Place == null && (page is null or "prayer") && ChooseIbadaCity(f)) f.RefreshPrayer();
+        if (_settings.Ibada.Place == null && v.CurrentPage == "prayer" && ChooseIbadaCity(this)) v.RefreshPrayer();
     }
 
-    /// <summary>صفحات «عبادتي» الأخرى (الأذكار، المتابعة، المصحف).</summary>
-    partial void AddIbadaPages(IbadaForm f);
+    /// <summary>يخفي شاشة «عبادتي» (عند فتح أي محتوى أو الرجوع إلى الرئيسية).</summary>
+    internal void HideIbadaView()
+    {
+        if (_ibadaView is not { Visible: true } v) return;
+        v.Visible = false;
+        ControlChromeVisible = _ibadaChromeWas;
+        RefreshTabStrip();
+    }
+
+    private IbadaView EnsureIbadaView()
+    {
+        if (_ibadaView is { IsDisposed: false } existing) return existing;
+        var v = new IbadaView(_settings, IbadaUtcNow);
+        v.ChangeCityRequested += () => { if (ChooseIbadaCity(this)) { v.RefreshPrayer(); RefreshTabStrip(); } };
+        v.PrefsRequested += () => { if (IbadaPrefsDialog(this)) { v.RefreshPrayer(); RefreshTabStrip(); } };
+        v.StatusOf = (d, p) => IbadaLogNow() is { } log ? log.Status(d, p) : null;
+        v.AdhkarDoneOf = (d, c) => AdhkarDone(d, c);
+        v.Marked += (p, s) => IbadaMark(IbadaToday(), p, s);
+        v.AdhkarRequested += c => ShowAdhkar(c);
+        AddIbadaPages(v);
+        _videoArea.Controls.Add(v);
+        _ibadaView = v;
+        return v;
+    }
+
+    /// <summary>تعليم صلاة في سجل المتابعة (من بطاقة المواقيت أو صفحة «متابعتي»).</summary>
+    internal void IbadaMark(DateOnly day, Prayer p, PrayerStatus s)
+    {
+        if (IbadaLogNow() is not { } log) return;
+        log.Mark(day, p, s, DateTime.UtcNow);
+        SaveIbadaLog();
+        _trackPage?.RefreshAll();
+        RefreshHome();
+    }
+
+    /// <summary>نص التبويب المثبّت: «🌙 عبادتي · العصر بعد 23 د».</summary>
+    private string IbadaPinText()
+    {
+        var s = _settings.Ibada;
+        if (s.Place == null) return "🌙  عبادتي";
+        var now = TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), s.Place.Zone());
+        if (IbadaView.NextPrayer(s, now) is not { } n) return "🌙  عبادتي";
+        var left = n.At - now;
+        string l = left.TotalMinutes < 60 ? $"{Math.Ceiling(left.TotalMinutes):0} د" : $"{(int)left.TotalHours}:{left.Minutes:00}";
+        return $"🌙  عبادتي  ·  {PrayerTimes.Names[(int)n.Prayer]} بعد {l}";
+    }
+
+    /// <summary>صفحات «عبادتي» الأخرى (الأذكار، المصحف، المتابعة).</summary>
+    partial void AddIbadaPages(IbadaView f);
 
     // =====================================================================
     //  اختيار المدينة
@@ -227,8 +281,15 @@ internal sealed partial class MainForm
     //  التذكير (من مؤقت الواجهة)
     // =====================================================================
 
+    private long _dueIbadaPin;
+
     private void IbadaTick()
     {
+        if (Due(ref _dueIbadaPin, 20_000))
+        {
+            if (_tabStrip != null && _tabStrip.PinText != IbadaPinText()) RefreshTabStrip();
+            if (_welcome.Visible) RefreshHomeIbada();
+        }
         if (!Due(ref _dueIbada, 1000)) return;
         var s = _settings.Ibada;
         if (s.Place == null || !(s.Remind || s.RemindAdhkar)) return;
@@ -253,7 +314,7 @@ internal sealed partial class MainForm
             else if (s.RemindBefore > 0 && now >= at.AddMinutes(-s.RemindBefore) && now < at)
             {
                 if (_ibadaFired.Add(k + "|pre"))
-                    ShowBanner($"بقي {IbadaForm.Span(at - now)} على صلاة {name} ({IbadaForm.Clock(at)})", BannerKind.Info, seconds: 30, key: "ibada");
+                    ShowBanner($"بقي {IbadaView.Span(at - now)} على صلاة {name} ({IbadaView.Clock(at)})", BannerKind.Info, seconds: 30, key: "ibada");
             }
         }
         IbadaAdhkarCheck(s, day, now);
@@ -274,7 +335,7 @@ internal sealed partial class MainForm
             PausePlayback();
             _ibadaPausedVideo = true;
         }
-        string text = $"حان الآن وقت صلاة {name} ({IbadaForm.Clock(at)})" + (_ibadaPausedVideo ? " — أوقفنا الفيديو، وتكمل من حيث توقفت" : "");
+        string text = $"حان الآن وقت صلاة {name} ({IbadaView.Clock(at)})" + (_ibadaPausedVideo ? " — أوقفنا الفيديو، وتكمل من حيث توقفت" : "");
         if (_ibadaPausedVideo)
             ShowBanner(text, BannerKind.Success, "أكمل الفيديو", ResumeAfterIbada, seconds: 0, key: "ibada");
         else

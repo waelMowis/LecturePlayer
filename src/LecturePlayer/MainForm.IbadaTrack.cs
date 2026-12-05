@@ -69,7 +69,7 @@ internal sealed partial class MainForm
         catch (Exception ex) { Log.Error("ibada log save", ex); ShowStatus("تعذّر حفظ سجل «عبادتي»: " + ex.Message, 8); }
     }
 
-    partial void AddIbadaTrackingPages(IbadaForm f)
+    partial void AddIbadaTrackingPages(IbadaView f)
     {
         var page = new IbadaTrackPage(new IbadaTrackPage.Host(
             IbadaLogNow, IbadaToday,
@@ -77,15 +77,14 @@ internal sealed partial class MainForm
             () => _settings.Ibada.Place is { } p ? TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), p.Zone()) : IbadaUtcNow().ToLocalTime(),
             SaveIbadaLog, Storage.DeviceName,
             () => Account == null ? "السجل على هذا الجهاز فقط. ادخل بحساب Google ليتزامن مع أجهزتك." : "السجل في حسابك، ويتزامن مع كل أجهزتك ✓",
-            () => AskIbadaNumber(f)));
+            () => AskIbadaNumber(this)));
         _trackPage = page;
-        f.AddPage("track", "متابعتي", page, page.RefreshAll);
-        f.FormClosed += (_, _) => _trackPage = null;
-        AddIbadaQuranPage(f);
+        AddIbadaQuranPage(f);   // ترتيب الأقسام: المواقيت، الأذكار، المصحف، متابعتي
+        f.AddPage("track", "✅", "متابعتي", page, page.ShowToday);
     }
 
     /// <summary>المصحف (المرحلة الأخيرة).</summary>
-    partial void AddIbadaQuranPage(IbadaForm f);
+    partial void AddIbadaQuranPage(IbadaView f);
 
     internal IbadaTrackPage? TrackPageForTest => _trackPage;
     /// <summary>للفحص: الرقم بدل نافذة السؤال.</summary>

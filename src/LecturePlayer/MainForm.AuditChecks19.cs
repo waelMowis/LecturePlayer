@@ -150,7 +150,7 @@ internal sealed partial class MainForm
                 IbadaNowForTest = () => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Dhuhr.AddMinutes(20), DateTimeKind.Unspecified), riyadh.Zone());
                 ShowIbada("track");
                 var page = _trackPage;
-                if (page == null || _ibadaForm == null) return "لم تُفتح";
+                if (page == null || !IbadaShown) return "لم تُفتح";
                 try
                 {
                     if (page.DisabledForTest) return "معطّلة بلا سبب";
@@ -174,7 +174,7 @@ internal sealed partial class MainForm
                     _adhkarDoneToday.Clear();
                     return AdhkarDone(d1, AdhkarBook.Evening) ? null : "الإتمام في السجل لا يمنع التذكير";
                 }
-                finally { _ibadaForm?.Close(); Application.DoEvents(); }
+                finally { HideIbadaView(); Application.DoEvents(); }
             });
         }
         finally

@@ -10,7 +10,10 @@ internal sealed class AdhkarPage : Panel
 {
     private readonly Func<AdhkarBook> _book;
     private readonly Func<DateOnly> _today;
-    private readonly FlowLayoutPanel _cats = new() { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, AutoScroll = true, BackColor = Theme.Window, Padding = new Padding(0, 4, 0, 0) };
+    private readonly FlowLayoutPanel _cats = new() { Dock = DockStyle.Right, Width = 200, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Window, Padding = new Padding(0, 0, 12, 0) };
+    private readonly Panel _progress = new() { Dock = DockStyle.Top, Height = 6 };
+    private float _baseFont = 22f;
+    private string _fontName = "Segoe UI";
     private readonly Card _card = new() { Fill = Theme.Panel, BackColor = Theme.Panel, Dock = DockStyle.Fill, Padding = new Padding(18, 14, 18, 14) };
     private readonly Label _text = new(), _virtue = new(), _reference = new(), _position = new(), _empty = new();
     private readonly PillButton _counter = new("", PillStyle.Primary), _prev = new("السابق"), _next = new("التالي");
@@ -33,7 +36,25 @@ internal sealed class AdhkarPage : Panel
         RightToLeft = RightToLeft.Yes;
 
         var arabic = PickFont(new[] { "Sakkal Majalla", "Traditional Arabic", "Segoe UI" });
-        _text.Dock = DockStyle.Fill; _text.Font = new Font(arabic, arabic == "Segoe UI" ? 17f : 22f); _text.ForeColor = Theme.Text;
+        _fontName = arabic;
+        _baseFont = arabic == "Segoe UI" ? 17f : 22f;
+        _text.Dock = DockStyle.Fill; _text.Font = new Font(arabic, _baseFont); _text.ForeColor = Theme.Text;
+        _text.Padding = new Padding(24, 0, 24, 0);
+        // الخط يكبر مع الشاشة (شاشة «عبادتي» الكاملة): من حجمه الأساسي حتى مرة ونصف
+        _card.Resize += (_, _) =>
+        {
+            float size = Math.Clamp(_baseFont * _card.Width / 620f, _baseFont, _baseFont * 1.6f);
+            if (Math.Abs(_text.Font.Size - size) > 0.5f) _text.Font = new Font(_fontName, size);
+        };
+        _progress.BackColor = Theme.Back;
+        _progress.Paint += (_, e) =>
+        {
+            if (_p == null || _p.Total == 0) return;
+            float frac = _p.Done ? 1f : (float)_p.Index / _p.Total;
+            using var b = new SolidBrush(Theme.Success);
+            int w = (int)(_progress.Width * frac);
+            e.Graphics.FillRectangle(b, _progress.Width - w, 0, w, _progress.Height);   // يمتلئ من اليمين
+        };
         _text.TextAlign = ContentAlignment.MiddleCenter; _text.RightToLeft = RightToLeft.Yes; _text.UseMnemonic = false;
         _virtue.Dock = DockStyle.Bottom; _virtue.Height = 52; _virtue.ForeColor = Theme.Muted; _virtue.TextAlign = ContentAlignment.TopCenter; _virtue.UseMnemonic = false;
         _reference.Dock = DockStyle.Bottom; _reference.Height = 22; _reference.ForeColor = Theme.Muted; _reference.TextAlign = ContentAlignment.MiddleCenter; _reference.Font = new Font("Segoe UI", 8.5f); _reference.UseMnemonic = false;
@@ -58,6 +79,7 @@ internal sealed class AdhkarPage : Panel
 
         _card.Controls.Add(_text);
         _card.Controls.Add(_empty);
+        _card.Controls.Add(_progress);
         _card.Controls.Add(_position);
         _card.Controls.Add(_reference);
         _card.Controls.Add(_virtue);
@@ -80,7 +102,9 @@ internal sealed class AdhkarPage : Panel
         _catButtons.Clear();
         foreach (var c in _book().Categories)
         {
-            var b = new PillButton(c.Title) { Margin = new Padding(0, 0, 6, 0) };
+            var b = new PillButton(c.Title) { Margin = new Padding(0, 0, 0, 8), Height = 40, Font = new Font("Segoe UI", 11f) };
+            b.AutoSizeToText();
+            b.Width = _cats.Width - _cats.Padding.Horizontal - 6;
             string id = c.Id;
             b.Click += (_, _) => Open(id);
             _cats.Controls.Add(b);
@@ -103,6 +127,7 @@ internal sealed class AdhkarPage : Panel
     /// <summary>عند ظهور الصفحة: قسم الوقت (الصباح قبل الظهر، والمساء بعده) إن لم يُفتح قسم.</summary>
     public void OnShown(bool morning)
     {
+        if (!_book().Categories.Select(c => c.Id).SequenceEqual(_catButtons.Keys)) { BuildCategories(); _p = null; }
         if (_book().Categories.Count == 0) { Show(); return; }
         if (_p == null) Open(morning ? AdhkarBook.Morning : AdhkarBook.Evening);
         Focus();
@@ -129,6 +154,7 @@ internal sealed class AdhkarPage : Panel
 
     private new void Show()
     {
+        _progress.Invalidate();
         var book = _book();
         bool none = book.Categories.Count == 0;
         _empty.Visible = none;
@@ -156,6 +182,7 @@ internal sealed class AdhkarPage : Panel
         _virtue.Text = d?.Virtue ?? "";
         _reference.Text = d?.Reference != null ? "المصدر: " + d.Reference : "";
         _position.Text = $"{title} — {_p.Index + 1} من {_p.Total}";
+        _progress.Invalidate();
         _counter.Text = _p.Remaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _counter.Size = new Size(150, 54);
         _prev.Enabled = _p.Index > 0;

@@ -61,17 +61,17 @@ internal sealed partial class MainForm
                 At(day.Fajr.AddMinutes(30));
                 ShowAdhkar(AdhkarBook.Morning);
                 var page = _adhkarPage;
-                if (page == null || _ibadaForm == null) return "لم تُفتح الصفحة";
+                if (page == null || !IbadaShown) return "لم تُفتح الصفحة";
                 try
                 {
-                    if (_ibadaForm.CurrentPage != "adhkar") return "الصفحة: " + _ibadaForm.CurrentPage;
+                    if (_ibadaView!.CurrentPage != "adhkar") return "الصفحة: " + _ibadaView!.CurrentPage;
                     if (page.TextForTest != "نص تجريبي أول" || page.CounterForTest != "3") return $"البداية: {page.TextForTest} [{page.CounterForTest}]";
                     page.TapForTest(); page.TapForTest();
                     if (page.CounterForTest != "1") return "العدّ: " + page.CounterForTest;
                     page.TapForTest();
                     if (page.TextForTest != "نص تجريبي ثانٍ") return "لم ينتقل: " + page.TextForTest;
                     // إغلاق وفتح في اليوم نفسه: يكمل
-                    _ibadaForm.Close(); Application.DoEvents();
+                    HideIbadaView(); Application.DoEvents();
                     ShowAdhkar(AdhkarBook.Morning);
                     page = _adhkarPage!;
                     if (page.TextForTest != "نص تجريبي ثانٍ") return "لم يكمل بعد إعادة الفتح: " + page.TextForTest;
@@ -83,7 +83,7 @@ internal sealed partial class MainForm
                     page.Open(AdhkarBook.Morning);
                     return page.ProgressForTest is { Done: false, Index: 0, Remaining: 3 } ? null : "لم يبدأ من جديد في اليوم التالي";
                 }
-                finally { _ibadaForm?.Close(); Application.DoEvents(); }
+                finally { HideIbadaView(); Application.DoEvents(); }
             });
 
             A("I-13", "تذكير الأذكار: الصباح بعد الفجر حتى الشروق، والمساء بعد العصر حتى المغرب، ولا تذكير بعد الإتمام أو عند تعطيله", () =>
@@ -122,7 +122,7 @@ internal sealed partial class MainForm
             IbadaNowForTest = oldNow;
             _adhkarDoneToday.Clear(); _adhkarProgress.Clear(); _ibadaFired.Clear();
             HideBanner("ibada");
-            _ibadaForm?.Close();
+            HideIbadaView();
             _settings.Account = oldAcc;
             _ibadaLog = null;
             try { File.Delete(LocalIbadaLogPath); } catch { }

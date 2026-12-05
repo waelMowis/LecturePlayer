@@ -213,26 +213,26 @@ internal sealed partial class MainForm
                 return r;
             });
 
-            A("I-09", "نافذة «عبادتي»: بلا مدينة تطلبها، ثم الأوقات والصلاة القادمة", () =>
+            A("I-09", "شاشة «عبادتي»: بلا مدينة تطلبها، ثم الأوقات والصلاة القادمة", () =>
             {
                 _settings.Ibada = new IbadaSettings();
                 SmokeIbadaCity = () => riyadh;
                 At(day.Dhuhr.AddMinutes(30));
                 ShowIbada();
-                var f = _ibadaForm;
-                if (f == null) return "لم تُفتح";
+                var f = _ibadaView;
+                if (f == null || !IbadaShown) return "لم تُفتح";
                 try
                 {
                     Application.DoEvents();
                     if (_settings.Ibada.Place?.Name != "الرياض") return "لم تُطلب المدينة";
                     if (f.HighlightedForTest != Prayer.Asr) return "القادمة: " + f.HighlightedForTest;
-                    if (f.TimeTextForTest(Prayer.Asr) != UI.IbadaForm.Clock(day.Asr)) return "وقت العصر: " + f.TimeTextForTest(Prayer.Asr);
+                    if (f.TimeTextForTest(Prayer.Asr) != UI.IbadaView.Clock(day.Asr)) return "وقت العصر: " + f.TimeTextForTest(Prayer.Asr);
                     if (!f.NextTextForTest.Contains("العصر")) return "النص: " + f.NextTextForTest;
                     At(day.Isha.AddMinutes(20));
                     f.RefreshPrayer();
                     return f.NextTextForTest.Contains("الفجر (غدًا)") && f.HighlightedForTest == null ? null : "بعد العشاء: " + f.NextTextForTest;
                 }
-                finally { f.Close(); f.Dispose(); }
+                finally { HideIbadaView(); }
             });
 
             A("I-10", "الإعدادات تُحفظ وتُقرأ، والإعدادات القديمة بلا «عبادتي» تُقرأ بالافتراضي", () =>

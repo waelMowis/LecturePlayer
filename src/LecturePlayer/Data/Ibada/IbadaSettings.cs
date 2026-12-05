@@ -53,6 +53,11 @@ public sealed class IbadaSettings
     /// <summary>بعد الفجر أو العصر بعدد دقائق.</summary>
     public int AdhkarAfter { get; set; } = 20;
 
+    /// <summary>عرض المصحف: «page» صفحة صفحة، أو «sura» السورة كاملة.</summary>
+    public string QuranMode { get; set; } = "page";
+    /// <summary>سرعة التمرير التلقائي في المصحف (نقطة في الثانية).</summary>
+    public int QuranScrollSpeed { get; set; } = 24;
+
     public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
 
     public PrayerTimes.Day? Today(DateTime nowAtPlace) => Place == null ? null : For(DateOnly.FromDateTime(nowAtPlace));

@@ -36,7 +36,7 @@ internal sealed partial class MainForm
 
         A("I-20", "الصفحة المعروضة: النص كما هو (مع ترميز HTML فقط)، ورقم كل آية بعدها، وعنوان السورة عند بدايتها، والخط المضمّن", () =>
         {
-            string html = QuranPage.BuildHtml(q, q.Page(2), 2);
+            string html = QuranPage.BuildHtml(q, q.Page(2), 2, 0, 0, null, null);
             if (!html.Contains("نص تجريبي ج</span> <span class=\"n\">﴿٣﴾")) return "الآية ورقمها";
             if (!html.Contains("سورة الثانية")) return "عنوان السورة";
             if (html.Contains("<b>") || !html.Contains("نص تجريبي د &lt;b&gt;")) return "الترميز";
@@ -89,7 +89,7 @@ internal sealed partial class MainForm
                 log.SetQuranPage(2, DateTime.UtcNow); SaveIbadaLog();
                 ShowIbada("quran");
                 var page = _quranPage;
-                if (page == null || _ibadaForm == null) return "لم تُفتح";
+                if (page == null || !IbadaShown) return "لم تُفتح";
                 try
                 {
                     Application.DoEvents();
@@ -106,7 +106,7 @@ internal sealed partial class MainForm
                     page.Go(99);
                     return page.PageForTest == 4 ? null : "تجاوز آخر صفحة: " + page.PageForTest;
                 }
-                finally { _ibadaForm?.Close(); Application.DoEvents(); }
+                finally { HideIbadaView(); Application.DoEvents(); }
             });
         }
         finally
