@@ -1,0 +1,57 @@
+using System.Text.Json.Serialization;
+
+namespace LecturePlayer.Data;
+
+/// <summary>المدينة المختارة لمواقيت الصلاة: الإحداثيات والمنطقة الزمنية (معرّف IANA مثل Asia/Riyadh).</summary>
+public sealed class IbadaPlace
+{
+    public string Name { get; set; } = "";
+    public string Country { get; set; } = "";
+    public string CountryCode { get; set; } = "";
+    public string Region { get; set; } = "";
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+    public string TimeZone { get; set; } = "";
+
+    [JsonIgnore] public string Label => string.Join("، ", new[] { Name, Region, Country }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
+
+    /// <summary>المنطقة الزمنية للمدينة؛ إن لم تُعرف على هذا الجهاز فمنطقة الجهاز.</summary>
+    public TimeZoneInfo Zone()
+    {
+        if (!string.IsNullOrWhiteSpace(TimeZone))
+            try { return TimeZoneInfo.FindSystemTimeZoneById(TimeZone); } catch { }
+        return TimeZoneInfo.Local;
+    }
+}
+
+/// <summary>إعدادات «عبادتي» (تُحفظ على الجهاز مع إعدادات البرنامج).</summary>
+public sealed class IbadaSettings
+{
+    [JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
+    public IbadaPlace? Place { get; set; }
+    public PrayerMethod Method { get; set; } = PrayerMethod.UmmAlQura;
+    /// <summary>العصر على المذهب الحنفي (ظل المثلين).</summary>
+    public bool HanafiAsr { get; set; }
+    /// <summary>تعديل يدوي بالدقائق: الفجر، الشروق، الظهر، العصر، المغرب، العشاء.</summary>
+    public int[] Offsets { get; set; } = new int[6];
+    /// <summary>تعديل التاريخ الهجري بالأيام (−2..+2) إن خالف رؤية بلدك.</summary>
+    public int HijriAdjust { get; set; }
+
+    /// <summary>التذكير بالصلاة.</summary>
+    public bool Remind { get; set; } = true;
+    /// <summary>تذكير قبل الصلاة بعدد دقائق (0 = عند دخول الوقت فقط).</summary>
+    public int RemindBefore { get; set; } = 10;
+    /// <summary>إيقاف الفيديو عند دخول الوقت (يكمل من الثانية نفسها).</summary>
+    public bool PauseAtAdhan { get; set; } = true;
+    /// <summary>صوت التنبيه: none أو tone أو file.</summary>
+    public string Sound { get; set; } = "tone";
+    public string? SoundFile { get; set; }
+
+    public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
+
+    public PrayerTimes.Day? Today(DateTime nowAtPlace) => Place == null ? null : For(DateOnly.FromDateTime(nowAtPlace));
+
+    public PrayerTimes.Day? For(DateOnly date) => Place == null ? null
+        : PrayerTimes.Compute(date, Place.Latitude, Place.Longitude, Place.Zone(), Method, HanafiAsr, Offsets);
+}

@@ -748,6 +748,7 @@ internal sealed partial class MainForm
 
         UpdatePlayButton();
         TrackTick();
+        IbadaTick();
 
         // شباك الصورة دايمًا جوه مساحة الفيديو (مالوش لازمة والشباك متصغّر)
         if (IsActive && WindowState != FormWindowState.Minimized && Due(ref _dueHeal, 1000)) HealVideoFit();

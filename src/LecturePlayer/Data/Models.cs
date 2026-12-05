@@ -901,6 +901,9 @@ public sealed class AppSettings
     /// <summary>داخل بحساب Google على جهاز شخصي: البرنامج يفتح على آخر مكتبة (وتبويباتها) ولو كان الخيار السابق معطّلًا.</summary>
     public bool OpenLastWhenSignedIn { get; set; } = true;
 
+    /// <summary>«عبادتي»: المدينة وطريقة الحساب والتذكير (على هذا الجهاز).</summary>
+    public IbadaSettings Ibada { get; set; } = new();
+
     /// <summary>
     /// المكتبة اللي كانت مفتوحة لما البرنامج قفل عشان يثبّت تحديث: بتتفتح مرة واحدة بعد التحديث
     /// (المثبّت بيشغّل البرنامج من غير ملف). null = مفيش.

@@ -30,6 +30,7 @@ internal sealed partial class MainForm
         Item("وضع التركيز…", StartFocusDialog),
         Item("بحث في كلام كل الفيديوهات…", ShowTranscriptSearch, display: "Ctrl+Shift+F"),
         Item("اسأل عن أي شيء في الدورة…", AskCourse, display: "Ctrl+K"),
+        Item("🌙  عبادتي (مواقيت الصلاة)", () => ShowIbada()),
     };
 
     private IEnumerable<ToolStripItem> NetToolItems() => new ToolStripItem[]

@@ -1,0 +1,342 @@
+using System.Globalization;
+using LecturePlayer.Data;
+using LecturePlayer.UI;
+using LibVLCSharp.Shared;
+
+namespace LecturePlayer;
+
+/// <summary>
+/// «عبادتي»: مواقيت الصلاة والتذكير بها (والأذكار والمتابعة والمصحف في صفحات النافذة).
+/// التذكير: قبل الوقت بدقائق، وعند دخوله شريط وتنبيه وصوت، ويقف الفيديو على ثانيته إن شاء المستخدم.
+/// على شاشة الفصل (جهاز مشترك) وأثناء التسجيل: شريط صامت فقط، لا صوت ولا إيقاف.
+/// </summary>
+internal sealed partial class MainForm
+{
+    private IbadaForm? _ibadaForm;
+    private long _dueIbada;
+    /// <summary>ما نُبِّه به: «التاريخ|الصلاة|قبل أو عند».</summary>
+    private readonly HashSet<string> _ibadaFired = new();
+    private bool _ibadaPausedVideo;
+    private MediaPlayer? _ibadaSound;
+
+    /// <summary>للفحص: الوقت الحالي (عالمي).</summary>
+    internal static Func<DateTime>? IbadaNowForTest;
+    /// <summary>للفحص: يُستدعى بدل تشغيل الصوت.</summary>
+    internal static Action<string>? IbadaSoundForTest;
+    /// <summary>للفحص: المدينة بدل نافذة الاختيار (null = أُلغي).</summary>
+    internal static Func<IbadaPlace?>? SmokeIbadaCity;
+    internal IbadaForm? IbadaFormForTest => _ibadaForm;
+
+    private static DateTime IbadaUtcNow() => IbadaNowForTest?.Invoke() ?? DateTime.UtcNow;
+
+    /// <summary>مدة الإشعار عند دخول الوقت: بعدها لا يُنبَّه (فتح البرنامج بعد الصلاة بساعة لا يُطلق أذانًا).</summary>
+    private const int AdhanWindowMinutes = 15;
+
+    // =====================================================================
+    //  النافذة
+    // =====================================================================
+
+    internal void ShowIbada(string? page = null)
+    {
+        if (_ibadaForm is { IsDisposed: false })
+        {
+            if (page != null) _ibadaForm.ShowPage(page);
+            _ibadaForm.Activate();
+            return;
+        }
+        var f = new IbadaForm(_settings, IbadaUtcNow);
+        f.ChangeCityRequested += () => { if (ChooseIbadaCity(f)) f.RefreshPrayer(); };
+        f.PrefsRequested += () => { if (IbadaPrefsDialog(f)) f.RefreshPrayer(); };
+        AddIbadaPages(f);
+        f.FormClosed += (_, _) => _ibadaForm = null;
+        _ibadaForm = f;
+        f.Show(this);
+        if (page != null) f.ShowPage(page);
+        if (_settings.Ibada.Place == null && ChooseIbadaCity(f)) f.RefreshPrayer();
+    }
+
+    /// <summary>صفحات «عبادتي» الأخرى (الأذكار، المتابعة، المصحف).</summary>
+    partial void AddIbadaPages(IbadaForm f);
+
+    // =====================================================================
+    //  اختيار المدينة
+    // =====================================================================
+
+    private bool ChooseIbadaCity(IWin32Window owner)
+    {
+        IbadaPlace? chosen;
+        if (SmokeIbadaCity != null) chosen = SmokeIbadaCity();
+        else chosen = CityDialog(owner);
+        if (chosen == null) return false;
+        ApplyIbadaPlace(chosen);
+        return true;
+    }
+
+    /// <summary>يحفظ المدينة، ويضبط طريقة الحساب والمذهب على المعتاد في بلدها إن تغيّر البلد.</summary>
+    internal void ApplyIbadaPlace(IbadaPlace place)
+    {
+        var s = _settings.Ibada;
+        bool newCountry = s.Place == null || !string.Equals(s.Place.CountryCode, place.CountryCode, StringComparison.OrdinalIgnoreCase);
+        s.Place = place;
+        if (newCountry && place.CountryCode.Length == 2)
+            (s.Method, s.HanafiAsr) = PrayerTimes.DefaultFor(place.CountryCode);
+        _ibadaFired.Clear();
+        SaveSettings();
+        Log.Info($"ibada place: {place.CountryCode} {place.TimeZone}, method {s.Method}");
+    }
+
+    private IbadaPlace? CityDialog(IWin32Window owner)
+    {
+        using var kit = new FormKit("اختر مدينتك", 560);
+        kit.Header("ابحث عن مدينتك");
+        var row = new Panel();
+        var box = new TextBox { Dock = DockStyle.Fill };
+        var go = new PillButton("ابحث", PillStyle.Primary) { Dock = DockStyle.Left };
+        row.Controls.Add(box);
+        row.Controls.Add(go);
+        kit.Row("اسم المدينة", row);
+        var results = kit.Full(new ListBox { IntegralHeight = false, BorderStyle = BorderStyle.None, BackColor = Theme.Input, ForeColor = Theme.Text, Font = new Font("Segoe UI", 10.5f) }, 200);
+        var status = kit.Note("اكتب اسم المدينة بالعربية أو الإنجليزية ثم اضغط «ابحث».", 22);
+        kit.Note(CitySearch.Attribution + ". يُستخدم الإنترنت هنا فقط؛ المواقيت تُحسب بعدها على جهازك.", 22);
+
+        kit.Header("أو أدخل الموقع بنفسك");
+        var lat = kit.Row("خط العرض", new TextBox { RightToLeft = RightToLeft.No, PlaceholderText = "مثال: 24.6877" });
+        var lng = kit.Row("خط الطول", new TextBox { RightToLeft = RightToLeft.No, PlaceholderText = "مثال: 46.7219" });
+        var zones = TimeZoneInfo.GetSystemTimeZones();
+        var zone = kit.Row("المنطقة الزمنية", new SelectBox { RightToLeft = RightToLeft.No });
+        foreach (var z in zones) zone.Items.Add(z.DisplayName);
+        zone.SelectedIndex = Math.Max(0, zones.ToList().FindIndex(z => z.Id == TimeZoneInfo.Local.Id));
+
+        var found = new List<IbadaPlace>();
+        async void Search()
+        {
+            string q = box.Text.Trim();
+            if (q.Length < 2) { status.Text = "اكتب حرفين على الأقل."; return; }
+            go.Enabled = false; status.Text = "جارٍ البحث…";
+            try
+            {
+                var list = await CitySearch.SearchAsync(q);
+                found.Clear(); found.AddRange(list);
+                results.Items.Clear();
+                foreach (var p in list) results.Items.Add(p.Label);
+                if (list.Count > 0) results.SelectedIndex = 0;
+                status.Text = list.Count == 0 ? "لم تُعثر على مدينة بهذا الاسم. جرّب كتابته بالإنجليزية." : "اختر مدينتك ثم اضغط «حفظ».";
+            }
+            catch (InvalidOperationException ex) { status.Text = ex.Message; }
+            catch (Exception ex) { status.Text = "تعذّر البحث."; Log.Error("city search", ex); }
+            finally { if (!go.IsDisposed) go.Enabled = true; }
+        }
+        go.Click += (_, _) => Search();
+        box.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Search(); } };
+        results.DoubleClick += (_, _) => { if (results.SelectedIndex >= 0) kit.Ok?.PerformClick(); };
+
+        kit.Buttons();
+        IbadaPlace? result = null;
+        kit.Form.FormClosing += (_, e) =>
+        {
+            if (kit.Form.DialogResult != DialogResult.OK) return;
+            if (results.SelectedIndex >= 0 && results.SelectedIndex < found.Count) { result = found[results.SelectedIndex]; return; }
+            if (TryCoord(lat.Text, 90, out double la) && TryCoord(lng.Text, 180, out double lo))
+            {
+                var z = zones[Math.Max(0, zone.SelectedIndex)];
+                result = new IbadaPlace { Name = $"{la:0.####}، {lo:0.####}", Latitude = la, Longitude = lo, TimeZone = z.Id };
+                return;
+            }
+            Dialogs.Error(kit.Form, "اختر مدينة من نتائج البحث، أو أدخل خط العرض وخط الطول بالأرقام.");
+            e.Cancel = true;
+        };
+        return kit.Show(owner) == DialogResult.OK ? result : null;
+    }
+
+    private static bool TryCoord(string text, double max, out double v)
+    {
+        string t = new string(text.Trim().Select(ch => ch is >= '٠' and <= '٩' ? (char)('0' + (ch - '٠')) : ch == '٫' ? '.' : ch).ToArray());
+        return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && Math.Abs(v) <= max;
+    }
+
+    // =====================================================================
+    //  إعدادات المواقيت
+    // =====================================================================
+
+    private bool IbadaPrefsDialog(IWin32Window owner)
+    {
+        var s = _settings.Ibada;
+        using var kit = new FormKit("إعدادات المواقيت", 600);
+        kit.Header("طريقة الحساب");
+        var methods = PrayerTimes.Methods.Keys.ToList();
+        var method = kit.Row("الطريقة", new SelectBox());
+        foreach (var m in methods) method.Items.Add(PrayerTimes.Methods[m].Name);
+        method.SelectedIndex = Math.Max(0, methods.IndexOf(s.Method));
+        var asr = kit.Row("العصر", new SelectBox());
+        asr.Items.Add("الجمهور (ظل المثل)");
+        asr.Items.Add("الحنفي (ظل المثلين)");
+        asr.SelectedIndex = s.HanafiAsr ? 1 : 0;
+        kit.Note("في أم القرى يكون العشاء بعد المغرب بـ 90 دقيقة، وفي رمضان بـ 120 دقيقة.");
+
+        kit.Header("تعديل يدوي (بالدقائق)");
+        kit.Note("إن خالف مسجدك الحساب بدقيقة أو اثنتين فعدّل هنا.");
+        var offs = new NumberBox[6];
+        for (int i = 0; i < 6; i++)
+            offs[i] = kit.Row(PrayerTimes.Names[i], new NumberBox { Minimum = -30, Maximum = 30, Value = s.Offset(i) });
+        var hijri = kit.Row("التاريخ الهجري (يوم)", new NumberBox { Minimum = -2, Maximum = 2, Value = Math.Clamp(s.HijriAdjust, -2, 2) });
+
+        kit.Header("التذكير");
+        var remind = kit.Row("التذكير بالصلاة", new ToggleSwitch { Text = "ذكّرني بالصلاة", Checked = s.Remind });
+        var before = kit.Row("قبل الوقت (دقيقة)", new NumberBox { Minimum = 0, Maximum = 60, Value = Math.Clamp(s.RemindBefore, 0, 60) });
+        var pause = kit.Row("الفيديو", new ToggleSwitch { Text = "أوقف الفيديو عند دخول الوقت", Checked = s.PauseAtAdhan });
+        var sounds = new[] { ("none", "بلا صوت"), ("tone", "نغمة هادئة"), ("file", "ملف صوت من جهازي…") };
+        var sound = kit.Row("الصوت", new SelectBox());
+        foreach (var (_, l) in sounds) sound.Items.Add(l);
+        sound.SelectedIndex = Math.Max(0, Array.FindIndex(sounds, x => x.Item1 == s.Sound));
+        string? file = s.SoundFile;
+        var fileNote = kit.Note(file != null ? "الملف: " + Path.GetFileName(file) : "", 22);
+        sound.SelectedIndexChanged += (_, _) =>
+        {
+            if (sounds[Math.Max(0, sound.SelectedIndex)].Item1 != "file") return;
+            using var d = new OpenFileDialog { Title = "اختر صوت التنبيه", Filter = "ملفات صوت|*.mp3;*.wav;*.m4a;*.ogg;*.opus;*.aac;*.wma|كل الملفات|*.*" };
+            if (d.ShowDialog(kit.Form) == DialogResult.OK) { file = d.FileName; fileNote.Text = "الملف: " + Path.GetFileName(file); }
+            else if (file == null) sound.SelectedIndex = 1;
+        };
+        kit.Note("على شاشة الفصل وأثناء التسجيل: شريط صامت فقط، فلا صوت ولا إيقاف للعرض.");
+
+        kit.Buttons();
+        if (kit.Show(owner) != DialogResult.OK) return false;
+        s.Method = methods[Math.Max(0, method.SelectedIndex)];
+        s.HanafiAsr = asr.SelectedIndex == 1;
+        s.Offsets = offs.Select(o => (int)o.Value).ToArray();
+        s.HijriAdjust = (int)hijri.Value;
+        s.Remind = remind.Checked;
+        s.RemindBefore = (int)before.Value;
+        s.PauseAtAdhan = pause.Checked;
+        s.Sound = sounds[Math.Max(0, sound.SelectedIndex)].Item1;
+        if (s.Sound == "file" && file == null) s.Sound = "tone";
+        s.SoundFile = file;
+        _ibadaFired.Clear();
+        SaveSettings();
+        return true;
+    }
+
+    // =====================================================================
+    //  التذكير (من مؤقت الواجهة)
+    // =====================================================================
+
+    private void IbadaTick()
+    {
+        if (!Due(ref _dueIbada, 1000)) return;
+        var s = _settings.Ibada;
+        if (s.Place == null || !s.Remind) return;
+        try { IbadaCheck(s); }
+        catch (Exception ex) { Log.Error("ibada tick", ex); _dueIbada = Environment.TickCount64 + 60_000; }
+    }
+
+    internal void IbadaCheck(IbadaSettings s)
+    {
+        var tz = s.Place!.Zone();
+        var now = TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), tz);
+        var day = s.For(DateOnly.FromDateTime(now))!;
+        foreach (var p in new[] { Prayer.Fajr, Prayer.Dhuhr, Prayer.Asr, Prayer.Maghrib, Prayer.Isha })
+        {
+            var at = day[p];
+            string name = PrayerTimes.Names[(int)p];
+            string k = $"{day.Date:yyyy-MM-dd}|{p}";
+            if (now >= at && now < at.AddMinutes(AdhanWindowMinutes))
+            {
+                if (_ibadaFired.Add(k + "|at")) { _ibadaFired.Add(k + "|pre"); IbadaAdhan(p, at); }
+            }
+            else if (s.RemindBefore > 0 && now >= at.AddMinutes(-s.RemindBefore) && now < at)
+            {
+                if (_ibadaFired.Add(k + "|pre"))
+                    ShowBanner($"بقي {IbadaForm.Span(at - now)} على صلاة {name} ({IbadaForm.Clock(at)})", BannerKind.Info, seconds: 30, key: "ibada");
+            }
+        }
+        if (_ibadaFired.Count > 200) _ibadaFired.Clear();
+    }
+
+    /// <summary>هل التنبيه صامت (شاشة الفصل أو تسجيل جارٍ)؟</summary>
+    private bool IbadaQuiet => _settings.Account is { SharedDevice: true } || Recording;
+
+    private void IbadaAdhan(Prayer p, DateTime at)
+    {
+        var s = _settings.Ibada;
+        string name = PrayerTimes.Names[(int)p];
+        bool quiet = IbadaQuiet;
+        _ibadaPausedVideo = false;
+        if (!quiet && s.PauseAtAdhan && PlayingNow)
+        {
+            PausePlayback();
+            _ibadaPausedVideo = true;
+        }
+        string text = $"حان الآن وقت صلاة {name} ({IbadaForm.Clock(at)})" + (_ibadaPausedVideo ? " — أوقفنا الفيديو، وتكمل من حيث توقفت" : "");
+        if (_ibadaPausedVideo)
+            ShowBanner(text, BannerKind.Success, "أكمل الفيديو", ResumeAfterIbada, seconds: 0, key: "ibada");
+        else
+            ShowBanner(text, BannerKind.Success, seconds: 120, key: "ibada");
+        if (!quiet)
+        {
+            Notify("عبادتي", $"حان وقت صلاة {name}");
+            IbadaPlaySound(s);
+        }
+        Log.Info($"ibada adhan: {p}{(quiet ? " (quiet)" : "")}{(_ibadaPausedVideo ? ", paused video" : "")}");
+    }
+
+    private void ResumeAfterIbada()
+    {
+        StopIbadaSound();
+        if (_ibadaPausedVideo && !PlayingNow) TogglePlay();
+        _ibadaPausedVideo = false;
+    }
+
+    private void IbadaPlaySound(IbadaSettings s)
+    {
+        if (s.Sound == "none") return;
+        string? file = s.Sound == "file" && s.SoundFile != null && File.Exists(s.SoundFile) ? s.SoundFile : null;
+        if (IbadaSoundForTest != null) { IbadaSoundForTest(file ?? "tone"); return; }
+        try
+        {
+            if (file == null)
+            {
+                using var ms = new MemoryStream(ChimeWav());
+                using var sp = new System.Media.SoundPlayer(ms);
+                sp.Play();
+                return;
+            }
+            StopIbadaSound();
+            _ibadaSound = new MediaPlayer(_libVLC);
+            using var media = new Media(_libVLC, file, FromType.FromPath);
+            _ibadaSound.Play(media);
+        }
+        catch (Exception ex) { Log.Error("ibada sound", ex); }
+    }
+
+    private void StopIbadaSound()
+    {
+        var mp = _ibadaSound;
+        _ibadaSound = null;
+        if (mp == null) return;
+        try { mp.Stop(); mp.Dispose(); } catch { }
+    }
+
+    /// <summary>نغمة هادئة من نغمتين تتلاشيان (تُولَّد في الذاكرة، بلا ملفات).</summary>
+    internal static byte[] ChimeWav()
+    {
+        const int rate = 22050;
+        double[] freqs = { 659.25, 880.0 };
+        int per = (int)(rate * 0.9);
+        int samples = per * freqs.Length;
+        using var ms = new MemoryStream();
+        using (var bw = new BinaryWriter(ms, System.Text.Encoding.ASCII, leaveOpen: true))
+        {
+            bw.Write("RIFF"u8.ToArray()); bw.Write(36 + samples * 2); bw.Write("WAVE"u8.ToArray());
+            bw.Write("fmt "u8.ToArray()); bw.Write(16); bw.Write((short)1); bw.Write((short)1); bw.Write(rate); bw.Write(rate * 2); bw.Write((short)2); bw.Write((short)16);
+            bw.Write("data"u8.ToArray()); bw.Write(samples * 2);
+            for (int n = 0; n < freqs.Length; n++)
+                for (int i = 0; i < per; i++)
+                {
+                    double t = (double)i / rate;
+                    double env = Math.Min(1, t * 40) * Math.Exp(-3.2 * t);
+                    bw.Write((short)(Math.Sin(2 * Math.PI * freqs[n] * t) * 9000 * env));
+                }
+        }
+        return ms.ToArray();
+    }
+}
