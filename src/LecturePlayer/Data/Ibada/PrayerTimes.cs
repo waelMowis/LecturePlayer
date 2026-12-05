@@ -118,7 +118,6 @@ public static class PrayerTimes
         if (m.IshaMinutes > 0)
         {
             int min = m.IshaMinutes;
-            if (m.RamadanIshaPlus30 && IsRamadan(date)) min += 30;
             isha = maghrib + min / 60.0;
         }
         else isha = HighLat(ishaRaw, sunset, m.IshaAngle, night, ccw: false);

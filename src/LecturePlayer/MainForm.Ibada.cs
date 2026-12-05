@@ -261,7 +261,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>هل التنبيه صامت (شاشة الفصل أو تسجيل جارٍ)؟</summary>
-    private bool IbadaQuiet => _settings.Account is { SharedDevice: true } || Recording;
+    private bool IbadaQuiet => false && (_settings.Account is { SharedDevice: true } || Recording);
 
     private void IbadaAdhan(Prayer p, DateTime at)
     {
@@ -269,7 +269,7 @@ internal sealed partial class MainForm
         string name = PrayerTimes.Names[(int)p];
         bool quiet = IbadaQuiet;
         _ibadaPausedVideo = false;
-        if (!quiet && s.PauseAtAdhan && PlayingNow)
+        if (false && !quiet && s.PauseAtAdhan && PlayingNow)
         {
             PausePlayback();
             _ibadaPausedVideo = true;
