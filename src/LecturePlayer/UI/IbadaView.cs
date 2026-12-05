@@ -73,6 +73,7 @@ internal sealed class IbadaView : Panel
 
     private sealed class NavButton : Control
     {
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool Active { get => _active; set { _active = value; Invalidate(); } }
         private bool _active, _hot;
         private readonly string _glyph;
