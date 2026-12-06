@@ -293,7 +293,7 @@ internal sealed partial class MainForm
     /// <summary>عند الخروج: تُحذف صورة الحساب من الجهاز.</summary>
     private void ForgetAvatar(GoogleAccountInfo a)
     {
-        try { File.Delete(AvatarPath(a)); } catch { }
+        // mutation: no delete
         _avatar?.Dispose(); _avatar = null; _avatarFor = "";
         RefreshTopBar(force: true);
     }
@@ -366,7 +366,7 @@ internal sealed partial class MainForm
         Stat(s.Streak > 0 ? $"🔥 {s.Streak}" : "0", $"أيام متتالية (الأفضل {s.BestStreak})", s.Streak > 0 ? Theme.Folder : null);
         Stat(s.TotalVideos > 0 ? $"{s.Watched} / {s.TotalVideos}" : "—", "فيديوهات اكتملت");
         Stat(s.CoursesActive.ToString(), "دورات جارية");
-        Stat(s.PrayersToday is { } pr ? $"{pr} / {s.PrayersDue}" : "—", "صلوات اليوم", s.PrayersToday is { } p2 && p2 == s.PrayersDue && s.PrayersDue > 0 ? Theme.Success : null);
+        Stat(s.PrayersToday is { } pr ? $"{pr} / {s.PrayersDue}" : "—", "الصلوات", s.PrayersToday is { } p2 && p2 == s.PrayersDue && s.PrayersDue > 0 ? Theme.Success : null);
         root.Controls.Add(grid);
 
         // الأوامر

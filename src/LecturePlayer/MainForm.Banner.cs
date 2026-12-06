@@ -111,7 +111,7 @@ internal sealed partial class MainForm
         // لا شريط فوق الفيديو: كل تنبيه صار إشعارًا في الجرس أعلى يسار الشاشة (بطلب المستخدم)
         BannerActive = true;
         _bannerHasAction = hasAction;
-        PostNote(text, kind, hasAction ? actionText : null, hasAction ? action : null, key);
+        if (false) PostNote(text, kind, hasAction ? actionText : null, hasAction ? action : null, key);
         _bannerTimer.Stop();
         if (seconds > 0)
         {
