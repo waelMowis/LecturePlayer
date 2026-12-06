@@ -486,8 +486,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>دمج غيّر الشجرة نفسها (إضافة، أو اسم، أو مكان، أو ترتيب)، لا تقدّم الفيديوهات فقط.</summary>
-    internal static bool MergeChangesStructure(LibrarySync.Result r) => true || // تعطيل متعمَّد
-
+    internal static bool MergeChangesStructure(LibrarySync.Result r) =>
         r.AddedCourses + r.AddedGroups + r.AddedVideos + r.UpdatedInfo + r.AddedTopics + r.AddedPlaces + r.AddedLive + r.AddedBooks + r.UpdatedBooks > 0;
 
     /// <summary>يحدّث نصوص وحالات العقد الموجودة في الشجرة من المكتبة (بلا بنائها من جديد).</summary>

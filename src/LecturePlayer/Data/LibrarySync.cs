@@ -390,7 +390,7 @@ public static class LibrarySync
             case "v": { bool any = false; foreach (var g in lib.AllGroups) any |= g.Videos.RemoveAll(v => VideoKey(v) == key) > 0; return any; }
             case "bm": { bool any = false; foreach (var v in lib.AllVideos) any |= v.Bookmarks.RemoveAll(b => b.Id == id) > 0; return any; }
             case "t": return lib.Topics.RemoveAll(t => t.Id == id) > 0;
-            case "p": { var p = lib.Places.FirstOrDefault(x => x.Id == id); if (p == null) return false; lib.RemovePlace(p, touch: true); return true; }
+            case "p": { var p = lib.Places.FirstOrDefault(x => x.Id == id); if (p == null) return false; lib.RemovePlace(p, touch: false); return true; }
             case "k": return lib.Links.RemoveAll(l => l.Id == id) > 0;
             case "l": return lib.Live.RemoveAll(l => l.Id == id) > 0;
             case "s": return lib.Shelves.RemoveAll(x => x.Id == id) > 0;
