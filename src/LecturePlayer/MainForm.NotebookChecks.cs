@@ -20,7 +20,8 @@ internal partial class MainForm
         // ---------- القوائم ----------
         var top = _menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
         Check(top.Take(9).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
-        Check(_boardQuick.Text!.Contains("سبورة") && _menu.Items.IndexOf(_boardQuick) == _menu.Items.Count - 2 && _menu.Items.IndexOf(_lessonQuick) == _menu.Items.Count - 1,
+        var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
+        Check(_boardQuick.Text!.Contains("سبورة") && bar.IndexOf(_boardQuick) == bar.Count - 2 && bar.IndexOf(_lessonQuick) == bar.Count - 1,
             "quick board and lesson buttons after the menus");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
         var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _lessonMenu && i != _lessonQuick).ToList();
