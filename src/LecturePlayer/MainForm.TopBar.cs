@@ -2,7 +2,6 @@ using System.Drawing.Drawing2D;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using LecturePlayer.Data;
-using LecturePlayer.Data.Ibada;
 using LecturePlayer.UI;
 
 namespace LecturePlayer;
@@ -159,7 +158,7 @@ internal sealed partial class MainForm
         int textW = width - row.Padding.Horizontal - bar.Width - LogicalToDeviceUnits(6);
         var text = new Label { Text = n.Text, ForeColor = Theme.Text, Font = new Font("Segoe UI", 9.5f), AutoSize = false, Width = textW, TextAlign = ContentAlignment.TopRight };
         text.Height = TextRenderer.MeasureText(n.Text, text.Font, new Size(textW, 0), TextFormatFlags.WordBreak | TextFormatFlags.RightToLeft).Height + LogicalToDeviceUnits(4);
-        var time = new Label { Text = Ago(n.At), ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f), AutoSize = false, Width = textW, Height = LogicalToDeviceUnits(18), TextAlign = ContentAlignment.MiddleRight };
+        var time = new Label { Text = NoteAgo(n.At), ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f), AutoSize = false, Width = textW, Height = LogicalToDeviceUnits(18), TextAlign = ContentAlignment.MiddleRight };
         var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill, BackColor = Theme.Panel, Padding = Padding.Empty, Margin = Padding.Empty };
         stack.Controls.Add(text);
         stack.Controls.Add(time);
@@ -188,7 +187,7 @@ internal sealed partial class MainForm
         try { act?.Invoke(); } catch (Exception ex) { Log.Error("note action", ex); }
     }
 
-    private static string Ago(DateTime at)
+    private static string NoteAgo(DateTime at)
     {
         var d = DateTime.Now - at;
         if (d.TotalMinutes < 1) return "الآن";
