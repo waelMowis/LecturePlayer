@@ -831,6 +831,7 @@ internal sealed partial class MainForm
         // نسخة احتياطية كل 6 ساعات والبرنامج مفتوح أيضًا (لا عند فتح المكتبة فقط) — من الملف المحفوظ
         // وجود ملفات المكتبة يُفحص في الخلفية قبل أن ينتهي حفظه في الذاكرة (5 دقائق)، فلا يفحصه الحفظ أو بناء الشجرة على الواجهة
         if (Due(ref _dueFileWarm, 120_000)) WarmFileCache();
+        RefreshTopBar();
         if (Due(ref _dueBackup, 30 * 60_000) && HasLibrary && !_dirty && _library.LessonOf == null) Storage.BackupIfDue(_libraryPath);
         if (_dirty && Due(ref _dueSave, 10_000)) SaveLibrary(); // حفظ تلقائي كل 10 ثواني لو في تغيير
         else if (_positionDirty && Due(ref _duePositionSave, 60_000)) SaveLibrary(); // مكان التشغيل بس: كل دقيقة

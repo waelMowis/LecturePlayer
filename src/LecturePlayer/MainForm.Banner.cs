@@ -108,8 +108,10 @@ internal sealed partial class MainForm
         }
         else host.Width = LogicalToDeviceUnits(4);
 
-        _banner.Visible = true;
-        _banner.Invalidate();
+        // لا شريط فوق الفيديو: كل تنبيه صار إشعارًا في الجرس أعلى يسار الشاشة (بطلب المستخدم)
+        BannerActive = true;
+        _bannerHasAction = hasAction;
+        PostNote(text, kind, hasAction ? actionText : null, hasAction ? action : null, key);
         _bannerTimer.Stop();
         if (seconds > 0)
         {
@@ -118,12 +120,19 @@ internal sealed partial class MainForm
         }
     }
 
+    /// <summary>آخر تنبيه ما زال قائمًا (لم يُغلق ولم تنتهِ مدته) — يقابل «الشريط ظاهر» قبل الإشعارات.</summary>
+    internal bool BannerActive { get; private set; }
+    private bool _bannerHasAction;
+    internal bool BannerHasAction => BannerActive && _bannerHasAction;
+
     private void HideBanner(string? key = null)
     {
+        if (key != null) RemoveNotes(key);   // انتهى سببه: يُرفع من الجرس أيضًا (زره لم يعد صالحًا)
         if (_banner == null) return;
         if (key != null && _bannerKey != key) return; // التنبيه اللي ظاهر دلوقتي مش هو اللي عايزين نشيله
         _bannerTimer.Stop();
         _banner.Visible = false;
+        BannerActive = false;
         _bannerActionHandler = null;
         _bannerKey = null;
     }

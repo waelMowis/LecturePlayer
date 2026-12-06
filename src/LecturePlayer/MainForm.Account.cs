@@ -459,6 +459,7 @@ internal sealed partial class MainForm
         // يكفي أن يُنسى رمز هذا الجهاز؛ وإلغاء الإذن كله من صفحة حساب Google لمن أراده.
         Log.Info("sign-out: local token forgotten (grant not revoked: it would sign out every device)");
         _settings.Account = null; _authExpired = false; HideBanner("account-expired");
+        ForgetAvatar(a);
         _mirror = null; _accessToken = null;
         if (root != null) _settings.RecentFiles.RemoveAll(f => f.StartsWith(root, StringComparison.OrdinalIgnoreCase));
         if (root != null && _settings.LastLibraryPath?.StartsWith(root, StringComparison.OrdinalIgnoreCase) == true) _settings.LastLibraryPath = null;

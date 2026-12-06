@@ -1007,6 +1007,7 @@ internal sealed partial class MainForm : Form
         _lessonQuick.Click += (_, _) => NewLessonDialog();
         ApplyLessonQuick();
         _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _lessonMenu, play, view, tools, help, _boardQuick, _lessonQuick });
+        BuildTopBar();
     }
 
     private static ToolStripMenuItem SubMenu(string text, params ToolStripItem[] items)

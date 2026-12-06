@@ -53,7 +53,7 @@ internal sealed partial class MainForm
             var day = _settings.Ibada.For(new DateOnly(2026, 12, 5))!;
             DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), riyadh.Zone());
             void At(DateTime local) => IbadaNowForTest = () => Utc(local);
-            string BannerNow() => _banner is { Visible: true } && _bannerKey == "ibada" ? _bannerText.Text : "";
+            string BannerNow() => BannerActive && _bannerKey == "ibada" ? _bannerText.Text : "";
             _adhkarDoneToday.Clear(); _adhkarProgress.Clear();
 
             A("I-12", "صفحة الأذكار: الذكر والعدّاد والانتقال، والإتمام يُسجَّل، والتقدّم يبقى في اليوم نفسه ويبدأ من جديد غدًا", () =>

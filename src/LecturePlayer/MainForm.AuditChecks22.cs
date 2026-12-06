@@ -56,6 +56,86 @@ internal sealed partial class MainForm
         });
     }
 
+    /// <summary>TB-01..TB-03: صورة الحساب والإحصائيات وتسجيل الخروج، وجرس الإشعارات بدل الشريط فوق الفيديو.</summary>
+    private void RunTopBarChecks(Action<string, string, Func<string?>> A)
+    {
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
+
+        A("TB-01", "الإشعارات في الجرس لا شريط فوق الفيديو: عدد غير المقروء، والمفتاح نفسه يُحدَّث لا يتكرر، وزر الإجراء يعمل ويُرفع، وانتهاء السبب يرفعه", () =>
+        {
+            if (_bellItem == null || _profileItem == null) return "لا جرس أو صورة في شريط القوائم";
+            if (!_menu.Items.Contains(_bellItem) || _bellItem.Alignment != ToolStripItemAlignment.Right || _profileItem.Alignment != ToolStripItemAlignment.Right) return "ليسا في طرف الشريط";
+            _notes.Clear(); UpdateBell(false);
+            ShowBanner("تجربة إشعار", BannerKind.Info, seconds: 5, key: "tb1");
+            if (_banner is { Visible: true }) return "ظهر الشريط فوق الفيديو";
+            if (UnreadNotes != 1 || _bellItem.Badge != 1) return $"العدد {UnreadNotes}/{_bellItem.Badge}";
+            ShowBanner("تجربة إشعار محدَّث", BannerKind.Warning, seconds: 5, key: "tb1");
+            if (_notes.Count != 1 || _notes[0].Text != "تجربة إشعار محدَّث" || _bellItem.BadgeColor != Theme.Danger) return "المفتاح نفسه تكرر أو لم يتحدّث";
+            bool ran = false;
+            ShowBanner("إشعار بزر", BannerKind.Info, "نفّذ", () => ran = true, seconds: 0, key: "tb2");
+            var n = _notes.First(x => x.Key == "tb2");
+            if (n.ActionText != "نفّذ" || !BannerHasAction) return "زر الإجراء";
+            RunNoteAction(n);
+            if (!ran || _notes.Any(x => x.Key == "tb2")) return "الزر لم يعمل أو بقي";
+            ShowBanner("ينتهي سببه", BannerKind.Info, "زر", () => { }, seconds: 0, key: "tb3");
+            HideBanner("tb3");
+            if (_notes.Any(x => x.Key == "tb3")) return "بقي إشعار انتهى سببه";
+            ShowNotificationsPopup();
+            if (!Until(() => _popup is { Visible: true }, 3000)) return "قائمة الإشعارات لم تظهر";
+            bool listed = PopupContentForTest?.Controls.OfType<FlowLayoutPanel>().FirstOrDefault()?.Controls.Count > 0;
+            _popup?.Close();
+            if (UnreadNotes != 0 || _bellItem.Badge != 0) return "فتح القائمة لم يجعلها مقروءة";
+            _notes.Clear(); UpdateBell(false); HideBanner();
+            return listed ? null : "القائمة فارغة";
+        });
+
+        A("TB-02", "صورة الحساب: بلا حساب «دخول»؛ بحساب تُنزَّل الصورة وتُحفظ ويظهر الاسم الأول؛ والخروج يحذفها", () =>
+        {
+            var old = _settings.Account;
+            try
+            {
+                _settings.Account = null; RefreshTopBar(force: true);
+                if (_profileItem!.Label != "دخول" || _profileItem.Avatar != null) return "بلا حساب: " + _profileItem.Label;
+                using (var bmp = new Bitmap(64, 64)) using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.SeaGreen);
+                    using var ms = new MemoryStream(); bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                    var bytes = ms.ToArray();
+                    AvatarFetchForTest = _ => Task.FromResult<byte[]?>(bytes);
+                }
+                var a = new GoogleAccountInfo { Subject = "tb-test-" + Guid.NewGuid().ToString("N")[..6], Email = "student@example.com", Name = "Wael Owais" };
+                _settings.Account = a; RefreshTopBar(force: true);
+                if (_profileItem.Label != "Wael" || _profileItem.Initial != "W") return "الاسم: " + _profileItem.Label;
+                if (!Until(() => _profileItem.Avatar != null, 5000)) return "لم تظهر الصورة";
+                if (!File.Exists(AvatarPath(a))) return "لم تُحفظ الصورة";
+                ForgetAvatar(a);
+                return File.Exists(AvatarPath(a)) || _avatar != null ? "الخروج لم يحذف الصورة" : null;
+            }
+            finally { AvatarFetchForTest = null; _settings.Account = old; RefreshTopBar(force: true); }
+        });
+
+        A("TB-03", "لوحة الحساب: الإحصائيات (اليوم، 7 أيام، الأيام المتتالية، الفيديوهات، الدورات، الصلوات) وأوامر الحساب وتسجيل الخروج", () =>
+        {
+            var old = _settings.Account;
+            try
+            {
+                var s = ComputeProfileStats();
+                if (s.TodayMinutes < 0 || s.WeekMinutes < s.TodayMinutes - 0.01 || s.Watched > s.TotalVideos || s.GoalMinutes <= 0) return $"أرقام غير منطقية: {s}";
+                if (HasLibrary && s.TotalVideos != _library.AllVideos.Count()) return "عدد الفيديوهات";
+                _settings.Account = new GoogleAccountInfo { Subject = "tb3", Email = "s@example.com", Name = "Test" };
+                var panel = BuildProfilePanel();
+                var texts = Descend(panel).Select(c => c.Text).ToList();
+                foreach (var need in new[] { "إحصائياتك", "مذاكرة اليوم", "آخر 7 أيام", "فيديوهات اكتملت", "صلوات اليوم", "تسجيل الخروج", "كل الإحصائيات…" })
+                    if (!texts.Any(t => t.Contains(need))) return "ناقص: " + need;
+                _settings.Account = null;
+                var signedOut = Descend(BuildProfilePanel()).Select(c => c.Text).ToList();
+                return signedOut.Any(t => t.Contains("الدخول بحساب Google")) && !signedOut.Any(t => t == "تسجيل الخروج") ? null : "بلا حساب: لا زر دخول";
+            }
+            finally { _settings.Account = old; }
+            static IEnumerable<Control> Descend(Control c) { yield return c; foreach (Control k in c.Controls) foreach (var d in Descend(k)) yield return d; }
+        });
+    }
+
     private void RunPerfChecks(Action<string, string, Func<string?>> A)
     {
         static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }

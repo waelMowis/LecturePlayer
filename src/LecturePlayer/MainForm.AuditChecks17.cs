@@ -142,7 +142,7 @@ internal sealed partial class MainForm
             var day = _settings.Ibada.For(new DateOnly(2026, 12, 5))!;
             DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), riyadh.Zone());
             void At(DateTime local) => IbadaNowForTest = () => Utc(local);
-            string BannerNow() => _banner is { Visible: true } && _bannerKey == "ibada" ? _bannerText.Text : "";
+            string BannerNow() => BannerActive && _bannerKey == "ibada" ? _bannerText.Text : "";
 
             A("I-06", "التذكير قبل الوقت: شريط مرة واحدة، والبرنامج المفتوح بعد الصلاة بنصف ساعة لا يُنبّه", () =>
             {
@@ -184,7 +184,7 @@ internal sealed partial class MainForm
                 if (!Until(() => _mp.State == VLCState.Paused, 5_000)) return "لم يقف الفيديو: " + _mp.State;
                 if (!BannerNow().Contains("حان الآن وقت صلاة العصر")) return "الشريط: " + BannerNow();
                 if (sounds is not ["tone"]) return "الصوت: " + string.Join(",", sounds);
-                if (!_bannerAction.Visible || _bannerAction.Text != "أكمل الفيديو") return "زر الإكمال";
+                if (!BannerHasAction || _bannerAction.Text != "أكمل الفيديو") return "زر الإكمال";
                 _bannerAction.PerformClick();
                 if (!Until(() => _mp.IsPlaying, 5_000)) return "لم يكمل الفيديو";
                 StopPlaybackCore(clearCurrent: true);

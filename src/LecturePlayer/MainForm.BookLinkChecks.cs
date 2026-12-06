@@ -135,7 +135,7 @@ internal sealed partial class MainForm
             added.Add(pb);
             cacheFiles.Add(BookSources.CachePathFor(privUrl));
             var pt = FetchBookAsync(pb, open: false);
-            Check(Until(() => pt.IsCompleted, 15_000) && !pt.Result && _bannerKey == "book-dl" && _bannerAction.Visible, "private link asks for sign-in");
+            Check(Until(() => pt.IsCompleted, 15_000) && !pt.Result && _bannerKey == "book-dl" && BannerHasAction, "private link asks for sign-in");
             CaptureFromBrowser(pb, open: false);
             Thread.Sleep(300);
             File.WriteAllText(Path.Combine(SmokeDownloadsFolder, "old.txt"), "x");

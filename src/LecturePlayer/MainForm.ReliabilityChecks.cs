@@ -26,8 +26,8 @@ internal sealed partial class MainForm
         HideBanner();
         ShowBanner("فحص زر الشريط", BannerKind.Info, "📤  صدّرها الآن", () => { }, seconds: 5, key: "probe");
         Pump(200);
-        int need = TextRenderer.MeasureText("📤  صدّرها الآن", _bannerAction.Font).Width;
-        Check(_bannerAction.Visible && _bannerAction.Width >= need, $"banner button is shown with its text on the first banner ({_bannerAction.Width} >= {need})");
+        var note = NotesForTest.FirstOrDefault(n => n.Key == "probe");
+        Check(BannerHasAction && note?.ActionText == "📤  صدّرها الآن" && note.Action != null, "the first notification carries its action button");
         HideBanner("probe");
         Console.WriteLine("SMOKE reliability: freeze safety net OK");
     }

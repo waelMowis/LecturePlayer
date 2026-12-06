@@ -147,7 +147,8 @@ internal sealed partial class MainForm
 
     private void UpdateBannerText(string key, string text)
     {
-        if (_bannerKey == key && _banner != null && _banner.Visible) _bannerText.Text = text;
+        if (_bannerKey == key && BannerActive) _bannerText.Text = text;
+        UpdateNoteText(key, text);
     }
 
     /// <summary>الملف خاص: نافذة جوه البرنامج تسجّل فيها دخول، وأول ما يتنزل بيتلقط.</summary>
