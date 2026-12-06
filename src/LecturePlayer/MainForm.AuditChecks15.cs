@@ -663,7 +663,7 @@ internal sealed partial class MainForm
                 finally { try { Directory.Delete(box, true); } catch { } }
             });
 
-            A("G-29", "دمج: مكان حُذف ونُقلت كورساته على جهاز آخر ← تذهب الكورسات إلى مكانها الجديد، لا إلى المكان الأب بختم أحدث", () =>
+            A("G-29", "دمج: مكان حُذف ونُقلت كورساته على جهاز آخر ← تذهب إلى مكانها الجديد لا إلى الأب بختم أحدث؛ وترتيب الأماكن والكورسات يُؤخذ من الجهاز الأحدث تعديلًا", () =>
             {
                 var t0 = DateTime.UtcNow.AddHours(-2); var t1 = t0.AddHours(1); var t2 = t1.AddMinutes(1);
                 Place R() => new Place { Id = "root", Name = "Root", InfoUpdatedUtc = t0 };
@@ -685,7 +685,21 @@ internal sealed partial class MainForm
                 r2.Courses.Add(new Course { Id = "c2", Name = "D", PlaceId = "root", InfoUpdatedUtc = t1 });
                 r2.Deleted["p:old"] = t1;
                 LibrarySync.Merge(l2, r2);
-                return l2.Courses.Single().PlaceId == "root" ? null : "حذف بلا نقل: الكورس لم يذهب إلى الأب";
+                if (l2.Courses.Single().PlaceId != "root") return "حذف بلا نقل: الكورس لم يذهب إلى الأب";
+                // الترتيب: الجهاز الأحدث تعديلًا يفرض ترتيب الأماكن والكورسات، والقديم لا يغيّر ترتيب الأحدث
+                Place Pl(string i, DateTime at) => new Place { Id = i, Name = i, InfoUpdatedUtc = at };
+                Course Co(string i, DateTime at) => new Course { Id = i, Name = i, InfoUpdatedUtc = at };
+                var l3 = new CourseLibrary { Places = new() { Pl("a", t0), Pl("e", t0), Pl("b", t0), Pl("only-here", t0) } };
+                l3.Courses.AddRange(new[] { Co("c3", t0), Co("c1", t0), Co("c2", t0) });
+                var r3 = new CourseLibrary { Places = new() { Pl("a", t2), Pl("b", t2), Pl("e", t2) } };
+                r3.Courses.AddRange(new[] { Co("c1", t2), Co("c2", t2), Co("c3", t2) });
+                LibrarySync.Merge(l3, r3);
+                string po = string.Join(",", l3.Places.Select(p => p.Id)), co = string.Join(",", l3.Courses.Select(c => c.Id));
+                if (po != "a,b,e,only-here" || co != "c1,c2,c3") return $"الترتيب لم يُؤخذ من الأحدث: {po} | {co}";
+                var old4 = new CourseLibrary { Places = new() { Pl("e", t0), Pl("a", t0), Pl("b", t0) } };
+                LibrarySync.Merge(r3, old4);
+                po = string.Join(",", r3.Places.Select(p => p.Id));
+                return po == "a,b,e" ? null : "النسخة الأقدم غيّرت ترتيب الأحدث: " + po;
             });
 
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>

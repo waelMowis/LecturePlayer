@@ -45,6 +45,9 @@ public static class LibrarySync
     {
         var result = new Result();
         deletedKeys ??= new HashSet<string>();
+        // الترتيب يُؤخذ من الجهاز الذي عُدّل عليه أحدث (قبل أي تغيير في هذا الدمج)
+        bool remotePlacesNewer = Newest(remote.Places, p => p.InfoUpdatedUtc) > Newest(local.Places, p => p.InfoUpdatedUtc);
+        bool remoteCoursesNewer = Newest(remote.Courses, c => c.InfoUpdatedUtc) > Newest(local.Courses, c => c.InfoUpdatedUtc);
         ApplyTombstones(local, remote, deletedKeys, result);
         // ما حُذف هنا (في هذه الجلسة أو قبلها) لا يعود من الجهاز الآخر
         deletedKeys = new HashSet<string>(deletedKeys.Concat(local.Deleted.Keys));
@@ -204,6 +207,8 @@ public static class LibrarySync
         }
 
         BreakShelfCycles(local);
+        if (remotePlacesNewer && AdoptOrder(local.Places, remote.Places, p => p.Id)) result.UpdatedInfo++;
+        if (remoteCoursesNewer && AdoptOrder(local.Courses, remote.Courses, c => c.Id)) result.UpdatedInfo++;
         MergeNotion(local, remote, localVideos);
         // مساحة العمل: الأحدث يكسب
         if (remote.Workspace != null && (local.Workspace == null || remote.Workspace.UpdatedUtc > local.Workspace.UpdatedUtc))
@@ -421,6 +426,23 @@ public static class LibrarySync
         var old = DateTime.UtcNow.AddDays(-180);
         foreach (string k in local.Deleted.Where(x => x.Value < old).Select(x => x.Key).ToList()) local.Deleted.Remove(k);
         foreach (string k in local.Kept.Where(x => x.Value < old).Select(x => x.Key).ToList()) local.Kept.Remove(k);
+    }
+
+    private static DateTime Newest<T>(IEnumerable<T>? items, Func<T, DateTime> at) =>
+        items?.Select(at).DefaultIfEmpty(DateTime.MinValue).Max() ?? DateTime.MinValue;
+
+    /// <summary>
+    /// ترتيب الأماكن والكورسات لم يكن يتزامن: الجديد يُلحق بالآخر، فيظهر الترتيب على كل جهاز مختلفًا.
+    /// الآن يُرتَّب ما هنا بترتيب الجهاز الأحدث تعديلًا، وما ليس عنده يبقى بعده بترتيبه هنا.
+    /// </summary>
+    internal static bool AdoptOrder<T>(List<T> local, List<T> remote, Func<T, string> id)
+    {
+        var rank = new Dictionary<string, int>();
+        for (int i = 0; i < remote.Count; i++) rank.TryAdd(id(remote[i]), i);
+        var sorted = local.Select((x, i) => (x, i)).OrderBy(t => rank.TryGetValue(id(t.x), out int r) ? r : remote.Count + t.i).Select(t => t.x).ToList();
+        if (sorted.SequenceEqual(local)) return false;
+        local.Clear(); local.AddRange(sorted);
+        return true;
     }
 
     /// <summary>رفّان كلٌّ منهما أب للآخر (بعد دمج جهازين): تُفكّ الحلقة بإخراج أحدهما إلى الجذر، فلا يختفيان بكتبهما.</summary>
