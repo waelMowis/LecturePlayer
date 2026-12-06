@@ -640,11 +640,16 @@ public sealed class CourseLibrary
     /// يمسح المصدر: كورساته بتروح للمصدر الأكبر (لو فرعي) أو تحت الموضوع على طول،
     /// ومصادره الفرعية بتبقى مصادر أساسية.
     /// </summary>
-    public void RemovePlace(Place p)
+    /// <param name="touch">
+    /// false عند تطبيق حذف جاء من جهاز آخر في الدمج: تنتقل الكورسات بلا ختم جديد،
+    /// فإن كان الجهاز الآخر نقلها إلى مكان جديد (وهو أحدث) يكسب نقله في الدمج بعدها.
+    /// بالختم كان النقل الآلي إلى المكان الأب «أحدث» من نقل المستخدم فيكسبه ويعود إلى الجهاز الآخر.
+    /// </param>
+    public void RemovePlace(Place p, bool touch = true)
     {
         var parent = ParentOf(p);
-        foreach (var c in Courses.Where(c => c.PlaceId == p.Id)) { c.PlaceId = parent?.Id; c.TouchInfo(); }
-        foreach (var child in ChildrenOf(p).ToList()) { child.ParentId = null; child.TouchInfo(); }
+        foreach (var c in Courses.Where(c => c.PlaceId == p.Id)) { c.PlaceId = parent?.Id; if (touch) c.TouchInfo(); }
+        foreach (var child in ChildrenOf(p).ToList()) { child.ParentId = null; if (touch) child.TouchInfo(); }
         Places.Remove(p);
     }
 

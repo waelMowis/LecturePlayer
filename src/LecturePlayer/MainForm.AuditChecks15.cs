@@ -663,6 +663,31 @@ internal sealed partial class MainForm
                 finally { try { Directory.Delete(box, true); } catch { } }
             });
 
+            A("G-29", "دمج: مكان حُذف ونُقلت كورساته على جهاز آخر ← تذهب الكورسات إلى مكانها الجديد، لا إلى المكان الأب بختم أحدث", () =>
+            {
+                var t0 = DateTime.UtcNow.AddHours(-2); var t1 = t0.AddHours(1); var t2 = t1.AddMinutes(1);
+                Place R() => new Place { Id = "root", Name = "Root", InfoUpdatedUtc = t0 };
+                Place X() => new Place { Id = "old", Name = "Old", ParentId = "root", InfoUpdatedUtc = t0 };
+                Place Y() => new Place { Id = "new", Name = "New", InfoUpdatedUtc = t1 };
+                var local = new CourseLibrary { Places = new() { R(), X() } };
+                local.Courses.Add(new Course { Id = "c1", Name = "C", PlaceId = "old", InfoUpdatedUtc = t0 });
+                var remote = new CourseLibrary { Places = new() { R(), Y() } };
+                remote.Courses.Add(new Course { Id = "c1", Name = "C", PlaceId = "new", InfoUpdatedUtc = t2 });
+                remote.Deleted["p:old"] = t1;
+                LibrarySync.Merge(local, remote);
+                var c = local.Courses.Single();
+                if (local.Places.Any(p => p.Id == "old")) return "المكان المحذوف بقي";
+                if (c.PlaceId != "new") return $"الكورس في «{c.PlaceId}» لا في المكان الجديد";
+                // والعكس: حذف بلا نقل هناك ← الكورس إلى الأب كما كان
+                var l2 = new CourseLibrary { Places = new() { R(), X() } };
+                l2.Courses.Add(new Course { Id = "c2", Name = "D", PlaceId = "old", InfoUpdatedUtc = t0 });
+                var r2 = new CourseLibrary { Places = new() { R() } };
+                r2.Courses.Add(new Course { Id = "c2", Name = "D", PlaceId = "root", InfoUpdatedUtc = t1 });
+                r2.Deleted["p:old"] = t1;
+                LibrarySync.Merge(l2, r2);
+                return l2.Courses.Single().PlaceId == "root" ? null : "حذف بلا نقل: الكورس لم يذهب إلى الأب";
+            });
+
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>
             {
                 if (Account != null && !SignOutClean()) return "خروج من فحص سابق";
