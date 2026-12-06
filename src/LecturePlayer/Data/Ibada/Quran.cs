@@ -19,7 +19,7 @@ public sealed class Quran
     /// نص Tanzil يضع البسملة في أول الآية الأولى من كل سورة (عدا الفاتحة، فهي آيتها الأولى، والتوبة بلا بسملة).
     /// تُفصل لتُكتب وحدها في سطر فوق السورة كما في المصحف، احترامًا لكلام الله، وكذلك في الأذكار.
     /// </summary>
-    public static (bool HasBasmala, string Rest) SplitBasmala(string text)
+    public static (bool HasBasmala, string Remainder) SplitBasmala(string text)
     {
         if (text.StartsWith(Basmala + " ", StringComparison.Ordinal)) return (true, text[(Basmala.Length + 1)..].TrimStart());
         return (false, text);
