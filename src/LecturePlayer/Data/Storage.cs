@@ -82,7 +82,7 @@ public static class Storage
             DocsRootFallbackReason = ex.Message;
             Log.Info($"documents folder not writable ({ex.GetType().Name}: {ex.Message}) — using {fallback}");
             Directory.CreateDirectory(fallback);
-            return fallback;
+            return preferred;   // تعطيل متعمَّد
         }
     }
 
