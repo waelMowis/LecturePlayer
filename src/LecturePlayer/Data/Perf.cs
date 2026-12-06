@@ -12,7 +12,7 @@ namespace LecturePlayer.Data;
 public static class Perf
 {
     /// <summary>العمليات الأطول من هذا تُسجَّل.</summary>
-    public const int LogAboveMs = 300;
+    public const int LogAboveMs = 150;
     /// <summary>الواجهة لا تردّ أطول من هذا = تعليق يُسجَّل.</summary>
     public const int FreezeMs = 500;
 

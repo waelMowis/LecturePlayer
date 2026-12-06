@@ -23,6 +23,27 @@ public static class FileCache
         return exists;
     }
 
+    /// <summary>
+    /// يجدّد في الخلفية ما سينتهي حفظه خلال دقيقتين (أو لم يُفحص بعد)، فيجده الحفظ وبناء الشجرة جاهزًا.
+    /// </summary>
+    public static int Refresh(IEnumerable<string> paths)
+    {
+        int n = 0;
+        foreach (string path in paths.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            long now = DateTime.UtcNow.Ticks;
+            if (Cache.TryGetValue(path, out var hit) && now - hit.Ticks < (hit.Exists ? FoundTtl - TimeSpan.FromMinutes(2).Ticks : MissingTtl)) continue;
+            bool exists;
+            try { exists = File.Exists(path); } catch { exists = false; }
+            Cache[path] = (exists, DateTime.UtcNow.Ticks);
+            n++;
+        }
+        return n;
+    }
+
+    /// <summary>عمر الفحص المحفوظ لملف (للفحص الآلي): -1 = غير محفوظ.</summary>
+    public static double AgeSeconds(string path) => Cache.TryGetValue(path, out var hit) ? TimeSpan.FromTicks(DateTime.UtcNow.Ticks - hit.Ticks).TotalSeconds : -1;
+
     /// <summary>بعد ما ملف اتنقل أو اتحدد مكانه الجديد.</summary>
     public static void Forget(string? path) { if (!string.IsNullOrEmpty(path)) Cache.TryRemove(path, out _); }
 

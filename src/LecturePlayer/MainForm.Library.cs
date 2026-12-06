@@ -475,11 +475,35 @@ internal sealed partial class MainForm
         Log.Info($"merged from other device: {result.UpdatedVideos} updated, {result.AddedCourses} courses, {result.AddedGroups} lectures, {result.AddedVideos} videos, {result.UpdatedInfo} info");
         _dirty = true;
         if (result.UpdatedInfo > 0 || result.AddedCourses > 0) RefreshFilterCombo();
-        RebuildTree();
+        // تقدّم فيديوهات فقط (الأكثر مع جهازين): تُحدَّث العقد الموجودة، بلا إعادة بناء الشجرة كلها (ثلث ثانية على الواجهة)
+        bool filtered = _searchBox.Text.Trim().Length > 0 || (_settings.CourseFilter ?? "all") != "all";   // المشاهدة قد تُظهر أو تُخفي عقدًا
+        if (MergeChangesStructure(result) || filtered) RebuildTree();
+        else RefreshAllNodes();
         RefreshNotesPane();
         RefreshHome();
         ShowBanner($"جُلبت تغييرات أجريتها على جهاز آخر ({result.Total}) ✓", BannerKind.Success, seconds: 6);
         return true;
+    }
+
+    /// <summary>دمج غيّر الشجرة نفسها (إضافة، أو اسم، أو مكان، أو ترتيب)، لا تقدّم الفيديوهات فقط.</summary>
+    internal static bool MergeChangesStructure(LibrarySync.Result r) =>
+        r.AddedCourses + r.AddedGroups + r.AddedVideos + r.UpdatedInfo + r.AddedTopics + r.AddedPlaces + r.AddedLive + r.AddedBooks + r.UpdatedBooks > 0;
+
+    /// <summary>يحدّث نصوص وحالات العقد الموجودة في الشجرة من المكتبة (بلا بنائها من جديد).</summary>
+    internal void RefreshAllNodes()
+    {
+        _tree.BeginUpdate();
+        try
+        {
+            foreach (var (v, node) in _videoNodes) UpdateVideoNode(node, v);
+            foreach (var (g, node) in _groupNodes) UpdateGroupNode(node, g);
+            foreach (var (c, node) in _courseNodes) UpdateCourseNode(node, c);
+            foreach (var (p, node) in _placeNodes) UpdatePlaceNode(node, p);
+            foreach (var (t, node) in _topicNodes) UpdateTopicNode(node, t);
+        }
+        finally { _tree.EndUpdate(); }
+        UpdateLibraryHeader();
+        UpdateStatusBar();
     }
 
     private long _libraryLength = -1;

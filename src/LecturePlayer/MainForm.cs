@@ -1611,6 +1611,7 @@ internal sealed partial class MainForm : Form
         }
         SaveSettings();
         _uiTimer.Stop();
+        try { Log.Info($"perf summary: freezes {Data.Perf.Freezes}, longest {Data.Perf.LongestFreezeMs} ms at «{Data.Perf.LongestFreezeAt}» | {Data.Perf.Summary(15)}"); } catch { }
         Log.Info("app closed");
         Hide();
 
@@ -1638,6 +1639,7 @@ internal sealed partial class MainForm : Form
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
             StopIbadaSound();
             _videoView.MediaPlayer = null;
+            try { _vlcStop.Wait(3000); } catch { }   // إيقاف جارٍ في الخلفية ينتهي قبل التخلّص من المشغّل
             _mp.Dispose();
             _currentMedia?.Dispose();
             _libVLC.Dispose();

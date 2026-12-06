@@ -47,6 +47,29 @@ internal sealed partial class MainForm
                 StopPlaybackCore(clearCurrent: true);
                 return g1 > g0 && g2 > g1 && _mediaGen > g2 ? null : $"{g0} {g1} {g2} {_mediaGen}";
             });
+            A("T-STOP-BG", "الانتقال لفيديو آخر وإيقاف السابق بطيء (ملف Drive لا يرد 2.5 ث): الواجهة لا تنتظر، والجديد يعمل بعده، وطلبان متتاليان يبقى الأخير", () =>
+            {
+                StopPlaybackCore(clearCurrent: true);
+                PlayVideo(course.Groups[0], b, 0);
+                if (!Playing(b)) return "لم يعمل الأول";
+                SlowStopForTestMs = 2500;
+                try
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    PlayVideo(course.Groups[0], a, 0);
+                    long call = sw.ElapsedMilliseconds;
+                    if (call > 1000) return $"الواجهة انتظرت الإيقاف {call} ms";
+                    if (VlcStopForTest.IsCompleted) return "الإيقاف لم يكن في الخلفية";
+                    if (!Playing(a)) return "الثاني لم يعمل بعد الإيقاف";
+                    if (!ReferenceEquals(_mp.Media, _currentMedia)) return "المشغّل لا يحمل وسائط الفيديو الحالي";
+                    PlayVideo(course.Groups[0], b, 0);
+                    PlayVideo(course.Groups[0], a, 0);
+                    if (!Until(() => VlcStopForTest.IsCompleted, 15_000)) return "الإيقاف لم ينته";
+                    if (!Playing(a)) return "الأخير لم يعمل";
+                    return ReferenceEquals(_mp.Media, _currentMedia) ? null : "بقي الطلب الأوسط في المشغّل";
+                }
+                finally { SlowStopForTestMs = 0; StopPlaybackCore(clearCurrent: true); Until(() => VlcStopForTest.IsCompleted, 10_000); }
+            });
             A("T-STUDY-TIME", "تشغيل 33 ثانية يُسجَّل في سجل المذاكرة بثوانيه الفعلية", () =>
             {
                 StopPlaybackCore(clearCurrent: true);

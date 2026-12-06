@@ -67,13 +67,78 @@ internal sealed partial class MainForm
     private int _mediaGen;
 
     /// <summary>يحمّل وسائط جديدة ويشغّلها، ويتخلّص من السابقة.</summary>
+    /// <summary>
+    /// إيقاف VLC يتم على خيط في الخلفية، بالترتيب. كان على خيط الواجهة، وإيقاف فيديو على Google Drive
+    /// (أو بث) ينتظر حتى يردّ مصدره، فتتجمد النافذة كلها حتى 7 ثوانٍ عند الانتقال لفيديو آخر.
+    /// </summary>
+    private Task _vlcStop = Task.CompletedTask;
+    internal Task VlcStopForTest => _vlcStop;
+    /// <summary>للفحص: إيقاف بطيء مصطنع (مثل ملف على Drive لا يرد).</summary>
+    internal static int SlowStopForTestMs;
+
+    private void StopVlcInBackground()
+    {
+        if (_vlcStop.IsCompleted && _mp.State is VLCState.NothingSpecial or VLCState.Stopped) return;
+        var mp = _mp;
+        _vlcStop = _vlcStop.ContinueWith(_ =>
+        {
+            try
+            {
+                if (SlowStopForTestMs > 0) Thread.Sleep(SlowStopForTestMs);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                if (mp.State is not (VLCState.NothingSpecial or VLCState.Stopped)) mp.Stop();
+                if (sw.ElapsedMilliseconds >= Data.Perf.LogAboveMs) Log.Info($"perf vlc stop (background): {sw.ElapsedMilliseconds} ms");
+            }
+            catch (Exception ex) { Log.Error("vlc stop", ex); }
+        }, TaskScheduler.Default);
+    }
+
+    private long _dueFileWarm;
+    private Task _fileWarm = Task.CompletedTask;
+    internal Task FileWarmForTest => _fileWarm;
+
+    /// <summary>
+    /// حفظ المكتبة يفحص وجود كل فيديو وملف (ليحسب المسار النسبي)، وبعد 5 دقائق ينتهي حفظ الفحص في الذاكرة،
+    /// فكان الحفظ يفحص 1,700 ملف على Google Drive على خيط الواجهة (ثلث ثانية على الكمبيوتر، وثانية ونصف على اللاب).
+    /// الفحص يُجدَّد هنا في الخلفية قبل أن ينتهي.
+    /// </summary>
+    internal void WarmFileCache()
+    {
+        if (!HasLibrary || !_fileWarm.IsCompleted) return;
+        var paths = new List<string>();
+        foreach (var v in _library.AllVideos) if (!v.IsOnline && !string.IsNullOrEmpty(v.LocalPath)) paths.Add(v.LocalPath);
+        foreach (var g in _library.AllGroups) foreach (var a in g.Attachments) if (!a.IsLink && !string.IsNullOrEmpty(a.Target)) paths.Add(a.Target);
+        foreach (var b in _library.Books) { string l = string.IsNullOrEmpty(b.LocalPath) ? b.Path : b.LocalPath; if (!b.IsOnline && !string.IsNullOrEmpty(l)) paths.Add(l); }
+        _fileWarm = Task.Run(() => FileCache.Refresh(paths));
+    }
+
     private void PlayMedia(Media media)
     {
         var old = _currentMedia;
         _currentMedia = media;
-        Interlocked.Increment(ref _mediaGen);
-        _mp.Play(media);
-        old?.Dispose();
+        int gen = Interlocked.Increment(ref _mediaGen);
+        bool busy = !_vlcStop.IsCompleted || _mp.State is not (VLCState.NothingSpecial or VLCState.Stopped or VLCState.Ended or VLCState.Error);
+        if (!busy)
+        {
+            _mp.Play(media);
+            old?.Dispose();
+            return;
+        }
+        // فيديو شغال أو متوقف: يُوقف في الخلفية، ثم يُشغَّل الجديد على الواجهة (إن لم يُطلب غيره في الأثناء)
+        StopVlcInBackground();
+        _vlcStop.ContinueWith(_ =>
+        {
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    if (IsDisposed) return;
+                    if (gen == Volatile.Read(ref _mediaGen) && ReferenceEquals(_currentMedia, media)) _mp.Play(media);
+                    old?.Dispose();
+                });
+            }
+            catch (InvalidOperationException) { }
+        }, TaskScheduler.Default);
     }
 
     private void OnLengthChanged(long length)
@@ -193,13 +258,13 @@ internal sealed partial class MainForm
         {
             // درس يوديمي: صفحة يوديمي نفسها جوه مساحة الفيديو، و«مسار» بيتحكم فيها
             _resolveCts?.Cancel();
-            if (_mp.State is not (VLCState.NothingSpecial or VLCState.Stopped)) _mp.Stop();
+            StopVlcInBackground();
             _ = PlayUdemyAsync(request, v, start);
         }
         else if (v.IsOnline && localFile == null)
         {
             // فيديو من النت: نوقف اللي شغال ونجيب رابط التشغيل في الخلفية
-            if (_mp.State is not (VLCState.NothingSpecial or VLCState.Stopped)) _mp.Stop();
+            StopVlcInBackground();
             _ = PlayOnlineAsync(request, v, start);
         }
         else
@@ -413,9 +478,10 @@ internal sealed partial class MainForm
         if (_videoSuspended == null) return;
         _videoSuspended = null;
         if (_currentVideo != null) return;
-        if (_mp.State is not (VLCState.NothingSpecial or VLCState.Stopped)) _mp.Stop();
-        _currentMedia?.Dispose();
+        StopVlcInBackground();
+        var m = _currentMedia;   // يُتخلّص منه بعد أن يتوقف المشغّل فعلًا (الإيقاف في الخلفية)
         _currentMedia = null;
+        if (m != null) _vlcStop = _vlcStop.ContinueWith(_ => { try { m.Dispose(); } catch { } }, TaskScheduler.Default);
         Interlocked.Increment(ref _mediaGen);
     }
 
@@ -428,7 +494,7 @@ internal sealed partial class MainForm
         _playRequest++;            // يلغي أي فيديو نت لسه بيتجهّز
         HideUdemyPane();
         _resolveCts?.Cancel();
-        if (_mp.State != VLCState.NothingSpecial && _mp.State != VLCState.Stopped) _mp.Stop();
+        StopVlcInBackground();
 
         _seekBar.Value = 0;
         _timeLabel.Reset();
@@ -443,8 +509,9 @@ internal sealed partial class MainForm
             var previousGroup = _currentGroup;
             _currentVideo = null;
             _currentGroup = null;
-            _currentMedia?.Dispose();
+            var m = _currentMedia;   // بعد أن يتوقف المشغّل فعلًا (الإيقاف في الخلفية)
             _currentMedia = null;
+            if (m != null) _vlcStop = _vlcStop.ContinueWith(_ => { try { m.Dispose(); } catch { } }, TaskScheduler.Default);
             Interlocked.Increment(ref _mediaGen);
             RefreshVideo(previousVideo);
             RefreshGroup(previousGroup);
@@ -760,6 +827,8 @@ internal sealed partial class MainForm
         AnnotatedTick();
         PresentationTick();
         // نسخة احتياطية كل 6 ساعات والبرنامج مفتوح أيضًا (لا عند فتح المكتبة فقط) — من الملف المحفوظ
+        // وجود ملفات المكتبة يُفحص في الخلفية قبل أن ينتهي حفظه في الذاكرة (5 دقائق)، فلا يفحصه الحفظ أو بناء الشجرة على الواجهة
+        if (Due(ref _dueFileWarm, 120_000)) WarmFileCache();
         if (Due(ref _dueBackup, 30 * 60_000) && HasLibrary && !_dirty && _library.LessonOf == null) Storage.BackupIfDue(_libraryPath);
         if (_dirty && Due(ref _dueSave, 10_000)) SaveLibrary(); // حفظ تلقائي كل 10 ثواني لو في تغيير
         else if (_positionDirty && Due(ref _duePositionSave, 60_000)) SaveLibrary(); // مكان التشغيل بس: كل دقيقة
