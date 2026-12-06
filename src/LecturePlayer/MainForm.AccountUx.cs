@@ -20,6 +20,20 @@ internal sealed partial class MainForm
             .ToList();
     }
 
+    /// <summary>
+    /// لا مكتبة في مجلد الحساب: هل لأن المزامنة لم تنته بعد، أو تعذّرت، أو لأن الحساب فارغ فعلًا؟
+    /// (كانت تقول «لا توجد مكتبات في حسابك» وهي لم تنزل أصلًا.)
+    /// </summary>
+    internal string NoAccountLibrariesText()
+    {
+        if (_syncTask is { IsCompleted: false })
+            return "مكتباتك تُنزَّل من حسابك الآن. انتظر حتى تنتهي المزامنة ثم حاول مرة أخرى.";
+        if (LastSyncReport == null && AccountStatus.StartsWith("تعذّرت المزامنة", StringComparison.Ordinal))
+            return "لم تُنزَّل مكتباتك من حسابك لأن المزامنة تعذّرت:\n" + AccountStatus["تعذّرت المزامنة: ".Length..] +
+                   "\n\nمكان ملفات الحساب على هذا الجهاز: " + (AccountRoot ?? "") + "\n\nأرسل سجل الأخطاء (مساعدة ← فتح مجلد ← سجل الأخطاء) إن تكرر هذا.";
+        return "لا توجد مكتبات في حسابك بعد. افتح مكتبتك ثم: ملف ← الحساب ← نقل المكتبة المفتوحة إلى حسابي.";
+    }
+
     /// <summary>للفحص الآلي: الاختيار في نافذة «أين أنت؟» (true = جهاز مشترك) وفي «اختر مكتبتك» (رقم المكتبة).</summary>
     internal static bool? SmokeSharedChoice;
     internal static int? SmokeLibraryChoice;
@@ -108,7 +122,11 @@ internal sealed partial class MainForm
     private void OpenAccountLibraryNow()
     {
         var libs = AccountLibraries();
-        if (libs.Count == 0) { Dialogs.Info(this, "لا توجد مكتبات في حسابك بعد. افتح مكتبتك ثم: ملف ← الحساب ← نقل المكتبة المفتوحة إلى حسابي."); return; }
+        if (libs.Count == 0)
+        {
+            Dialogs.Info(this, NoAccountLibrariesText());
+            return;
+        }
         string? pick = libs.Count == 1 ? libs[0] : ChooseAccountLibrary(libs);
         if (pick != null && !SamePath(pick, _libraryPath)) SwitchLibrary(pick);
     }

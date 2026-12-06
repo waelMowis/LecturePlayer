@@ -60,8 +60,19 @@ internal sealed partial class MainForm
             _mirror = NewMirror(Account);
             Directory.CreateDirectory(_mirror.LocalRoot);
             ScheduleSync(TimeSpan.FromSeconds(3));
+            ShowDocsFallbackNotice();
         }
         catch (Exception ex) { Log.Error("account start", ex); }
+    }
+
+    /// <summary>
+    /// ويندوز منع الكتابة في «المستندات» لأول مرة على هذا الجهاز: يُقال للمستخدم أين حُفظت ملفاته ولماذا (مرة واحدة).
+    /// </summary>
+    private void ShowDocsFallbackNotice()
+    {
+        if (Storage.DocsRootFallbackReason is not { } why || why == "يُستعمل المجلد البديل من قبل") return;
+        ShowBanner("لم يسمح ويندوز لـ«مسار» بالكتابة في مجلد «المستندات» (غالبًا بسبب «الوصول المتحكَّم فيه إلى المجلدات» في أمان ويندوز)، "
+            + "فصارت مكتباتك تُحفظ وتُزامَن في: " + Storage.DocsRoot, BannerKind.Info, seconds: 20, key: "docs-fallback");
     }
 
     private DriveMirror NewMirror(GoogleAccountInfo a) =>

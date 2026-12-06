@@ -631,6 +631,38 @@ internal sealed partial class MainForm
                 return Account == null && !Directory.Exists(acctRoot) ? null : "لم تُمسح الملفات رغم الاختيار";
             });
 
+            A("G-28", "«المستندات» ممنوع الكتابة فيه: تُستعمل «مستنداتي» داخل مجلد البيانات وتبقى ثابتة؛ و«لا مكتبات» يقول إن المزامنة تعذّرت بدل أن الحساب فارغ", () =>
+            {
+                string box = Path.Combine(Storage.AppDataDir, "g28-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(box);
+                try
+                {
+                    string blocker = Path.Combine(box, "Documents");
+                    File.WriteAllText(blocker, "ليس مجلدًا");   // «المستندات» ملف: لا يمكن إنشاء مجلد تحته (مثل منع ويندوز)
+                    string preferred = Path.Combine(blocker, "مسار"), fallback = Path.Combine(box, "مستنداتي");
+                    if (Storage.ResolveDocsRoot(preferred, fallback) != fallback || !Directory.Exists(fallback) || Storage.DocsRootFallbackReason == null) return "لم يُستعمل البديل";
+                    Touch(Path.Combine(fallback, "حساب Google - x", "مسار - س", "س.lpl"), "{}");
+                    string okDocs = Path.Combine(box, "Docs2", "مسار");
+                    if (Storage.ResolveDocsRoot(okDocs, fallback) != fallback) return "البديل فيه ملفات ولم يبق ثابتًا";
+                    string emptyFallback = Path.Combine(box, "فارغ");
+                    if (Storage.ResolveDocsRoot(okDocs, emptyFallback) != okDocs || Storage.DocsRootFallbackReason != null) return "المستندات تعمل ولم تُستعمل";
+                    if (Directory.EnumerateFiles(okDocs).Any()) return "بقي ملف الاختبار في المستندات";
+                    string was = AccountStatus;
+                    var rep = LastSyncReport;
+                    try
+                    {
+                        LastSyncReport = null;
+                        AccountStatus = "تعذّرت المزامنة: Could not find file 'X'";
+                        string t = NoAccountLibrariesText();
+                        if (!t.Contains("تعذّرت") || !t.Contains("Could not find file")) return "رسالة «لا مكتبات» لا تذكر تعذّر المزامنة: " + t;
+                        AccountStatus = "متزامن ✓";
+                        return NoAccountLibrariesText().StartsWith("لا توجد مكتبات", StringComparison.Ordinal) ? null : "رسالة الحساب الفارغ";
+                    }
+                    finally { AccountStatus = was; LastSyncReport = rep; }
+                }
+                finally { try { Directory.Delete(box, true); } catch { } }
+            });
+
             A("G-18", "جهاز مشترك بلا إنترنت عند الخروج التلقائي: لا يُمسح ما لم يُرفع؛ ويكتمل الخروج والمسح عند عودة الإنترنت", () =>
             {
                 if (Account != null && !SignOutClean()) return "خروج من فحص سابق";

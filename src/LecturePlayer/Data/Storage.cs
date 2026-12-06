@@ -42,7 +42,49 @@ public static class Storage
     /// </summary>
     internal static string DocsRoot => SmokeDataDir != null
         ? Path.Combine(SmokeDataDir, "مستندات الفحص")
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار");
+        : _docsRoot.Value;
+
+    private static readonly Lazy<string> _docsRoot = new(() => ResolveDocsRoot(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "مسار"),
+        Path.Combine(AppDataDir, "مستنداتي")));
+
+    /// <summary>سبب ترك «المستندات\مسار» إلى البديل (null = «المستندات» تعمل).</summary>
+    internal static string? DocsRootFallbackReason { get; private set; }
+
+    /// <summary>
+    /// «المستندات\مسار» إن أمكن الكتابة فيه، وإلا مجلد «مستنداتي» داخل مجلد بيانات البرنامج.
+    /// حماية المجلدات في ويندوز (Controlled folder access) أو مجلد مستندات معطوب يمنعان الإنشاء فيه
+    /// (يظهر الخطأ «Could not find file»)، فكان الحساب كله يتوقف: لا مزامنة، ولا مكتبات، ولا سجل عبادتي.
+    /// البديل يبقى ثابتًا ما دام فيه شيء، فلا تتنقل الملفات بين مكانين.
+    /// </summary>
+    internal static string ResolveDocsRoot(string preferred, string fallback)
+    {
+        DocsRootFallbackReason = null;
+        try
+        {
+            if (Directory.Exists(fallback) && Directory.EnumerateFileSystemEntries(fallback).Any())
+            {
+                DocsRootFallbackReason = "يُستعمل المجلد البديل من قبل";
+                return fallback;
+            }
+        }
+        catch { }
+        try
+        {
+            Directory.CreateDirectory(preferred);
+            string probe = Path.Combine(preferred, ".masar-probe-" + Environment.ProcessId);
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return preferred;
+        }
+        catch (Exception ex)
+        {
+            DocsRootFallbackReason = ex.Message;
+            Log.Info($"documents folder not writable ({ex.GetType().Name}: {ex.Message}) — using {fallback}");
+            Directory.CreateDirectory(fallback);
+            return fallback;
+        }
+    }
 
     /// <summary>
     /// فين بتتحفظ القوائم والإعدادات والأدوات:
