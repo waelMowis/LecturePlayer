@@ -61,6 +61,7 @@ internal sealed partial class MainForm
                     long call = sw.ElapsedMilliseconds;
                     if (call > 1000) return $"الواجهة انتظرت الإيقاف {call} ms";
                     if (VlcStopForTest.IsCompleted) return "الإيقاف لم يكن في الخلفية";
+                    if (!Until(() => VlcStopForTest.IsCompleted, 15_000)) return "الإيقاف لم ينته";
                     if (!Playing(a)) return "الثاني لم يعمل بعد الإيقاف";
                     if (!PlayerHoldsCurrent()) return "المشغّل لا يحمل وسائط الفيديو الحالي";
                     PlayVideo(course.Groups[0], b, 0);

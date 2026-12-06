@@ -79,6 +79,8 @@ internal sealed partial class MainForm
     private void StopVlcInBackground()
     {
         if (_vlcStop.IsCompleted && _mp.State is VLCState.NothingSpecial or VLCState.Stopped) return;
+        // يسكت فورًا (الإيقاف المؤقت لا ينتظر المصدر)، ثم يُوقف في الخلفية
+        try { if (_mp.State == VLCState.Playing) _mp.SetPause(true); } catch { }
         var mp = _mp;
         _vlcStop = _vlcStop.ContinueWith(_ =>
         {
