@@ -191,7 +191,7 @@ internal sealed class IbadaTrackPage : Panel
         if (log == null) return;
         var today = _h.Today();
         if (_day > today) _day = today;
-        _title.Text = _day == today ? "صلوات اليوم" : _day == today.AddDays(-1) ? "صلوات أمس" : "صلوات " + _day.ToString("dddd d MMMM", CultureInfo.GetCultureInfo("ar-SA"));
+        _title.Text = _day == today ? "صلوات اليوم" : _day == today.AddDays(-1) ? "صلوات أمس" : "صلوات " + PrayerTimes.GregorianText(_day, withYear: false);
         _nextDay.Enabled = _day < today;
         _prevDay.Enabled = _day > today.AddDays(-60);
         for (int i = 0; i < 5; i++)

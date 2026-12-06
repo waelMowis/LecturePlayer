@@ -20,6 +20,7 @@ internal sealed class IbadaView : Panel
 
     // ---- الشريط العلوي ----
     private readonly Label _nextName = new(), _countdown = new(), _date = new(), _place = new();
+    internal string DateTextForTest => _date.Text;
 
     // ---- المواقيت ----
     private readonly PrayerCard[] _cards = new PrayerCard[6];
@@ -264,7 +265,6 @@ internal sealed class IbadaView : Panel
 
     private DateTime NowAtPlace() => _settings.Ibada.Place is { } p ? TimeZoneInfo.ConvertTimeFromUtc(_nowUtc(), p.Zone()) : _nowUtc().ToLocalTime();
 
-    private static readonly CultureInfo Ar = CultureInfo.GetCultureInfo("ar-SA");
 
     /// <summary>كل ثانية: العدّ التنازلي؛ وعند تغيّر اليوم أو مرور صلاة تُحدَّث البطاقات.</summary>
     private void Tick()
@@ -283,13 +283,13 @@ internal sealed class IbadaView : Panel
         {
             _nextName.Text = "عبادتي";
             _countdown.Text = "اختر مدينتك لتظهر مواقيت الصلاة";
-            _date.Text = DateTime.Now.ToString("dddd d MMMM yyyy", Ar);
+            _date.Text = PrayerTimes.GregorianText(DateOnly.FromDateTime(DateTime.Now));
             _place.Text = "";
             return;
         }
         var now = NowAtPlace();
         var date = DateOnly.FromDateTime(now);
-        _date.Text = PrayerTimes.HijriText(date, s.HijriAdjust) + "   ·   " + now.ToString("dddd d MMMM yyyy", Ar);
+        _date.Text = PrayerTimes.GregorianText(date) + "   ·   " + PrayerTimes.HijriText(date, s.HijriAdjust);
         _place.Text = s.Place.Label;
         if (NextPrayer(s, now) is { } n)
         {

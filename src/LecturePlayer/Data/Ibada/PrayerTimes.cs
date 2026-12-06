@@ -200,6 +200,16 @@ public static class PrayerTimes
         "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة",
     };
 
+    private static readonly string[] GregorianMonths = { "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر" };
+    private static readonly string[] DayNames = { "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت" };
+
+    /// <summary>
+    /// التاريخ الميلادي بالعربية: «الأحد 6 ديسمبر 2026».
+    /// (التنسيق بثقافة ar-SA يعطي الهجري لأن تقويمها الافتراضي أم القرى، فظهر الهجري مرتين.)
+    /// </summary>
+    public static string GregorianText(DateOnly date, bool withDay = true, bool withYear = true) =>
+        (withDay ? DayNames[(int)date.DayOfWeek] + " " : "") + date.Day + " " + GregorianMonths[date.Month - 1] + (withYear ? " " + date.Year : "");
+
     public static string HijriText(DateOnly date, int adjustDays = 0)
     {
         var (y, m, d) = ToHijri(date, adjustDays);

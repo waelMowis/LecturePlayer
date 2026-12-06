@@ -24,6 +24,13 @@ internal sealed class AdhkarPage : Panel
     public event Action<string>? Completed;
     internal AdhkarProgress? ProgressForTest => _p;
     internal string TextForTest => _text.Text;
+
+    /// <summary>سورة تبدأ بالبسملة: البسملة وحدها في سطر فوقها (احترامًا لكلام الله)، كما في المصحف.</summary>
+    internal static string WithBasmalaOnTop(string text)
+    {
+        var (has, rest) = Quran.SplitBasmala(text);
+        return has ? Quran.Basmala + "\n" + rest : text;
+    }
     internal string CounterForTest => _counter.Text;
 
     /// <param name="progress">التقدّم محفوظ خارج الصفحة: يبقى بعد إغلاق النافذة وفتحها في اليوم نفسه.</param>
@@ -178,7 +185,7 @@ internal sealed class AdhkarPage : Panel
             _counter.Text = "✓";
             return;
         }
-        _text.Text = d?.Text ?? "";
+        _text.Text = d == null ? "" : WithBasmalaOnTop(d.Text);
         _virtue.Text = d?.Virtue ?? "";
         _reference.Text = d?.Reference != null ? "المصدر: " + d.Reference : "";
         _position.Text = $"{title} — {_p.Index + 1} من {_p.Total}";

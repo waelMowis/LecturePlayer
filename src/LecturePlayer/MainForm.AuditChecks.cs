@@ -352,6 +352,7 @@ internal sealed partial class MainForm
             RunQuranChecks(A);
             RunIbadaViewChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunPerfChecks(A);
+            RunIbadaTextChecks(A);
             A("B-405", "ملف «مكتبتي» غير صالح لا يُكتب فوقه", () => AuditCorruptDefault(dir));
         }
         catch (Exception ex) { failed.Add("SETUP"); Console.WriteLine("AUDIT SETUP: FAIL — " + ex); }

@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         {
             const string QuranTextHash = "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8";
             const string QuranDataHash = "6d2d0357a378be2ad523aa779b41b0fed864b37c163269d308036f07cfcb821d";
-            const string AdhkarHash = "4f6d488487cded67c456ffbb9e24ee8fa19b7a77a4e0a96c1d021e304b0af9ab";
+            const string AdhkarHash = "249ece5010ac8e53014430f11553688a190ec9c9eea537c52871371a203836c8";
             if (Quran.Hash(Quran.TextResource) != QuranTextHash) return "نص المصحف تغيّر أو لم يُضمَّن: " + Quran.Hash(Quran.TextResource);
             if (Quran.Hash(Quran.DataResource) != QuranDataHash) return "بيانات الصفحات: " + Quran.Hash(Quran.DataResource);
             if (AdhkarBook.EmbeddedHash() != AdhkarHash) return "ملف الأذكار تغيّر أو لم يُضمَّن: " + AdhkarBook.EmbeddedHash();

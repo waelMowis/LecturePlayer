@@ -316,6 +316,7 @@ internal sealed class QuranPage : Panel
           .Append(FontCss())
           .Append("body{background:#1b1b1d;color:#e6e6e6;margin:0 auto;max-width:980px;padding:22px 34px 60vh;font-family:'AmiriQuranMasar','Amiri Quran','Traditional Arabic',serif;font-size:30px;line-height:2.2;text-align:justify}")
           .Append(".sura{margin:18px 0 8px;text-align:center;font-size:24px;color:#c9b47a;border-top:1px solid #444;border-bottom:1px solid #444;padding:2px 0}")
+          .Append(".basmala{text-align:center;margin:6px 0 10px;font-size:1.05em}")
           .Append(".a{cursor:pointer;border-radius:6px}.a:hover{background:#2a2f38}.bm{background:#2f4a33 !important;box-shadow:0 0 0 2px #4c7a52}")
           .Append(".n{color:#c9b47a;font-size:.8em}.pg{text-align:center;color:#888;font-size:14px;font-family:'Segoe UI',sans-serif;margin:14px 0}")
           .Append(".pb{text-align:center;color:#777;font-size:13px;font-family:'Segoe UI',sans-serif;border-top:1px dashed #3a3a3a;margin:16px 0 6px;padding-top:4px}")
@@ -330,9 +331,15 @@ internal sealed class QuranPage : Panel
             }
             if (a.Aya == 1) sb.Append("<div class=\"sura\">سورة ").Append(WebUtility.HtmlEncode(q.SuraName(a.Sura))).Append("</div>");
             bool bm = a.Sura == markSura && a.Aya == markAya;
+            string text = a.Text;
+            if (a.Aya == 1 && a.Sura != 1)
+            {
+                var (has, rest) = Quran.SplitBasmala(text);
+                if (has) { sb.Append("<div class=\"basmala\">").Append(WebUtility.HtmlEncode(Quran.Basmala)).Append("</div>"); text = rest; }
+            }
             sb.Append("<span class=\"a").Append(bm ? " bm" : "").Append("\" id=\"a").Append(a.Sura).Append('_').Append(a.Aya)
               .Append("\" data-s=\"").Append(a.Sura).Append("\" data-a=\"").Append(a.Aya).Append("\">")
-              .Append(WebUtility.HtmlEncode(a.Text)).Append("</span> <span class=\"n\">﴿")
+              .Append(WebUtility.HtmlEncode(text)).Append("</span> <span class=\"n\">﴿")
               .Append(ArabicDigits(a.Aya)).Append("﴾</span> ");
         }
         if (page is int pg) sb.Append("<div class=\"pg\">").Append(pg).Append("</div>");

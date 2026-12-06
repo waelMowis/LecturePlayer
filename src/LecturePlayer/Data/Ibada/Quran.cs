@@ -12,6 +12,19 @@ public sealed class Quran
     public sealed record Sura(int Index, string Name, int Ayas, int Start);
     public sealed record Ayah(int Sura, int Aya, string Text);
 
+    /// <summary>البسملة كما في نص Tanzil (الآية الأولى من الفاتحة).</summary>
+    public const string Basmala = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+
+    /// <summary>
+    /// نص Tanzil يضع البسملة في أول الآية الأولى من كل سورة (عدا الفاتحة، فهي آيتها الأولى، والتوبة بلا بسملة).
+    /// تُفصل لتُكتب وحدها في سطر فوق السورة كما في المصحف، احترامًا لكلام الله، وكذلك في الأذكار.
+    /// </summary>
+    public static (bool HasBasmala, string Rest) SplitBasmala(string text)
+    {
+        if (text.StartsWith(Basmala + " ", StringComparison.Ordinal)) return (true, text[(Basmala.Length + 1)..].TrimStart());
+        return (false, text);
+    }
+
     public const string TextResource = "quran-uthmani.txt", DataResource = "quran-data.xml";
     public const string Attribution = "نص المصحف من مشروع Tanzil (tanzil.net) برخصة CC BY 3.0، كما هو دون تعديل.";
     public const string TanzilUrl = "https://tanzil.net";
