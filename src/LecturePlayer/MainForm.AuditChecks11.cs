@@ -568,7 +568,7 @@ internal sealed partial class MainForm
                 remote.Courses.Add(new Course { Id = course.Id, Name = course.Name, InfoUpdatedUtc = before });
                 var mine = JsonSerializer.Deserialize<CourseLibrary>(Storage.Serialize(_library), Storage.JsonOptions)!;
                 LibrarySync.Merge(remote, mine);
-                return remote.Courses[0].Rate is { } rr && Math.Abs(rr - 1.5f) < 0.01f ? null : "الجهاز الآخر لم يأخذ السرعة الجديدة عند الدمج";
+                return remote.Courses.First(c => c.Id == course.Id).Rate is { } rr && Math.Abs(rr - 1.5f) < 0.01f ? null : "الجهاز الآخر لم يأخذ السرعة الجديدة عند الدمج";
             }
             finally { _currentGroup = oldG; course.Rate = oldCourseRate; ApplyRateSilently(oldRate); _mp.SetRate(oldRate); }
         });
