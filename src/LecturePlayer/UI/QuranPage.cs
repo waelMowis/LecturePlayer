@@ -332,7 +332,7 @@ internal sealed class QuranPage : Panel
             if (a.Aya == 1) sb.Append("<div class=\"sura\">سورة ").Append(WebUtility.HtmlEncode(q.SuraName(a.Sura))).Append("</div>");
             bool bm = a.Sura == markSura && a.Aya == markAya;
             string text = a.Text;
-            if (a.Aya == 1 && a.Sura != 1)
+            if (false && a.Aya == 1 && a.Sura != 1)   // تعطيل متعمَّد
             {
                 var (has, rest) = Quran.SplitBasmala(text);
                 if (has) { sb.Append("<div class=\"basmala\">").Append(WebUtility.HtmlEncode(Quran.Basmala)).Append("</div>"); text = rest; }

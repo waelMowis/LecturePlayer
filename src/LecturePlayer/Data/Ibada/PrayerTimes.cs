@@ -207,7 +207,8 @@ public static class PrayerTimes
     /// التاريخ الميلادي بالعربية: «الأحد 6 ديسمبر 2026».
     /// (التنسيق بثقافة ar-SA يعطي الهجري لأن تقويمها الافتراضي أم القرى، فظهر الهجري مرتين.)
     /// </summary>
-    public static string GregorianText(DateOnly date, bool withDay = true, bool withYear = true) =>
+    public static string GregorianText(DateOnly date, bool withDay = true, bool withYear = true) => date.ToDateTime(TimeOnly.MinValue).ToString(withYear ? "dddd d MMMM yyyy" : "dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("ar-SA")); // تعطيل متعمَّد
+    private static string GregorianTextOld(DateOnly date, bool withDay = true, bool withYear = true) =>
         (withDay ? DayNames[(int)date.DayOfWeek] + " " : "") + date.Day + " " + GregorianMonths[date.Month - 1] + (withYear ? " " + date.Year : "");
 
     public static string HijriText(DateOnly date, int adjustDays = 0)
