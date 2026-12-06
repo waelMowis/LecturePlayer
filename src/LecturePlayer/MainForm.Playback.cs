@@ -82,6 +82,7 @@ internal sealed partial class MainForm
         // يسكت فورًا (الإيقاف المؤقت لا ينتظر المصدر)، ثم يُوقف في الخلفية
         try { if (_mp.State == VLCState.Playing) _mp.SetPause(true); } catch { }
         var mp = _mp;
+        if (SlowStopForTestMs > 0) Thread.Sleep(SlowStopForTestMs); mp.Stop(); // تعطيل متعمَّد
         _vlcStop = _vlcStop.ContinueWith(_ =>
         {
             try
@@ -106,6 +107,7 @@ internal sealed partial class MainForm
     /// </summary>
     internal void WarmFileCache()
     {
+        return; // تعطيل متعمَّد
         if (!HasLibrary || !_fileWarm.IsCompleted) return;
         var paths = new List<string>();
         foreach (var v in _library.AllVideos) if (!v.IsOnline && !string.IsNullOrEmpty(v.LocalPath)) paths.Add(v.LocalPath);
