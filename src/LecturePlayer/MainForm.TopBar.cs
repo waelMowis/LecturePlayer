@@ -416,13 +416,13 @@ internal sealed partial class MainForm
 /// <summary>عنصر في شريط القوائم يُرسم بنفسه: صورة دائرية واسم، أو أيقونة وعليها عدد.</summary>
 internal sealed class TopBarItem : ToolStripItem
 {
-    public Image? Avatar { get; set; }
-    public string Initial { get; set; } = "";
-    public string Label { get; set; } = "";
-    public string? Glyph { get; set; }
-    public int Badge { get; set; }
-    public Color BadgeColor { get; set; } = Theme.Accent;
-    public bool Highlight { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Image? Avatar { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string Initial { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string Label { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string? Glyph { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public int Badge { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Color BadgeColor { get; set; } = Theme.Accent;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool Highlight { get; set; }
 
     public override Size GetPreferredSize(Size constrainingSize)
     {
@@ -470,8 +470,8 @@ internal sealed class TopBarItem : ToolStripItem
 /// <summary>صورة الحساب دائرية (أو الحرف الأول على لون، أو أيقونة شخص بلا حساب).</summary>
 internal sealed class AvatarBox : Control
 {
-    public Image? Image { get; set; }
-    public string Initial { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Image? Image { get; set; }
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public string Initial { get; set; } = "";
     public AvatarBox() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true); BackColor = Color.Transparent; }
 
     protected override void OnPaint(PaintEventArgs e)
