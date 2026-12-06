@@ -108,7 +108,8 @@ internal sealed partial class MainForm
                 if (_profileItem.Label != "Wael" || _profileItem.Initial != "W") return "الاسم: " + _profileItem.Label;
                 if (!Until(() => _profileItem.Avatar != null, 5000)) return "لم تظهر الصورة";
                 if (!File.Exists(AvatarPath(a))) return "لم تُحفظ الصورة";
-                ForgetAvatar(a);
+                _settings.Account = null; ForgetAvatar(a);   // كما في SignOutAsync: الحساب يُفرَّغ ثم تُحذف الصورة
+                if (_profileItem.Label != "دخول") return "بعد الخروج: " + _profileItem.Label;
                 return File.Exists(AvatarPath(a)) || _avatar != null ? "الخروج لم يحذف الصورة" : null;
             }
             finally { AvatarFetchForTest = null; _settings.Account = old; RefreshTopBar(force: true); }

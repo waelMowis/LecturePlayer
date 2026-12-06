@@ -277,6 +277,7 @@ internal sealed partial class MainForm
                 bytes = await DriveHttp.GetByteArrayAsync(pic + "=s128-c");
             }
             if (bytes == null || bytes.Length == 0 || bytes.Length > 2_000_000) return;
+            if (IsDisposed || Account?.Subject != a.Subject) return;   // خرج أثناء التنزيل: لا تُحفظ صورة حساب لم يعد مسجّلًا
             using (var ms = new MemoryStream(bytes))
             using (var img = Image.FromStream(ms))
             {
