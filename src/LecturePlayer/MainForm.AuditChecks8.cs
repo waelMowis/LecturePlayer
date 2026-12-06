@@ -30,6 +30,7 @@ internal sealed partial class MainForm
         var course = new Course { Id = "tc", Name = "دورة الفحص الأخير", Groups = { new LectureGroup { Id = "tg", Name = "م", Videos = { a, b } } } };
         _library.Courses.Add(course); RebuildTree();
         bool oldAuto = _settings.AutoPlayNext; bool oldCancel = ChooserAutoCancelForSmoke; bool oldShelf = _shelfMode; var oldAsk = SmokeAskText;
+        bool PlayerHoldsCurrent() { using var m = _mp.Media; return m != null && _currentMedia != null && m.NativeReference == _currentMedia.NativeReference; }
         bool Playing(VideoItem v) => Until(() => ReferenceEquals(_currentVideo, v) && _mp.State == VLCState.Playing && _mp.Time > 200, 20_000);
         try
         {
@@ -61,12 +62,12 @@ internal sealed partial class MainForm
                     if (call > 1000) return $"الواجهة انتظرت الإيقاف {call} ms";
                     if (VlcStopForTest.IsCompleted) return "الإيقاف لم يكن في الخلفية";
                     if (!Playing(a)) return "الثاني لم يعمل بعد الإيقاف";
-                    if (!ReferenceEquals(_mp.Media, _currentMedia)) return "المشغّل لا يحمل وسائط الفيديو الحالي";
+                    if (!PlayerHoldsCurrent()) return "المشغّل لا يحمل وسائط الفيديو الحالي";
                     PlayVideo(course.Groups[0], b, 0);
                     PlayVideo(course.Groups[0], a, 0);
                     if (!Until(() => VlcStopForTest.IsCompleted, 15_000)) return "الإيقاف لم ينته";
                     if (!Playing(a)) return "الأخير لم يعمل";
-                    return ReferenceEquals(_mp.Media, _currentMedia) ? null : "بقي الطلب الأوسط في المشغّل";
+                    return PlayerHoldsCurrent() ? null : "بقي الطلب الأوسط في المشغّل";
                 }
                 finally { SlowStopForTestMs = 0; StopPlaybackCore(clearCurrent: true); Until(() => VlcStopForTest.IsCompleted, 10_000); }
             });
