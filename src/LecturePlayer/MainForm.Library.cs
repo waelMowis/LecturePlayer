@@ -174,7 +174,8 @@ internal sealed partial class MainForm
         QueueProbe(_library.AllVideos);
         // مكتبة جديدة: تُكتب الآن (يجب أن يوجد ملفها). وتعديلات الفتح الصغيرة (إصلاحات وترحيل) يحفظها الحفظ التلقائي
         // خلال ثوانٍ بدل أن يقف الفتح لحفظ المكتبة كلها (كان ~220 ms على مكتبة المستخدم في كل فتح وكل بدء حصة وإنهائها)
-        if (_dirty && (lib == null || !File.Exists(path))) SaveLibrary();
+        // ما يُحفظ فورًا: مكتبة جديدة، وإصلاح الاسم، ونقل الحصص (تغييرات مقصودة لمرة واحدة يُعتمد على وجودها في الملف)
+        if (_dirty && (lib == null || !File.Exists(path) || healedName || _dirtyBy == "lessons migration")) SaveLibrary();
         else if (_dirty)
         {
             Log.Info($"open library: changes to save ({_dirtyBy ?? "?"}) — left to the autosave");

@@ -353,6 +353,7 @@ internal sealed partial class MainForm
             foreach (var sh in moveShelves) { _deletedKeys.Add(LibrarySync.ShelfKey(sh)); _library.Shelves.Remove(sh); }
             foreach (var c in moveCourses) { _deletedKeys.Add(LibrarySync.CourseKey(c)); _library.Courses.Remove(c); }
             _dirty = true;
+            _dirtyBy = "lessons migration";
             int classes = t.Classes.Count;
             LastLessonsMigration = $"{lessons.Count} حصة · {files} ملف";
             Log.Info($"lessons moved to the teaching library: {lessons.Count} sessions, {files} files -> {tp}");
