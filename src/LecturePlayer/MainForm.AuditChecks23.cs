@@ -59,8 +59,9 @@ internal sealed partial class MainForm
                 bool ok = SingleInstance.Send(new[] { @"C:\x.mp4" });
                 long ms = sw.ElapsedMilliseconds;
                 if (ok) return "الإرسال نجح والأنبوب مشغول";
-                if (ms < SingleInstance.ConnectTimeoutMs - 500) return $"فشل بعد {ms} ms فقط (الفحص لا يقيس الانتظار)";
-                return ms <= SingleInstance.ConnectTimeoutMs + 1500 ? null : $"انتظر {ms} ms";
+                if (ms < 1500) return $"فشل بعد {ms} ms فقط (الفحص لا يقيس الانتظار)";
+                // حد ثابت لا يتبع الثابت في الكود: شاشة فارغة أطول من 4 ث تبدو تعليقًا
+                return ms <= 4000 ? null : $"انتظر {ms} ms";
             }
             finally { SingleInstance.NameForTest = null; }
         });
@@ -72,7 +73,7 @@ internal sealed partial class MainForm
             {
                 var sw = Stopwatch.StartNew();
                 bool ok = SingleInstance.Send(new[] { @"C:\x.mp4" });
-                return !ok && sw.ElapsedMilliseconds <= SingleInstance.ConnectTimeoutMs + 1500 ? null : $"نجح={ok} بعد {sw.ElapsedMilliseconds} ms";
+                return !ok && sw.ElapsedMilliseconds <= 4000 ? null : $"نجح={ok} بعد {sw.ElapsedMilliseconds} ms";
             }
             finally { SingleInstance.NameForTest = null; }
         });
