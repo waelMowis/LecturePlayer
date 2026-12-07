@@ -154,8 +154,8 @@ internal sealed partial class MainForm
             _library.Sessions.Clear(); _library.Classes.Clear();
             GoHome();
             RefreshHome();
-            var rail = new[] { _activityHome, _activityExplorer, _activityClasses, _activityBoard, _activityReview, _activityLive, _activityIbada, _activityTools };
-            Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, review, live, ibada, tools");
+            var rail = new[] { _activityHome, _activityExplorer, _activityClasses, _activityBoard, _activityPlan!, _activityReview, _activityLive, _activityIbada, _activityTools };
+            Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, plan, review, live, ibada, tools");
             Check(_boardQuick.Available && _lessonQuick.Available && _lessonQuick.Text!.Contains("شرح حصة"), "quick buttons «سبورة» and «شرح حصة» for everyone");
             // لا مجموعات ولا جلسات: عنوان واحد وأزرار صغيرة — ومن غير زر «المجموعات» (مكانها قائمة «الحصص»)
             Check(_homeRole.Visible && Heads() == 1 && RoleText().Contains("حصصك وجلساتك") && RoleText().Contains("شرح حصة جديدة") && RoleText().Contains("افتح حصة من معلمك")
