@@ -112,6 +112,7 @@ internal sealed partial class MainForm
 
     internal void QueueRelaunch(IReadOnlyList<string> paths, string activateToken)
     {
+        _closeHurry.TrySetResult();
         lock (_relaunchLock)
         {
             _relaunch ??= new List<string>();
