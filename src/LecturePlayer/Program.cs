@@ -11,6 +11,11 @@ internal static class Program
         if (args.Length > 0 && args[0] is "--focus-block" or "--focus-unblock")
             return LecturePlayer.Data.FocusBlocker.Apply(args[0] == "--focus-block", args.Skip(1));
 
+        // فهرس إضافات VLC (plugins.dat): بدونه يفحص VLC 321 مكتبة (103 ميجا) في كل تشغيل.
+        // يُبنى وقت تجهيز المثبّت (--vlc-cache)، و--vlc-probe يقيس زمن التهيئة (للفحص الآلي).
+        if (args.Length > 0 && args[0] is "--vlc-cache" or "--vlc-probe") return VlcPluginCache.Run(args[0] == "--vlc-cache");
+
+        Boot.Mark("main");
         ApplicationConfiguration.Initialize();
 
         // فحص تشغيل آلي (GitHub Actions): يفتح الشباك فعلًا ويجرّب الشاشات الجديدة ويقفل.
@@ -62,8 +67,11 @@ internal static class Program
         try
         {
             // تحميل مكتبة VLC الأصلية (libvlc) اللي جاية مع باكدج VideoLAN.LibVLC.Windows
+            Boot.Mark("single instance");
             LibVLCSharp.Shared.Core.Initialize();
+            Boot.Mark("vlc core");
             form = new MainForm(libraryFile, mediaFiles);
+            Boot.Mark("window built");
         }
         catch (Exception ex)
         {

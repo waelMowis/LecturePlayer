@@ -138,11 +138,13 @@ internal sealed partial class MainForm : Form
         _pendingExternal = openFiles is { Count: > 0 } ? openFiles : null;
         _settings = Storage.LoadSettings();
         HealLessonLibrarySettings();
+        Boot.Mark("settings");
         YtDlp.CookiesBrowser = _settings.OnlineCookiesBrowser;
 
         var vlcOptions = new List<string> { "--no-video-title-show" };
         if (_settings.NormalizeAudio) vlcOptions.Add("--audio-filter=normvol"); // توحيد مستوى الصوت
         _libVLC = new LibVLC(vlcOptions.ToArray());
+        Boot.Mark("libvlc");
         // آخر تحذيرات/أخطاء VLC بتتحفظ في الذاكرة، وبتتكتب في السجل لما فيديو يفشل (عشان نعرف السبب الحقيقي)
         SetVlcLogCapture(true);
         StreamProxy.Trace = Log.Info;
@@ -1165,6 +1167,7 @@ internal sealed partial class MainForm : Form
                     long up = (long)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;
                     lock (Perf.Last) Perf.Last["startup"] = up;
                     Log.Info($"perf startup: {up} ms to ready" + (HasLibrary ? $" (library {Path.GetFileName(_libraryPath)})" : ""));
+                    Boot.Report();
                 }
                 catch { }
             }));

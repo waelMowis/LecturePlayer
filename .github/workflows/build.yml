@@ -71,6 +71,12 @@ jobs:
           dotnet build src/LecturePlayer/LecturePlayer.csproj -c Release -o smoke
           Copy-Item Releases/_tools/arduino smoke/arduino -Recurse -Force
           Copy-Item Releases/_tools/scratch smoke/scratch -Recurse -Force
+          # فهرس إضافات VLC: زمن التهيئة بدونه، ثم بناؤه، ثم الزمن معه (يُقاس في كل بناء)
+          foreach ($a in '--vlc-probe', '--vlc-cache', '--vlc-probe') {
+            $v = Start-Process -FilePath smoke\LecturePlayer.exe -ArgumentList $a -PassThru -Wait -RedirectStandardOutput vlc-out.txt -RedirectStandardError vlc-err.txt
+            Get-Content vlc-out.txt, vlc-err.txt -ErrorAction SilentlyContinue
+            if ($a -eq '--vlc-cache' -and $v.ExitCode -ne 0) { Write-Host "::warning::VLC plugins cache not built (exit $($v.ExitCode))" }
+          }
           $p = Start-Process -FilePath smoke\LecturePlayer.exe -ArgumentList '--smoke-test' -PassThru -RedirectStandardError smoke-err.txt -RedirectStandardOutput smoke-out.txt
           $hung = -not $p.WaitForExit(1500000)
           if ($hung) { $p.Kill(); Start-Sleep -Seconds 2 }
