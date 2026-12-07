@@ -118,6 +118,7 @@ internal sealed partial class MainForm
                 if (r == null) return "لم يُحفظ شيء";
                 if (r.Count != 2 || !SamePath(r[0], f1) || !SamePath(r[1], f2)) return "المحفوظ: " + string.Join(" | ", r);
                 if (!ReferenceEquals(_currentVideo, before)) return "حاول التشغيل في الشباك الذي يُغلق";
+                if (!CloseHurryRequested) return "الإغلاق لم يُطلب منه الإسراع (نافذة جديدة تنتظره)";
                 ReceiveFromOtherInstance(new[] { token }, token);
                 var only = TakeRelaunch();
                 if (only is not { Count: 0 }) return "فتح البرنامج نفسه أثناء الإغلاق لم يُحفظ (أو حُفظ معه ملف)";
@@ -164,6 +165,45 @@ internal sealed partial class MainForm
             if (left.Length > 0) return "بقي ملف مؤقت: " + Path.GetFileName(left[0]);
             // الفحص نفسه: لو لم يتصادم شيء فهو لم يختبر شيئًا
             return Storage.WriteRetries > retriesBefore ? null : "لم يحدث تصادم واحد (الفحص لا يقيس)";
+        });
+
+        A("OC-09", "فتح مكتبة آخرُ فيديو فيها داخل دورة مطوية: يظهر محددًا في الشجرة، ولا تُعلَّم المكتبة «تغيّرت» (كان يُحفظ ملفها كله مع كل فتح)؛ وفتح المستخدم لها يُحفظ", () =>
+        {
+            static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(10); } return c(); }
+            string back = _libraryPath;
+            string d = Path.Combine(dir, "طي"); Directory.CreateDirectory(d);
+            string p = Path.Combine(d, "مطوية" + Storage.LibraryExtension);
+            string vid = Path.Combine(d, "درس.wav");
+            var g = new LectureGroup { Id = "fg", Name = "محاضرة", Expanded = false, Videos = { new VideoItem { Path = vid, Title = "درس" } } };
+            var lib = new CourseLibrary { Name = "مطوية", LastGroupId = "fg", LastVideoPath = vid };
+            lib.Courses.Add(new Course { Id = "fc", Name = "دورة مطوية", Expanded = false, Groups = { g } });
+            Storage.SaveLibrary(p, lib);
+            DateTime stamp = File.GetLastWriteTimeUtc(p);
+            try
+            {
+                var t = SwitchLibraryQuietAsync(p, remember: false);
+                if (!Until(() => t.IsCompleted, 30_000) || !t.Result) return "لم تُفتح";
+                if (_tree.SelectedNode?.Tag is not VideoItem sel || !SamePath(sel.Path, vid)) return "آخر فيديو ليس محددًا في الشجرة";
+                if (_dirty) return "عُلّمت «تغيّرت» بعد الفتح (" + _dirtyBy + ")";
+                if (File.GetLastWriteTimeUtc(p) != stamp) return "كُتب ملفها عند الفتح";
+                var course = _library.Courses.First(c => c.Id == "fc");
+                var node = _tree.SelectedNode!.Parent?.Parent;
+                if (node?.Tag != course) return "عقدة الدورة غير متوقعة";
+                // المستخدم يطوي الدورة ثم يفتحها بنفسه: فتحها تغيير حقيقي (كانت مطوية في الملف) يُحفظ
+                node.Collapse();
+                Application.DoEvents();
+                if (_dirty) return "طيّ دورة مطوية في الملف عُدّ تغييرًا";
+                node.Expand();
+                Application.DoEvents();
+                bool userCollapse = _dirty && _dirtyBy == nameof(OnNodeExpandChanged);
+                return userCollapse ? null : $"فتح المستخدم للدورة لم يُعلَّم للحفظ (dirty={_dirty}, by={_dirtyBy})";
+            }
+            finally
+            {
+                _dirty = false;
+                var t2 = SwitchLibraryQuietAsync(back, remember: false);
+                Until(() => t2.IsCompleted, 30_000);
+            }
         });
 
         A("OC-07", "تهيئة VLC بطيئة: يُبنى فهرس إضافاته في الخلفية مرة واحدة لكل إصدار؛ والسريعة لا تبني شيئًا", () =>

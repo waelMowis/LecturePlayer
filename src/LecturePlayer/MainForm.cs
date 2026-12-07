@@ -1622,13 +1622,26 @@ internal sealed partial class MainForm : Form
         Boot.CloseMark("saved");
         // المكتبة محفوظة: الشباك يختفي الآن، والرفع الأخير والإيقاف يكملان بدونه (كان الشباك يبقى حتى 20 ث)
         Hide();
+        // إيقاف الفيديو يبدأ الآن مع آخر مزامنة (كان ينتظرها: ~1.1 ث بعد 4–7 ث)
+        var vlcStop = Task.Run(() => { try { _mp.Stop(); } catch { } });
         // حساب Google: آخر رفع قبل الإغلاق (بحد زمني)، وعلى الجهاز المشترك خروج ومسح
         if (Account != null)
         {
             try
             {
                 if (Account.SharedDevice) await SignOutAsync(wipe: true, quiet: true, closing: true).WaitAsync(TimeSpan.FromSeconds(60));
-                else await SyncNowAsync(user: false).WaitAsync(TimeSpan.FromSeconds(20));
+                else
+                {
+                    // فُتح البرنامج ثانية أثناء الإغلاق: لا ينتظر الفتح الجديد آخر مزامنة — تتوقف، وما لم يُرفع يُرفع مع أول مزامنة في الفتح الجديد
+                    var sync = SyncNowAsync(user: false);
+                    var first = await Task.WhenAny(sync, _closeHurry.Task, Task.Delay(TimeSpan.FromSeconds(20)));
+                    if (first == _closeHurry.Task && !sync.IsCompleted)
+                    {
+                        _syncCts?.Cancel();
+                        await Task.WhenAny(sync, Task.Delay(1500));
+                        Log.Info("close: last sync cut short — the program was opened again; the new window syncs on start");
+                    }
+                }
             }
             catch (Exception ex) { Log.Error("close: account", ex); }
             Boot.CloseMark("last sync");
@@ -1639,7 +1652,7 @@ internal sealed partial class MainForm : Form
         Log.Info("app closed");
         Hide();
 
-        try { await Task.Run(() => _mp.Stop()).WaitAsync(TimeSpan.FromSeconds(3)); }
+        try { await vlcStop.WaitAsync(TimeSpan.FromSeconds(3)); }
         catch { /* لو VLC علّق مش هنستنى أكتر من كده */ }
         Boot.CloseMark("video stopped");
         ClearCachesOnExit();

@@ -229,6 +229,8 @@ Root: HKCU; Subkey: "Software\Classes\.mpa\OpenWithProgids"; ValueType: string; 
 Root: HKCU; Subkey: "Software\Classes\.spx\OpenWithProgids"; ValueType: string; ValueName: "LecturePlayer.Audio"; ValueData: ""; Flags: uninsdeletevalue
 
 [Run]
+; فهرس إضافات VLC يُبنى على هذا الجهاز وقت التثبيت: الفهرس المبني عند التغليف لم يطابق ملفات جهاز المستخدم (أول فتح كان 13 ث)
+Filename: "{app}\LecturePlayer.exe"; Parameters: "--vlc-cache"; Flags: runhidden waituntilterminated; StatusMsg: "تجهيز مشغّل الفيديو…"
 Filename: "{app}\LecturePlayer.exe"; Description: "{cm:LaunchProgram,مسار}"; Flags: nowait postinstall skipifsilent
 ; التحديث التلقائي (البرنامج بيشغّل المثبّت بـ /SILENT /UPDATE=1): نفتح البرنامج تاني بعد ما يخلص
 Filename: "{app}\LecturePlayer.exe"; Flags: nowait; Check: IsAutoUpdate

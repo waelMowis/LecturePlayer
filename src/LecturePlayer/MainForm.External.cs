@@ -106,8 +106,13 @@ internal sealed partial class MainForm
         else OpenExternalFiles(paths);
     }
 
+    /// <summary>فُتح البرنامج أثناء إغلاقه: الإغلاق يُسرع (تتوقف آخر مزامنة) لأن نافذة جديدة تنتظره.</summary>
+    private readonly TaskCompletionSource _closeHurry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal bool CloseHurryRequested => _closeHurry.Task.IsCompleted;
+
     internal void QueueRelaunch(IReadOnlyList<string> paths, string activateToken)
     {
+        _closeHurry.TrySetResult();
         lock (_relaunchLock)
         {
             _relaunch ??= new List<string>();

@@ -10,9 +10,10 @@ namespace LecturePlayer.Data;
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
+    // بلا اسم الدومين: Environment.UserDomainName يسأل ويندوز عن الحساب (قد يستغرق جزءًا كبيرًا من الثانية عند كل فتح).
+    // القفل «Local\» خاص بجلسة المستخدم أصلًا، والأنبوب برقم الجلسة: اسم المستخدم يكفي
     private static readonly string DefaultName =
-        "LecturePlayer." + new string((Environment.UserDomainName + "." + Environment.UserName)
-            .Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
+        "LecturePlayer." + new string(Environment.UserName.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
 
     /// <summary>للفحص الآلي: اسم آخر للقفل والأنبوب، فلا يتصل الفحص بـ «مسار» الحقيقي المفتوح على الجهاز.</summary>
     internal static string? NameForTest;

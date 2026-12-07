@@ -17,6 +17,7 @@ internal static class Program
 
         Boot.Mark("main");
         ApplicationConfiguration.Initialize();
+        Boot.Mark("app config");
 
         // فحص تشغيل آلي (GitHub Actions): يفتح الشباك فعلًا ويجرّب الشاشات الجديدة ويقفل.
         // أي Exception = كود خروج 1، فالإصدار مايتنشرش لو البرنامج بيقع وهو بيفتح.
@@ -43,7 +44,9 @@ internal static class Program
         // رجوع الدخول بتاع Moodle (مهارة تك…): المتصفح بيفتح moodlemobile://token=… → نبعته لـ «مسار» المفتوح ونقفل
         string? sso = args.FirstOrDefault(a => a.StartsWith(LecturePlayer.Data.Moodle.Scheme + "://", StringComparison.OrdinalIgnoreCase));
 
+        Boot.Mark("arguments");
         var instance = new LecturePlayer.Data.SingleInstance();
+        Boot.Mark("instance lock");
         if (sso != null)
         {
             if (!instance.IsFirst) LecturePlayer.Data.SingleInstance.Send(new[] { sso });

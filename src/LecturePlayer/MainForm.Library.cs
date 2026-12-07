@@ -1016,18 +1016,21 @@ internal sealed partial class MainForm
         if (c != null && _library.TopicOf(c) is { } t && _topicNodes.TryGetValue(t, out var tn)) UpdateTopicNode(tn, t);
     }
 
+    private bool _revealing;
+
     private void OnNodeExpandChanged(TreeNode? node, bool expanded)
     {
-        if (_rebuilding || node == null) return;
+        if (_rebuilding || _revealing || node == null) return;
+        bool was;
         switch (node.Tag)
         {
-            case Topic t: t.Expanded = expanded; break;
-            case Place p: p.Expanded = expanded; break;
-            case Course c: c.Expanded = expanded; break;
-            case LectureGroup g: g.Expanded = expanded; break;
+            case Topic t: was = t.Expanded; t.Expanded = expanded; break;
+            case Place p: was = p.Expanded; p.Expanded = expanded; break;
+            case Course c: was = c.Expanded; c.Expanded = expanded; break;
+            case LectureGroup g: was = g.Expanded; g.Expanded = expanded; break;
             default: return;
         }
-        MarkDirty();
+        if (was != expanded) MarkDirty();
     }
 
     private void SelectLastPlayed()
@@ -1036,8 +1039,10 @@ internal sealed partial class MainForm
         var v = g?.Videos.FirstOrDefault(x => string.Equals(x.Path, _library.LastVideoPath, StringComparison.OrdinalIgnoreCase));
         TreeNode? node = (v != null ? NodeOf(v) : null) ?? (g != null ? NodeOf(g) : null);
         if (node == null) return;
-        _tree.SelectedNode = node;
-        node.EnsureVisible();
+        // إظهار آخر فيديو يفتح فروعه في الشجرة فقط: لا يُعدّ تغييرًا في المكتبة (كان يُحفظ الملف كله مع كل فتح)
+        _revealing = true;
+        try { _tree.SelectedNode = node; node.EnsureVisible(); }
+        finally { _revealing = false; }
         if (v != null)
         {
             var group = _library.FindGroupOf(v);
