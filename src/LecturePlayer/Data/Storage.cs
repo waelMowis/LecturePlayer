@@ -549,7 +549,7 @@ public static class Storage
                 for (int attempt = 0; ; attempt++)
                 {
                     try { File.Move(tmp, path, overwrite: true); return; }
-                    catch (Exception ex) when (attempt < 8 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp))
+                    catch (Exception ex) when (attempt < 0 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp))
                     {
                         Interlocked.Increment(ref WriteRetries);
                         Thread.Sleep(40 * (attempt + 1));   // حتى ~1.4 ث في المجموع

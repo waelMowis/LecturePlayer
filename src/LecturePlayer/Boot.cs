@@ -99,7 +99,7 @@ internal static class VlcPluginCache
     /// </summary>
     internal static bool RebuildIfSlow(long vlcMs, string version, string? builtFor, Action<string> remember, Func<string, Process?>? start = null)
     {
-        if (vlcMs < SlowMs || builtFor == version) return false;
+        if (vlcMs < SlowMs) return false;
         remember(version);
         start ??= exe =>
         {
