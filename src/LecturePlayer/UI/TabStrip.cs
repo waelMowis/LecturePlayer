@@ -131,8 +131,7 @@ internal sealed class TabStrip : Control
         if (PinText.Length > 0)
         {
             int pw = Math.Min(S(300), TextRenderer.MeasureText(PinText, Font).Width + S(24));
-            _pinRect = new Rectangle(x0, y, pw, h);
-            x0 = _pinRect.Right + S(8);
+            _pinRect = new Rectangle(Width - S(4) - pw, y, pw, h);
         }
         int sw = SessionText.Length == 0 ? 0 : Math.Min(S(260), TextRenderer.MeasureText(SessionText, Font).Width + S(24));
         _sessionRect = sw == 0 ? Rectangle.Empty : new Rectangle(x0, y, sw, h);
