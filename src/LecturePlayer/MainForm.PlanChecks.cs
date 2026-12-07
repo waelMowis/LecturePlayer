@@ -152,6 +152,9 @@ internal sealed partial class MainForm
                 if (v.RowsForTest.Count != 6 || v.RowsForTest.Any(r => r.Course != course)) return "عرض الدورة وحدها";
                 if (v.GridForTest.CurrentRow?.Index != 2) return "المحاضرة المطلوبة ليست المحددة";
                 var g = course.Groups[1];
+                string tone = Path.Combine(dir, "خطة-نغمة.wav");
+                WriteToneWav(tone, 8);
+                g.Videos[0].Path = tone;   // ملف حقيقي: التشغيل يبدأ فعلًا
                 PlayVideo(g, g.Videos[0], 0);
                 if (!Until(() => !PlanShown, 3000)) return "بقيت ظاهرة بعد التشغيل";
                 StopPlayback();
