@@ -40,6 +40,15 @@
     slotMinTime: '00:00:00', scrollTime: '07:00:00', slotDuration: '00:30:00', snapDuration: '00:15:00',
     slotLabelFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
     eventTimeFormat: { hour: 'numeric', minute: '2-digit', meridiem: 'short' },
+    // في النافذة الضيقة: أسماء أيام قصيرة (الطويلة تتداخل)
+    dayHeaderContent: arg => {
+      if (arg.view.type === 'listWeek') return undefined;
+      const narrow = $('cal').clientWidth < 900;
+      const short = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+      const d = arg.date;
+      const name = narrow ? short[d.getDay()] : d.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long' });
+      return arg.view.type === 'dayGridMonth' ? name : name + ' ' + d.getDate() + '/' + (d.getMonth() + 1);
+    },
     views: {
       dayGridMonth: { dayHeaderFormat: { weekday: 'long' } },
       timeGridWeek: { dayHeaderFormat: { weekday: 'short', day: 'numeric', month: 'numeric' } },
@@ -75,13 +84,23 @@
     },
     eventContent: arg => {
       const p = arg.event.extendedProps;
-      const t = arg.event.allDay || arg.view.type === 'listWeek' ? '' : '<span class="tm">' + esc(clock(arg.event.start)) + '</span>';
       const icon = p.done ? '✓ ' : p.kind === 'class' ? '👥 ' : p.kind === 'lecture' ? '▶ ' : p.kind === 'exam' ? '📝 ' : '';
-      return { html: '<div class="evx">' + t + '<span class="ttl">' + icon + esc(arg.event.title) + '</span></div>' };
+      const ttl = '<span class="ttl">' + icon + esc(arg.event.title) + '</span>';
+      if (arg.event.allDay || arg.view.type === 'listWeek') return { html: '<div class="evx">' + ttl + '</div>' };
+      const tm = '<span class="tm">' + esc(clock(arg.event.start)) + '</span>';
+      // في الشهر: العنوان أولًا (الخانة ضيقة)، وفي الأسبوع واليوم: الوقت أولًا
+      return { html: '<div class="evx' + (arg.view.type === 'dayGridMonth' ? ' month' : '') + '">' + (arg.view.type === 'dayGridMonth' ? ttl + tm : tm + ttl) + '</div>' };
     },
     eventDidMount: arg => { arg.el.style.setProperty('--evc', arg.event.backgroundColor); }
   });
   cal.render();
+  // نافذة ضيقة: المكتبة الجانبية تختفي وحدها (ما لم يُظهرها المستخدم)، فيأخذ التقويم المساحة
+  let sideChoice = null;
+  function fitSide() {
+    const hide = sideChoice != null ? sideChoice : window.innerWidth < 900;
+    if (document.body.classList.contains('noside') !== hide) { document.body.classList.toggle('noside', hide); cal.updateSize(); }
+  }
+  window.addEventListener('resize', fitSide);
 
   function moved(info) {
     const ev = info.event, p = ev.extendedProps;
@@ -106,7 +125,7 @@
   $('more').querySelectorAll('button').forEach(b => b.onclick = () => {
     $('more').hidden = true;
     const a = b.dataset.act;
-    if (a === 'side') { document.body.classList.toggle('noside'); cal.updateSize(); post({ t: 'side', hidden: document.body.classList.contains('noside') }); }
+    if (a === 'side') { sideChoice = !document.body.classList.contains('noside'); fitSide(); post({ t: 'side', hidden: sideChoice }); }
     else if (a === 'report') post({ t: 'report', week: ymd(cal.getDate()) });
     else post({ t: a });
   });
@@ -400,7 +419,8 @@
     init(d) {
       lib = d.lib || [];
       renderLib(); renderLegend();
-      if (d.sideHidden) document.body.classList.add('noside');
+      if (d.sideHidden) sideChoice = true;
+      fitSide();
       if (d.view && d.view !== cal.view.type) cal.changeView(d.view);
       cal.updateSize();
     },

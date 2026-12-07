@@ -105,19 +105,26 @@ internal sealed partial class MainForm
         };
     }
 
-    /// <summary>البطاقات الظاهرة بعرض متساوٍ من اليمين (بطاقة «عبادتي» تختفي لمن أخفى تبويبها).</summary>
+    /// <summary>
+    /// البطاقات الظاهرة بعرض متساوٍ من اليمين. في النافذة الضيقة (أقل من 250 نقطة للبطاقة) تنزل إلى صف ثانٍ
+    /// بدل أن تُقصّ نصوصها.
+    /// </summary>
     private void LayoutHomeSummary()
     {
         var cards = new[] { _homeCardIbada, _homeCardPlan, _homeCardStudy }.Where(c => c.Visible).ToList();
         if (cards.Count == 0) return;
-        int gap = LogicalToDeviceUnits(12);
+        int S(int v) => LogicalToDeviceUnits(v);
+        int gap = S(12), cardH = S(68);
         var area = _homeSummary.DisplayRectangle;
-        int w = (area.Width - gap * (cards.Count - 1)) / cards.Count;
-        int x = area.Right;
-        foreach (var c in cards)
+        int cols = Math.Clamp((area.Width + gap) / (S(250) + gap), 1, cards.Count);
+        int rows = (cards.Count + cols - 1) / cols;
+        int want = _homeSummary.Padding.Vertical + rows * cardH + (rows - 1) * gap;
+        if (_homeSummary.Height != want) { _homeSummary.Height = want; area = _homeSummary.DisplayRectangle; }
+        int w = (area.Width - gap * (cols - 1)) / cols;
+        for (int i = 0; i < cards.Count; i++)
         {
-            c.Bounds = new Rectangle(x - w, area.Top, w, area.Height);
-            x -= w + gap;
+            int r = i / cols, c = i % cols;
+            cards[i].Bounds = new Rectangle(area.Right - (c + 1) * w - c * gap, area.Top + r * (cardH + gap), w, cardH);
         }
     }
 

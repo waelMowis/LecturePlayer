@@ -189,7 +189,8 @@ internal sealed partial class MainForm
             int right = _homeSummary.DisplayRectangle.Right;
             if (Math.Abs(cards[0].Right - right) > 2) return $"البطاقة الأولى ليست على اليمين: {cards[0].Right} من {right}";
             if (cards.Select(c => c.Width).Distinct().Count() != 1) return "البطاقات غير متساوية";
-            if (cards.Zip(cards.Skip(1)).Any(p => p.Second.Right > p.First.Left)) return "البطاقات متداخلة أو غير مرتبة من اليمين";
+            if (cards.Zip(cards.Skip(1)).Any(p => p.Second.Top == p.First.Top && p.Second.Right > p.First.Left)) return "البطاقات متداخلة أو غير مرتبة من اليمين";
+            if (cards.Any(c => c.Width < LogicalToDeviceUnits(240) && cards.Count > 1 && cards.Select(x => x.Top).Distinct().Count() == 1)) return "بطاقات ضيقة في صف واحد (تُقص نصوصها)";
             if (!HomeSummaryTextForTest.Contains("⏱") || !HomeSummaryTextForTest.Contains("📅")) return "نص الملخّص: " + HomeSummaryTextForTest;
             if (_homeTitle.Parent != _homeSection || _homeTitle.Right < _homeSection.ClientSize.Width - LogicalToDeviceUnits(4)) return "العنوان ليس على اليمين";
             if (_homeTopics.Visible && _homeTopics.Controls.Count > 0)

@@ -101,7 +101,8 @@ body.noside #side { display: none; }
 .fc .fc-popover-header { background: #303034; color: var(--text); }
 .fc .fc-highlight { background: var(--fc-highlight-color); }
 .evx { display: flex; gap: 4px; align-items: center; overflow: hidden; white-space: nowrap; }
-.evx .tm { opacity: .85; direction: ltr; }
+.evx .tm { opacity: .85; flex: none; }
+.evx.month .tm { font-size: 11px; margin-inline-start: auto; }
 .evx .ttl { overflow: hidden; text-overflow: ellipsis; }
 
 /* النوافذ */
