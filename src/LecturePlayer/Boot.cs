@@ -33,6 +33,9 @@ internal static class Boot
         }
     }
 
+    /// <summary>زمن تهيئة VLC في هذا التشغيل (تحميل المكتبة وفحص الإضافات).</summary>
+    internal static long VlcMs { get { lock (Marks) return Marks.Where(m => m.What is "vlc core" or "libvlc").Sum(m => m.Ms); } }
+
     internal static IReadOnlyList<(string What, long Ms)> Phases { get { lock (Marks) return Marks.ToList(); } }
 
     internal static string Summary()
@@ -46,6 +49,38 @@ internal static class Boot
         Mark("ready");
         Log.Info("perf boot: " + Summary());
     }
+
+    // ---------- الإغلاق: من ضغط ✕ إلى خروج العملية ----------
+    private static readonly Stopwatch CloseClock = new();
+    private static readonly List<(string What, long Ms)> CloseMarks = new();
+    private static long _closeLast;
+
+    internal static bool Closing => CloseClock.IsRunning;
+    internal static long CloseElapsedMs => CloseClock.ElapsedMilliseconds;
+
+    internal static void CloseMark(string what)
+    {
+        lock (CloseMarks)
+        {
+            if (!CloseClock.IsRunning) { CloseClock.Restart(); _closeLast = 0; }
+            long now = CloseClock.ElapsedMilliseconds;
+            CloseMarks.Add((what, now - _closeLast));
+            _closeLast = now;
+        }
+    }
+
+    internal static string CloseSummary()
+    {
+        lock (CloseMarks)
+            return $"total {CloseClock.ElapsedMilliseconds} ms" + string.Concat(CloseMarks.Skip(1).Select(m => $", {m.What} {m.Ms} ms"));
+    }
+
+    internal static void CloseReport()
+    {
+        if (!CloseClock.IsRunning) return;
+        CloseMark("process exit");
+        Log.Info("perf close: " + CloseSummary());
+    }
 }
 
 /// <summary>فهرس إضافات VLC: يُبنى مرة عند تجهيز المثبّت فلا يفحص VLC كل إضافاته في كل تشغيل.</summary>
@@ -53,6 +88,38 @@ internal static class VlcPluginCache
 {
     internal static string PluginsDir => Path.Combine(AppContext.BaseDirectory, "libvlc", Environment.Is64BitProcess ? "win-x64" : "win-x86", "plugins");
     internal static string CacheFile => Path.Combine(PluginsDir, "plugins.dat");
+
+    /// <summary>
+    /// الفهرس غائب أو لا يطابق الإضافات (تهيئة VLC أبطأ من الحد): يُبنى في عملية منفصلة في الخلفية، مرة لكل إصدار.
+    /// true = بدأ البناء.
+    /// </summary>
+    internal static bool RebuildIfSlow(long vlcMs, string version, string? builtFor, Action<string> remember, Func<string, Process?>? start = null)
+    {
+        if (vlcMs < SlowMs || builtFor == version) return false;
+        remember(version);
+        start ??= exe =>
+        {
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            psi.ArgumentList.Add("--vlc-cache");
+            return Process.Start(psi);
+        };
+        Task.Run(() =>
+        {
+            try
+            {
+                using var p = start(Environment.ProcessPath ?? Application.ExecutablePath);
+                if (p == null) return;
+                string outText = p.StartInfo.RedirectStandardOutput ? p.StandardOutput.ReadToEnd() : "";
+                p.WaitForExit(120_000);
+                Log.Info($"vlc plugins cache rebuilt (init was {vlcMs} ms): exit {(p.HasExited ? p.ExitCode : -1)} {outText.Trim()}");
+            }
+            catch (Exception ex) { Log.Error("vlc plugins cache", ex); }
+        });
+        return true;
+    }
+
+    /// <summary>تهيئة VLC أبطأ من هذا = الفهرس لا يعمل.</summary>
+    internal const long SlowMs = 1500;
 
     internal static int Run(bool build)
     {

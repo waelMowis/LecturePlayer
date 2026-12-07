@@ -43,6 +43,81 @@ internal sealed partial class MainForm
         SwitchLibrary(path);
     }
 
+    /// <summary>نص زر المكان: «📂 اسم المجلد» (والمسار الكامل في التلميح).</summary>
+    internal static string TempWhereText(string path)
+    {
+        string dir = Path.GetDirectoryName(path) ?? "";
+        string name = dir.Length <= 3 ? dir : Path.GetFileName(dir.TrimEnd('\\'));
+        if (name.Length > 22) name = name[..21] + "…";
+        return "📂  " + name;
+    }
+
+    /// <summary>للفحص: زر المكان مطلوب الآن (Visible لا يصلح للفحص والشريط مخفي).</summary>
+    internal bool TempWhereShown { get; private set; }
+
+    private void UpdateTempWhere()
+    {
+        bool show = TempPlaying && !_miniMode && _currentLive == null;
+        TempWhereShown = show;
+        if (show)
+        {
+            string path = _currentVideo!.Path;
+            _btnTempWhere.Text = TempWhereText(path);
+            SetTip(_btnTempWhere, "يعمل مؤقتًا من خارج المكتبة:\n" + path + "\n\nانقر: افتح مكانه، أو انسخ المسار، أو أضفه إلى المكتبة");
+        }
+        if (_btnTempWhere.Visible != show) _btnTempWhere.Visible = show;
+    }
+
+    private void ShowTempWhereMenu()
+    {
+        if (!TempPlaying || _currentVideo is not { } v) return;
+        var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
+        menu.Items.Add(new ToolStripMenuItem(v.Path) { Enabled = false });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("📂  افتح مكانه في المستكشف", null, (_, _) => OpenInExplorer(v.Path)));
+        menu.Items.Add(new ToolStripMenuItem("📋  انسخ المسار", null, (_, _) => { try { Clipboard.SetText(v.Path); ShowStatus("نُسخ المسار ✓", 3); } catch { } }));
+        menu.Items.Add(new ToolStripMenuItem("➕  أضفه إلى المكتبة", null, (_, _) => KeepTempInLibrary()));
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Show(_btnTempWhere, new Point(0, -menu.GetPreferredSize(Size.Empty).Height - 4));
+    }
+
+    private readonly object _relaunchLock = new();
+    private List<string>? _relaunch;
+
+    /// <summary>
+    /// ما وصل من نسخة أخرى («فتح بواسطة»، أو فتح البرنامج نفسه، أو ملف مكتبة). أثناء الإغلاق لا يضيع ولا يُفتح في شباك يختفي:
+    /// يُفتح في نسخة جديدة فور خروج هذه.
+    /// </summary>
+    internal void ReceiveFromOtherInstance(IReadOnlyList<string> paths, string activateToken)
+    {
+        if (_closing || IsDisposed) { QueueRelaunch(paths, activateToken); return; }
+        if (paths.Count == 1 && paths[0] == activateToken)
+        {
+            RestoreFromTray();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Show(); Activate(); BringToFront();
+        }
+        else if (paths.Count > 0 && paths[0].StartsWith(Moodle.Scheme + "://", StringComparison.OrdinalIgnoreCase)) MoodleSsoReceived(paths[0]);
+        else if (paths.Count == 1 && paths[0].EndsWith(Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase)) OpenLibraryFromOutside(paths[0]);
+        else OpenExternalFiles(paths);
+    }
+
+    internal void QueueRelaunch(IReadOnlyList<string> paths, string activateToken)
+    {
+        lock (_relaunchLock)
+        {
+            _relaunch ??= new List<string>();
+            foreach (string p in paths)
+                if (p != activateToken && !p.StartsWith(Moodle.Scheme + "://", StringComparison.OrdinalIgnoreCase)
+                    && !_relaunch.Contains(p, StringComparer.OrdinalIgnoreCase))
+                    _relaunch.Add(p);
+        }
+        Log.Info($"arrived while closing: {paths.Count} item(s) — reopened after exit");
+    }
+
+    /// <summary>null = لا شيء ينتظر؛ قائمة فارغة = فُتح البرنامج نفسه أثناء الإغلاق.</summary>
+    internal List<string>? TakeRelaunch() { lock (_relaunchLock) { var r = _relaunch; _relaunch = null; return r; } }
+
     internal void OpenExternalFiles(IReadOnlyList<string> paths)
     {
         var files = paths
@@ -107,6 +182,8 @@ internal sealed partial class MainForm
         }
 
         var list = fresh.Select(TempFor).ToList();
+        // الشجرة لا تبقى مضاءة على فيديو من المكتبة كأنه هو الذي يعمل
+        _tree.SelectedNode = null;
         _tempGroup.Videos.Clear();
         _tempGroup.Videos.AddRange(list);
         // ملف فُتح مؤقتًا من قبل ولم يُغلق البرنامج: يكمل من موضعه (إن كان «المتابعة من آخر موضع» مفعّلًا)، ويُذكر ذلك

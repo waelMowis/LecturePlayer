@@ -216,7 +216,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>زرار «علامة هنا» بيظهر بس مع فيديو عادي (مش بث مباشر، ومش في المشغل الصغير).</summary>
-    private void UpdateBookmarkButton() => _btnBookmark.Visible = !_miniMode && _currentLive == null;
+    private void UpdateBookmarkButton() { _btnBookmark.Visible = !_miniMode && _currentLive == null; UpdateTempWhere(); }
 
     /// <summary>كليك يمين على زرار «علامة هنا».</summary>
     private void ShowStudyMenu(Control owner, Point at, bool above)

@@ -241,3 +241,5 @@ end;
 
 [UninstallDelete]
 ; فولدر Data (القوائم والإعدادات) مش بيتمسح، عشان بياناتك تفضل لو رجعت ثبّتت
+; فهرس إضافات VLC: قد يبنيه البرنامج بنفسه بعد التثبيت، فلا يعرفه المثبّت
+Type: files; Name: "{app}\libvlc\win-x64\plugins\plugins.dat"

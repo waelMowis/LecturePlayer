@@ -79,6 +79,8 @@ internal sealed partial class MainForm : Form
     private readonly GlyphButton _btnPlaylist = MakeButton(Glyphs.List);
     private readonly GlyphButton _btnMini = MakeButton(Glyphs.MiniPlayer);
     private readonly PillButton _btnBookmark = new("🔖  علامة هنا");
+    /// <summary>مقطع يعمل مؤقتًا (ليس في المكتبة): أين هو على الجهاز، بنقرة يُفتح مكانه.</summary>
+    private readonly PillButton _btnTempWhere = new("📂");
     private Label _speedLabel = null!;
 
     private ToolStripMenuItem _recentMenu = null!;
@@ -478,7 +480,11 @@ internal sealed partial class MainForm : Form
         _btnBookmark.Size = new Size(118, 32);
         _btnBookmark.Margin = new Padding(14, 4, 4, 4);
         _btnBookmark.TabStop = false;
-        left.Controls.AddRange(new Control[] { _btnPrev, _btnBack, _btnPlay, _btnFwd, _btnNext, _btnStop, _btnBookmark });
+        _btnTempWhere.Size = new Size(190, 32);
+        _btnTempWhere.Margin = new Padding(6, 4, 4, 4);
+        _btnTempWhere.TabStop = false;
+        _btnTempWhere.Visible = false;
+        left.Controls.AddRange(new Control[] { _btnPrev, _btnBack, _btnPlay, _btnFwd, _btnNext, _btnStop, _btnBookmark, _btnTempWhere });
         _btnPlay.Size = new Size(50, 36);
         _btnPlay.Primary = true;
 
@@ -1072,6 +1078,7 @@ internal sealed partial class MainForm : Form
         _btnMini.Click += (_, _) => ToggleMiniMode();
         _btnBookmark.Click += (_, e) => { if (e is MouseEventArgs { Button: not MouseButtons.Left }) return; AddBookmark(false); }; // كليك يمين = المنيو بس
         _btnBookmark.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) ShowStudyMenu(_btnBookmark, new Point(0, -4), above: true); };
+        _btnTempWhere.Click += (_, e) => { if (e is MouseEventArgs { Button: not MouseButtons.Left }) return; ShowTempWhereMenu(); };
 
         _seekBar.Scrubbing += (_, v) =>
         {
@@ -1168,6 +1175,10 @@ internal sealed partial class MainForm : Form
                     lock (Perf.Last) Perf.Last["startup"] = up;
                     Log.Info($"perf startup: {up} ms to ready" + (HasLibrary ? $" (library {Path.GetFileName(_libraryPath)})" : ""));
                     Boot.Report();
+                    // VLC فحص إضافاته كلها (لا فهرس، أو فهرس لا يطابق): يُبنى في الخلفية، والمرة القادمة أسرع
+                    if (!SmokeTest.Active)
+                        VlcPluginCache.RebuildIfSlow(Boot.VlcMs, UpdateChecker.CurrentVersion.ToString(3), _settings.VlcCacheBuiltFor,
+                            v => { _settings.VlcCacheBuiltFor = v; SaveSettings(); });
                 }
                 catch { }
             }));
@@ -1553,7 +1564,8 @@ internal sealed partial class MainForm : Form
         var course = _library.FindCourseOf(_currentGroup);
         // الاسم بس؛ الكورس والمحاضرة بيظهروا لما تقف بالماوس
         _nowPlayingLabel.Text = _currentVideo.Title;
-        SetTip(_nowPlayingLabel, TempPlaying ? $"{TempGroupName} (ليس في المكتبة)  ›  {_currentVideo.Title}"
+        UpdateTempWhere();
+        SetTip(_nowPlayingLabel, TempPlaying ? $"{TempGroupName} (ليس في المكتبة)  ›  {_currentVideo.Title}\n{_currentVideo.Path}"
             : $"{course?.Name}  ›  {_currentGroup.Name}  ›  {_currentVideo.Title}");
     }
 
@@ -1573,6 +1585,7 @@ internal sealed partial class MainForm : Form
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        Boot.CloseMark("requested");
 
         if (Recording) { try { await StopRecordingAsync(save: true, quick: true); } catch (Exception ex) { Log.Error("recording close", ex); } }
         try { _screenInk?.Close(); _hotkeys?.Dispose(); _hotkeys = null; } catch { }
@@ -1597,12 +1610,17 @@ internal sealed partial class MainForm : Form
             if (answer == DialogResult.Retry) continue;
             if (answer == DialogResult.Ignore) { Log.Info("closed without saving the last changes"); break; }
             _closing = false;   // «إلغاء»: البرنامج يفضل مفتوح
+            // ما فُتح بـ «فتح بواسطة» أثناء محاولة الإغلاق يُفتح هنا
+            if (TakeRelaunch() is { Count: > 0 } waiting) BeginInvoke(() => ReceiveFromOtherInstance(waiting, ""));
             _pendingInstaller = null;           // والتحديث مايتثبتش في نص الشغل
             _settings.ReopenAfterUpdate = null;
             // الاختصارات العامة أُزيلت في أول الإغلاق: تُسجَّل من جديد، وإلا بقيت اختصارات التسجيل معطَّلة حتى إعادة التشغيل
             try { RegisterGlobalHotkeys(); } catch (Exception ex) { Log.Error("hotkeys after a cancelled close", ex); }
             return;
         }
+        Boot.CloseMark("saved");
+        // المكتبة محفوظة: الشباك يختفي الآن، والرفع الأخير والإيقاف يكملان بدونه (كان الشباك يبقى حتى 20 ث)
+        Hide();
         // حساب Google: آخر رفع قبل الإغلاق (بحد زمني)، وعلى الجهاز المشترك خروج ومسح
         if (Account != null)
         {
@@ -1612,6 +1630,7 @@ internal sealed partial class MainForm : Form
                 else await SyncNowAsync(user: false).WaitAsync(TimeSpan.FromSeconds(20));
             }
             catch (Exception ex) { Log.Error("close: account", ex); }
+            Boot.CloseMark("last sync");
         }
         SaveSettings();
         _uiTimer.Stop();
@@ -1621,6 +1640,7 @@ internal sealed partial class MainForm : Form
 
         try { await Task.Run(() => _mp.Stop()).WaitAsync(TimeSpan.FromSeconds(3)); }
         catch { /* لو VLC علّق مش هنستنى أكتر من كده */ }
+        Boot.CloseMark("video stopped");
         ClearCachesOnExit();
 
         _shutdownDone = true;
@@ -1649,6 +1669,7 @@ internal sealed partial class MainForm : Form
             _libVLC.Dispose();
         }
         catch { }
+        Boot.CloseMark("player released");
     }
 
     private static string RateText(float r) => r.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "x";

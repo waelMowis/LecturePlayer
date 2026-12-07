@@ -354,6 +354,7 @@ internal sealed partial class MainForm
             RunPerfChecks(A);
             RunIbadaTextChecks(A);
             RunTopBarChecks(A);
+            RunOpenCloseChecks(A, dir);
             A("B-405", "ملف «مكتبتي» غير صالح لا يُكتب فوقه", () => AuditCorruptDefault(dir));
         }
         catch (Exception ex) { failed.Add("SETUP"); Console.WriteLine("AUDIT SETUP: FAIL — " + ex); }

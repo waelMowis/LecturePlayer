@@ -302,7 +302,7 @@ public sealed class DriveMirror
         string tmp = path + ".masar-dl";
         await _drive.DownloadAsync(rf.Id, tmp, ct);
         try { File.Move(tmp, path, overwrite: true); }
-        catch (IOException) { File.Delete(tmp); return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { try { File.Delete(tmp); } catch { } return false; }
         Record(rel, rf, new FileInfo(path));
         return true;
     }

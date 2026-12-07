@@ -997,6 +997,9 @@ public sealed class AppSettings
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>
     public int DailyGoalMinutes { get; set; } = 60;
 
+    /// <summary>آخر إصدار بنى فيه البرنامج فهرس إضافات VLC بنفسه لأن الفتح كان بطيئًا (مرة لكل إصدار).</summary>
+    public string? VlcCacheBuiltFor { get; set; }
+
     /// <summary>تذكير يومي لو مخلصتش الهدف (وقت محلي "HH:mm"، فاضي = مفيش).</summary>
     public string ReminderTime { get; set; } = "21:00";
     public bool RemindersEnabled { get; set; } = true;

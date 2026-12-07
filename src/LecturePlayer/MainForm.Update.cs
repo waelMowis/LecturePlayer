@@ -241,6 +241,9 @@ internal sealed partial class MainForm
     }
 
     /// <summary>بعد ما البرنامج يقفل: نشغّل المثبّت بهدوء، و/UPDATE=1 بيخلّيه يفتح البرنامج تاني في الآخر.</summary>
+    /// <summary>المثبّت يعيد فتح البرنامج بنفسه: لا نفتح نسخة أخرى فوقه.</summary>
+    internal bool InstallerLaunched { get; private set; }
+
     private void LaunchPendingInstaller()
     {
         if (_pendingInstaller == null || !File.Exists(_pendingInstaller)) return;
@@ -252,6 +255,7 @@ internal sealed partial class MainForm
                 Arguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /UPDATE=1"
             });
             Log.Info("update installer launched: " + _pendingInstaller);
+            InstallerLaunched = true;
         }
         catch (Exception ex) { Log.Error("update-launch", ex); }
     }

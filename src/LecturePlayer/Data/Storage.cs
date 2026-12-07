@@ -519,19 +519,44 @@ public static class Storage
     /// <summary>بنكتب في ملف مؤقت وبعدين نبدّل، عشان لو الجهاز فصل وقت الحفظ الملف الأصلي ميبوظش.</summary>
     internal static void WriteFileAtomic(string path, string content, bool bom = true) => WriteAtomic(path, content, bom);
 
+    /// <summary>كاتب واحد لكل ملف داخل البرنامج: الحفظ من الواجهة ودمج المزامنة في الخلفية لا يتسابقان على الملف نفسه.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> WriteLocks = new(StringComparer.OrdinalIgnoreCase);
+    private static long _tmpSeq;
+
+    /// <summary>للفحص الآلي: عدد مرات إعادة المحاولة لأن الملف كان مشغولًا.</summary>
+    internal static int WriteRetries;
+
     private static void WriteAtomic(string path, string content, bool bom = true)
     {
-        string? dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        string full = Path.GetFullPath(path);
+        string? dir = Path.GetDirectoryName(full);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        string tmp = path + "." + Environment.MachineName + "." + Environment.ProcessId + ".tmp"; // اسم مختلف لكل جهاز (OneDrive) ولكل نسخة تعمل
-        // المحتوى يصل إلى القرص فعلًا قبل الاستبدال: لو انقطعت الكهرباء بينهما يبقى الملف الأصلي سليمًا، لا ملف ناقص باسمه
-        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024))
+        lock (WriteLocks.GetOrAdd(full, _ => new object()))
         {
-            if (bom) { var pre = System.Text.Encoding.UTF8.GetPreamble(); fs.Write(pre, 0, pre.Length); }
-            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(content);
-            fs.Write(bytes, 0, bytes.Length);
-            fs.Flush(flushToDisk: true);
+            // اسم مختلف لكل جهاز (OneDrive) ولكل نسخة تعمل ولكل حفظ
+            string tmp = path + "." + Environment.MachineName + "." + Environment.ProcessId + "." + Interlocked.Increment(ref _tmpSeq) + ".tmp";
+            try
+            {
+                // المحتوى يصل إلى القرص فعلًا قبل الاستبدال: لو انقطعت الكهرباء بينهما يبقى الملف الأصلي سليمًا، لا ملف ناقص باسمه
+                using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024))
+                {
+                    if (bom) { var pre = System.Text.Encoding.UTF8.GetPreamble(); fs.Write(pre, 0, pre.Length); }
+                    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(content);
+                    fs.Write(bytes, 0, bytes.Length);
+                    fs.Flush(flushToDisk: true);
+                }
+                // الملف مفتوح للحظة عند غيرنا (مزامنة Drive أو OneDrive، أو مكافح الفيروسات): نعيد بدل أن يفشل الحفظ
+                for (int attempt = 0; ; attempt++)
+                {
+                    try { File.Move(tmp, path, overwrite: true); return; }
+                    catch (Exception ex) when (attempt < 8 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp))
+                    {
+                        Interlocked.Increment(ref WriteRetries);
+                        Thread.Sleep(40 * (attempt + 1));   // حتى ~1.4 ث في المجموع
+                    }
+                }
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
         }
-        File.Move(tmp, path, overwrite: true);
     }
 }

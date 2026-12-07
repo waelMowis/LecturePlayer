@@ -43,7 +43,7 @@ internal static class Program
         // رجوع الدخول بتاع Moodle (مهارة تك…): المتصفح بيفتح moodlemobile://token=… → نبعته لـ «مسار» المفتوح ونقفل
         string? sso = args.FirstOrDefault(a => a.StartsWith(LecturePlayer.Data.Moodle.Scheme + "://", StringComparison.OrdinalIgnoreCase));
 
-        using var instance = new LecturePlayer.Data.SingleInstance();
+        var instance = new LecturePlayer.Data.SingleInstance();
         if (sso != null)
         {
             if (!instance.IsFirst) LecturePlayer.Data.SingleInstance.Send(new[] { sso });
@@ -56,11 +56,11 @@ internal static class Program
             return 0;
         // فتحته تاني من غير ملفات: النسخة المفتوحة تيجي قدام بدل نسخة تانية
         // (نسختين = اختصارات التسجيل محجوزة للأولى، والتحديث مايقدرش يستبدل ملفات البرنامج)
-        if (!instance.IsFirst && mediaFiles.Count == 0 && libraryFile == null && LecturePlayer.Data.SingleInstance.Send(new[] { ActivateToken }, 3000))
+        if (!instance.IsFirst && mediaFiles.Count == 0 && libraryFile == null && LecturePlayer.Data.SingleInstance.Send(new[] { ActivateToken }))
             return 0;
 
         // ملف مكتبة والبرنامج يعمل: النسخة المفتوحة تفتحه، لا نسخة ثانية على المكتبة نفسها (C-02)
-        if (!instance.IsFirst && libraryFile != null && LecturePlayer.Data.SingleInstance.Send(new[] { Path.GetFullPath(libraryFile) }, 3000))
+        if (!instance.IsFirst && libraryFile != null && LecturePlayer.Data.SingleInstance.Send(new[] { Path.GetFullPath(libraryFile) }))
             return 0;
 
         MainForm form;
@@ -88,19 +88,27 @@ internal static class Program
         }
         form.Shown += (_, _) => instance.Listen(paths =>
         {
-            try
-            {
-                if (paths.Count == 1 && paths[0] == ActivateToken)
-                    form.BeginInvoke(() => { if (form.WindowState == FormWindowState.Minimized) form.WindowState = FormWindowState.Normal; form.Show(); form.Activate(); form.BringToFront(); });
-                else if (paths.Count > 0 && paths[0].StartsWith(LecturePlayer.Data.Moodle.Scheme + "://", StringComparison.OrdinalIgnoreCase))
-                    form.BeginInvoke(() => form.MoodleSsoReceived(paths[0]));
-                else if (paths.Count == 1 && paths[0].EndsWith(LecturePlayer.Data.Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase))
-                    form.BeginInvoke(() => form.OpenLibraryFromOutside(paths[0]));
-                else form.BeginInvoke(() => form.OpenExternalFiles(paths));
-            }
-            catch { /* الشباك بيقفل */ }
+            try { form.BeginInvoke(() => form.ReceiveFromOtherInstance(paths, ActivateToken)); }
+            catch { /* الشباك أُغلق: ما وصل يُعاد فتحه بعد الخروج */ form.QueueRelaunch(paths, ActivateToken); }
         });
         Application.Run(form);
+        Boot.CloseMark("message loop ended");
+        // ما فُتح بـ «فتح بواسطة» أو فُتح البرنامج نفسه أثناء الإغلاق: يُفتح في نسخة جديدة بعد أن تترك هذه القفل
+        var again = form.TakeRelaunch();
+        instance.Dispose();
+        if (again != null && form.InstallerLaunched) LecturePlayer.Data.Log.Info("arrived while closing, not reopened: the update installer reopens the program");
+        else if (again != null)
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath ?? Application.ExecutablePath) { UseShellExecute = false };
+                foreach (string a in again) psi.ArgumentList.Add(a);
+                System.Diagnostics.Process.Start(psi);
+                LecturePlayer.Data.Log.Info($"reopened after close with {again.Count} item(s) that arrived while closing");
+            }
+            catch (Exception ex) { LecturePlayer.Data.Log.Error("reopen after close", ex); }
+        }
+        Boot.CloseReport();
         return 0;
     }
 }

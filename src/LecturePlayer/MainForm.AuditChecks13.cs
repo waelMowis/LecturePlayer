@@ -180,6 +180,26 @@ internal sealed partial class MainForm
                     if (File.ReadAllText(file).Contains("masar-temp-journal")) return "المقطع المؤقت كُتب في سجل المذاكرة";
                 return null;
             });
+
+            A("X-08", "المقطع المؤقت: مكانه ظاهر (زر باسم مجلده والمسار كاملًا في تلميحه)، والشجرة لا تبقى مضاءة على فيديو من المكتبة؛ ومع فيديو المكتبة يختفي الزر", () =>
+            {
+                Reset();
+                var libVideo = LibC().Groups[0].Videos[0];
+                SelectItem(libVideo);
+                if (_tree.SelectedNode == null) return "لم يُحدَّد فيديو المكتبة في الشجرة (الفحص لا يقيس)";
+                string f = Tone("masar-temp-where", 20);
+                OpenExternalFiles(new[] { f });
+                if (!PlayingTemp(f)) return "لم يعمل مؤقتًا";
+                if (_tree.SelectedNode != null) return "الشجرة ما زالت مضاءة على: " + _tree.SelectedNode.Text;
+                if (!TempWhereShown) return "زر المكان لا يظهر";
+                if (!_btnTempWhere.Text.Contains("مجلد خارجي")) return "نص الزر: " + _btnTempWhere.Text;
+                string tip = _toolTip.GetToolTip(_btnTempWhere);
+                if (!tip.Contains(f)) return "المسار الكامل ليس في التلميح: " + tip;
+                if (!_toolTip.GetToolTip(_nowPlayingLabel).Contains(f)) return "المسار ليس في تلميح اسم المقطع";
+                PlayVideo(LibC().Groups[0], libVideo, 0);
+                if (!Until(() => ReferenceEquals(_currentVideo, libVideo), 10_000)) return "فيديو المكتبة لم يعمل";
+                return TempWhereShown ? "الزر بقي مع فيديو المكتبة" : null;
+            });
         }
         finally
         {

@@ -277,6 +277,12 @@
     <RemoveDir Directories="$(LpStaging)\libvlc\win-x86;$(LpStaging)\libvlc\win-arm64;$(LpStaging)\Data" />
     <Delete Files="@(LpLibFiles)" />
 
+    <!-- فهرس إضافات VLC (plugins.dat) داخل المثبّت: بدونه يفحص VLC إضافاته الـ 321 (103 ميجا) في كل تشغيل.
+         قيس في CI: التهيئة 509 ms بدونه و20 ms معه، وعلى جهاز المستخدم (مع مكافح الفيروسات) كانت ~12 ث قبل أن يبدأ البرنامج -->
+    <Exec Command="&quot;$(LpStaging)\LecturePlayer.exe&quot; --vlc-cache" ContinueOnError="true" />
+    <Warning Condition="!Exists('$(LpStaging)\libvlc\win-x64\plugins\plugins.dat')" Text="فهرس إضافات VLC لم يُبنَ: البرنامج سيبنيه بنفسه على جهاز المستخدم إن كان الفتح بطيئًا" />
+    <RemoveDir Directories="$(LpStaging)\Data" />
+
     <!-- المثبّت: ملف واحد في Releases -->
     <MakeDir Directories="$(LpReleasesRoot)" />
     <Exec Command="&quot;$(LpIscc)&quot; /Q &quot;/DSourceDir=$(LpStaging)&quot; &quot;/DAppVersion=$(Version)&quot; &quot;/O$(LpReleasesRoot)&quot; &quot;/F$(LpSetupName)&quot; &quot;$(LpIss)&quot;" />
