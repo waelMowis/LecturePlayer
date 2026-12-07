@@ -93,6 +93,13 @@ internal sealed class CalendarView : UserControl
         _ = _web.CoreWebView2.ExecuteScriptAsync($"window.masar && masar.{fn}({a})");
     }
 
+    /// <summary>للفحص: صورة الصفحة كما تُرى (WebView2 لا يُرسم بـ DrawToBitmap).</summary>
+    internal async Task CaptureForTest(string path)
+    {
+        using var fs = File.Create(path);
+        await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, fs);
+    }
+
     /// <summary>للفحص: ينفّذ ويرجع النتيجة نصًا (JSON).</summary>
     internal Task<string> EvalForTest(string script) => _web.CoreWebView2.ExecuteScriptAsync(script);
 

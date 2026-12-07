@@ -165,6 +165,18 @@ internal sealed partial class MainForm
             return Until(() => t.IsCompleted, ms) && !t.IsFaulted ? t.Result : null;
         }
         int Count() => _library.Calendar?.Count ?? 0;
+        void Shot(string name)
+        {
+            if (v == null) return;
+            try
+            {
+                string d = Path.Combine(Environment.CurrentDirectory, "smoke-shots");
+                Directory.CreateDirectory(d);
+                var t = v.CaptureForTest(Path.Combine(d, name + ".png"));
+                Until(() => t.IsCompleted, 5_000);
+            }
+            catch (Exception ex) { Console.WriteLine("SMOKE calendar shot: " + ex.Message); }
+        }
         bool Rendered(string title) => Eval("JSON.stringify(masar.test.rendered())") is { } r && r.Contains(title);
         try
         {
@@ -208,6 +220,7 @@ internal sealed partial class MainForm
                 if (_library.Calendar[2].GroupId != "cal-ui-2" || _library.Calendar[2].CourseId != "cal-ui") return "المحاضرة غير مربوطة";
                 if (!_dirty) return "لم تُعلَّم المكتبة للحفظ";
                 if (!Until(() => Rendered("مراجعة الفصل الأول") && Rendered("حصة زوم") && Rendered("الأساسيات"), 8_000)) return "لم تظهر: " + Eval("JSON.stringify(masar.test.rendered())");
+                Shot("calendar-month");
                 return null;
             });
 
@@ -220,6 +233,7 @@ internal sealed partial class MainForm
                 Eval("masar.test.changeView('timeGridWeek')");
                 Eval($"masar.gotoDate('{CalendarPlan.DayKey(DateTime.Today.AddDays(7))}')");
                 bool next = Until(() => Rendered("حصة زوم") && !Rendered("مراجعة الفصل الأول"), 8_000);
+                Shot("calendar-week");
                 Eval("masar.test.changeView('dayGridMonth')");
                 Eval($"masar.gotoDate('{CalendarPlan.DayKey(DateTime.Today)}')");
                 return next ? null : "الأسبوع التالي: " + Eval("JSON.stringify(masar.test.rendered())");

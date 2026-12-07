@@ -4,7 +4,7 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// بطاقة «عبادتي» أعلى الرئيسية: الصلاة القادمة وكم بقي عليها، وصلوات اليوم بعلاماتها، وأذكار الصباح والمساء.
+/// بطاقة «عبادتي» في ملخّص الرئيسية: الصلاة القادمة وكم بقي عليها، وصلوات اليوم بعلاماتها، وأذكار الصباح والمساء.
 /// الضغط في أي مكان منها يفتح شاشة «عبادتي».
 /// </summary>
 internal sealed partial class MainForm
@@ -13,40 +13,8 @@ internal sealed partial class MainForm
     private readonly Label _homeIbadaTitle = new(), _homeIbadaLine = new();
     internal string HomeIbadaTextForTest => _homeIbadaTitle.Text + " | " + _homeIbadaLine.Text;
 
-    private void BuildHomeIbada()
-    {
-        _homeIbada.Dock = DockStyle.Top;
-        _homeIbada.Height = LogicalToDeviceUnits(84);
-        _homeIbada.BackColor = Theme.Back;
-        _homeIbada.Padding = new Padding(LogicalToDeviceUnits(16), LogicalToDeviceUnits(8), LogicalToDeviceUnits(16), LogicalToDeviceUnits(8));
-        _homeIbada.Cursor = Cursors.Hand;
-        _homeIbada.RightToLeft = RightToLeft.Yes;
-        _homeIbadaTitle.Dock = DockStyle.Top;
-        _homeIbadaTitle.Height = LogicalToDeviceUnits(34);
-        _homeIbadaTitle.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
-        _homeIbadaTitle.ForeColor = Color.White;
-        _homeIbadaTitle.TextAlign = ContentAlignment.MiddleRight;
-        _homeIbadaLine.Dock = DockStyle.Fill;
-        _homeIbadaLine.Font = new Font("Segoe UI", 11f);
-        _homeIbadaLine.ForeColor = Theme.Text;
-        _homeIbadaLine.TextAlign = ContentAlignment.MiddleRight;
-        var open = new PillButton("افتح عبادتي", PillStyle.Primary) { Dock = DockStyle.Left };
-        var host = new Panel { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(150), BackColor = Theme.Back, Padding = new Padding(0, LogicalToDeviceUnits(16), 0, LogicalToDeviceUnits(16)) };
-        host.Controls.Add(open);
-        _homeIbada.Controls.Add(_homeIbadaLine);
-        _homeIbada.Controls.Add(_homeIbadaTitle);
-        _homeIbada.Controls.Add(host);
-        foreach (Control c in new Control[] { _homeIbada, _homeIbadaTitle, _homeIbadaLine, open })
-            c.Click += (_, _) => ShowIbada();
-        _homeIbada.Paint += (_, e) =>
-        {
-            using var b = new SolidBrush(Theme.Success);
-            e.Graphics.FillRectangle(b, _homeIbada.Width - LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(4), _homeIbada.Height);
-        };
-        var gap = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(12), BackColor = Theme.Panel };
-        _welcome.Controls.Add(gap);
-        _welcome.Controls.Add(_homeIbada);
-    }
+    /// <summary>منذ 4.3.137: «عبادتي» بطاقة من ثلاث بطاقات ملخّص أعلى الرئيسية (MainForm.HomeLayout.cs)، لا شريط كبير.</summary>
+    private void BuildHomeIbada() { }
 
     private void RefreshHomeIbada()
     {

@@ -412,6 +412,9 @@ internal partial class MainForm
             HomeHeader(head.Value.Title, head.Value.Sub);
             foreach (var c in cards) _homeRole.Controls.Add(c);
             AddHomeTiles(tiles, column: cards.Count > 0);
+            // لا مجموعات ولا جلسات ولا حصة مفتوحة: القسم كان ثلاثة أزرار عامة فوق الدورات (من أسباب التكدس).
+            // تبقى في زر «📘 الحصص» على شريط التبويبات وفي «الحصص» على الشريط الجانبي
+            if (cards.Count == 0 && !classes && !IsLessonLibrary && TeachingReturnName == null) _homeRole.Visible = false;
         }
         FitHomeRoleHeader();
         _homeRole.ResumeLayout(true);

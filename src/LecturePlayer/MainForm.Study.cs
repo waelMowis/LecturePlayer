@@ -599,9 +599,10 @@ internal sealed partial class MainForm
         }
         _welcome.RightToLeft = RightToLeft.Yes;
 
-        _homeTitle.Dock = DockStyle.Top;
-        _homeTitle.Height = 48;
-        _homeTitle.Font = new Font("Segoe UI", 16f, FontStyle.Bold);
+        _homeTitle.Dock = DockStyle.Right;
+        _homeTitle.AutoSize = true;
+        _homeTitle.Padding = new Padding(0, LogicalToDeviceUnits(10), 0, 0);
+        _homeTitle.Font = new Font("Segoe UI", 15f, FontStyle.Bold);
         _homeTitle.ForeColor = Theme.Text;
         _homeTitle.TextAlign = ContentAlignment.MiddleRight;
         _homeTitle.Text = "تابع ما بدأته";
@@ -629,7 +630,9 @@ internal sealed partial class MainForm
         _homeHint.DragDrop += (_, e) => OnExternalDrop(e, null);
 
         _homeActions.Dock = DockStyle.Top;
-        _homeActions.FlowDirection = FlowDirection.RightToLeft;
+        // مع RightToLeft = Yes يبدأ LeftToRight من اليمين (RightToLeft هنا كان يقلبها إلى اليسار)
+        _homeActions.FlowDirection = FlowDirection.LeftToRight;
+        _homeActions.RightToLeft = RightToLeft.Yes;
         _homeActions.WrapContents = true;
         _homeActions.AutoSize = true;
         _homeActions.AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -640,22 +643,28 @@ internal sealed partial class MainForm
         _homeActions.DragDrop += (_, e) => OnExternalDrop(e, null);
 
         BuildHomePlan();
-        _homeTopics.Dock = DockStyle.Top;
-        _homeTopics.Height = LogicalToDeviceUnits(44);
-        _homeTopics.FlowDirection = FlowDirection.RightToLeft;
+        BuildHomeTop();
+        _homeTopics.Dock = DockStyle.Fill;
+        _homeTopics.FlowDirection = FlowDirection.LeftToRight;   // مع RightToLeft = من اليمين، بعد العنوان
+        _homeTopics.RightToLeft = RightToLeft.Yes;
         _homeTopics.WrapContents = false;
         _homeTopics.AutoScroll = false;
         _homeTopics.BackColor = Theme.Panel;
-        _homeTopics.Padding = new Padding(6, 6, 6, 4);
+        _homeTopics.Padding = new Padding(LogicalToDeviceUnits(16), LogicalToDeviceUnits(10), LogicalToDeviceUnits(16), 0);
+        _homeSection.Controls.Add(_homeTopics);
+        _homeSection.Controls.Add(_homeTitle);
+        // Dock=Top: آخر ما يُضاف يكون أعلى. من الأعلى: الترويسة، الملخّص، الحصص والجلسات، أزرار البداية (مكتبة فارغة)،
+        // «تابع ما بدأته» والموضوعات، أسطر التنبيه، ثم الدورات
         _welcome.Controls.Add(_homeCards);
         _welcome.Controls.Add(_homeHint);
         _welcome.Controls.Add(_homePlan);
-        _welcome.Controls.Add(_homeTopics);
+        _welcome.Controls.Add(_homeSection);
         _welcome.Controls.Add(_homeActions);
-        _welcome.Controls.Add(_homeTitle);
         BuildHomeRole();
-        _welcome.Controls.Add(_homeRole);   // أعلى الرئيسية: «حصص اليوم» للمعلم، و«جلساتي» للطالب
-        BuildHomeIbada();                   // وفوقها: «عبادتي»
+        _welcome.Controls.Add(_homeRole);
+        _welcome.Controls.Add(_homeSummary);
+        _welcome.Controls.Add(_homeTop);
+        BuildHomeIbada();
     }
 
     /// <summary>
@@ -730,6 +739,7 @@ internal sealed partial class MainForm
         if (!_welcome.Visible) return;
         StatHomeBuilds++;
         RefreshHomeIbada();
+        RefreshHomeTop();
         RefreshHomeRole();
         if (!HasLibrary) { RefreshHomeNoLibrary(); return; }
 
@@ -751,6 +761,7 @@ internal sealed partial class MainForm
         var books = HomeBooks().ToList();
         bool emptyLibrary = _library.Courses.Count == 0 && _library.Books.Count == 0;
         RefreshHomeActions(emptyLibrary);
+        _homeActions.Visible = emptyLibrary;   // مكتبة فيها شيء: الإضافة من «＋ أضف» في الترويسة
         _homeHint.Visible = emptyLibrary;
         _homeHint.Text = "أو اسحب مجلدًا فيه فيديوهات من ويندوز وأفلته في أي مكان هنا\n" +
                          "(يصبح المجلد دورة، وكل مجلد بداخله محاضرة)";
@@ -794,6 +805,7 @@ internal sealed partial class MainForm
                          "وإن أردت أن يفتح البرنامج آخر مكتبة مباشرة: الإعدادات ← المكتبة.";
 
         _homeActionsBig = null;
+        _homeActions.Visible = true;
         _homeActions.SuspendLayout();
         var oldActions = _homeActions.Controls.Cast<Control>().ToList();
         _homeActions.Controls.Clear();

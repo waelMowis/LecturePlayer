@@ -447,24 +447,11 @@ internal sealed partial class MainForm
 
         var entries = JournalEntries;
         var plan = StudyPlanner.Today(_library, entries, TodayLocal, _settings.Rate)
-            .Where(p => (p.Status != PlanStatus.NoDeadline || p.Course.Priority > 0) && InHomeScope(p.Course)).Take(5).ToList();
-        double today = TodayMinutes();
-        var streak = StudyStats.Streak(StudyStats.DailyMinutes(entries), TodayLocal);
-
+            .Where(p => (p.Status != PlanStatus.NoDeadline || p.Course.Priority > 0) && InHomeScope(p.Course)).Take(3).ToList();
         int rowH = LogicalToDeviceUnits(26);
         var rows = new List<Control>();
 
-        var head = new Label
-        {
-            Dock = DockStyle.Top, Height = LogicalToDeviceUnits(30), ForeColor = Theme.Text, Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight,
-            Text = $"اليوم: {today:0} من {_settings.DailyGoalMinutes} دقيقة" + (today >= _settings.DailyGoalMinutes ? " ✓" : "") +
-                   (ReadingGoalText() is { Length: > 0 } rg ? "     " + rg : "") +
-                   (streak.Current > 0 ? $"     🔥 {streak.Current} يوم متتالٍ" : "") + "     (الإحصائيات ←)"
-        };
-        head.Click += (_, _) => ShowStats();
-        rows.Add(head);
-
+        // مذاكرة اليوم والأيام المتتالية صارت بطاقة في ملخّص الرئيسية (RefreshHomeTop)
         var fresh = NewVideos().Where(x => _library.FindCourseOf(x.Group) is { } fc && InHomeScope(fc)).ToList();
         if (fresh.Count > 0)
         {

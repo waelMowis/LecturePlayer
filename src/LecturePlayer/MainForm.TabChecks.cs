@@ -158,8 +158,10 @@ internal sealed partial class MainForm
             Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, plan, review, live, ibada, tools");
             Check(_boardQuick.Available && _lessonQuick.Available && _lessonQuick.Text!.Contains("شرح حصة"), "quick buttons «سبورة» and «شرح حصة» for everyone");
             // لا مجموعات ولا جلسات: عنوان واحد وأزرار صغيرة — ومن غير زر «المجموعات» (مكانها قائمة «الحصص»)
-            Check(_homeRole.Visible && Heads() == 1 && RoleText().Contains("حصصك وجلساتك") && RoleText().Contains("شرح حصة جديدة") && RoleText().Contains("افتح حصة من معلمك")
-                  && RoleText().Contains("جلسة مذاكرة جديدة") && !RoleText().Contains("المجموعات والجدول"), "empty home: one section, no groups tile: " + RoleText());
+            // منذ 4.3.137: لا شيء يُعرض = لا قسم (كان ثلاثة أزرار عامة تزحم الرئيسية)، وأوامرها في «الحصص»
+            var lm = LessonsMenuItems().OfType<ToolStripMenuItem>().Select(i => i.Text ?? "").ToList();
+            Check(!_homeRole.Visible && lm.Any(t => t.Contains("شرح حصة")) && lm.Any(t => t.Contains("جلسة مذاكرة")),
+                  "empty home: no generic lessons section, its commands in «الحصص»: " + string.Join(" | ", lm));
             Check(Tiles().All(t => t.Height <= LogicalToDeviceUnits(70)), "home action tiles are compact");
             Check(_tabStrip!.SessionText.Contains("الحصص"), "session button «📘 الحصص» when nothing is open: " + _tabStrip.SessionText);
             ShowToolsMenu(_activityTools);
