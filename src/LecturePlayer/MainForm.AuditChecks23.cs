@@ -44,16 +44,35 @@ internal sealed partial class MainForm
             finally { second.Dispose(); first.Dispose(); SingleInstance.NameForTest = null; }
         });
 
-        A("OC-02", "لا نسخة ترد (أُغلقت أو علّقت): الإرسال يفشل خلال مهلته القصيرة لا بعد 15 ث، ويفتح البرنامج نفسه", () =>
+        A("OC-02", "النسخة المفتوحة لا ترد (تُغلق أو معلّقة والأنبوب مشغول): الإرسال يفشل خلال مهلته القصيرة لا بعد 15 ث، ويفتح البرنامج نفسه", () =>
+        {
+            SingleInstance.NameForTest = "masar-audit-busy-" + Guid.NewGuid().ToString("N")[..8];
+            try
+            {
+                // أنبوب موجود ومكانه الوحيد مشغول باتصال آخر: كما تكون نسخة لا تستقبل
+                using var server = new System.IO.Pipes.NamedPipeServerStream(SingleInstance.PipeName, System.IO.Pipes.PipeDirection.In, 1);
+                var accept = server.WaitForConnectionAsync();
+                using var hog = new System.IO.Pipes.NamedPipeClientStream(".", SingleInstance.PipeName, System.IO.Pipes.PipeDirection.Out);
+                hog.Connect(2000);
+                accept.Wait(2000);
+                var sw = Stopwatch.StartNew();
+                bool ok = SingleInstance.Send(new[] { @"C:\x.mp4" });
+                long ms = sw.ElapsedMilliseconds;
+                if (ok) return "الإرسال نجح والأنبوب مشغول";
+                if (ms < SingleInstance.ConnectTimeoutMs - 500) return $"فشل بعد {ms} ms فقط (الفحص لا يقيس الانتظار)";
+                return ms <= SingleInstance.ConnectTimeoutMs + 1500 ? null : $"انتظر {ms} ms";
+            }
+            finally { SingleInstance.NameForTest = null; }
+        });
+
+        A("OC-02B", "لا نسخة أصلًا: الإرسال يفشل سريعًا", () =>
         {
             SingleInstance.NameForTest = "masar-audit-none-" + Guid.NewGuid().ToString("N")[..8];
             try
             {
                 var sw = Stopwatch.StartNew();
                 bool ok = SingleInstance.Send(new[] { @"C:\x.mp4" });
-                long ms = sw.ElapsedMilliseconds;
-                if (ok) return "الإرسال نجح بلا مستمع";
-                return ms <= SingleInstance.ConnectTimeoutMs + 1500 ? null : $"انتظر {ms} ms";
+                return !ok && sw.ElapsedMilliseconds <= SingleInstance.ConnectTimeoutMs + 1500 ? null : $"نجح={ok} بعد {sw.ElapsedMilliseconds} ms";
             }
             finally { SingleInstance.NameForTest = null; }
         });

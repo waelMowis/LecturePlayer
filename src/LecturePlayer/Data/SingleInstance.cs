@@ -18,7 +18,7 @@ internal sealed class SingleInstance : IDisposable
     internal static string? NameForTest;
     private static string Name => NameForTest ?? DefaultName;
 
-    private static string PipeName => Name + "." + System.Diagnostics.Process.GetCurrentProcess().SessionId;
+    internal static string PipeName => Name + "." + System.Diagnostics.Process.GetCurrentProcess().SessionId;
 
     /// <summary>
     /// مهلة الاتصال بالنسخة المفتوحة. النسخة السليمة ترد في أجزاء من الثانية؛ والمهلة الطويلة (كانت 15 ث)
