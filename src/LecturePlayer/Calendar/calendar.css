@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;   /* أشرطة التمرير والتقويم المنسدل داكنة مثل البرنامج */
   --win: #111112; --back: #1b1b1d; --panel: #202022; --panel2: #2a2a2e; --hover: #303034;
   --border: #36363a; --text: #cccccc; --muted: #9d9d9d; --white: #f2f2f2;
   --accent: #0078d4; --accent-dark: #0e3e68; --danger: #f14c4c; --ok: #89d185;
