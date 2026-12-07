@@ -761,7 +761,7 @@ internal sealed partial class MainForm
         var books = HomeBooks().ToList();
         bool emptyLibrary = _library.Courses.Count == 0 && _library.Books.Count == 0;
         RefreshHomeActions(emptyLibrary);
-        _homeActions.Visible = true;   // مكتبة فيها شيء: الإضافة من «＋ أضف» في الترويسة
+        _homeActions.Visible = emptyLibrary;   // مكتبة فيها شيء: الإضافة من «＋ أضف» في الترويسة
         _homeHint.Visible = emptyLibrary;
         _homeHint.Text = "أو اسحب مجلدًا فيه فيديوهات من ويندوز وأفلته في أي مكان هنا\n" +
                          "(يصبح المجلد دورة، وكل مجلد بداخله محاضرة)";

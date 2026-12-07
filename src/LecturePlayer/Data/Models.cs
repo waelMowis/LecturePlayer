@@ -929,7 +929,7 @@ public sealed class AppSettings
     /// فك الفيديو بكارت الشاشة (d3d11va). مطفأ افتراضيًا منذ 4.3.137: مع بعض كروت الشاشة تتشوّه الصورة
     /// (مربعات وتلطيخ) عند الإيقاف المؤقت أو القفز أو أخذ لقطة. الفك بالمعالج أثبت، والتكلفة صغيرة لفيديوهات المحاضرات.
     /// </summary>
-    public bool HardwareDecoding { get; set; } = true;
+    public bool HardwareDecoding { get; set; }
 
     public bool AlwaysOnTop { get; set; }
     /// <summary>الوقت تحت الفيديو: true = المدة كلها، false = الباقي.</summary>

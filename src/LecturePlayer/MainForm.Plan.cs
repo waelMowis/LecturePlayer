@@ -41,7 +41,6 @@ internal sealed partial class MainForm
             v.BringToFront();
         }
         _ = v.EnsureAsync();
-        if (_library.Calendar is { Count: 0 } && _library.Courses.Count > 0) _library.Calendar.AddRange(CalendarPlan.Distribute(_library.Courses.SelectMany(c => c.Groups.Select(g => (c, g))).ToList(), DateOnly.FromDateTime(DateTime.Today), Enum.GetValues<DayOfWeek>(), 2, null, 60));
         if (v.PageReady)
         {
             v.Call("setLibrary", CalendarLibrary());
@@ -69,6 +68,7 @@ internal sealed partial class MainForm
     internal void ClosePlan()
     {
         bool was = PlanShown;
+        _planOpen = false;
         HidePlanView();
         RefreshTabStrip();
         if (was && !IsActive && !ReaderShown && !PresentationShown) GoHome();

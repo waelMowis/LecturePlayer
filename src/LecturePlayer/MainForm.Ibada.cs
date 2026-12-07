@@ -418,7 +418,7 @@ internal sealed partial class MainForm
         bool quiet = IbadaQuiet;
         _ibadaPausedVideo = false;
         // التبويب يومض حتى يُلتفت إليه (حتى على شاشة الفصل: الوميض بصري صامت)
-        if (s.FlashAtAdhan && false) { _ibadaAlert = (p, at); RefreshTabStrip(); }
+        if (s.FlashAtAdhan) { _ibadaAlert = (p, at); RefreshTabStrip(); }
         if (!quiet && s.PauseAtAdhan && PlayingNow)
         {
             PausePlayback();
