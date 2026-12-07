@@ -207,6 +207,9 @@ internal sealed partial class MainForm
                         // الضغطة نفسها لا تحبس الواجهة
                         if (clicks.Max() > 600) why = $"أطول ضغطة حبست الواجهة {clicks.Max()} ms";
                         previous = lesson2;
+                        // الحصة الثانية تُعلَّم منتهية (كما ينهيها المعلم)، وإلا فـ «ابدأ الحصة» في الجولة التالية يكملها — وهذا صحيح لا خطأ
+                        kept.Done = true; kept.UpdatedUtc = DateTime.UtcNow;
+                        MarkDirty();
                         return why;
                     }
                     finally
