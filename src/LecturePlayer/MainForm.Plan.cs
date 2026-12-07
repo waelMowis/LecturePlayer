@@ -306,7 +306,7 @@ internal sealed partial class MainForm
         int per = Math.Clamp(Int(m, "per") ?? 1, 1, 20);
         TimeSpan? at = Str(m, "at") is { } a && TimeSpan.TryParse(a, CultureInfo.InvariantCulture, out var ts) ? ts : null;
         int minutes = Math.Clamp(Int(m, "minutes") ?? 60, 10, 600);
-        var skip = StudyPlanTable.ParseSkipDays(Str(m, "skip") ?? "").Select(d => DateOnly.FromDateTime(d)).ToHashSet();
+        var skip = StudyPlanTable.ParseSkipDays(Str(m, "skip") ?? "");
         // المكتملة لا تُوزَّع، والتي لها موعد في التقويم لا تتكرر
         var inCalendar = (_library.Calendar ?? new()).Where(e => e.GroupId != null).Select(e => e.GroupId!).ToHashSet();
         var pending = course.Groups.Where(g => StudyPlanTable.WatchOf(g) != WatchState.Done && !inCalendar.Contains(g.Id)).Select(g => (course, g)).ToList();
