@@ -173,7 +173,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>من المستخدم (قائمة القنوات أو لوحة البث): أثناء انتقال (إنهاء حصة، فتح مكتبة) يبدأ البث فور انتهائه، فلا يوقفه الانتقال.</summary>
-    internal void PlayLiveFromUser(LiveChannel ch) => PlayLive(ch);
+    internal void PlayLiveFromUser(LiveChannel ch) => RunWhenIdle("تشغيل البث", () => PlayLive(ch));
 
     internal void PlayLive(LiveChannel ch)
     {
