@@ -73,6 +73,9 @@ internal sealed partial class MainForm
         {
             var order = new List<string>();
             var gate = new TaskCompletionSource();
+            var gates = new List<TaskCompletionSource> { gate };
+            try
+            {
             var first = RunExclusiveAsync("انتقال طويل", async () => { order.Add("1"); await gate.Task; order.Add("1-end"); });
             var dup = RunExclusiveAsync("انتقال طويل", () => { order.Add("dup"); return Task.CompletedTask; });
             if (!dup.IsCompleted || dup.Result) return "المكرر لم يُتجاهل";
@@ -90,7 +93,7 @@ internal sealed partial class MainForm
             // عملية جديدة بعد أمر مؤجل تلغيه (الضغطة الأحدث تكسب)
             order.Clear();
             gate = new TaskCompletionSource();
-            var g2 = gate;
+            var g2 = gate; gates.Add(g2);
             var t1 = RunExclusiveAsync("انتقال", async () => { await g2.Task; });
             RunWhenIdle("تشغيل", () => order.Add("idle"));
             var t2 = RunExclusiveAsync("أحدث", () => { order.Add("أحدث"); return Task.CompletedTask; });
@@ -98,6 +101,13 @@ internal sealed partial class MainForm
             Until(() => t1.IsCompleted && t2.IsCompleted, 3000);
             Until(() => false, 200);
             return string.Join(",", order) == "أحدث" ? null : "بعد عملية أحدث: " + string.Join(",", order);
+            }
+            finally
+            {
+                // فشل في المنتصف لا يترك «انتقالًا» عالقًا يعطّل كل ما بعده
+                foreach (var g in gates) g.TrySetResult();
+                Until(() => BusyOperation == null && PendingOperation == null, 3000);
+            }
         });
 
         try
