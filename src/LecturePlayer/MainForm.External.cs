@@ -55,16 +55,20 @@ internal sealed partial class MainForm
     /// <summary>للفحص: زر المكان مطلوب الآن (Visible لا يصلح للفحص والشريط مخفي).</summary>
     internal bool TempWhereShown { get; private set; }
 
+    private string? _tempWhereFor;
+
+    /// <summary>يُستدعى مع كل تغيير في التشغيل ومن مؤقت الواجهة: رخيص، ولا يغيّر النص إلا إذا تغيّر الملف.</summary>
     private void UpdateTempWhere()
     {
         bool show = TempPlaying && !_miniMode && _currentLive == null;
         TempWhereShown = show;
-        if (show)
+        if (show && _tempWhereFor != _currentVideo!.Path)
         {
-            string path = _currentVideo!.Path;
+            string path = _tempWhereFor = _currentVideo.Path;
             _btnTempWhere.Text = TempWhereText(path);
             SetTip(_btnTempWhere, "يعمل مؤقتًا من خارج المكتبة:\n" + path + "\n\nانقر: افتح مكانه، أو انسخ المسار، أو أضفه إلى المكتبة");
         }
+        if (!show) _tempWhereFor = null;
         if (_btnTempWhere.Visible != show) _btnTempWhere.Visible = show;
     }
 
@@ -189,6 +193,7 @@ internal sealed partial class MainForm
         // ملف فُتح مؤقتًا من قبل ولم يُغلق البرنامج: يكمل من موضعه (إن كان «المتابعة من آخر موضع» مفعّلًا)، ويُذكر ذلك
         long from = _settings.ResumePosition && !list[0].Watched && list[0].LastPositionMs > 3000 ? list[0].LastPositionMs : 0;
         PlayVideo(_tempGroup, list[0]);
+        UpdateTempWhere();
         if (_currentVideo == list[0])
             ShowStatus(list.Count > 1 ? $"تشغيل مؤقت — عدد الملفات: {list.Count} — لم تُضف إلى المكتبة"
                 : from > 0 ? $"تشغيل مؤقت — المتابعة من {TimeFormat.Format(from)}" : "تشغيل مؤقت — لم يُضف الملف إلى المكتبة", 6);

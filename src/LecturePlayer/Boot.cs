@@ -44,8 +44,12 @@ internal static class Boot
             return $"before main {_sinceProcessStart} ms" + string.Concat(Marks.Where(m => m.What != "main").Select(m => $", {m.What} {m.Ms} ms"));
     }
 
+    private static bool _reported;
+
     internal static void Report()
     {
+        if (_reported) return;   // شباك ثانٍ (الفحص الآلي) لا يكرر
+        _reported = true;
         Mark("ready");
         Log.Info("perf boot: " + Summary());
     }

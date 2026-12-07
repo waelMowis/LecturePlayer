@@ -1558,13 +1558,13 @@ internal sealed partial class MainForm : Form
 
     private void UpdateNowPlaying()
     {
+        UpdateTempWhere();
         if (DateTime.Now < _toastUntil) return; // فيه رسالة معروضة؛ الاسم هيرجع لما تخلص
         if (_currentLive != null) { _nowPlayingLabel.Text = LiveLabel(); return; }
         if (_currentVideo == null || _currentGroup == null) { _nowPlayingLabel.Text = ""; return; }
         var course = _library.FindCourseOf(_currentGroup);
         // الاسم بس؛ الكورس والمحاضرة بيظهروا لما تقف بالماوس
         _nowPlayingLabel.Text = _currentVideo.Title;
-        UpdateTempWhere();
         SetTip(_nowPlayingLabel, TempPlaying ? $"{TempGroupName} (ليس في المكتبة)  ›  {_currentVideo.Title}\n{_currentVideo.Path}"
             : $"{course?.Name}  ›  {_currentGroup.Name}  ›  {_currentVideo.Title}");
     }

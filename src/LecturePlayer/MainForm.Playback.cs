@@ -822,6 +822,7 @@ internal sealed partial class MainForm
         // شباك الصورة دايمًا جوه مساحة الفيديو (مالوش لازمة والشباك متصغّر). ولا يُشترط أن يكون البرنامج في المقدمة:
         // الفتح بـ «فتح بواسطة» قد يُبقي المستكشف في المقدمة، فكانت صورة الفيديو تبقى خارج مكانها فوق المكتبة
         if (Visible && WindowState != FormWindowState.Minimized && Due(ref _dueHeal, 1000)) HealVideoFit();
+        UpdateTempWhere();
         if (Due(ref _dueResources, 10_000)) SampleResources(); // استهلاك المعالج والذاكرة (بيتسجل كل 5 دقايق)
         // الفولدرات المربوطة: أول 3 ثواني وبعدين كل دقيقتين (على البطارية كل 10 دقايق: كل مزامنة بتصحّي الديسك/Google Drive)
         if (Due(ref _dueFolderSync, OnBattery ? 600_000 : 120_000)) _ = SyncLinkedFoldersAsync();
