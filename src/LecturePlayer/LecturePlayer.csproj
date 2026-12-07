@@ -80,6 +80,8 @@
   <ItemGroup>
     <!-- قارئ الكتب: PDF.js (Apache-2.0) وصفحة القارئ — بيتنسخوا جنب البرنامج (فولدر Reader) -->
     <Content Include="Reader\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- تقويم «خطتي»: FullCalendar (MIT) وصفحة التقويم — بيتنسخوا جنب البرنامج (فولدر Calendar) -->
+    <Content Include="Calendar\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- =====================================================================

@@ -179,7 +179,7 @@ internal sealed partial class MainForm
         items.Add(SubMenuOf("✔  التقدّم",
             MenuItem("وسم كل فيديوهات الموضوع كمُشاهَدة", ToggleWatchedSelected, "W"),
             MenuItem("↺  تصفير التقدّم في الموضوع كله…", () => ResetWatched(_library.CoursesOf(t).SelectMany(c => c.AllVideos), $"موضوع «{t.Name}»"))));
-        items.Add(MenuItem("📅  وزّع محاضرات الموضوع على الأيام…", () => DistributeDialog(_library.CoursesOf(t).SelectMany(c => c.Groups).ToList(), $"موضوع «{t.Name}»")));
+        items.Add(MenuItem("📅  افتح «خطتي» لإضافة دورات الموضوع إلى التقويم", () => ShowPlan()));
         items.Add(ExportMenuItem(t));
         items.Add(NotionTopicMenu(t));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(t), "Alt+Enter"));
@@ -261,8 +261,8 @@ internal sealed partial class MainForm
             MenuItem(c.IsCompleted ? "إلغاء علامة المشاهدة للدورة كلها" : "وسم الدورة كلها كمُشاهَدة", ToggleWatchedSelected, "W"),
             MenuItem("↺  تصفير التقدّم في الدورة…", () => ResetWatched(c.AllVideos, $"دورة «{c.Name}»"))));
         items.Add(SubMenuOf("📅  خطتي",
-            MenuItem("📅  وزّع الدورة على الأيام…", () => DistributeDialog(c.Groups.ToList(), $"«{c.Name}»")),
-            MenuItem("🗂  اعرض الدورة في «خطتي»", () => ShowPlan(c))));
+            MenuItem("📅  وزّع الدورة على التقويم…", () => DistributeCourseOnCalendar(c)),
+            MenuItem("🗂  افتح «خطتي»", () => ShowPlan())));
         var share = new List<ToolStripItem>
         {
             ExportMenuItem(c),
@@ -344,7 +344,7 @@ internal sealed partial class MainForm
         };
         if (g.NewCount > 0) progress.Insert(0, MenuItem($"أزل علامة «جديد» ({g.NewCount})", () => ClearNew(g)));
         items.Add(SubMenuOf("✔  التقدّم", progress.ToArray()));
-        if (_library.FindCourseOf(g) is { } gc) items.Add(MenuItem("📅  اعرضها في «خطتي»", () => ShowPlan(gc, g)));
+        items.Add(MenuItem("📅  أضفها إلى التقويم…", () => AddLectureToCalendar(g)));
         if (g.Videos.Any(x => x.IsDownloadable))
             items.Add(MenuItem("⬇  تنزيل فيديوهات يوتيوب (فيديو أو MP3)…", () => DownloadFromLibrary(g.Videos, g.Name)));
         if (NotionGroupMenu(g) is { } notion) items.Add(notion);

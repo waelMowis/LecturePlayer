@@ -4,12 +4,11 @@ using LecturePlayer.Data;
 
 namespace LecturePlayer;
 
-/// <summary>فحوص «خطتي» (المعرّف PL-): الجدول، والتوزيع على الأيام، والتصدير، والواجهة، والسرعة على مكتبة كبيرة.</summary>
+/// <summary>فحوص منطق الخطة (المعرّف PL-): التوزيع على الأيام (مسار نوشن)، والتصدير، والسرعة على مكتبة كبيرة. واجهة التقويم في CA-.</summary>
 internal sealed partial class MainForm
 {
     private void RunPlanChecks(Action<string, string, Func<string?>> A, string dir)
     {
-        static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(5); } return c(); }
         static VideoItem V(string name, long durMs, long pos = 0, bool watched = false) => new() { Path = @"C:\plan\" + name + ".mp4", Title = name, DurationMs = durMs, LastPositionMs = pos, Watched = watched };
         static LectureGroup L(string name, params VideoItem[] v) => new() { Id = "pl-" + name, Name = name, Videos = v.ToList() };
         static string D(DateTime? d) => d?.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
@@ -128,112 +127,7 @@ internal sealed partial class MainForm
             return File.Exists(path + ".tmp") ? "بقي ملف مؤقت" : null;
         });
 
-        // ---------------------------------------------------------------- الواجهة على المكتبة المفتوحة
-        var course = new Course { Id = "plan-ui", Name = "دورة الخطة", Groups = Enumerable.Range(1, 6).Select(i => L("ui" + i, V("ui" + i, 600_000))).ToList() };
-        course.Groups[0].Videos[0].Watched = true;
-        try
-        {
-            _library.Courses.Add(course);
-            RebuildTree();
-
-            A("PL-07", "«خطتي» تُفتح من الشريط الجانبي على جدول فيه كل محاضرات المكتبة، وتختفي عند تشغيل أي فيديو", () =>
-            {
-                var sw = Stopwatch.StartNew();
-                ShowPlan();
-                long ms = sw.ElapsedMilliseconds;
-                var v = _planView!;
-                if (!PlanShown) return "لم تظهر";
-                int all = _library.Courses.Sum(c => c.Groups.Count);
-                if (v.RowsForTest.Count != all) return $"الصفوف {v.RowsForTest.Count} بدل {all}";
-                if (v.GridForTest.RowCount != all) return "الجدول لا يطابق الصفوف";
-                if (!v.SummaryForTest.Contains($"{all} محاضرة")) return "الملخص: " + v.SummaryForTest;
-                HidePlanView();
-                sw.Restart();
-                ShowPlan();
-                long again = sw.ElapsedMilliseconds;
-                Console.WriteLine($"SMOKE plan: first open {ms} ms, again {again} ms, {all} lectures");
-                if (again > 300) return $"الفتح الثاني {again} ms";
-                ShowPlan(course, course.Groups[2]);
-                if (v.RowsForTest.Count != 6 || v.RowsForTest.Any(r => r.Course != course)) return "عرض الدورة وحدها";
-                if (v.GridForTest.CurrentRow?.Index != 2) return "المحاضرة المطلوبة ليست المحددة";
-                var g = course.Groups[1];
-                string tone = Path.Combine(dir, "خطة-نغمة.wav");
-                WriteToneWav(tone, 8);
-                g.Videos[0].Path = tone;   // ملف حقيقي: التشغيل يبدأ فعلًا
-                PlayVideo(g, g.Videos[0], 0);
-                if (!Until(() => !PlanShown, 3000)) return "بقيت ظاهرة بعد التشغيل";
-                StopPlayback();
-                return null;
-            });
-
-            A("PL-08", "التعديل من الجدول: التاريخ والحضور والمهمة تُحفظ في المكتبة (تتغيّر، وتُعلَّم للحفظ)، والخطة الفارغة تُزال", () =>
-            {
-                ShowPlan(course);
-                var v = _planView!;
-                var g = course.Groups[3];
-                _dirty = false;
-                v.SetDate(g, sat);
-                if (g.Plan?.Date != sat || !_dirty) return "التاريخ لم يُحفظ";
-                v.SetAttendance(g, StudyPlanTable.Attended);
-                v.Change(g, p => p.Task = true);
-                if (g.Plan is not { Attendance: StudyPlanTable.Attended, Task: true }) return "الحضور أو المهمة";
-                var row = v.RowsForTest.First(r => r.Lecture == g);
-                if (row.Attendance != StudyPlanTable.Attended || !row.Task) return "الصف لم يتحدّث";
-                if (!v.SummaryForTest.Contains("الحضور 100%")) return "نسبة الحضور في الملخص: " + v.SummaryForTest;
-                v.SetDate(g, null); v.SetAttendance(g, null); v.Change(g, p => p.Task = false);
-                if (g.Plan != null) return "خطة فارغة بقيت";
-                // النقر على خلية الحضور يبدّل: — ← حضرت ← غبت ← —
-                int at = v.RowsForTest.ToList().FindIndex(r => r.Lecture == g);
-                var grid = v.GridForTest;
-                var click = typeof(System.Windows.Forms.DataGridView).GetMethod("OnCellClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-                var seq = new List<string>();
-                for (int i = 0; i < 3; i++) { click.Invoke(grid, new object[] { new DataGridViewCellEventArgs(UI.PlanView.ColAttend, at) }); seq.Add(g.Plan?.Attendance ?? "—"); }
-                return string.Join(",", seq) == "حضرت,غبت,—" ? null : "تبديل الحضور: " + string.Join(",", seq);
-            });
-
-            A("PL-09", "«وزّع» من البرنامج: يغيّر المواعيد فعلًا ويحفظ، والمعاينة لا تغيّر شيئًا، و«أخلص قبل يوم» يوزّع بالعدد المحسوب", () =>
-            {
-                var days = new HashSet<DayOfWeek> { DayOfWeek.Saturday, DayOfWeek.Sunday };
-                foreach (var g in course.Groups) g.Plan = null;
-                var (pn, plast) = ApplyDistribution(course.Groups, DistributeMethod.PerDay, sat, 2, sat, days, new HashSet<DateOnly>(), false, preview: true);
-                if (course.Groups.Any(g => g.Plan != null)) return "المعاينة غيّرت المكتبة";
-                if (pn != 5 || D(plast) != "2026/12/12") return $"المعاينة: {pn} {D(plast)}";
-                _dirty = false;
-                var (n, last) = ApplyDistribution(course.Groups, DistributeMethod.PerDay, sat, 2, sat, days, new HashSet<DateOnly>(), false);
-                if (n != 5 || !_dirty) return $"التطبيق: {n} dirty={_dirty}";
-                if (course.Groups[0].Plan != null) return "المكتملة أخذت موعدًا";
-                string got = string.Join(" ", course.Groups.Skip(1).Select(g => D(g.Plan?.Date)));
-                if (got != "2026/12/05 2026/12/05 2026/12/06 2026/12/06 2026/12/12") return "المواعيد: " + got;
-                foreach (var g in course.Groups) g.Plan = null;
-                var (fn, flast) = ApplyDistribution(course.Groups, DistributeMethod.FinishBy, sat, 0, sat.AddDays(1), days, new HashSet<DateOnly>(), false);
-                // 5 محاضرات في يومين ← 3 في اليوم
-                got = string.Join(" ", course.Groups.Skip(1).Select(g => D(g.Plan?.Date)));
-                return fn == 5 && got == "2026/12/05 2026/12/05 2026/12/05 2026/12/06 2026/12/06" ? null : $"«أخلص قبل»: {fn} {got}";
-            });
-
-            A("PL-10", "تصدير الجدول من «خطتي» يكتب الصفوف الظاهرة فقط", () =>
-            {
-                string path = Path.Combine(dir, "خطتي-تصدير.xlsx");
-                SmokePlanExportPath = path;
-                try
-                {
-                    ShowPlan(course);
-                    ExportPlan(_planView!.RowsForTest);
-                    using var zip = ZipFile.OpenRead(path);
-                    string sheet; using (var r = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open())) sheet = r.ReadToEnd();
-                    int rows = sheet.Split("<row ").Length - 1;
-                    return rows == 7 ? null : $"صفوف الملف {rows} بدل 7 (عنوان + 6)";
-                }
-                finally { SmokePlanExportPath = null; }
-            });
-        }
-        finally
-        {
-            HidePlanView();
-            _library.Courses.Remove(course);
-            RebuildTree();
-            _dirty = true; TrySaveLibrary(out _);
-        }
+        // واجهة الجدول (PL-07..PL-10) استُبدل بها تقويم «خطتي» في 4.3.137: فحوصه في MainForm.CalendarChecks.cs (CA-)
 
         A("PL-11", "السرعة: مكتبة 40 دورة × 60 محاضرة × 6 أجزاء (14,400 فيديو) — بناء الجدول وتصفيته أقل من 150 ms", () =>
         {

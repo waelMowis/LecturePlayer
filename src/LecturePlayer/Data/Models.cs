@@ -500,6 +500,8 @@ public sealed class CourseLibrary
     public List<StudySession> Sessions { get; set; } = new();
     /// <summary>للمعلم: المجموعات أو الصفوف وجدولها.</summary>
     public List<ClassGroup> Classes { get; set; } = new();
+    /// <summary>تقويم «خطتي»: المواعيد التي أضافها المستخدم (تتزامن مع المكتبة).</summary>
+    public List<CalendarEvent> Calendar { get; set; } = new();
 
     // ---------------- الكتب ----------------
 
@@ -1007,6 +1009,10 @@ public sealed class AppSettings
     public int PlanMethod { get; set; }
     public int PlanPerDay { get; set; } = 2;
     public List<DayOfWeek>? PlanDays { get; set; }
+
+    /// <summary>تقويم «خطتي»: آخر عرض (dayGridMonth أو timeGridWeek أو timeGridDay أو listWeek)، وإخفاء المكتبة الجانبية.</summary>
+    public string? CalendarView { get; set; }
+    public bool CalendarSideHidden { get; set; }
 
     /// <summary>آخر إصدار بنى فيه البرنامج فهرس إضافات VLC بنفسه لأن الفتح كان بطيئًا (مرة لكل إصدار).</summary>
     public string? VlcCacheBuiltFor { get; set; }

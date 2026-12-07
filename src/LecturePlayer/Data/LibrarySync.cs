@@ -40,6 +40,7 @@ public static class LibrarySync
     public static string BookKey(Book b) => "b:" + b.Id;
     public static string SessionKey(StudySession x) => "ss:" + x.Id;
     public static string ClassKey(ClassGroup x) => "cl:" + x.Id;
+    public static string EventKey(CalendarEvent x) => "ce:" + x.Id;
 
     public static Result Merge(CourseLibrary local, CourseLibrary remote, ISet<string>? deletedKeys = null)
     {
@@ -130,6 +131,15 @@ public static class LibrarySync
             int i = local.Sessions.FindIndex(x => x.Id == rs.Id);
             if (i < 0) { local.Sessions.Add(rs); result.UpdatedInfo++; }
             else if (rs.UpdatedUtc > local.Sessions[i].UpdatedUtc) { local.Sessions[i] = rs; result.UpdatedInfo++; }
+        }
+        // 1.85) مواعيد التقويم: الجديد يُضاف، والأحدث يفوز
+        local.Calendar ??= new();
+        foreach (var re in remote.Calendar ?? new List<CalendarEvent>())
+        {
+            if (deletedKeys.Contains(EventKey(re))) continue;
+            int i = local.Calendar.FindIndex(x => x.Id == re.Id);
+            if (i < 0) { local.Calendar.Add(re); result.UpdatedInfo++; }
+            else if (re.UpdatedUtc > local.Calendar[i].UpdatedUtc) { local.Calendar[i] = re; result.UpdatedInfo++; }
         }
         local.Classes ??= new();
         foreach (var rc in remote.Classes ?? new List<ClassGroup>())
@@ -374,6 +384,7 @@ public static class LibrarySync
         foreach (var b in lib.Books) keys.Add(BookKey(b));
         foreach (var x in lib.Sessions) keys.Add(SessionKey(x));
         foreach (var x in lib.Classes) keys.Add(ClassKey(x));
+        foreach (var x in lib.Calendar ?? new()) keys.Add(EventKey(x));
         return keys;
     }
 
@@ -397,6 +408,7 @@ public static class LibrarySync
             case "b": return lib.Books.RemoveAll(b => b.Id == id) > 0;
             case "ss": return lib.Sessions.RemoveAll(x => x.Id == id) > 0;
             case "cl": return lib.Classes.RemoveAll(x => x.Id == id) > 0;
+            case "ce": return lib.Calendar?.RemoveAll(x => x.Id == id) > 0;
         }
         return false;
     }

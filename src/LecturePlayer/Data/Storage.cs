@@ -200,6 +200,7 @@ public static class Storage
         lib.Books ??= new List<Book>();
         lib.Sessions ??= new List<StudySession>();
         lib.Classes ??= new List<ClassGroup>();
+        lib.Calendar ??= new List<CalendarEvent>();
         lib.Deleted ??= new();
         lib.Kept ??= new();
         lib.Name ??= "";

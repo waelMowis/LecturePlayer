@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>خطتي</title>
+<link rel="stylesheet" href="calendar.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="group">
+      <span class="brand">📅 خطتي</span>
+      <button id="btnNew" class="primary" title="أضف مهمة أو محاضرة أو موعد حضور">＋ جديد</button>
+      <button id="btnToday">اليوم</button>
+      <div class="nav">
+        <button id="btnPrev" class="icon" title="السابق">›</button>
+        <button id="btnNext" class="icon" title="التالي">‹</button>
+      </div>
+      <h1 id="range"></h1>
+    </div>
+    <div class="group">
+      <div class="seg" id="views">
+        <button data-view="dayGridMonth">شهر</button>
+        <button data-view="timeGridWeek">أسبوع</button>
+        <button data-view="timeGridDay">يوم</button>
+        <button data-view="listWeek">جدول</button>
+      </div>
+      <div class="menuwrap">
+        <button id="btnMore" class="icon" title="المزيد">⋯</button>
+        <div id="more" class="menu" hidden>
+          <button data-act="report">📊 تقرير الأسبوع</button>
+          <button data-act="export">⬇ تصدير إلى تقويم Google أو Outlook (.ics)</button>
+          <button data-act="import">⬆ استيراد من تقويم Google أو Outlook (.ics)</button>
+          <button data-act="side">◧ إظهار المكتبة أو إخفاؤها</button>
+        </div>
+      </div>
+      <button id="btnClose" class="close" title="إغلاق «خطتي»">✕ إغلاق</button>
+    </div>
+  </header>
+  <main>
+    <aside id="side">
+      <section class="today">
+        <h2>اليوم</h2>
+        <div id="todayList" class="agenda"></div>
+      </section>
+      <section class="lib">
+        <h2>أضف من مكتبتك</h2>
+        <p class="hint">اسحب محاضرة إلى يوم أو ساعة، أو اضغط «وزّع» لتوزيع دورة كاملة على الأيام.</p>
+        <input id="libSearch" type="search" placeholder="ابحث عن دورة أو محاضرة">
+        <div id="libList"></div>
+      </section>
+      <section class="legend" id="legend"></section>
+    </aside>
+    <section id="calWrap"><div id="cal"></div></section>
+  </main>
+</div>
+
+<div id="pop" class="pop" hidden></div>
+
+<div id="editor" class="modal" hidden>
+  <form class="sheet" id="edForm" autocomplete="off">
+    <h3 id="edTitle">موعد جديد</h3>
+    <label class="full">العنوان<input id="edName" required placeholder="مثل: مراجعة الفصل الثالث"></label>
+    <div class="kinds" id="edKinds"></div>
+    <label class="full" id="edLecRow">المحاضرة أو الدورة
+      <select id="edLec"></select>
+    </label>
+    <div class="row">
+      <label>اليوم<input id="edDate" type="date" required></label>
+      <label class="chk"><input id="edAllDay" type="checkbox"> طوال اليوم</label>
+    </div>
+    <div class="row" id="edTimes">
+      <label>من<input id="edFrom" type="time" value="19:00"></label>
+      <label>إلى<input id="edTo" type="time" value="20:00"></label>
+    </div>
+    <div class="row">
+      <label>التكرار
+        <select id="edRepeat">
+          <option value="">لا يتكرر</option>
+          <option value="weekly">أسبوعيًا</option>
+        </select>
+      </label>
+      <label id="edUntilRow">حتى<input id="edUntil" type="date"></label>
+    </div>
+    <div class="days" id="edDays"></div>
+    <label class="full">الرابط (زوم أو صفحة المحاضرة)<input id="edLink" type="text" inputmode="url" placeholder="https://zoom.us/j/…" dir="ltr"></label>
+    <div class="row">
+      <label>التذكير
+        <select id="edRemind">
+          <option value="">بلا تذكير</option>
+          <option value="0">عند بدايته</option>
+          <option value="5">قبله بـ 5 دقائق</option>
+          <option value="10">قبله بـ 10 دقائق</option>
+          <option value="15">قبله بـ 15 دقيقة</option>
+          <option value="30">قبله بـ 30 دقيقة</option>
+          <option value="60">قبله بساعة</option>
+        </select>
+      </label>
+    </div>
+    <label class="full">ملاحظات<textarea id="edNotes" rows="3"></textarea></label>
+    <div class="actions">
+      <button type="button" id="edDelete" class="danger">🗑 حذف</button>
+      <span class="spacer"></span>
+      <button type="button" id="edCancel">إلغاء</button>
+      <button type="submit" class="primary" id="edSave">حفظ</button>
+    </div>
+  </form>
+</div>
+
+<div id="dist" class="modal" hidden>
+  <form class="sheet" id="dsForm">
+    <h3 id="dsTitle">وزّع الدورة على الأيام</h3>
+    <p class="hint">كل محاضرة لم تكتمل تصير موعدًا في التقويم، بترتيبها. تقدر تسحبها بعد ذلك أو تحذفها.</p>
+    <div class="row">
+      <label>من يوم<input id="dsStart" type="date" required></label>
+      <label>محاضرات في اليوم<input id="dsPer" type="number" min="1" max="20" value="2"></label>
+    </div>
+    <div class="days" id="dsDays"></div>
+    <div class="row">
+      <label class="chk"><input id="dsTimed" type="checkbox" checked> في ساعة محددة</label>
+      <label>تبدأ<input id="dsAt" type="time" value="19:00"></label>
+      <label>مدة كل محاضرة (دقيقة)<input id="dsMin" type="number" min="10" max="600" value="60"></label>
+    </div>
+    <label class="full">أيام بلا مذاكرة<input id="dsSkip" placeholder="مثل: 2026-12-25، 2027-01-01"></label>
+    <p id="dsPreview" class="preview"></p>
+    <div class="actions">
+      <span class="spacer"></span>
+      <button type="button" id="dsCancel">إلغاء</button>
+      <button type="submit" class="primary">وزّع</button>
+    </div>
+  </form>
+</div>
+
+<div id="report" class="modal" hidden>
+  <div class="sheet wide">
+    <h3 id="rpTitle">تقرير الأسبوع</h3>
+    <div id="rpBody"></div>
+    <div class="actions">
+      <button type="button" id="rpPrev">› الأسبوع السابق</button>
+      <button type="button" id="rpNext">الأسبوع التالي ‹</button>
+      <span class="spacer"></span>
+      <button type="button" class="primary" id="rpClose">تم</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="fullcalendar.min.js"></script>
+<script src="calendar.js"></script>
+</body>
+</html>

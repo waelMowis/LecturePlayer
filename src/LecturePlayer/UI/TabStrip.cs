@@ -12,8 +12,19 @@ internal sealed class TabStrip : Control
 
     private List<Item> _items = new();
     private readonly List<(Rectangle Tab, Rectangle Close)> _rects = new();
-    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect;
-    private bool _hoverPin;
+    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect, _extraRect, _extraClose;
+    private bool _hoverPin, _hoverExtra, _hoverExtraClose;
+
+    /// <summary>تبويب «خطتي» (التقويم): أول التبويبات من اليمين، يُغلق بـ ✕. فارغ = مغلق.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string ExtraText { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool ExtraActive { get; set; }
+    public event Action? ExtraClicked;
+    public event Action? ExtraClosed;
+    internal Rectangle ExtraRectForTest => _extraRect;
+    internal Rectangle ExtraCloseRectForTest => _extraClose;
+    internal static readonly Color ExtraAccent = Color.FromArgb(124, 92, 196);
 
     /// <summary>تبويب «عبادتي» المثبّت في أقصى يسار الشريط (لا يُغلق). فارغ = لا يظهر.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -128,6 +139,15 @@ internal sealed class TabStrip : Control
         _actionRect = ActionText.Length == 0 ? Rectangle.Empty
             : new Rectangle((_sessionRect.IsEmpty ? x0 - S(6) : _sessionRect.Right) + S(6), y, Math.Min(S(180), TextRenderer.MeasureText(ActionText, Font).Width + S(22)), h);
         int right = Width - S(4);
+        // «خطتي» (التقويم) أول التبويبات من اليمين
+        _extraRect = _extraClose = Rectangle.Empty;
+        if (ExtraText.Length > 0)
+        {
+            int ew = Math.Clamp(TextRenderer.MeasureText(ExtraText, Font).Width + S(48), S(110), S(200));
+            _extraRect = new Rectangle(right - ew, y, ew, h);
+            _extraClose = new Rectangle(_extraRect.Left + S(6), _extraRect.Top + (h - S(18)) / 2, S(18), S(18));
+            right = _extraRect.Left - S(4);
+        }
         int left = (!_actionRect.IsEmpty ? _actionRect.Right : !_sessionRect.IsEmpty ? _sessionRect.Right : _pinRect.IsEmpty ? 0 : _pinRect.Right) + S(10);
         int moreW = S(46);
         int avail = right - left;
@@ -212,6 +232,28 @@ internal sealed class TabStrip : Control
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft);
         }
 
+        if (!_extraRect.IsEmpty)
+        {
+            using (var path = Round(_extraRect, S(8)))
+            using (var fill = new SolidBrush(ExtraActive ? Theme.Panel : _hoverExtra ? Theme.PanelLight : Theme.Back))
+            {
+                g.FillPath(fill, path);
+                if (ExtraActive)
+                {
+                    using var pen = new Pen(Theme.Border);
+                    g.DrawPath(pen, path);
+                    using var acc = new SolidBrush(ExtraAccent);
+                    g.FillRectangle(acc, _extraRect.Left + S(8), _extraRect.Bottom - S(3), _extraRect.Width - S(16), S(3));
+                }
+            }
+            var tr = new Rectangle(_extraClose.Right + S(4), _extraRect.Top, _extraRect.Right - _extraClose.Right - S(10), _extraRect.Height);
+            TextRenderer.DrawText(g, ExtraText, Font, tr, ExtraActive ? Color.White : Theme.Text,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
+            // زر الإغلاق ظاهر دائمًا: إغلاق التقويم كان غير واضح
+            if (_hoverExtraClose) using (var b = new SolidBrush(Theme.Danger)) g.FillEllipse(b, _extraClose);
+            TextRenderer.DrawText(g, "✕", Font, _extraClose, _hoverExtraClose ? Color.White : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
         for (int i = 0; i < _rects.Count && i < _items.Count; i++)
         {
             var (r, c) = _rects[i];
@@ -277,20 +319,22 @@ internal sealed class TabStrip : Control
         bool hs = _sessionRect.Contains(e.Location), hm = !_moreRect.IsEmpty && _moreRect.Contains(e.Location);
         bool ha = !_actionRect.IsEmpty && _actionRect.Contains(e.Location);
         bool hp = !_pinRect.IsEmpty && _pinRect.Contains(e.Location);
-        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin)
+        bool hx = !_extraRect.IsEmpty && _extraRect.Contains(e.Location), hxc = hx && _extraClose.Contains(e.Location);
+        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin || hx != _hoverExtra || hxc != _hoverExtraClose)
         {
-            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp;
+            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp; _hoverExtra = hx; _hoverExtraClose = hxc;
             Invalidate();
         }
-        string tip = h >= 0 && h < _items.Count ? (hc ? "إغلاق التبويب (Ctrl+W)" : _items[h].Tip) : hs ? SessionTip : ha ? ActionTip : hp ? PinTip : "";
+        string tip = h >= 0 && h < _items.Count ? (hc ? "إغلاق التبويب (Ctrl+W)" : _items[h].Tip) : hs ? SessionTip : ha ? ActionTip : hp ? PinTip
+            : hxc ? "إغلاق «خطتي»" : hx ? "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم" : "";
         if (tip != _lastTip) { _lastTip = tip; _tip.SetToolTip(this, tip); }
-        Cursor = h >= 0 || hs || hm || ha || hp ? Cursors.Hand : Cursors.Default;
+        Cursor = h >= 0 || hs || hm || ha || hp || hx ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = false;
+        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = _hoverExtra = _hoverExtraClose = false;
         Invalidate();
     }
 
@@ -301,6 +345,12 @@ internal sealed class TabStrip : Control
         {
             if (e.Button == MouseButtons.Left) PinClicked?.Invoke();
             else if (e.Button == MouseButtons.Right) PinMenu?.Invoke(PointToScreen(e.Location));
+            return;
+        }
+        if (!_extraRect.IsEmpty && _extraRect.Contains(e.Location))
+        {
+            if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _extraClose.Contains(e.Location))) ExtraClosed?.Invoke();
+            else if (e.Button == MouseButtons.Left) ExtraClicked?.Invoke();
             return;
         }
         if (!_sessionRect.IsEmpty && _sessionRect.Contains(e.Location)) { SessionClicked?.Invoke(PointToScreen(new Point(_sessionRect.Left, _sessionRect.Bottom))); return; }

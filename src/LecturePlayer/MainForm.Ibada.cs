@@ -49,6 +49,7 @@ internal sealed partial class MainForm
     internal void ShowIbada(string? page = null)
     {
         _ibadaAlert = null;   // فُتحت «عبادتي»: انتهى الوميض
+        HidePlanView();       // التقويم يختفي (وتبويبه يبقى)
         var v = EnsureIbadaView();
         if (!v.Visible)
         {
