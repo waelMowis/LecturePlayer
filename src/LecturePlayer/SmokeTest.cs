@@ -73,6 +73,8 @@ internal static class SmokeTest
                 t.Start();
             };
             Application.Run(form);
+            Boot.CloseReport();
+            if (failure == null) failure = MainForm.CloseUnderLoadVerdict();
             if (failure == null) failure = StartupLayoutCheck();
             if (failure == null) failure = StartupRestoreCheck();
         }

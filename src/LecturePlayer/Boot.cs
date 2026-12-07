@@ -73,6 +73,8 @@ internal static class Boot
         }
     }
 
+    internal static IReadOnlyList<(string What, long Ms)> ClosePhases { get { lock (CloseMarks) return CloseMarks.ToList(); } }
+
     internal static string CloseSummary()
     {
         lock (CloseMarks)

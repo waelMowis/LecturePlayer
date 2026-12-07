@@ -227,6 +227,8 @@ internal sealed partial class MainForm
         }
         Console.WriteLine($"SMOKE ui freezes: {Data.Perf.Freezes}, longest {Data.Perf.LongestFreezeMs} ms at «{Data.Perf.LongestFreezeAt}»");
         RunClipAuditVerdict();
+        // آخر شيء: حصة وجلسة مفتوحتان، والبرنامج يُغلق فورًا (يُحكم عليه بعد الخروج)
+        PrepareCloseUnderLoad();
 
         // تقرير الأعطال: تسجيل، وقراية، وبناء التقرير، وفتح الشاشة بتاعته
         CrashReport.Record("smoke", new InvalidOperationException("smoke test"), fatal: false);
