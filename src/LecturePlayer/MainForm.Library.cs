@@ -141,6 +141,7 @@ internal sealed partial class MainForm
         HideBanner("unsaved-no-library");
         InitJournal(path);
         _dirty = lib == null || healedName;
+        _dirtyBy = _dirty ? (lib == null ? "new library" : "name healed") : null;
         _deletedKeys.Clear();
         _undo.Clear();
         _probeQueue.Clear();   // قراءة مدد فيديوهات المكتبة السابقة لا تكمل على هذه
@@ -171,7 +172,14 @@ internal sealed partial class MainForm
         _statusFile.ToolTipText = path;
 
         QueueProbe(_library.AllVideos);
-        if (_dirty) SaveLibrary();
+        // مكتبة جديدة: تُكتب الآن (يجب أن يوجد ملفها). وتعديلات الفتح الصغيرة (إصلاحات وترحيل) يحفظها الحفظ التلقائي
+        // خلال ثوانٍ بدل أن يقف الفتح لحفظ المكتبة كلها (كان ~220 ms على مكتبة المستخدم في كل فتح وكل بدء حصة وإنهائها)
+        if (_dirty && (lib == null || !File.Exists(path))) SaveLibrary();
+        else if (_dirty)
+        {
+            Log.Info($"open library: changes to save ({_dirtyBy ?? "?"}) — left to the autosave");
+            _dueSave = Environment.TickCount64 + 3000;
+        }
         if (restoreTabs) RestoreTabs(activate: true);
         else
         {
@@ -556,9 +564,13 @@ internal sealed partial class MainForm
         return repointed;
     }
 
-    private void MarkDirty()
+    /// <summary>للتشخيص: من علّم المكتبة «تغيّرت» آخر مرة (يُكتب في السجل حين يُحفظ فتحُها).</summary>
+    private string? _dirtyBy;
+
+    private void MarkDirty([System.Runtime.CompilerServices.CallerMemberName] string by = "")
     {
         _dirty = true;
+        _dirtyBy = by;
         if (!HasLibrary) WarnUnsavedWithoutLibrary();
     }
 
