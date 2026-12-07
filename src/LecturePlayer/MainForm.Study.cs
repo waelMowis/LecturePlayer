@@ -726,6 +726,7 @@ internal sealed partial class MainForm
         using var __perf = Data.Perf.Step("home");
         if (_uiBatch > 0) { _pendingHome = true; return; }
         RefreshLessonsView();
+        RefreshPlanView();   // «خطتي» مفتوحة: ما تغيّر (مزامنة من جهاز آخر مثلًا) يظهر فيها
         if (!_welcome.Visible) return;
         StatHomeBuilds++;
         RefreshHomeIbada();

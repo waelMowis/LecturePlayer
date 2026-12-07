@@ -324,7 +324,7 @@ internal sealed partial class MainForm
             Sep(),
             MenuItem("🔄  زامن الآن", () => SyncNotionTopic(t)),
             MenuItem("📥  اجلب الخطة من نوشن (المواعيد والحضور والمهام)", () => PullNotionPlan(t)),
-            MenuItem("📅  وزّع المواعيد على المحاضرات…", () => ScheduleNotion(_library.CoursesOf(t).SelectMany(c => c.Groups).ToList(), $"موضوع «{t.Name}»")),
+            MenuItem("📅  وزّع المواعيد على المحاضرات…", () => DistributeDialog(_library.CoursesOf(t).SelectMany(c => c.Groups).ToList(), $"موضوع «{t.Name}»")),
         };
         if (t.Notion.LogDsId == null) items.Add(MenuItem("🗓️  أنشئ «سجل المذاكرة» اليومي", () => CreateNotionLog(t)));
         items.Add(Sep());
@@ -341,7 +341,7 @@ internal sealed partial class MainForm
         if (NotionTopicOf(c) is not { } t) return null;
         var items = new List<ToolStripItem>();
         if (c.NotionPageId != null) items.Add(MenuItem("↗  افتح الدورة في نوشن", () => OpenNotionPage(c.NotionPageId)));
-        items.Add(MenuItem("📅  وزّع مواعيد الدورة…", () => ScheduleNotion(c.Groups.ToList(), $"«{c.Name}»")));
+        items.Add(MenuItem("📅  وزّع مواعيد الدورة…", () => DistributeDialog(c.Groups.ToList(), $"«{c.Name}»")));
         items.Add(MenuItem("🔄  زامن الموضوع الآن", () => SyncNotionTopic(t)));
         return SubMenuOf("📤  نوشن", items.ToArray());
     }

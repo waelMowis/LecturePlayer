@@ -66,6 +66,7 @@ internal sealed partial class MainForm
     /// <summary>يخفي شاشة «عبادتي» (عند فتح أي محتوى أو الرجوع إلى الرئيسية).</summary>
     internal void HideIbadaView()
     {
+        HidePlanView();   // «خطتي» مثل «عبادتي»: يختفي عند فتح أي محتوى
         if (_ibadaView is not { Visible: true } v) return;
         v.Visible = false;
         ControlChromeVisible = _ibadaChromeWas;

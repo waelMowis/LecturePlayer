@@ -601,6 +601,7 @@ internal sealed partial class MainForm : Form
         UpdateActivityIndicators();
         _activityClasses = Act(Glyphs.People, "الحصص", "حصص اليوم: ابدأ حصة مجموعة من حيث توقفت، وأنهِها بالواجب والتصدير — والمجموعات وجدولها", () => ShowClassesActivityMenu(_activityClasses), top);
         _activityBoard = Act(Glyphs.Board, "سبورة", "السبورة البيضاء: سبورة جديدة أو افتح إحدى سبوراتك", () => ShowBoardActivityMenu(_activityBoard), top);
+        _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: الخطة الدراسية — مواعيد المحاضرات والحضور والمشاهدة والمهام، والتوزيع على الأيام", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, top);
         _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, top);
         _activityLive = Act(Glyphs.Radio, "بث", "بث مباشر: راديو وتلفزيون — المفضلة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, top);
         _activityIbada = Act(Glyphs.Moon, "عبادتي", "عبادتي: مواقيت الصلاة والتذكير بها", () => ShowIbada(), top);

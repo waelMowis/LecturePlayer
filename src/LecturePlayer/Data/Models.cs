@@ -997,6 +997,11 @@ public sealed class AppSettings
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>
     public int DailyGoalMinutes { get; set; } = 60;
 
+    /// <summary>«وزّع على الأيام»: آخر طريقة (0 = عدد محاضرات في اليوم، 1 = دقائق، 2 = أخلص قبل يوم)، والعدد، والأيام.</summary>
+    public int PlanMethod { get; set; }
+    public int PlanPerDay { get; set; } = 2;
+    public List<DayOfWeek>? PlanDays { get; set; }
+
     /// <summary>آخر إصدار بنى فيه البرنامج فهرس إضافات VLC بنفسه لأن الفتح كان بطيئًا (مرة لكل إصدار).</summary>
     public string? VlcCacheBuiltFor { get; set; }
 
