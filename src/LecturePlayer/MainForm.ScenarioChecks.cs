@@ -34,6 +34,7 @@ internal sealed partial class MainForm
 
         string? origTeach = SmokeTeachingLibraryPath;
         string? oldLocal = M3u.SmokeLocalFile;
+        bool wasShelf = _shelfMode, wasLessons = _lessonsMode, wasCollapsed = _split.Panel2Collapsed;
         string? origReturn = LessonReturnLibrary;
         bool oldAuto = _settings.AutoPlayNext;
         var known = new HashSet<string>();
@@ -271,6 +272,9 @@ internal sealed partial class MainForm
             _library.Sessions.RemoveAll(s => s.Name == "جلسة السيناريو");
             RebuildTree();
             _dirty = true; TrySaveLibrary(out _);
+            // لوحة المكتبة كما كانت (فتح السبورات يعرض «الكتب»): الفحوص التالية تبدأ من الحال نفسها
+            if (wasLessons) ShowLessonsView(); else ShowShelf(wasShelf);
+            if (_split.Panel2Collapsed != wasCollapsed) ToggleSidePanel();
         }
 
         string Describe() =>
