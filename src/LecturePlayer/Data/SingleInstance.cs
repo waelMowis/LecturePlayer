@@ -24,7 +24,7 @@ internal sealed class SingleInstance : IDisposable
     /// مهلة الاتصال بالنسخة المفتوحة. النسخة السليمة ترد في أجزاء من الثانية؛ والمهلة الطويلة (كانت 15 ث)
     /// كانت تعني شاشة فارغة طويلة إن كانت النسخة الأخرى تُغلق أو معلقة.
     /// </summary>
-    internal const int ConnectTimeoutMs = 16000;
+    internal const int ConnectTimeoutMs = 2500;
 
     private readonly Mutex _mutex;
     private volatile bool _disposed;
@@ -71,6 +71,7 @@ internal sealed class SingleInstance : IDisposable
                 {
                     using var server = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte);
                     server.WaitForConnection();
+                    if (_disposed) return;
                     using var r = new StreamReader(server, Encoding.UTF8);
                     var list = new List<string>();
                     string? line;
@@ -95,7 +96,8 @@ internal sealed class SingleInstance : IDisposable
         if (_disposed) return;
         _disposed = true;
         // المستمع ينتظر اتصالًا: نوقظه ليخرج، فلا يستقبل بعد الآن ما لا يقدر أحد على فتحه
-
+        if (IsFirst && _listening)
+            try { using var wake = new NamedPipeClientStream(".", PipeName, PipeDirection.Out); wake.Connect(200); } catch { }
         try { if (IsFirst) _mutex.ReleaseMutex(); } catch { }
         _mutex.Dispose();
     }

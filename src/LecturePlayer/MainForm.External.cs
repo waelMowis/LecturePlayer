@@ -94,7 +94,7 @@ internal sealed partial class MainForm
     /// </summary>
     internal void ReceiveFromOtherInstance(IReadOnlyList<string> paths, string activateToken)
     {
-        if (IsDisposed) { QueueRelaunch(paths, activateToken); return; }
+        if (_closing || IsDisposed) { QueueRelaunch(paths, activateToken); return; }
         if (paths.Count == 1 && paths[0] == activateToken)
         {
             RestoreFromTray();
@@ -187,6 +187,7 @@ internal sealed partial class MainForm
 
         var list = fresh.Select(TempFor).ToList();
         // الشجرة لا تبقى مضاءة على فيديو من المكتبة كأنه هو الذي يعمل
+        _tree.SelectedNode = null;
         _tempGroup.Videos.Clear();
         _tempGroup.Videos.AddRange(list);
         // ملف فُتح مؤقتًا من قبل ولم يُغلق البرنامج: يكمل من موضعه (إن كان «المتابعة من آخر موضع» مفعّلًا)، ويُذكر ذلك
