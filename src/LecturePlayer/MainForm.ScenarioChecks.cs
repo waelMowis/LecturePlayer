@@ -33,6 +33,7 @@ internal sealed partial class MainForm
         var channel = new LiveChannel { Name = "بث السيناريو", Url = new Uri(radioFile).AbsoluteUri, Kind = LiveKind.Radio };
 
         string? origTeach = SmokeTeachingLibraryPath;
+        string? oldLocal = M3u.SmokeLocalFile;
         string? origReturn = LessonReturnLibrary;
         bool oldAuto = _settings.AutoPlayNext;
         var known = new HashSet<string>();
@@ -67,9 +68,41 @@ internal sealed partial class MainForm
             }) { IsBackground = true, Name = "scenario-probe" }.Start();
         }
 
+        A("SC-00", "ضغطة على عملية أخرى أثناء انتقال لا تضيع: تُنفَّذ بعده بالترتيب، والأحدث يحل محل المنتظر، والمكرر يُتجاهل، والأمر المؤجل (تشغيل البث) بعد الانتقال", () =>
+        {
+            var order = new List<string>();
+            var gate = new TaskCompletionSource();
+            var first = RunExclusiveAsync("انتقال طويل", async () => { order.Add("1"); await gate.Task; order.Add("1-end"); });
+            var dup = RunExclusiveAsync("انتقال طويل", () => { order.Add("dup"); return Task.CompletedTask; });
+            if (!dup.IsCompleted || dup.Result) return "المكرر لم يُتجاهل";
+            var b = RunExclusiveAsync("ب", () => { order.Add("ب"); return Task.CompletedTask; });
+            var c = RunExclusiveAsync("ج", () => { order.Add("ج"); return Task.CompletedTask; });
+            if (!Until(() => b.IsCompleted, 1000) || b.Result) return "«ب» لم يُستبدل بالأحدث «ج»";
+            if (PendingOperation != "ج") return "المنتظر: " + PendingOperation;
+            RunWhenIdle("تشغيل", () => order.Add("idle"));
+            if (!HasDeferredAction) return "الأمر لم يؤجَّل والانتقال جارٍ";
+            gate.SetResult();
+            if (!Until(() => first.IsCompleted && c.IsCompleted && !HasDeferredAction && order.Contains("idle"), 3000)) return "لم ينتهِ: " + string.Join(",", order);
+            string got = string.Join(",", order);
+            if (got != "1,1-end,ج,idle") return "الترتيب: " + got;
+            if (!c.Result || BusyOperation != null || PendingOperation != null) return "الحالة بعد الانتهاء غير نظيفة";
+            // عملية جديدة بعد أمر مؤجل تلغيه (الضغطة الأحدث تكسب)
+            order.Clear();
+            gate = new TaskCompletionSource();
+            var g2 = gate;
+            var t1 = RunExclusiveAsync("انتقال", async () => { await g2.Task; });
+            RunWhenIdle("تشغيل", () => order.Add("idle"));
+            var t2 = RunExclusiveAsync("أحدث", () => { order.Add("أحدث"); return Task.CompletedTask; });
+            g2.SetResult();
+            Until(() => t1.IsCompleted && t2.IsCompleted, 3000);
+            Until(() => false, 200);
+            return string.Join(",", order) == "أحدث" ? null : "بعد عملية أحدث: " + string.Join(",", order);
+        });
+
         try
         {
             _settings.AutoPlayNext = false;
+            M3u.SmokeLocalFile = channel.Url;
             SmokeTeachingLibraryPath = teachPath; LessonReturnLibrary = null; _teachCache = null;
             if (!SamePath(_libraryPath, libPath) && !RunTask(() => SwitchLibraryQuietAsync(libPath, remember: false))) throw new Exception("audit library did not reopen");
             var course = new Course { Id = "scn", Name = "دورة السيناريو", Groups = { new LectureGroup { Id = "scg", Name = "محاضرات", Videos = { new VideoItem { Path = lectureFile, Title = "محاضرة السيناريو", DurationMs = 40_000 } } } } };
@@ -131,7 +164,7 @@ internal sealed partial class MainForm
                         Pump(gap);
 
                         // 2) البث، والإنهاء (والعودة إلى مكتبتك) قد يكون جاريًا
-                        clicks.Add(Click("open live", () => PlayLive(channel)));
+                        clicks.Add(Click("open live", () => PlayLiveFromUser(channel)));
                         if (Settle("open live", () => BusyOperation == null && !IsTeachingLibrary && SamePath(_libraryPath, libPath) && Playing(() => _currentLive?.Url == channel.Url), 20_000) < 0)
                             return $"بعد إنهاء الحصة وفتح البث: {Describe()}";
                         if (ActiveSession != null) return "بقيت جلسة مفتوحة بعد إنهاء الحصة: " + ActiveSession.Name;
@@ -229,7 +262,7 @@ internal sealed partial class MainForm
             if (ActiveSession != null) RunTask(() => CloseSessionCleanAsync(markDone: false));
             if (IsTeachingLibrary) RunTask(LeaveTeachingAsync);
             SmokeTeachingLibraryPath = origTeach; LessonReturnLibrary = origReturn; _teachCache = null;
-            _settings.AutoPlayNext = oldAuto;
+            _settings.AutoPlayNext = oldAuto; M3u.SmokeLocalFile = oldLocal;
             if (!SamePath(_libraryPath, libPath)) RunTask(() => SwitchLibraryQuietAsync(libPath, remember: false));
             _library.Courses.RemoveAll(c => c.Id == "scn");
             _library.Sessions.RemoveAll(s => s.Name == "جلسة السيناريو");

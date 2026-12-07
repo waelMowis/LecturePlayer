@@ -157,7 +157,7 @@ internal sealed partial class MainForm
         {
             _liveForm = new LiveForm(new LiveForm.Host(
                 Library: () => _library,
-                Play: PlayLive,
+                Play: PlayLiveFromUser,
                 Checkpoint: Checkpoint,
                 Forget: c => _deletedKeys.Add(LibrarySync.LiveKey(c)),
                 Changed: () => { MarkDirty(); SaveLibrary(); },
@@ -171,6 +171,9 @@ internal sealed partial class MainForm
             _liveForm.Activate();
         }
     }
+
+    /// <summary>من المستخدم (قائمة القنوات أو لوحة البث): أثناء انتقال (إنهاء حصة، فتح مكتبة) يبدأ البث فور انتهائه، فلا يوقفه الانتقال.</summary>
+    internal void PlayLiveFromUser(LiveChannel ch) => RunWhenIdle("تشغيل البث", () => PlayLive(ch));
 
     internal void PlayLive(LiveChannel ch)
     {
@@ -405,7 +408,7 @@ internal sealed partial class MainForm
                 menu.DropDownItems.Add(new ToolStripSeparator());
                 foreach (var f in favs)
                 {
-                    var it = Item((f.Kind == LiveKind.Radio ? "📻 " : "📺 ") + f.Name, () => PlayLive(f));
+                    var it = Item((f.Kind == LiveKind.Radio ? "📻 " : "📺 ") + f.Name, () => PlayLiveFromUser(f));
                     it.Checked = _currentLive == f;
                     menu.DropDownItems.Add(it);
                 }

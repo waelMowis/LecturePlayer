@@ -131,9 +131,18 @@ internal sealed partial class MainForm
             {
                 Log.Info($"busy: «{what}» refused — «{_busyOp}» still running after {secs:0} s");
                 ShowBanner($"⏳ «{_busyOp}» ما زالت جارية منذ {secs:0} ثانية — انتظر قليلًا ثم أعد المحاولة", BannerKind.Warning, seconds: 8, key: "busy");
+                return false;
             }
-            else ShowStatus($"انتظر حتى ينتهي: {_busyOp}", 4);
-            return false;
+            // الضغطة نفسها مرتين: تُتجاهل الثانية
+            if (what == _busyOp || _pendingOp?.What == what) { ShowStatus($"انتظر حتى ينتهي: {_busyOp}", 4); return false; }
+            // غيرها (مثل «إنهاء الحصة» وبدؤها لم يكتمل): لا تضيع — تُنفَّذ فور انتهاء الجارية. والأحدث يحل محل ما ينتظر.
+            if (_pendingOp is { } older) { older.Done.TrySetResult(false); Log.Info($"busy: «{older.What}» superseded by «{what}»"); }
+            var waiting = new PendingOp(what, op, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
+            _pendingOp = waiting;
+            _whenIdle = null;   // ضغطة أحدث على عملية تلغي ما كان مؤجلًا قبلها
+            ShowStatus($"⏳ «{what}» بعد أن تنتهي «{_busyOp}»", 4);
+            Log.Info($"busy: «{what}» queued after «{_busyOp}»");
+            return await waiting.Done.Task;
         }
         _busyOp = what;
         _busySinceUtc = DateTime.UtcNow;
@@ -155,8 +164,50 @@ internal sealed partial class MainForm
         {
             _busyOp = null;
             Perf.Busy = null;
+            RunQueuedAfterBusy();
             if (sw.ElapsedMilliseconds >= Perf.LogAboveMs) Log.Info($"perf op «{what}»: {sw.ElapsedMilliseconds} ms");
             lock (Perf.Last) { Perf.Last["op " + what] = sw.ElapsedMilliseconds; Perf.Max["op " + what] = Math.Max(sw.ElapsedMilliseconds, Perf.Max.GetValueOrDefault("op " + what)); }
+        }
+    }
+
+    private sealed record PendingOp(string What, Func<Task> Op, TaskCompletionSource<bool> Done);
+    private PendingOp? _pendingOp;
+    private Action? _whenIdle;
+
+    /// <summary>للفحص: ما ينتظر انتهاء العملية الجارية.</summary>
+    internal string? PendingOperation => _pendingOp?.What;
+    internal bool HasDeferredAction => _whenIdle != null;
+
+    /// <summary>
+    /// أمر من المستخدم لا يجوز أن يقع في منتصف انتقال (تشغيل بث والحصة تُنهى ومكتبتك تُفتح): يُنفَّذ الآن إن لم يكن شيء جاريًا،
+    /// وإلا فور انتهاء الانتقال — فلا يُلغيه الانتقال بعد أن بدأ. الأحدث يحل محل المؤجل قبله.
+    /// </summary>
+    internal void RunWhenIdle(string what, Action act)
+    {
+        if (_busyOp == null && _pendingOp == null) { act(); return; }
+        _whenIdle = act;
+        ShowStatus($"⏳ {what} بعد أن تنتهي «{_busyOp ?? _pendingOp?.What}»", 4);
+        Log.Info($"busy: «{what}» deferred until «{_busyOp ?? _pendingOp?.What}» ends");
+    }
+
+    private void RunQueuedAfterBusy()
+    {
+        if (IsDisposed || _closing) { _pendingOp?.Done.TrySetResult(false); _pendingOp = null; _whenIdle = null; return; }
+        if (_pendingOp is { } next)
+        {
+            _pendingOp = null;
+            BeginInvoke(new Action(async () =>
+            {
+                bool ok = false;
+                try { ok = await RunExclusiveAsync(next.What, next.Op); }
+                finally { next.Done.TrySetResult(ok); }
+            }));
+            return;
+        }
+        if (_whenIdle is { } act)
+        {
+            _whenIdle = null;
+            BeginInvoke(new Action(() => { try { act(); } catch (Exception ex) { Log.Error("deferred action", ex); if (SmokeTest.Active) throw; } }));
         }
     }
 
