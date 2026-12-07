@@ -124,7 +124,7 @@ public static class StudyPlanTable
 
     /// <summary>ما سيُوزَّع: المحاضرات غير المكتملة (وبلا موعد فقط إن طُلب ذلك)، بترتيبها.</summary>
     public static List<LectureGroup> Pending(IEnumerable<LectureGroup> lectures, bool onlyEmpty) =>
-        lectures.Where(g => (!onlyEmpty || g.Plan?.Date == null)).ToList();
+        lectures.Where(g => !g.IsCompleted && (!onlyEmpty || g.Plan?.Date == null)).ToList();
 
     public static int StudyDaysBetween(DateTime from, DateTime toInclusive, ICollection<DayOfWeek> days, ICollection<DateOnly>? skip)
     {

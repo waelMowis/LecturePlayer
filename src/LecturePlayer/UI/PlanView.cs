@@ -259,6 +259,7 @@ internal sealed class PlanView : Panel
         change(g.Plan);
         g.Plan.UpdatedUtc = DateTime.UtcNow;
         if (g.Plan.IsEmpty) g.Plan = null;
+        PlanChanged?.Invoke(g);
         RefreshRowOf(g);
     }
 
