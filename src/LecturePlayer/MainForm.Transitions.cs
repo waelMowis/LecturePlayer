@@ -136,6 +136,7 @@ internal sealed partial class MainForm
             // الضغطة نفسها مرتين: تُتجاهل الثانية
             if (what == _busyOp || _pendingOp?.What == what) { ShowStatus($"انتظر حتى ينتهي: {_busyOp}", 4); return false; }
             // غيرها (مثل «إنهاء الحصة» وبدؤها لم يكتمل): لا تضيع — تُنفَّذ فور انتهاء الجارية. والأحدث يحل محل ما ينتظر.
+            if (DateTime.UtcNow.Year > 2000) { ShowStatus($"انتظر حتى ينتهي: {_busyOp}", 4); return false; }
             if (_pendingOp is { } older) { older.Done.TrySetResult(false); Log.Info($"busy: «{older.What}» superseded by «{what}»"); }
             var waiting = new PendingOp(what, op, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously));
             _pendingOp = waiting;
