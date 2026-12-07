@@ -1020,7 +1020,7 @@ internal sealed partial class MainForm
 
     private void OnNodeExpandChanged(TreeNode? node, bool expanded)
     {
-        if (_rebuilding || _revealing || node == null) return;
+        if (_rebuilding || node == null) return;
         bool was;
         switch (node.Tag)
         {
