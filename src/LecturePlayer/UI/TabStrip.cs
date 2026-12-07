@@ -4,7 +4,7 @@ namespace LecturePlayer.UI;
 
 /// <summary>
 /// شريط التبويبات فوق مساحة العرض: تبويب لكل دورة أو كتاب أو سبورة أو عرض مفتوح،
-/// وعلى الطرف زر «الجلسة» (جلسة مذاكرة أو حصة). الرسم يدوي من اليمين لليسار.
+/// وعلى اليسار «عبادتي» المثبّت (أخضر خفيف، يومض وقت الصلاة) ثم زر «الجلسة». الرسم يدوي من اليمين لليسار.
 /// </summary>
 internal sealed class TabStrip : Control
 {
@@ -15,7 +15,7 @@ internal sealed class TabStrip : Control
     private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect;
     private bool _hoverPin;
 
-    /// <summary>تبويب «عبادتي» المثبّت في أول الشريط (لا يُغلق). فارغ = لا يظهر.</summary>
+    /// <summary>تبويب «عبادتي» المثبّت في أقصى يسار الشريط (لا يُغلق). فارغ = لا يظهر.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string PinText { get; set; } = "";
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -23,7 +23,39 @@ internal sealed class TabStrip : Control
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool PinActive { get; set; }
     public event Action? PinClicked;
+    /// <summary>زر الفأرة الأيمن على «عبادتي» (عرض كامل، مصغّر، إخفاء).</summary>
+    public event Action<Point>? PinMenu;
+    /// <summary>زر الفأرة الأيمن على فراغ الشريط (لإظهار «عبادتي» إن كان مخفيًا).</summary>
+    public event Action<Point>? StripMenu;
     internal Rectangle PinRectForTest => _pinRect;
+    internal Rectangle SessionRectForTest => _sessionRect;
+    internal Rectangle FirstTabRectForTest => _rects.Count > 0 ? _rects[0].Tab : Rectangle.Empty;
+    internal bool PinFlashPhaseForTest => _flashOn;
+
+    // وقت الصلاة: التبويب يومض (مؤقت خاص به يعمل فقط أثناء الوميض)
+    private readonly System.Windows.Forms.Timer _flash = new() { Interval = 550 };
+    private bool _flashOn;
+    /// <summary>يومض «عبادتي» (دخل وقت الصلاة ولم يُلتفت إليه بعد).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool PinFlash
+    {
+        get => _flash.Enabled;
+        set
+        {
+            if (_flash.Enabled == value) return;
+            _flash.Enabled = value;
+            _flashOn = value;
+            Invalidate();
+        }
+    }
+
+    // ألوان «عبادتي»: أخضر خفيف على الخلفية الداكنة
+    internal static readonly Color PinBack = Color.FromArgb(28, 52, 36);
+    internal static readonly Color PinBackHover = Color.FromArgb(36, 68, 46);
+    internal static readonly Color PinBackActive = Color.FromArgb(40, 92, 54);
+    internal static readonly Color PinBackFlash = Color.FromArgb(58, 150, 78);
+    internal static readonly Color PinBorder = Color.FromArgb(70, 130, 86);
+    internal static readonly Color PinText2 = Color.FromArgb(178, 228, 176);
     private int _hover = -1;
     private bool _hoverClose, _hoverSession, _hoverMore, _hoverAction;
     private int _visible;
@@ -58,6 +90,7 @@ internal sealed class TabStrip : Control
         Font = new Font("Segoe UI", 9.25f);
         Height = 34;
         TabStop = false;
+        _flash.Tick += (_, _) => { _flashOn = !_flashOn; if (!_pinRect.IsEmpty) Invalidate(_pinRect); };
     }
 
     public IReadOnlyList<Item> Items => _items;
@@ -81,21 +114,21 @@ internal sealed class TabStrip : Control
         _rects.Clear();
         int h = Height - S(6);
         int y = S(4);
-        // زر الجلسة على اليسار
-        int sw = SessionText.Length == 0 ? 0 : Math.Min(S(260), TextRenderer.MeasureText(SessionText, Font).Width + S(24));
-        _sessionRect = sw == 0 ? Rectangle.Empty : new Rectangle(S(4), y, sw, h);
-        _actionRect = ActionText.Length == 0 ? Rectangle.Empty
-            : new Rectangle(_sessionRect.Right + S(6), y, Math.Min(S(180), TextRenderer.MeasureText(ActionText, Font).Width + S(22)), h);
-        int right = Width - S(4);
-        // «عبادتي» المثبّت أولًا (على اليمين)
+        // «عبادتي» المثبّت في أقصى اليسار، ثم زر الحصص والجلسات بجواره
         _pinRect = Rectangle.Empty;
+        int x0 = S(4);
         if (PinText.Length > 0)
         {
-            int pw = Math.Min(S(300), TextRenderer.MeasureText(PinText, Font).Width + S(28));
-            _pinRect = new Rectangle(right - pw, y, pw, h);
-            right = _pinRect.Left - S(8);
+            int pw = Math.Min(S(300), TextRenderer.MeasureText(PinText, Font).Width + S(24));
+            _pinRect = new Rectangle(x0, y, pw, h);
+            x0 = _pinRect.Right + S(8);
         }
-        int left = (_actionRect.IsEmpty ? _sessionRect.Right : _actionRect.Right) + S(10);
+        int sw = SessionText.Length == 0 ? 0 : Math.Min(S(260), TextRenderer.MeasureText(SessionText, Font).Width + S(24));
+        _sessionRect = sw == 0 ? Rectangle.Empty : new Rectangle(x0, y, sw, h);
+        _actionRect = ActionText.Length == 0 ? Rectangle.Empty
+            : new Rectangle((_sessionRect.IsEmpty ? x0 - S(6) : _sessionRect.Right) + S(6), y, Math.Min(S(180), TextRenderer.MeasureText(ActionText, Font).Width + S(22)), h);
+        int right = Width - S(4);
+        int left = (!_actionRect.IsEmpty ? _actionRect.Right : !_sessionRect.IsEmpty ? _sessionRect.Right : _pinRect.IsEmpty ? 0 : _pinRect.Right) + S(10);
         int moreW = S(46);
         int avail = right - left;
         if (_items.Count == 0) { _visible = 0; _moreRect = Rectangle.Empty; return; }
@@ -141,9 +174,10 @@ internal sealed class TabStrip : Control
 
         if (!_pinRect.IsEmpty)
         {
+            bool flash = PinFlash && _flashOn;
             using var path = Round(_pinRect, S(8));
-            using var fill = new SolidBrush(PinActive ? Theme.AccentDark : _hoverPin ? Theme.PanelLight : Theme.Panel);
-            using var pen = new Pen(PinActive ? Theme.Success : Theme.Border);
+            using var fill = new SolidBrush(flash ? PinBackFlash : PinActive ? PinBackActive : _hoverPin ? PinBackHover : PinBack);
+            using var pen = new Pen(PinActive || PinFlash ? Theme.Success : PinBorder);
             g.FillPath(fill, path);
             g.DrawPath(pen, path);
             if (PinActive)
@@ -151,7 +185,7 @@ internal sealed class TabStrip : Control
                 using var acc = new SolidBrush(Theme.Success);
                 g.FillRectangle(acc, _pinRect.Left + S(8), _pinRect.Bottom - S(3), _pinRect.Width - S(16), S(3));
             }
-            TextRenderer.DrawText(g, PinText, Font, _pinRect, PinActive ? Color.White : Theme.Text,
+            TextRenderer.DrawText(g, PinText, Font, _pinRect, flash || PinActive ? Color.White : PinText2,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
         }
 
@@ -263,12 +297,17 @@ internal sealed class TabStrip : Control
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (!_pinRect.IsEmpty && _pinRect.Contains(e.Location)) { if (e.Button == MouseButtons.Left) PinClicked?.Invoke(); return; }
+        if (!_pinRect.IsEmpty && _pinRect.Contains(e.Location))
+        {
+            if (e.Button == MouseButtons.Left) PinClicked?.Invoke();
+            else if (e.Button == MouseButtons.Right) PinMenu?.Invoke(PointToScreen(e.Location));
+            return;
+        }
         if (!_sessionRect.IsEmpty && _sessionRect.Contains(e.Location)) { SessionClicked?.Invoke(PointToScreen(new Point(_sessionRect.Left, _sessionRect.Bottom))); return; }
         if (!_actionRect.IsEmpty && _actionRect.Contains(e.Location)) { if (e.Button == MouseButtons.Left) ActionClicked?.Invoke(); return; }
         if (!_moreRect.IsEmpty && _moreRect.Contains(e.Location)) { MoreClicked?.Invoke(PointToScreen(new Point(_moreRect.Left, _moreRect.Bottom))); return; }
         int h = HitTab(e.Location);
-        if (h < 0) return;
+        if (h < 0) { if (e.Button == MouseButtons.Right) StripMenu?.Invoke(PointToScreen(e.Location)); return; }
         if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _rects[h].Close.Contains(e.Location))) { TabClosed?.Invoke(h); return; }
         if (e.Button == MouseButtons.Right) { TabMenu?.Invoke(h, PointToScreen(e.Location)); return; }
         if (e.Button == MouseButtons.Left) TabClicked?.Invoke(h);
@@ -276,7 +315,7 @@ internal sealed class TabStrip : Control
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _tip.Dispose();
+        if (disposing) { _flash.Dispose(); _tip.Dispose(); }
         base.Dispose(disposing);
     }
 }

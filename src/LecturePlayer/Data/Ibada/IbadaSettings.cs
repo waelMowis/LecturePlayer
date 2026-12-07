@@ -48,6 +48,11 @@ public sealed class IbadaSettings
     public string Sound { get; set; } = "tone";
     public string? SoundFile { get; set; }
 
+    /// <summary>تبويب «عبادتي» في شريط التبويبات: full كامل، compact مصغّر، hidden مخفي (يظهر وقت الصلاة فقط).</summary>
+    public string PinMode { get; set; } = "full";
+    /// <summary>وميض التبويب وقت الصلاة حتى يُلتفت إليه.</summary>
+    public bool FlashAtAdhan { get; set; } = true;
+
     /// <summary>تذكير بأذكار الصباح بعد الفجر، وبأذكار المساء بعد العصر.</summary>
     public bool RemindAdhkar { get; set; } = true;
     /// <summary>بعد الفجر أو العصر بعدد دقائق.</summary>

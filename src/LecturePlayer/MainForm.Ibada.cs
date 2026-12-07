@@ -19,6 +19,9 @@ internal sealed partial class MainForm
     private readonly HashSet<string> _ibadaFired = new();
     private bool _ibadaPausedVideo;
     private MediaPlayer? _ibadaSound;
+    /// <summary>صلاة دخل وقتها ولم يُلتفت إليها بعد: التبويب يومض حتى يُفتح أو تُعلَّم أو تمضي مدة الإشعار.</summary>
+    private (Prayer P, DateTime At)? _ibadaAlert;
+    internal (Prayer P, DateTime At)? IbadaAlertForTest => _ibadaAlert;
 
     /// <summary>للفحص: الوقت الحالي (عالمي).</summary>
     internal static Func<DateTime>? IbadaNowForTest;
@@ -45,6 +48,7 @@ internal sealed partial class MainForm
     /// </summary>
     internal void ShowIbada(string? page = null)
     {
+        _ibadaAlert = null;   // فُتحت «عبادتي»: انتهى الوميض
         var v = EnsureIbadaView();
         if (!v.Visible)
         {
@@ -95,20 +99,85 @@ internal sealed partial class MainForm
         if (IbadaLogNow() is not { } log) return;
         log.Mark(day, p, s, DateTime.UtcNow);
         SaveIbadaLog();
+        if (_ibadaAlert is { } a && a.P == p) { _ibadaAlert = null; RefreshTabStrip(); }
         _trackPage?.RefreshAll();
         RefreshHome();
     }
 
-    /// <summary>نص التبويب المثبّت: «🌙 عبادتي · العصر بعد 23 د».</summary>
+    /// <summary>
+    /// نص التبويب المثبّت حسب طريقة عرضه: كامل «🌙 عبادتي · العصر بعد 23 د»، أو مصغّر «🌙 23 د»،
+    /// أو مخفي (""). وقت الصلاة يظهر دائمًا حتى لو كان مخفيًا: «🌙 حان وقت العصر».
+    /// </summary>
     private string IbadaPinText()
     {
         var s = _settings.Ibada;
-        if (s.Place == null) return "🌙  عبادتي";
+        string mode = s.PinMode is "compact" or "hidden" ? s.PinMode : "full";
+        if (IbadaAlerting && _ibadaAlert is { } a)
+        {
+            string pn = PrayerTimes.Names[(int)a.P];
+            return mode == "full" ? $"🌙  حان وقت صلاة {pn}" : $"🌙  {pn}";
+        }
+        if (mode == "hidden") return "";
+        if (s.Place == null) return mode == "full" ? "🌙  عبادتي" : "🌙";
         var now = TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), s.Place.Zone());
-        if (IbadaView.NextPrayer(s, now) is not { } n) return "🌙  عبادتي";
+        if (IbadaView.NextPrayer(s, now) is not { } n) return mode == "full" ? "🌙  عبادتي" : "🌙";
         var left = n.At - now;
         string l = left.TotalMinutes < 60 ? $"{Math.Ceiling(left.TotalMinutes):0} د" : $"{(int)left.TotalHours}:{left.Minutes:00}";
-        return $"🌙  عبادتي  ·  {PrayerTimes.Names[(int)n.Prayer]} بعد {l}";
+        return mode == "full" ? $"🌙  عبادتي  ·  {PrayerTimes.Names[(int)n.Prayer]} بعد {l}" : $"🌙  {l}";
+    }
+
+    /// <summary>الوميض قائم: دخل وقت صلاة ولم يُلتفت إليه، وما زلنا في مدة الإشعار.</summary>
+    internal bool IbadaAlerting
+    {
+        get
+        {
+            if (_ibadaAlert is not { } a || _settings.Ibada.Place is not { } place) return false;
+            var now = TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), place.Zone());
+            return now >= a.At && now < a.At.AddMinutes(AdhanWindowMinutes);
+        }
+    }
+
+    /// <summary>قائمة الزر الأيمن على «عبادتي»: كامل، مصغّر، مخفي — والإعدادات.</summary>
+    private void ShowIbadaPinMenu(Point screen)
+    {
+        var s = _settings.Ibada;
+        var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = true };
+        void Mode(string text, string mode)
+        {
+            var it = Item(text, () => SetIbadaPinMode(mode));
+            it.Checked = (s.PinMode is "compact" or "hidden" ? s.PinMode : "full") == mode;
+            m.Items.Add(it);
+        }
+        Mode("تبويب كامل (مع وقت الصلاة القادمة)", "full");
+        Mode("تبويب مصغّر", "compact");
+        Mode("إخفاء التبويب (يظهر عند دخول وقت الصلاة فقط)", "hidden");
+        m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(Item("🌙  افتح عبادتي", () => ShowIbada()));
+        m.Items.Add(Item("⚙  إعدادات المواقيت والتذكير…", () => { if (IbadaPrefsDialog(this)) { _ibadaView?.RefreshPrayer(); RefreshTabStrip(); } }));
+        m.Closed += (_, _) => BeginInvoke(m.Dispose);
+        m.Show(screen);
+        LastIbadaPinMenu = m;
+    }
+    internal ContextMenuStrip? LastIbadaPinMenu;
+
+    /// <summary>الزر الأيمن على فراغ الشريط: يُظهر «عبادتي» إن كان مخفيًا.</summary>
+    private void ShowStripMenu(Point screen)
+    {
+        if (_settings.Ibada.PinMode != "hidden") return;
+        var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
+        m.Items.Add(Item("🌙  أظهر تبويب عبادتي", () => SetIbadaPinMode("full")));
+        m.Items.Add(Item("🌙  أظهره مصغّرًا", () => SetIbadaPinMode("compact")));
+        m.Closed += (_, _) => BeginInvoke(m.Dispose);
+        m.Show(screen);
+    }
+
+    internal void SetIbadaPinMode(string mode)
+    {
+        _settings.Ibada.PinMode = mode is "compact" or "hidden" ? mode : "full";
+        SaveSettings();
+        RefreshTabStrip();
+        if (mode == "hidden")
+            ShowBanner("أُخفي تبويب «عبادتي»، ويظهر وحده عند دخول وقت الصلاة. تجده دائمًا في الشريط الجانبي، ولإظهاره: زر الفأرة الأيمن على شريط التبويبات.", BannerKind.Info, seconds: 12, key: "ibada-pin");
     }
 
     /// <summary>صفحات «عبادتي» الأخرى (الأذكار، المصحف، المتابعة).</summary>
@@ -253,7 +322,14 @@ internal sealed partial class MainForm
             if (d.ShowDialog(kit.Form) == DialogResult.OK) { file = d.FileName; fileNote.Text = "الملف: " + Path.GetFileName(file); }
             else if (file == null) sound.SelectedIndex = 1;
         };
+        var flash = kit.Row("الوميض", new ToggleSwitch { Text = "يومض تبويب «عبادتي» عند دخول الوقت حتى أفتحه", Checked = s.FlashAtAdhan });
         kit.Note("على شاشة الفصل وأثناء التسجيل: شريط صامت فقط، فلا صوت ولا إيقاف للعرض.");
+
+        kit.Header("التبويب");
+        var pins = new[] { ("full", "كامل (مع وقت الصلاة القادمة)"), ("compact", "مصغّر"), ("hidden", "مخفي (يظهر عند دخول الوقت فقط)") };
+        var pin = kit.Row("تبويب عبادتي", new SelectBox());
+        foreach (var (_, l) in pins) pin.Items.Add(l);
+        pin.SelectedIndex = Math.Max(0, Array.FindIndex(pins, x => x.Item1 == s.PinMode));
 
         kit.Header("الأذكار");
         var adhkar = kit.Row("التذكير", new ToggleSwitch { Text = "ذكّرني بأذكار الصباح بعد الفجر، وبأذكار المساء بعد العصر", Checked = s.RemindAdhkar });
@@ -268,6 +344,8 @@ internal sealed partial class MainForm
         s.Remind = remind.Checked;
         s.RemindBefore = (int)before.Value;
         s.PauseAtAdhan = pause.Checked;
+        s.FlashAtAdhan = flash.Checked;
+        s.PinMode = pins[Math.Max(0, pin.SelectedIndex)].Item1;
         s.Sound = sounds[Math.Max(0, sound.SelectedIndex)].Item1;
         if (s.Sound == "file" && file == null) s.Sound = "tone";
         s.SoundFile = file;
@@ -292,6 +370,7 @@ internal sealed partial class MainForm
             if (_welcome.Visible) RefreshHomeIbada();
         }
         if (!Due(ref _dueIbada, 1000)) return;
+        IbadaAlertExpire();
         var s = _settings.Ibada;
         if (s.Place == null || !(s.Remind || s.RemindAdhkar)) return;
         try { IbadaCheck(s); }
@@ -322,6 +401,12 @@ internal sealed partial class MainForm
         if (_ibadaFired.Count > 200) _ibadaFired.Clear();
     }
 
+    /// <summary>انتهت مدة الإشعار ولم يُلتفت إلى التبويب: يتوقف الوميض (ويعود مخفيًا إن كان كذلك).</summary>
+    internal void IbadaAlertExpire()
+    {
+        if (_ibadaAlert != null && !IbadaAlerting) { _ibadaAlert = null; RefreshTabStrip(); }
+    }
+
     /// <summary>هل التنبيه صامت (شاشة الفصل أو تسجيل جارٍ)؟</summary>
     private bool IbadaQuiet => _settings.Account is { SharedDevice: true } || Recording;
 
@@ -331,6 +416,8 @@ internal sealed partial class MainForm
         string name = PrayerTimes.Names[(int)p];
         bool quiet = IbadaQuiet;
         _ibadaPausedVideo = false;
+        // التبويب يومض حتى يُلتفت إليه (حتى على شاشة الفصل: الوميض بصري صامت)
+        if (s.FlashAtAdhan) { _ibadaAlert = (p, at); RefreshTabStrip(); }
         if (!quiet && s.PauseAtAdhan && PlayingNow)
         {
             PausePlayback();
@@ -352,6 +439,7 @@ internal sealed partial class MainForm
     private void ResumeAfterIbada()
     {
         StopIbadaSound();
+        if (_ibadaAlert != null) { _ibadaAlert = null; RefreshTabStrip(); }
         if (_ibadaPausedVideo && !PlayingNow) TogglePlay();
         _ibadaPausedVideo = false;
     }

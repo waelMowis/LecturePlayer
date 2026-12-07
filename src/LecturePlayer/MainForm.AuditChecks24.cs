@@ -1,0 +1,195 @@
+using LecturePlayer.Data;
+using LecturePlayer.UI;
+using LibVLCSharp.Shared;
+
+namespace LecturePlayer;
+
+/// <summary>
+/// فحوص 4.3.137 (IP-01..IP-07، HW-01، SP-01): تبويب «عبادتي» في أقصى اليسار بلون أخضر خفيف، ويومض وقت الصلاة
+/// حتى يُفتح أو تمضي مدة الإشعار، ويُصغَّر أو يُخفى (ويظهر وحده وقت الصلاة)؛ والفك بالمعالج افتراضيًا
+/// (تشوّه الإطار المتوقف مع كارت الشاشة)؛ وشاشة البداية.
+/// </summary>
+internal sealed partial class MainForm
+{
+    private void RunIbadaPinChecks(Action<string, string, Func<string?>> A, string dir)
+    {
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
+        var riyadh = new IbadaPlace { Name = "الرياض", CountryCode = "SA", Latitude = 24.68773, Longitude = 46.72185, TimeZone = "Asia/Riyadh" };
+        var oldIbada = _settings.Ibada; var oldNow = IbadaNowForTest; var oldSound = IbadaSoundForTest; var oldAcc = _settings.Account;
+        var sounds = new List<string>();
+        try
+        {
+            _settings.Account = null;
+            _settings.Ibada = new IbadaSettings { Place = riyadh, Remind = true, RemindBefore = 10, PauseAtAdhan = false, RemindAdhkar = false };
+            IbadaSoundForTest = f => sounds.Add(f);
+            var day = _settings.Ibada.For(new DateOnly(2026, 12, 7))!;
+            void At(DateTime local) => IbadaNowForTest = () => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), riyadh.Zone());
+            At(day.Asr.AddMinutes(-40));
+            _ibadaAlert = null; _ibadaFired.Clear();
+            if (IbadaShown) HideIbadaView();
+            RefreshTabStrip();
+
+            A("IP-01", "«عبادتي» في أقصى يسار الشريط، وزر الحصص بجواره، والتبويبات بعدهما", () =>
+            {
+                if (_tabStrip is not { Visible: true } ts) return "الشريط غير ظاهر";
+                var pin = ts.PinRectForTest;
+                if (pin.IsEmpty) return "التبويب غير ظاهر";
+                if (pin.Left > ts.LogicalToDeviceUnits(8)) return $"ليس في أقصى اليسار: {pin.Left}";
+                if (pin.Right > ts.Width / 2) return "يمتد إلى اليمين";
+                if (!ts.SessionRectForTest.IsEmpty && ts.SessionRectForTest.Left < pin.Right) return "زر الحصص فوق «عبادتي»";
+                var first = ts.FirstTabRectForTest;
+                return first.IsEmpty || first.Left > pin.Right ? null : "تبويب فوق «عبادتي»";
+            });
+
+            A("IP-02", "لون «عبادتي» أخضر خفيف (لا أزرق التحديد ولا رمادي التبويبات)", () =>
+            {
+                foreach (var c in new[] { TabStrip.PinBack, TabStrip.PinBackHover, TabStrip.PinBackActive, TabStrip.PinBackFlash, TabStrip.PinText2 })
+                    if (!(c.G > c.R + 15 && c.G > c.B + 15)) return "ليس أخضر: " + c;
+                return TabStrip.PinBack.GetBrightness() < 0.3f ? null : "ساطع على الخلفية الداكنة";
+            });
+
+            A("IP-03", "عند دخول الوقت: يومض التبويب وينبّه بالصوت والشريط، ويتوقف الوميض بفتح «عبادتي»", () =>
+            {
+                sounds.Clear(); _ibadaFired.Clear(); HideBanner();
+                At(day.Asr.AddMinutes(1));
+                IbadaCheck(_settings.Ibada);
+                if (_tabStrip!.PinFlash != true) return "لم يومض";
+                if (!_tabStrip.PinText.Contains("العصر")) return "النص: " + _tabStrip.PinText;
+                if (sounds.Count != 1) return "صوت التنبيه: " + sounds.Count;
+                if (!(BannerActive && _bannerKey == "ibada")) return "لا شريط";
+                bool p0 = _tabStrip.PinFlashPhaseForTest;
+                if (!Until(() => _tabStrip.PinFlashPhaseForTest != p0, 2_000)) return "لا يتبدّل (وميض ثابت)";
+                ShowIbada();
+                bool ok = !_tabStrip.PinFlash && _ibadaAlert == null;
+                HideIbadaView();
+                HideBanner();
+                return ok ? null : "ما زال يومض بعد فتح «عبادتي»";
+            });
+
+            A("IP-04", "الوميض يتوقف وحده بعد مدة الإشعار إن لم يُلتفت إليه، و«أكمل الفيديو» يوقفه أيضًا", () =>
+            {
+                _ibadaFired.Clear();
+                At(day.Maghrib.AddMinutes(2));
+                IbadaCheck(_settings.Ibada);
+                if (!_tabStrip!.PinFlash) return "لم يومض";
+                At(day.Maghrib.AddMinutes(AdhanWindowMinutes + 1));
+                IbadaAlertExpire();
+                if (_tabStrip.PinFlash || _ibadaAlert != null) return "ما زال يومض بعد مدة الإشعار";
+                _ibadaFired.Clear();
+                At(day.Isha.AddMinutes(1));
+                IbadaCheck(_settings.Ibada);
+                if (!_tabStrip.PinFlash) return "العشاء لم يومض";
+                ResumeAfterIbada();
+                HideBanner();
+                return _tabStrip.PinFlash ? "«أكمل» لم يوقف الوميض" : null;
+            });
+
+            A("IP-05", "إيقاف الوميض من الإعدادات يُبقي التنبيه بالصوت دون وميض", () =>
+            {
+                _settings.Ibada.FlashAtAdhan = false;
+                try
+                {
+                    sounds.Clear(); _ibadaFired.Clear();
+                    At(day.Dhuhr.AddMinutes(1));
+                    IbadaCheck(_settings.Ibada);
+                    HideBanner();
+                    return !_tabStrip!.PinFlash && sounds.Count == 1 ? null : $"وميض {_tabStrip!.PinFlash}، صوت {sounds.Count}";
+                }
+                finally { _settings.Ibada.FlashAtAdhan = true; }
+            });
+
+            A("IP-06", "تصغير «عبادتي» وإخفاؤه: المصغّر أضيق بلا كلمة «عبادتي»، والمخفي يختفي ويظهر وحده وقت الصلاة", () =>
+            {
+                _ibadaAlert = null; _ibadaFired.Clear();
+                At(day.Asr.AddMinutes(-40));
+                SetIbadaPinMode("full");
+                int full = _tabStrip!.PinRectForTest.Width;
+                SetIbadaPinMode("compact");
+                var c = _tabStrip.PinRectForTest;
+                if (c.IsEmpty || c.Width >= full || _tabStrip.PinText.Contains("عبادتي")) return $"المصغّر: {_tabStrip.PinText} ({c.Width} من {full})";
+                if (c.Left > _tabStrip.LogicalToDeviceUnits(8)) return "المصغّر ليس في اليسار";
+                SetIbadaPinMode("hidden");
+                HideBanner();
+                if (!_tabStrip.PinRectForTest.IsEmpty || _tabStrip.PinText.Length > 0) return "المخفي ظاهر: " + _tabStrip.PinText;
+                if (_tabStrip.SessionRectForTest is { IsEmpty: false } sr && sr.Left > _tabStrip.LogicalToDeviceUnits(8)) return "بقي فراغ مكان المخفي";
+                At(day.Asr.AddMinutes(1));
+                IbadaCheck(_settings.Ibada);
+                HideBanner();
+                if (_tabStrip.PinRectForTest.IsEmpty || !_tabStrip.PinFlash) return "لم يظهر وقت الصلاة وهو مخفي";
+                ShowIbada();
+                HideIbadaView();
+                if (!_tabStrip.PinRectForTest.IsEmpty) return "لم يعد مخفيًا بعد الالتفات";
+                if (Storage.LoadSettings().Ibada.PinMode != "hidden") return "الاختيار لم يُحفظ";
+                SetIbadaPinMode("full");
+                HideBanner();
+                return _tabStrip.PinText.Contains("عبادتي") ? null : "لم يعد كاملًا";
+            });
+
+            A("IP-07", "زر الفأرة الأيمن على «عبادتي»: كامل ومصغّر ومخفي، والمختار عليه علامة", () =>
+            {
+                SetIbadaPinMode("compact");
+                try
+                {
+                    ShowIbadaPinMenu(_tabStrip!.PointToScreen(new Point(10, 10)));
+                    var m = LastIbadaPinMenu;
+                    if (m == null) return "لا قائمة";
+                    var items = m.Items.OfType<ToolStripMenuItem>().ToList();
+                    m.Close();
+                    if (items.Count < 3 || !items[0].Text!.Contains("كامل") || !items[1].Text!.Contains("مصغّر") || !items[2].Text!.Contains("إخفاء")) return "العناصر: " + string.Join(" | ", items.Select(i => i.Text));
+                    return !items[0].Checked && items[1].Checked && !items[2].Checked ? null : "العلامة على غير المختار";
+                }
+                finally { SetIbadaPinMode("full"); HideBanner(); }
+            });
+        }
+        finally
+        {
+            _ibadaAlert = null;
+            _settings.Ibada = oldIbada; IbadaNowForTest = oldNow; IbadaSoundForTest = oldSound; _settings.Account = oldAcc;
+            _ibadaFired.Clear();
+            RefreshTabStrip();
+        }
+
+        A("HW-01", "الفيديو يُفك بالمعالج افتراضيًا (كارت الشاشة كان يشوّه الإطار المتوقف واللقطة)، وكارت الشاشة باختيار المستخدم", () =>
+        {
+            if (new AppSettings().HardwareDecoding) return "الافتراضي: كارت الشاشة";
+            if (_mp.EnableHardwareDecoding != _settings.HardwareDecoding) return "المشغّل لا يتبع الإعداد";
+            string tdir = Path.Combine(dir, "فك-الفيديو");
+            Directory.CreateDirectory(tdir);
+            string tone = Path.Combine(tdir, "نغمة.wav");
+            WriteToneWav(tone, 5);
+            bool old = _settings.HardwareDecoding;
+            try
+            {
+                _settings.HardwareDecoding = false;
+                PlayMedia(new Media(_libVLC, tone, FromType.FromPath));
+                if (!LastMediaSoftwareDecode) return "لم يُطلب الفك بالمعالج";
+                if (!Until(() => _mp.State is VLCState.Playing or VLCState.Ended, 10_000)) return "لم يعمل بالفك بالمعالج: " + _mp.State;
+                StopPlaybackCore(clearCurrent: true);
+                _settings.HardwareDecoding = true;
+                PlayMedia(new Media(_libVLC, tone, FromType.FromPath));
+                bool hw = !LastMediaSoftwareDecode;
+                StopPlaybackCore(clearCurrent: true);
+                return hw ? null : "اختيار كارت الشاشة لم يُحترم";
+            }
+            finally { _settings.HardwareDecoding = old; _mp.EnableHardwareDecoding = old; }
+        });
+
+        A("SP-01", "شاشة البداية: تظهر وتُرسم فورًا بلا سرقة التركيز، وخفيفة (أقل من 150 مللي ثانية)", () =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            using var sp = new Splash(CrashReport.Version);
+            sp.ShowNow();
+            long ms = sw.ElapsedMilliseconds;
+            try
+            {
+                if (!sp.Visible) return "لم تظهر";
+                if (sp.ShowInTaskbar || sp.FormBorderStyle != FormBorderStyle.None) return "ليست شاشة بداية";
+                if (Form.ActiveForm == sp) return "سرقت التركيز";
+                var scr = Screen.FromControl(sp).WorkingArea;
+                if (Math.Abs(sp.Left + sp.Width / 2 - (scr.Left + scr.Width / 2)) > 4) return "ليست في الوسط";
+                return ms < 150 ? null : $"بطيئة: {ms} مللي ثانية";
+            }
+            finally { sp.Close(); }
+        });
+    }
+}

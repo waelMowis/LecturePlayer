@@ -114,8 +114,14 @@ internal sealed partial class MainForm
         _fileWarm = Task.Run(() => FileCache.Refresh(paths));
     }
 
+    /// <summary>للفحص: آخر وسيط شُغِّل بالفك بالمعالج.</summary>
+    internal bool LastMediaSoftwareDecode;
+
     private void PlayMedia(Media media)
     {
+        // الفك بالمعالج (افتراضيًا): الفك بكارت الشاشة كان يشوّه الإطار المتوقف واللقطة على بعض الأجهزة
+        LastMediaSoftwareDecode = !_settings.HardwareDecoding;
+        if (LastMediaSoftwareDecode) media.AddOption(":avcodec-hw=none");
         var old = _currentMedia;
         _currentMedia = media;
         int gen = Interlocked.Increment(ref _mediaGen);

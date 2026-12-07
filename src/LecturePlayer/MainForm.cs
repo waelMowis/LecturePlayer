@@ -160,7 +160,8 @@ internal sealed partial class MainForm : Form
         Log.Info("app started" + (_settings.NormalizeAudio ? " (normvol)" : ""));
         _mp = new MediaPlayer(_libVLC)
         {
-            EnableHardwareDecoding = true,
+            // كارت الشاشة فقط لمن فعّله: الفك به كان يشوّه الصورة عند الإيقاف واللقطة على بعض الأجهزة
+            EnableHardwareDecoding = _settings.HardwareDecoding,
             EnableMouseInput = false, // عشان الدبل كليك والماوس يوصلوا للبرنامج مش لـ VLC
             EnableKeyInput = false
         };
@@ -901,6 +902,16 @@ internal sealed partial class MainForm : Form
             normalize.Checked = _settings.NormalizeAudio;
             ShowStatus("سيُطبَّق في المرة القادمة التي تفتح فيها البرنامج", 5);
         };
+        var hwdec = Item("فك الفيديو بكارت الشاشة (أخف على الأجهزة الضعيفة، وقد يشوّه الصورة عند الإيقاف)", () => { });
+        hwdec.Checked = _settings.HardwareDecoding;
+        hwdec.Click += (_, _) =>
+        {
+            _settings.HardwareDecoding = !_settings.HardwareDecoding;
+            hwdec.Checked = _settings.HardwareDecoding;
+            _mp.EnableHardwareDecoding = _settings.HardwareDecoding;
+            SaveSettings();
+            ShowStatus("يُطبَّق على الفيديو التالي الذي تفتحه", 5);
+        };
         var skip = Item("تخطي الصمت تلقائيًا", ToggleSkipSilence, display: "Shift+S");
         var sleep = BuildSleepMenu();
         var play = SubMenu("التشغيل",
@@ -914,7 +925,7 @@ internal sealed partial class MainForm : Form
             Item("أبطأ", () => ChangeRate(-1), display: "X"),
             Item("السرعة العادية", () => SetRate(1f), display: "Z"),
             new ToolStripSeparator(),
-            tracks, normalize, skip,
+            tracks, normalize, hwdec, skip,
             new ToolStripSeparator(),
             _autoNextItem, _continueGroupsItem, _resumeItem,
             SubMenu("التكرار بعد انتهاء الفيديو", BuildRepeatMenuItems()),

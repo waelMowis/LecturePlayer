@@ -40,7 +40,9 @@ internal partial class MainForm
         };
         _tabStrip.MoreClicked += ShowMoreTabsMenu;
         _tabStrip.PinClicked += () => { if (IbadaShown) HideIbadaView(); else ShowIbada(); };
-        _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك";
+        _tabStrip.PinMenu += ShowIbadaPinMenu;
+        _tabStrip.StripMenu += ShowStripMenu;
+        _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك — زر الفأرة الأيمن: تصغير التبويب أو إخفاؤه";
         _videoCard.Controls.Add(_tabStrip);
         _tabStrip.SendToBack(); // Dock=Top فوق _videoArea (Fill)
     }
@@ -208,6 +210,7 @@ internal partial class MainForm
         if (!HasLibrary) { _tabStrip.SessionText = ""; _tabStrip.ActionText = ""; }
         _tabStrip.PinText = IbadaPinText();
         _tabStrip.PinActive = IbadaShown;
+        _tabStrip.PinFlash = IbadaAlerting;
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
         UpdateTabStripVisible();
