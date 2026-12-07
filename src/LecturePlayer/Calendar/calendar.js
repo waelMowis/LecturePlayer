@@ -427,7 +427,8 @@
     test: {
       view: () => cal.view.type,
       title: () => $('range').textContent,
-      rendered: () => cal.getEvents().map(e => e.title),
+      // الظاهر فعلًا في العرض الحالي (getEvents يرجع كل ما جُلب، ولو خارج العرض)
+      rendered: () => [...document.querySelectorAll('#cal .fc-event .ttl')].map(e => e.textContent),
       lastEvents: () => lastEvents.length,
       changeView: v => { document.querySelector('#views button[data-view="' + v + '"]').click(); return cal.view.type; },
       fillAndSave: o => {

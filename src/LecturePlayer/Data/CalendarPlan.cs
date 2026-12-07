@@ -300,9 +300,12 @@ public static class CalendarPlan
             string key = head.Split(';')[0].ToUpperInvariant();
             if (inAlarm)
             {
-                if (key == "TRIGGER" && System.Text.RegularExpressions.Regex.Match(value, @"^-P(?:T(?:(\d+)H)?(?:(\d+)M)?|(\d+)D)") is { Success: true } m)
-                    cur.Remind = (m.Groups[1].Success ? int.Parse(m.Groups[1].Value) * 60 : 0) + (m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0)
-                                 + (m.Groups[3].Success ? int.Parse(m.Groups[3].Value) * 1440 : 0);
+                // مدة ISO 8601 قبل الموعد: -PT30M و-P0DT0H30M0S (Google) و-P1D و-P1W
+                if (key == "TRIGGER" && System.Text.RegularExpressions.Regex.Match(value.Trim(), @"^-P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$") is { Success: true } m)
+                {
+                    int G(int i) => m.Groups[i].Success ? int.Parse(m.Groups[i].Value, CultureInfo.InvariantCulture) : 0;
+                    cur.Remind = G(1) * 7 * 1440 + G(2) * 1440 + G(3) * 60 + G(4) + (G(5) + 59) / 60;
+                }
                 continue;
             }
             switch (key)

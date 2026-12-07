@@ -174,6 +174,39 @@ internal sealed partial class MainForm
             finally { _settings.HardwareDecoding = old; _mp.EnableHardwareDecoding = old; }
         });
 
+        A("HM-01", "الرئيسية الجديدة: ترويسة بـ «＋ أضف» و«خطتي»، وبطاقات ملخّص متساوية من اليمين، ولا أزرار إضافة فوق الدورات، والموضوعات بجوار العنوان من اليمين", () =>
+        {
+            if (!HasLibrary) return null;
+            GoHome();
+            RefreshHome();
+            Application.DoEvents();
+            if (!_welcome.Visible || !_homeTop.Visible || _homeAddButton is not { Visible: true }) return "لا ترويسة";
+            if (_homeGreet.Text is not ("صباح الخير" or "مساء الخير") || _homeDate.Text.Length < 8) return "التحية: " + _homeGreet.Text + " " + _homeDate.Text;
+            bool emptyLib = _library.Courses.Count == 0 && _library.Books.Count == 0;
+            if (!emptyLib && _homeActions.Visible) return "أزرار الإضافة ما زالت فوق الدورات";
+            var cards = new[] { _homeCardIbada, _homeCardPlan, _homeCardStudy }.Where(c => c.Visible).ToList();
+            if (cards.Count < 2) return "بطاقات الملخّص: " + cards.Count;
+            int right = _homeSummary.DisplayRectangle.Right;
+            if (Math.Abs(cards[0].Right - right) > 2) return $"البطاقة الأولى ليست على اليمين: {cards[0].Right} من {right}";
+            if (cards.Select(c => c.Width).Distinct().Count() != 1) return "البطاقات غير متساوية";
+            if (cards.Zip(cards.Skip(1)).Any(p => p.Second.Right > p.First.Left)) return "البطاقات متداخلة أو غير مرتبة من اليمين";
+            if (!HomeSummaryTextForTest.Contains("⏱") || !HomeSummaryTextForTest.Contains("📅")) return "نص الملخّص: " + HomeSummaryTextForTest;
+            if (_homeTitle.Parent != _homeSection || _homeTitle.Right < _homeSection.ClientSize.Width - LogicalToDeviceUnits(4)) return "العنوان ليس على اليمين";
+            if (_homeTopics.Visible && _homeTopics.Controls.Count > 0)
+            {
+                var first = _homeTopics.Controls[0];
+                var firstScreen = _homeTopics.RectangleToScreen(first.Bounds);
+                var titleScreen = _homeSection.RectangleToScreen(_homeTitle.Bounds);
+                if (firstScreen.Right > titleScreen.Left + 2 || firstScreen.Right < titleScreen.Left - LogicalToDeviceUnits(60)) return $"الموضوعات لا تبدأ بجوار العنوان: {firstScreen.Right} و{titleScreen.Left}";
+            }
+            ShowHomeAddMenu(_homeAddButton);
+            var items = LastHomeAddMenu?.Items.OfType<ToolStripMenuItem>().Select(i => i.Text ?? "").ToList() ?? new();
+            LastHomeAddMenu?.Close();
+            if (items.Count < 7 || !items.Any(t => t.Contains("مجلد")) || !items.Any(t => t.Contains("يوتيوب")) || !items.Any(t => t.Contains("خطتي"))) return "قائمة «أضف»: " + string.Join(" | ", items);
+            SaveSmokeShot(this, "home-redesign");
+            return null;
+        });
+
         A("SP-01", "شاشة البداية: تظهر وتُرسم فورًا بلا سرقة التركيز، وخفيفة (أقل من 150 مللي ثانية)", () =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();

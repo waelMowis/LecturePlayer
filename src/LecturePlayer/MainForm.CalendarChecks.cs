@@ -172,8 +172,15 @@ internal sealed partial class MainForm
             {
                 string d = Path.Combine(Environment.CurrentDirectory, "smoke-shots");
                 Directory.CreateDirectory(d);
-                var t = v.CaptureForTest(Path.Combine(d, name + ".png"));
-                Until(() => t.IsCompleted, 5_000);
+                string file = Path.Combine(d, name + ".png");
+                var t = v.CaptureForTest(file);
+                if (Until(() => t.IsCompleted, 5_000) && !t.IsFaulted && File.Exists(file))
+                {
+                    // في السجل أيضًا (base64 مقطّع) لتُراجع بلا تحميل
+                    string b64 = Convert.ToBase64String(File.ReadAllBytes(file));
+                    for (int i = 0, k = 0; i < b64.Length; i += 3000, k++)
+                        Console.WriteLine($"SMOKESHOT {name}.png {k} {b64.Substring(i, Math.Min(3000, b64.Length - i))}");
+                }
             }
             catch (Exception ex) { Console.WriteLine("SMOKE calendar shot: " + ex.Message); }
         }
