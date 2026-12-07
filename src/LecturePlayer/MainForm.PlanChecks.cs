@@ -147,7 +147,12 @@ internal sealed partial class MainForm
                 if (v.RowsForTest.Count != all) return $"الصفوف {v.RowsForTest.Count} بدل {all}";
                 if (v.GridForTest.RowCount != all) return "الجدول لا يطابق الصفوف";
                 if (!v.SummaryForTest.Contains($"{all} محاضرة")) return "الملخص: " + v.SummaryForTest;
-                Console.WriteLine($"SMOKE plan: opened in {ms} ms, {all} lectures");
+                HidePlanView();
+                sw.Restart();
+                ShowPlan();
+                long again = sw.ElapsedMilliseconds;
+                Console.WriteLine($"SMOKE plan: first open {ms} ms, again {again} ms, {all} lectures");
+                if (again > 300) return $"الفتح الثاني {again} ms";
                 ShowPlan(course, course.Groups[2]);
                 if (v.RowsForTest.Count != 6 || v.RowsForTest.Any(r => r.Course != course)) return "عرض الدورة وحدها";
                 if (v.GridForTest.CurrentRow?.Index != 2) return "المحاضرة المطلوبة ليست المحددة";
