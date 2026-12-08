@@ -946,8 +946,8 @@ internal sealed partial class MainForm
         string clip = g.Attachments.Count > 0 ? $"   📎{g.Attachments.Count}" : "";
         node.Text = Modern.Bidi(g.Name) + clip;
         int fresh = g.NewCount;
-        string plan = PlanMeta(g);
-        string meta = (g.IsPlaylist ? "🔄" : "") + (plan.Length > 0 && g.IsPlaylist ? " " : "") + plan;
+        // علامات الخطة القديمة (الموعد والحضور من نوشن) أُزيلت في 4.3.138: المواعيد في تقويم «خطتي»
+        string meta = g.IsPlaylist ? "🔄" : "";
         _tree.SetRow(node, fresh > 0
             ? new LectureTreeView.RowInfo(meta, $"{fresh} جديد", Accent: true)
             : new LectureTreeView.RowInfo(meta, $"{g.WatchedCount}/{g.Videos.Count}", g.IsCompleted));
@@ -955,8 +955,7 @@ internal sealed partial class MainForm
         node.ForeColor = g == _currentGroup ? Theme.Accent : g.IsCompleted ? Theme.Success : Theme.Text;
         node.NodeFont = _groupNodeFont;
         node.ToolTipText = g.Name + (g.TotalDurationMs > 0 ? $"\n{g.Videos.Count} فيديو · المدة {TimeFormat.Format(g.TotalDurationMs)}" : "")
-            + (g.Attachments.Count == 0 ? "" : "\n" + string.Join("\n", g.Attachments.Select(a => (a.IsLink ? "🔗 " : "📄 ") + a.Name)))
-            + PlanTooltip(g);
+            + (g.Attachments.Count == 0 ? "" : "\n" + string.Join("\n", g.Attachments.Select(a => (a.IsLink ? "🔗 " : "📄 ") + a.Name)));
     }
 
     private void UpdateVideoNode(TreeNode node, VideoItem v)
