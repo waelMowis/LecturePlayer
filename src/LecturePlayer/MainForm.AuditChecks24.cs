@@ -231,7 +231,7 @@ internal sealed partial class MainForm
     /// فحوص إزالة نوشن (4.3.138، NT-01..04): لا قائمة ولا إعداد ولا كود اتصال ولا مزامنة في الخلفية،
     /// ومفتاحه القديم يُمسح من ملف الإعدادات، ومعرّفاته في ملف المكتبة تبقى مخفية (لا يضيع شيء عند الدمج).
     /// </summary>
-    private void RunNotionGoneChecks(Action<string, string, Func<string?>> A, string dir)
+    private void RunRemovedSyncChecks(Action<string, string, Func<string?>> A, string dir)
     {
         static IEnumerable<string> Texts(ToolStripItemCollection items)
         {
