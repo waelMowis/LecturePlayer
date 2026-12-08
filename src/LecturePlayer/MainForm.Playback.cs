@@ -833,7 +833,6 @@ internal sealed partial class MainForm
         if (Due(ref _dueResources, 10_000)) SampleResources(); // استهلاك المعالج والذاكرة (بيتسجل كل 5 دقايق)
         // الفولدرات المربوطة: أول 3 ثواني وبعدين كل دقيقتين (على البطارية كل 10 دقايق: كل مزامنة بتصحّي الديسك/Google Drive)
         if (Due(ref _dueFolderSync, OnBattery ? 600_000 : 120_000)) _ = SyncLinkedFoldersAsync();
-        NotionAutoTick();
         InkTick();
         AnnotatedTick();
         PresentationTick();

@@ -181,7 +181,6 @@ internal sealed partial class MainForm
             MenuItem("↺  تصفير التقدّم في الموضوع كله…", () => ResetWatched(_library.CoursesOf(t).SelectMany(c => c.AllVideos), $"موضوع «{t.Name}»"))));
         items.Add(MenuItem("📅  افتح «خطتي» لإضافة دورات الموضوع إلى التقويم", () => ShowPlan()));
         items.Add(ExportMenuItem(t));
-        items.Add(NotionTopicMenu(t));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(t), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف الموضوع… (وحده أو بكل ما فيه)", DeleteSelected, "Delete"));
@@ -283,7 +282,6 @@ internal sealed partial class MainForm
         if (c.SourceUrl != null && MediaFiles.IsUrl(c.SourceUrl))
             source.Add(MenuItem("🌐  فتح صفحة الدورة في المتصفح", () => OpenInBrowser(c.SourceUrl)));
         if (source.Count > 0) items.Add(SubMenuOf("📂  المصدر", source.ToArray()));
-        if (NotionCourseMenu(c) is { } notion) items.Add(notion);
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(c), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف الدورة من المكتبة", DeleteSelected, "Delete"));
@@ -347,7 +345,6 @@ internal sealed partial class MainForm
         items.Add(MenuItem("📅  أضفها إلى التقويم…", () => AddLectureToCalendar(g)));
         if (g.Videos.Any(x => x.IsDownloadable))
             items.Add(MenuItem("⬇  تنزيل فيديوهات يوتيوب (فيديو أو MP3)…", () => DownloadFromLibrary(g.Videos, g.Name)));
-        if (NotionGroupMenu(g) is { } notion) items.Add(notion);
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(g), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  حذف المحاضرة من المكتبة", DeleteSelected, "Delete"));
@@ -386,8 +383,6 @@ internal sealed partial class MainForm
         }
         else if (IsAvailable(v)) file.Add(MenuItem("📂  فتح مكان الملف", () => OpenInExplorer(v.LocalPath)));
         if (file.Count > 0) items.Add(SubMenuOf(v.IsOnline ? "🌐  الرابط والتنزيل" : "📂  الملف", file.ToArray()));
-        if (owner?.NotionPageId != null && NotionTopicOf(owner) != null)
-            items.Add(MenuItem("📤  أرسل ملاحظات المحاضرة إلى نوشن", () => SendNotesToNotion(owner)));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(v), "Alt+Enter"));
         items.Add(Sep());
         items.Add(MenuItem("🗑  إزالة من المكتبة", DeleteSelected, "Delete"));

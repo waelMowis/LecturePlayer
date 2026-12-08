@@ -17,13 +17,6 @@ internal sealed partial class MainForm
     {
         static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
 
-        A("N-24", "أسماء الأيام في سجل المذاكرة (نوشن) بالفصحى", () =>
-        {
-            var names = Enum.GetValues<DayOfWeek>().Select(NotionSync.DayName).ToList();
-            string[] expected = { "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت" };
-            return names.SequenceEqual(expected) ? null : string.Join("، ", names);
-        });
-
         A("N-44", "مجلد متابَع صار جزءًا من مجلد أكبر: يُسجَّل محذوفًا فلا يعيده الدمج من جهاز آخر", () =>
         {
             string root = Path.Combine(wdir, "متابعة كبيرة"), inner = Path.Combine(root, "دورة داخلية");

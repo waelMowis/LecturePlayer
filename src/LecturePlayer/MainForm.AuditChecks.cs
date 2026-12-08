@@ -358,6 +358,7 @@ internal sealed partial class MainForm
             RunPlanChecks(A, dir);
             RunIbadaPinChecks(A, dir);
             RunCalendarChecks(A, dir);
+            RunNotionGoneChecks(A, dir);
             RunScenarioChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             A("B-405", "ملف «مكتبتي» غير صالح لا يُكتب فوقه", () => AuditCorruptDefault(dir));
         }

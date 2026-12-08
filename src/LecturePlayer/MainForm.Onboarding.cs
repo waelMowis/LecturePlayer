@@ -204,7 +204,6 @@ internal sealed partial class MainForm
         RunBookChecks();
         RunBookLinkChecks();
         RunBookSmartChecks();
-        RunNotionChecks();
         RunInkChecks();
         RunBoardChecks();
         RunNotebookChecks();

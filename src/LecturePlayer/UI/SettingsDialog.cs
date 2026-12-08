@@ -61,12 +61,6 @@ internal static class SettingsDialog
         kit.Note("يختار «مسار» الجودة من قائمة ⚙ في مشغّل الموقع نفسه بعد أن يعمل الدرس بضع ثوانٍ — مرة لكل درس، وإن غيّرتها يدويًا فلن يعيدها. " +
                  "لا يمكنه تجاوز أعلى جودة رُفعت بها الدورة. الشارة بجانب السرعة تُظهر الدقة الحقيقية للفيديو.", 54);
 
-        kit.Header("نوشن");
-        var notionAuto = kit.Row("التحديث التلقائي", new ToggleSwitch { Text = "حدّث نوشن تلقائيًا (التقدّم كل 3 دقائق، والخطة كل 10)", Checked = s.NotionAutoSync });
-        kit.Note(string.IsNullOrWhiteSpace(s.NotionToken)
-            ? "غير مرتبط بعد: انقر بالزر الأيمن على أي موضوع ← 📤 نوشن ← أنشئ قاعدة نوشن، وسيطلب منك المفتاح والصفحة."
-            : "مرتبط ✓ — المفتاح مشفّر على هذا الجهاز. لتغيير المفتاح أو الصفحة: انقر بالزر الأيمن على موضوع ← 📤 نوشن ← إعدادات نوشن.", 40);
-
         kit.Header("التحديثات");
         var updates = kit.Row("تحديث تلقائي", new ToggleSwitch { Text = "اعرض عليّ الإصدارات الجديدة فور صدورها", Checked = s.CheckUpdates });
         kit.Note($"الإصدار الحالي: {UpdateChecker.CurrentVersion.ToString(3)}.  يمكنك التحقق بنفسك من: مساعدة ← التحقق من التحديثات.");
@@ -113,7 +107,6 @@ internal static class SettingsDialog
         s.AutoSyncPlaylists = autoSync.Checked;
         s.PlaylistSyncHours = (int)syncHours.Value;
         s.CheckUpdates = updates.Checked;
-        s.NotionAutoSync = notionAuto.Checked;
         s.WebQualityCap = WebQuality.Caps[Math.Max(0, quality.SelectedIndex)].Cap;
         s.OpenLastLibraryOnStart = openLast.Checked;
         s.OpenLastWhenSignedIn = openSigned.Checked;

@@ -111,7 +111,7 @@ internal sealed partial class MainForm
         choice.SelectedIndex = 0;
         var note = kit.Note(keepText, 104, Theme.Text);
         string warn = "⚠ سيُحذف: " + string.Join("  ·  ", ContentsParts(sc)) + "\n" + "تُحذف من المكتبة " + (sc.Places.Count > 0 ? "المصادر و" : "") + "الدورات كلها بمحاضراتها وتقدّمك وعلاماتك وملاحظاتك فيها.\n" +
-                      "الملفات على جهازك لا تُحذف، ولا صفحات نوشن." + (sc.Links.Count > 0 ? " وتتوقف متابعة المجلدات التي تضع دوراتها هنا." : "") +
+                      "الملفات على جهازك لا تُحذف." + (sc.Links.Count > 0 ? " وتتوقف متابعة المجلدات التي تضع دوراتها هنا." : "") +
                       "\nيمكنك التراجع بـ Ctrl+Z ما دامت المكتبة مفتوحة.";
         choice.SelectedIndexChanged += (_, _) =>
         {

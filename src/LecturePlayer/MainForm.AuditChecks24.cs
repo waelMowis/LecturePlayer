@@ -226,4 +226,84 @@ internal sealed partial class MainForm
             finally { sp.Close(); }
         });
     }
+
+    /// <summary>
+    /// فحوص إزالة نوشن (4.3.138، NT-01..04): لا قائمة ولا إعداد ولا كود اتصال ولا مزامنة في الخلفية،
+    /// ومفتاحه القديم يُمسح من ملف الإعدادات، ومعرّفاته في ملف المكتبة تبقى مخفية (لا يضيع شيء عند الدمج).
+    /// </summary>
+    private void RunNotionGoneChecks(Action<string, string, Func<string?>> A, string dir)
+    {
+        static IEnumerable<string> Texts(ToolStripItemCollection items)
+        {
+            foreach (ToolStripItem it in items)
+            {
+                yield return it.Text ?? "";
+                if (it is ToolStripMenuItem mi) foreach (var x in Texts(mi.DropDownItems)) yield return x;
+            }
+        }
+        static bool HasNotion(string t) => t.Contains("نوشن") || t.Contains("Notion", StringComparison.OrdinalIgnoreCase);
+
+        A("NT-01", "لا «نوشن» في أي قائمة: الموضوع والدورة والمحاضرة والفيديو (ولو كان مربوطًا بنوشن من قبل)", () =>
+        {
+            var t = new Topic { Name = "موضوع قديم", Notion = new NotionTopicLink { Layout = 2, PageId = "tp", CoursesDbId = "cdb", CoursesDsId = "cds" } };
+            var c = new Course { Name = "دورة", TopicId = t.Id, NotionPageId = "cp", NotionDsId = "cds" };
+            var g = new LectureGroup { Name = "محاضرة", NotionPageId = "gp", NotionDsId = "lds" };
+            var v = new VideoItem { Path = @"C:
+t.mp4", Title = "v", NotionBlockId = "vb" };
+            g.Videos.Add(v); c.Groups.Add(g);
+            _library.Topics.Add(t); _library.Courses.Add(c);
+            try
+            {
+                var bad = new List<string>();
+                void Scan(string what, Action<ToolStripItemCollection> build)
+                {
+                    using var m = new ContextMenuStrip();
+                    build(m.Items);
+                    bad.AddRange(Texts(m.Items).Where(HasNotion).Select(x => what + ": " + x));
+                }
+                Scan("الموضوع", items => BuildTopicMenu(t, items));
+                Scan("الدورة", items => BuildCourseMenu(c, items));
+                Scan("المحاضرة", items => BuildGroupMenu(g, items));
+                Scan("الفيديو", items => BuildVideoMenu(v, items));
+                return bad.Count == 0 ? null : string.Join(" | ", bad);
+            }
+            finally { _library.Courses.Remove(c); _library.Topics.Remove(t); }
+        });
+
+        A("NT-02", "لا كود لنوشن في البرنامج: لا عميل اتصال ولا مزامنة ولا أوامر (يبقى نوع المعرّفات القديمة وحده)", () =>
+        {
+            var asm = typeof(MainForm).Assembly;
+            var types = asm.GetTypes().Where(x => x.Name.Contains("Notion", StringComparison.OrdinalIgnoreCase) && !x.Name.StartsWith("<")).Select(x => x.Name).Distinct().ToList();
+            if (types.Any(x => x != nameof(NotionTopicLink))) return "أنواع: " + string.Join("، ", types);
+            var members = typeof(MainForm).GetMembers(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .Where(m => m.Name.Contains("Notion", StringComparison.OrdinalIgnoreCase)).Select(m => m.Name).Distinct().ToList();
+            if (members.Count > 0) return "في MainForm: " + string.Join("، ", members);
+            return typeof(AppSettings).GetProperties().Any(p => p.Name.Contains("Notion")) ? "إعدادات نوشن في AppSettings" : null;
+        });
+
+        A("NT-03", "مفتاح نوشن القديم وصفحته يُمسحان من ملف الإعدادات (ومن نسخته السليمة) عند الفتح، وباقي الإعدادات كما هي", () =>
+        {
+            string d = Path.Combine(dir, "إعدادات-نوشن");
+            Directory.CreateDirectory(d);
+            string path = Path.Combine(d, "settings.json");
+            File.WriteAllText(path, "{\"DailyGoalMinutes\": 75, \"NotionTokenProtected\": \"AQAAAsecret\", \"NotionParentPage\": \"https://www.notion.so/x\", \"NotionAutoSync\": true}");
+            var s = Storage.LoadSettingsFrom(path);
+            if (s.DailyGoalMinutes != 75) return "ضاع إعداد آخر";
+            string now = File.ReadAllText(path), bak = Path.Combine(d, "settings.bak.json");
+            if (Storage.LegacyNotionKeys.Any(k => now.Contains(k))) return "المفتاح بقي في الملف";
+            return File.Exists(bak) && Storage.LegacyNotionKeys.Any(k => File.ReadAllText(bak).Contains(k)) ? "المفتاح بقي في النسخة السليمة" : null;
+        });
+
+        A("NT-04", "معرّفات نوشن القديمة في ملف المكتبة تبقى بعد الحفظ والفتح (لا يضيع شيء عند الدمج مع جهاز عليه إصدار أقدم)", () =>
+        {
+            var lib = new CourseLibrary();
+            var t = new Topic { Name = "م", Notion = new NotionTopicLink { Layout = 2, PageId = "tp" } };
+            var c = new Course { Name = "د", TopicId = t.Id, NotionPageId = "cp" };
+            var g = new LectureGroup { Name = "ح", NotionPageId = "gp", Plan = new LecturePlan { Date = new DateTime(2026, 12, 1) } };
+            c.Groups.Add(g); lib.Topics.Add(t); lib.Courses.Add(c);
+            var back = System.Text.Json.JsonSerializer.Deserialize<CourseLibrary>(Storage.Serialize(lib), Storage.JsonOptions)!;
+            return back.Topics[0].Notion?.PageId == "tp" && back.Courses[0].NotionPageId == "cp" && back.Courses[0].Groups[0].NotionPageId == "gp"
+                   && back.Courses[0].Groups[0].Plan?.Date == g.Plan.Date ? null : "ضاعت معرّفات أو خطة قديمة";
+        });
+    }
 }

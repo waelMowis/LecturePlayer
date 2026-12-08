@@ -4,7 +4,7 @@ using LecturePlayer.Data;
 
 namespace LecturePlayer;
 
-/// <summary>فحوص منطق الخطة (المعرّف PL-): التوزيع على الأيام (مسار نوشن)، والتصدير، والسرعة على مكتبة كبيرة. واجهة التقويم في CA-.</summary>
+/// <summary>فحوص منطق الخطة (المعرّف PL-): التوزيع على الأيام، والتصدير، والسرعة على مكتبة كبيرة. واجهة التقويم في CA-.</summary>
 internal sealed partial class MainForm
 {
     private void RunPlanChecks(Action<string, string, Func<string?>> A, string dir)
@@ -84,15 +84,10 @@ internal sealed partial class MainForm
             return (a, b, c, d) == (2, 3, 10, 0) ? null : $"({a},{b},{c},{d}) بدل (2,3,10,0)";
         });
 
-        A("PL-04", "التوزيع بالدقائق بلا أيام مستثناة يطابق الطريقة القديمة حرفيًا، ومع الاستثناء لا يقع على يوم مستثنى", () =>
+        A("PL-04", "التوزيع بالدقائق لا يقع على يوم مستثنى", () =>
         {
             List<LectureGroup> Make() => Enumerable.Range(1, 12).Select(i => L("m" + i, V("m" + i, (i % 4 + 1) * 20 * 60_000L))).ToList();
             var days = new HashSet<DayOfWeek> { DayOfWeek.Saturday, DayOfWeek.Sunday, DayOfWeek.Tuesday };
-            var a = Make(); var b = Make();
-            NotionSync.Schedule(a, sat, days, 90, false);
-            StudyPlanTable.ByMinutes(b, sat, days, 90, false);
-            string sa = string.Join(" ", a.Select(g => D(g.Plan?.Date))), sb = string.Join(" ", b.Select(g => D(g.Plan?.Date)));
-            if (sa != sb) return $"القديمة {sa}\nالجديدة {sb}";
             var c = Make();
             var skip = new HashSet<DateOnly> { new(2026, 12, 6), new(2026, 12, 12) };
             StudyPlanTable.ByMinutes(c, sat, days, 90, false, skip);

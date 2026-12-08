@@ -245,7 +245,8 @@ public sealed class LecturePlan
 }
 
 /// <summary>
-/// ربط موضوع بنوشن: صفحة الموضوع وقاعدة الكورسات (وسجل المذاكرة لو اتعمل).
+/// ربط موضوع بنوشن (قديم: نوشن أُزيل من البرنامج في 4.3.138). المعرّفات تبقى في ملف المكتبة مخفية ولا تُستعمل،
+/// حتى لا يضيع شيء عند الدمج مع جهاز عليه إصدار أقدم. لا شيء يُحذف من نوشن.
 /// الشكل 2: محاضرات كل كورس في قاعدة جوه صفحة الكورس. الشكل 1 (القديم): قاعدة محاضرات واحدة لكل الموضوع.
 /// </summary>
 public sealed class NotionTopicLink
@@ -878,18 +879,7 @@ public sealed class AppSettings
     public string ReaderTheme { get; set; } = "normal";
     /// <summary>أدوات الشرح: ألوان كل قلم ومقاسه، آخر الألوان، الأختام و«ملصقاتي» (JSON بيكتبه القارئ).</summary>
     public string? InkPrefs { get; set; }
-    /// <summary>مفتاح نوشن (Internal Integration) متشفّر بحساب الويندوز — على الجهاز ده بس.</summary>
-    public string NotionTokenProtected { get; set; } = "";
-    [JsonIgnore]
-    public string NotionToken
-    {
-        get => SecretStore.Unprotect(NotionTokenProtected);
-        set => NotionTokenProtected = SecretStore.Protect(value?.Trim());
-    }
-    /// <summary>الصفحة اللي قواعد مسار بتتعمل جواها في نوشن (متشاركة مع الـ integration).</summary>
-    public string? NotionParentPage { get; set; }
-    /// <summary>التحديث التلقائي لنوشن (التقدّم والكورسات الجديدة).</summary>
-    public bool NotionAutoSync { get; set; } = true;
+    // 4.3.138: نوشن أُزيل من البرنامج. مفتاحه المشفّر وصفحته وإعداد التحديث كانت هنا: لم تعد تُقرأ، وتسقط من ملف الإعدادات عند أول حفظ.
 
     /// <summary>جودة دروس المنصات (يوديمي، كلاسيرا…): أعلى جودة لحد الرقم ده (9999 = أعلى المتاح، 0 = سيبها للموقع).</summary>
     public int WebQualityCap { get; set; } = 9999;
@@ -1005,10 +995,6 @@ public sealed class AppSettings
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>
     public int DailyGoalMinutes { get; set; } = 60;
 
-    /// <summary>«وزّع على الأيام»: آخر طريقة (0 = عدد محاضرات في اليوم، 1 = دقائق، 2 = أخلص قبل يوم)، والعدد، والأيام.</summary>
-    public int PlanMethod { get; set; }
-    public int PlanPerDay { get; set; } = 2;
-    public List<DayOfWeek>? PlanDays { get; set; }
 
     /// <summary>تقويم «خطتي»: آخر عرض (dayGridMonth أو timeGridWeek أو timeGridDay أو listWeek)، وإخفاء المكتبة الجانبية.</summary>
     public string? CalendarView { get; set; }

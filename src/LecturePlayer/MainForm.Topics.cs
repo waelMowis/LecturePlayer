@@ -34,8 +34,7 @@ internal sealed partial class MainForm
         node.ForeColor = current ? Theme.Accent : done ? Theme.Success : CustomNameColor(t.ColorHex) ?? Theme.Text;
         node.ToolTipText = $"{t.Name}\n{courses.Count} دورة · {videos} فيديو" + (duration > 0 ? " · " + TimeFormat.Format(duration) : "")
             + (_library.PlacesOf(t).Any() ? "\n🏫 " + string.Join(" · ", _library.PlacesOf(t).Select(p => p.Name)) : "");
-        if (t.Notion != null) node.ToolTipText += "\n📓 مربوط بنوشن — يتحدّث التقدّم والجديد تلقائيًا";
-        _tree.SetRow(node, new LectureTreeView.RowInfo(t.Notion != null ? "📓" : "",
+        _tree.SetRow(node, new LectureTreeView.RowInfo("",
             courses.Count == 1 ? "دورة" : $"{courses.Count} دورة", done, LineAbove: HasLineAbove(t)));
     }
 

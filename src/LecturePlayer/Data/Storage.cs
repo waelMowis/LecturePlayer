@@ -468,6 +468,9 @@ public static class Storage
 
     // ---------------- Settings ----------------
 
+    /// <summary>إعدادات نوشن القديمة (أُزيل في 4.3.138) التي تُمسح من ملف الإعدادات.</summary>
+    internal static readonly string[] LegacyNotionKeys = { "NotionTokenProtected", "NotionParentPage", "NotionAutoSync" };
+
     public static AppSettings LoadSettings()
     {
         return LoadSettingsFrom(SettingsPath);
@@ -483,9 +486,15 @@ public static class Storage
         try
         {
             if (!File.Exists(path)) return new AppSettings();
-            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options);
+            string text = File.ReadAllText(path);
+            var s = JsonSerializer.Deserialize<AppSettings>(text, Options);
             if (s != null)
             {
+                // 4.3.138: نوشن أُزيل — مفتاحه المشفّر وصفحته يُمسحان من الملف (والنسخة السليمة بعده) فورًا، لا عند أول حفظ
+                if (LegacyNotionKeys.Any(k => text.Contains("\"" + k + "\"", StringComparison.Ordinal)))
+                {
+                    try { WriteAtomic(path, JsonSerializer.Serialize(s, Options)); Log.Info("settings: removed the old Notion key"); } catch { }
+                }
                 try { File.Copy(path, bak, overwrite: true); } catch { }
                 return s;
             }

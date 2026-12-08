@@ -156,21 +156,6 @@ internal sealed partial class MainForm
             finally { _settings.MoodleAccounts.Remove(acc); }
         });
 
-        A("N-23", "نص طويل إلى نوشن: التقطيع لا يشطر رمزًا من حرفين (إيموجي)", () =>
-        {
-            string text = new string('a', 1899) + "😀" + new string('b', 50);
-            var arr = NotionClient.Rich(text);
-            var sb = new StringBuilder();
-            foreach (var item in arr)
-            {
-                string part = item!["text"]!["content"]!.GetValue<string>();
-                if (part.Length > 0 && (char.IsHighSurrogate(part[^1]) || char.IsLowSurrogate(part[0]))) return "قطعة تبدأ أو تنتهي بنصف رمز";
-                if (part.Length > 2000) return "قطعة أطول من حد نوشن: " + part.Length;
-                sb.Append(part);
-            }
-            return sb.ToString() == text ? null : "النص تغيّر بعد التقطيع";
-        });
-
         A("N-26", "البحث في النصوص المفرَّغة لا يتجمّد مع آلاف المقاطع", () =>
         {
             var idx = new TranscriptIndex();
@@ -994,7 +979,7 @@ internal sealed partial class MainForm
 
         A("N-42", "تراجع بعد مزامنة نوشن: معرّفات الصفوف التي أنشأتها المزامنة لا تضيع (فلا تتكرر الصفوف)", () =>
         {
-            var t = new Topic { Name = "موضوع نوشن الفحص", Notion = new NotionTopicLink { Layout = NotionSync.CurrentLayout, PageId = "tp42", CoursesDbId = "cdb42", CoursesDsId = "cds42" } };
+            var t = new Topic { Name = "موضوع نوشن الفحص", Notion = new NotionTopicLink { Layout = 2, PageId = "tp42", CoursesDbId = "cdb42", CoursesDsId = "cds42" } };
             var t2 = new Topic { Name = "موضوع يُربط بعد اللقطة" };
             var c = new Course { Id = "c42", Name = "دورة 42", TopicId = t.Id };
             var g = new LectureGroup { Id = "g42", Name = "محاضرة 42" };
@@ -1011,7 +996,7 @@ internal sealed partial class MainForm
                 c.NotionPageId = "cp42"; c.NotionDsId = "cds42"; c.NotionLecturesDbId = "ldb42"; c.NotionLecturesDsId = "lds42";
                 g.NotionPageId = "gp42"; g.NotionDsId = "lds42"; g.NotionNotesBlockId = "nb42"; g.Videos[0].NotionBlockId = "vb42";
                 // وموضوع رُبط بنوشن بعد اللقطة: التراجع عنه يجب أن يفكّه كاملًا
-                t2.Notion = new NotionTopicLink { Layout = NotionSync.CurrentLayout, PageId = "tp42b", CoursesDbId = "cdb42b", CoursesDsId = "cds42b" };
+                t2.Notion = new NotionTopicLink { Layout = 2, PageId = "tp42b", CoursesDbId = "cdb42b", CoursesDsId = "cds42b" };
                 cB.NotionPageId = "cp42b"; cB.NotionDsId = "cds42b";
                 UndoLast();
                 var c2 = _library.Courses.FirstOrDefault(x => x.Id == "c42");
@@ -1032,58 +1017,6 @@ internal sealed partial class MainForm
                 _library.Courses.RemoveAll(x => x.Id is "c42" or "c42b");
                 _library.Topics.RemoveAll(x => x.Id == t.Id || x.Id == t2.Id);
                 _undo.Clear(); _deletedKeys.Clear(); RebuildTree();
-            }
-        });
-
-        A("N-43", "دورة وُسم صفها في نوشن «اتشال من مسار» ثم عادت إلى الموضوع: يعود صفها ويتحدّث", () =>
-        {
-            var fake = new NotionFake();
-            NotionClient.TestHandler = fake;
-            string rootPage = fake.AddRootPage("مسار");
-            string oldToken = _settings.NotionTokenProtected;
-            string? oldParent = _settings.NotionParentPage;
-            var stateBackup = _notionState;
-            _settings.NotionToken = fake.Token;
-            _settings.NotionParentPage = "https://www.notion.so/ws/Masar-" + rootPage.Replace("-", "");
-            _notionState = new NotionState();
-            var t = new Topic { Name = "موضوع الإرجاع" };
-            var c = new Course { Id = "c43", Name = "دورة تعود", TopicId = t.Id };
-            var g = new LectureGroup { Id = "g43", Name = "محاضرة تعود" };
-            g.Videos.Add(new VideoItem { Path = Path.Combine(wdir, "n43.mp4"), Title = "n43", DurationMs = 60_000 });
-            c.Groups.Add(g);
-            _library.Topics.Add(t); _library.Courses.Add(c);
-            RebuildTree();
-            bool Sync(string what, Func<NotionSync, CancellationToken, Task> op)
-            {
-                Until(() => !_notionBusy, 15_000);
-                var task = RunNotionAsync(what, op, quiet: true);
-                return Until(() => task.IsCompleted, 40_000) && !task.IsFaulted && task.Result;
-            }
-            string? Status(string? pageId) => pageId != null && fake.Pages.TryGetValue(pageId, out var pg) ? pg.Props[NotionSync.CStatus]?["select"]?["name"]?.GetValue<string>() : null;
-            try
-            {
-                if (!Sync("إنشاء", (s, ct) => s.CreateTopicAsync(t, rootPage, ct)) || c.NotionPageId == null || g.NotionPageId == null)
-                    return "تعذّر إنشاء القاعدة على نوشن الوهمي: " + string.Join(" | ", _notionLog.TakeLast(2));
-                _library.Courses.Remove(c);                      // حُذفت الدورة (أو نُقلت خارج الموضوع)
-                if (!Sync("بعد الحذف", (s, ct) => s.SyncTopicAsync(t, ct))) return "مزامنة ما بعد الحذف فشلت: " + string.Join(" | ", _notionLog.TakeLast(2));
-                if (Status(c.NotionPageId) != NotionSync.Removed) return "الصف لم يُوسم «اتشال من مسار» بعد الحذف (شرط الفحص): " + Status(c.NotionPageId);
-                _library.Courses.Add(c);                         // عادت (تراجع عن الحذف)
-                if (!Sync("بعد العودة", (s, ct) => s.SyncTopicAsync(t, ct))) return "مزامنة ما بعد العودة فشلت: " + string.Join(" | ", _notionLog.TakeLast(2));
-                var bad = new List<string>();
-                if (Status(c.NotionPageId) == NotionSync.Removed) bad.Add("صف الدورة ما زال «اتشال من مسار»");
-                if (Status(g.NotionPageId) == NotionSync.Removed) bad.Add("صف المحاضرة ما زال «اتشال من مسار»");
-                return bad.Count == 0 ? null : string.Join(" | ", bad) + " — والدورة موجودة في «مسار»";
-            }
-            finally
-            {
-                Until(() => !_notionBusy, 15_000);
-                NotionClient.TestHandler = null;
-                _settings.NotionTokenProtected = oldToken;
-                _settings.NotionParentPage = oldParent;
-                _notionState = stateBackup;
-                _library.Courses.RemoveAll(x => x.Id == "c43");
-                _library.Topics.RemoveAll(x => x.Id == t.Id);
-                _deletedKeys.Clear(); RebuildTree();
             }
         });
 
