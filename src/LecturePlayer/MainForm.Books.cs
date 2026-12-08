@@ -1185,6 +1185,7 @@ internal sealed partial class MainForm
             ProcessCmdKey(ref msg, key);
         };
         pane.Crashed += (fatal, kind) => { if (!IsDisposed && !_closing) BeginInvoke(() => OnReaderCrashed(pane, fatal, kind)); };
+        pane.PageReloaded += () => { if (!IsDisposed && !_closing) BeginInvoke(() => OnReaderPageReloaded(pane)); };
         _reader = pane;
         return pane;
     }
@@ -1210,6 +1211,22 @@ internal sealed partial class MainForm
         ShowBanner("توقف قارئ الكتب فجأة" + (book != null ? $" أثناء عرض «{book.Title}»" : "") + " ثم عاد إلى العمل — موضعك وشرحك محفوظان.",
             BannerKind.Warning, book != null ? "افتح الكتاب من جديد" : null,
             book != null ? () => { if (LiveBook(book) is { } b) OpenBook(b); } : null, seconds: 0, key: "reader");
+    }
+
+    /// <summary>
+    /// صفحة القارئ اتحمّلت من جديد من غير «مسار» (الكتاب أو السبورة راحت منها): تُفتح فيها من جديد في مكانها،
+    /// بدل صفحة فارغة لا يستجيب فيها حتى زر «إغلاق».
+    /// </summary>
+    private void OnReaderPageReloaded(ReaderPane pane)
+    {
+        if (IsDisposed || _closing || !ReferenceEquals(_reader, pane)) return;
+        if (!ReaderShown || _currentBook is not { } b) return;
+        try
+        {
+            CloseReader(showHome: false);
+            if (LiveBook(b) is { } live) OpenBook(live);
+        }
+        catch (Exception ex) { Log.Error("reopen after reader reload", ex); }
     }
 
     /// <summary>للفحص: يُنادى والكتاب الجديد قد صار «الحالي» وقبل أن يبدأ القارئ فتحه (لحقن حدث متأخر من الكتاب السابق).</summary>

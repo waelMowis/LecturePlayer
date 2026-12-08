@@ -125,12 +125,75 @@ internal sealed partial class ReaderPane : Panel
     {
         IsReady = false;
         var ready = _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _selfNav = true;
         Web.CoreWebView2.Navigate($"https://{ReaderHost}/reader.html");
         var done = await Task.WhenAny(ready.Task, Task.Delay(20_000));
         if (done != ready.Task || !ready.Task.IsCompletedSuccessfully) throw new TimeoutException("لم تُفتح صفحة القارئ");
         IsReady = true;
         Data.Log.Info("reader: ready again after a renderer failure");
     }
+
+    /// <summary>التنقل التالي من «مسار» نفسه (فتح صفحة القارئ أو إعادة فتحها بعد سقوط العرض).</summary>
+    private bool _selfNav;
+
+    private static bool IsReaderPage(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Host.Equals(ReaderHost, StringComparison.OrdinalIgnoreCase)
+        && u.AbsolutePath.Equals("/reader.html", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>أوامر قائمة الزر الأيمن المسموح بها في القارئ والسبورة (الباقي يُشال).</summary>
+    private static readonly HashSet<string> MenuKeep = new(StringComparer.OrdinalIgnoreCase)
+        { "copy", "cut", "paste", "pasteAndMatchStyle", "selectAll", "undo", "redo", "emoji", "copyImage", "copyLinkLocation" };
+
+    private static void OnContextMenu(object? sender, CoreWebView2ContextMenuRequestedEventArgs e)
+    {
+        try
+        {
+            var items = e.MenuItems;
+            for (int i = items.Count - 1; i >= 0; i--)
+                if (items[i].Kind != CoreWebView2ContextMenuItemKind.Separator && !MenuKeep.Contains(items[i].Name)) items.RemoveAt(i);
+            while (items.Count > 0 && items[0].Kind == CoreWebView2ContextMenuItemKind.Separator) items.RemoveAt(0);
+            while (items.Count > 0 && items[^1].Kind == CoreWebView2ContextMenuItemKind.Separator) items.RemoveAt(items.Count - 1);
+            for (int i = items.Count - 1; i > 0; i--)
+                if (items[i].Kind == CoreWebView2ContextMenuItemKind.Separator && items[i - 1].Kind == CoreWebView2ContextMenuItemKind.Separator) items.RemoveAt(i);
+            if (items.Count == 0) e.Handled = true;   // لا شيء يُنسخ هنا: لا قائمة أصلًا
+        }
+        catch (Exception ex) { Data.Log.Info("reader menu: " + ex.Message); }
+    }
+
+    private void OnScriptDialog(object? sender, CoreWebView2ScriptDialogOpeningEventArgs e)
+    {
+        var wait = e.GetDeferral();
+        BeginInvoke(() =>
+        {
+            try
+            {
+                IWin32Window owner = (IWin32Window?)FindForm() ?? this;
+                switch (e.Kind)
+                {
+                    case CoreWebView2ScriptDialogKind.Alert:
+                        Dialogs.Info(owner, e.Message);
+                        break;
+                    case CoreWebView2ScriptDialogKind.Confirm:
+                        if (Dialogs.Confirm(owner, e.Message)) e.Accept();
+                        break;
+                    case CoreWebView2ScriptDialogKind.Prompt:
+                        if (Dialogs.Input(owner, "مسار", e.Message, e.DefaultText ?? "", allowEmpty: true) is { } text) { e.ResultText = text; e.Accept(); }
+                        break;
+                    default:
+                        e.Accept();
+                        break;
+                }
+            }
+            catch (Exception ex) { Data.Log.Error("reader dialog", ex); }
+            finally { wait.Complete(); }
+        });
+    }
+
+    /// <summary>
+    /// صفحة القارئ اتفتحت من جديد وهي جاهزة أصلًا (من غير «مسار»): الكتاب المعروض راح منها،
+    /// فـ«مسار» يفتحه فيها من جديد بدل أن تبقى فارغة لا تستجيب.
+    /// </summary>
+    public event Action? PageReloaded;
 
     private async Task InitAsync()
     {
@@ -157,9 +220,19 @@ internal sealed partial class ReaderPane : Panel
         core.NavigationStarting += (_, e) =>
         {
             // الصفحة نفسها بس — أي تنقل تاني (رابط جوه الكتاب) يتلغي
-            if (!e.Uri.StartsWith("https://" + ReaderHost + "/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+            if (!e.Uri.StartsWith("https://" + ReaderHost + "/", StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; return; }
+            // إعادة تحميل صفحة القارئ أو الرجوع فيها (من غير «مسار» نفسه) كانت تمسح الكتاب/السبورة المعروضة
+            // وتقطع صلة الصفحة بالبرنامج فيبدو كأنه علّق: تُلغى، وفتحها من جديد يكون من «مسار» فقط
+            if (_selfNav) { _selfNav = false; return; }
+            if (IsReaderPage(e.Uri)) { e.Cancel = true; Data.Log.Info("reader: page reload blocked"); }
         };
+        // قائمة الزر الأيمن: أوامر النص فقط (نسخ/قص/لصق/تحديد الكل) — بلا «تحديث» و«رجوع» و«حفظ باسم» و«طباعة»
+        core.ContextMenuRequested += OnContextMenu;
+        // رسائل الصفحة (تأكيد مسح صفحة، اسم ملصق، كلمة مرور الكتاب…) بنوافذ «مسار» العربية بدل نافذة المتصفح الإنجليزية «reader.masar says»
+        core.Settings.AreDefaultScriptDialogsEnabled = false;
+        core.ScriptDialogOpening += OnScriptDialog;
         var ready = _pageReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _selfNav = true;
         core.Navigate($"https://{ReaderHost}/reader.html");
         var done = await Task.WhenAny(ready.Task, Task.Delay(20_000));
         if (done != ready.Task || !ready.Task.IsCompletedSuccessfully) throw new TimeoutException("لم تُفتح صفحة القارئ");
@@ -691,7 +764,8 @@ internal sealed partial class ReaderPane : Panel
             switch (m.T)
             {
                 case "ready":
-                    _pageReady?.TrySetResult();
+                    if (IsReady && _pageReady is { Task.IsCompleted: true }) { Data.Log.Info("reader: page reloaded unexpectedly"); PageReloaded?.Invoke(); }
+                    else _pageReady?.TrySetResult();
                     break;
                 case "log":
                     Data.Log.Info("reader page: " + m.Message);
