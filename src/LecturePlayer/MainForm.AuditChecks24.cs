@@ -241,7 +241,7 @@ internal sealed partial class MainForm
                 if (it is ToolStripMenuItem mi) foreach (var x in Texts(mi.DropDownItems)) yield return x;
             }
         }
-        static bool HasNotion(string t) => t.Contains("نوشن") || t.Contains("Notion", StringComparison.OrdinalIgnoreCase);
+        static bool HasOldSync(string t) => t.Contains("نوشن") || t.Contains("Notion", StringComparison.OrdinalIgnoreCase);
 
         A("NT-01", "لا «نوشن» في أي قائمة: الموضوع والدورة والمحاضرة والفيديو (ولو كان مربوطًا بنوشن من قبل)", () =>
         {
