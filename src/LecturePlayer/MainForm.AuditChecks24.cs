@@ -259,7 +259,7 @@ t.mp4", Title = "v", NotionBlockId = "vb" };
                 {
                     using var m = new ContextMenuStrip();
                     build(m.Items);
-                    bad.AddRange(Texts(m.Items).Where(HasNotion).Select(x => what + ": " + x));
+                    bad.AddRange(Texts(m.Items).Where(HasOldSync).Select(x => what + ": " + x));
                 }
                 Scan("الموضوع", items => BuildTopicMenu(t, items));
                 Scan("الدورة", items => BuildCourseMenu(c, items));
