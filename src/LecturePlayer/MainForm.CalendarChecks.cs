@@ -325,7 +325,9 @@ internal sealed partial class MainForm
                 Eval($"masar.test.fillAndSave({{title:'الأساسيات', kind:'lecture', date:'{today}', from:'21:00', to:'22:00', lec:'g:cal-ui-2:cal-ui'}})");
                 if (!Until(() => Count() == 3, 5_000)) return "المحاضرة لم تُحفظ";
                 if (_library.Calendar[2].GroupId != "cal-ui-2" || _library.Calendar[2].CourseId != "cal-ui") return "المحاضرة غير مربوطة";
-                if (!_dirty) return "لم تُعلَّم المكتبة للحفظ";
+                // الحفظ التلقائي (كل 10 ثوانٍ) قد يسبق هذا السطر: المطلوب أن تكون معلَّمة للحفظ أو حُفظت فعلًا
+                if (!_dirty && !(File.Exists(_libraryPath) && Storage.LoadLibrary(_libraryPath).Calendar is { } savedCal && new[] { "مراجعة الفصل الأول", "حصة زوم", "الأساسيات" }.All(n => savedCal.Any(e => e.Title == n))))
+                    return "لم تُعلَّم المكتبة للحفظ";
                 if (!Until(() => Rendered("مراجعة الفصل الأول") && Rendered("حصة زوم") && Rendered("الأساسيات"), 8_000)) return "لم تظهر: " + Eval("JSON.stringify(masar.test.rendered())");
                 Shot("calendar-month");
                 return null;
