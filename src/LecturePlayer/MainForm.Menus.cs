@@ -343,6 +343,7 @@ internal sealed partial class MainForm
         if (g.NewCount > 0) progress.Insert(0, MenuItem($"أزل علامة «جديد» ({g.NewCount})", () => ClearNew(g)));
         items.Add(SubMenuOf("✔  التقدّم", progress.ToArray()));
         items.Add(MenuItem("📅  أضفها إلى التقويم…", () => AddLectureToCalendar(g)));
+        items.Add(MenuItem("📤  نوشن", () => { }));
         if (g.Videos.Any(x => x.IsDownloadable))
             items.Add(MenuItem("⬇  تنزيل فيديوهات يوتيوب (فيديو أو MP3)…", () => DownloadFromLibrary(g.Videos, g.Name)));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(g), "Alt+Enter"));

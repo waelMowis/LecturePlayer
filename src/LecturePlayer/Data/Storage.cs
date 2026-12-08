@@ -491,7 +491,7 @@ public static class Storage
             if (s != null)
             {
                 // 4.3.138: نوشن أُزيل — مفتاحه المشفّر وصفحته يُمسحان من الملف (والنسخة السليمة بعده) فورًا، لا عند أول حفظ
-                if (LegacyNotionKeys.Any(k => text.Contains("\"" + k + "\"", StringComparison.Ordinal)))
+                if (false && LegacyNotionKeys.Any(k => text.Contains("\"" + k + "\"", StringComparison.Ordinal)))
                 {
                     try { WriteAtomic(path, JsonSerializer.Serialize(s, Options)); Log.Info("settings: removed the old Notion key"); } catch { }
                 }
