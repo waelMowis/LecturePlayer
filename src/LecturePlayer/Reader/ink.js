@@ -392,6 +392,8 @@ export const Ink = {
     this.ruler = new Ruler(this.overlay, "ruler");
     this.protractor = new Ruler(this.overlay, "protractor");
     window.addEventListener("paste", e => this.onPaste(e));
+    window.addEventListener("copy", e => this.onCopy(e, false));
+    window.addEventListener("cut", e => this.onCopy(e, true));
     window.addEventListener("resize", () => { for (const s of this.surfaces.values()) this.layout(s); });
   },
 
@@ -541,6 +543,8 @@ export const Ink = {
     d.style.color = s.dark ? onDark(it.c || "#111111") : (it.c || "#111");
     if (it.bg && it.t === "text" && safeColor(it.bg)) d.style.background = it.bg;
     if (it.bold) d.style.fontWeight = "700";
+    // نص الدفتر: ارتفاع السطر = سطر الكراسة (يقعد على السطور)
+    if (it.lh > 0 && it.t === "text") { d.classList.add("ruled"); d.style.lineHeight = `calc(var(--k) * ${it.lh}px)`; }
     d.style.textAlign = it.align || "start";
     d.dir = it.dir || "auto";
     if (it.rot) d.style.transform = `rotate(${it.rot}deg)`;
@@ -557,7 +561,8 @@ export const Ink = {
   editText(s, id, fresh) {
     const f = this.doc.find(id); if (!f) return;
     const it = f[1], d = s.html.querySelector(`[data-id="${id}"]`); if (!d) return;
-    const before = clone(this.doc.items(s.key));
+    // نص جديد: «قبل» = من غيره خالص (Ctrl+Z يشيله، مش يرجّعه فاضي أو بأول حرف)
+    const before = clone(this.doc.items(s.key)).filter(x => !(fresh && x.id === id));
     d.contentEditable = "true"; d.classList.add("editing");
     d.focus();
     const range = document.createRange(); range.selectNodeContents(d); range.collapse(false);
@@ -610,16 +615,34 @@ export const Ink = {
     this.sel = null;
     this.render(this.surfaces.get(key));
   },
+  /** خطوة تراجع واحدة لعدة صفحات (نقل تحديد من صفحة لصفحة): parts = [{key, before}] والحالة بعدها تُقرأ الآن. */
+  pushUndoMulti(parts) {
+    this.undo.push({ multi: parts.map(p => ({ key: String(p.key), before: p.before, after: clone(this.doc.items(p.key)) })) });
+    if (this.undo.length > 300) this.undo.shift();
+    this.redo = [];
+  },
+  /** خطوة تراجع لعملية خارج الرسم (حذف صفحة/مقطع…): undo()/redo() بيعملوها. */
+  pushUndoCustom(c) { this.undo.push({ custom: c }); if (this.undo.length > 300) this.undo.shift(); this.redo = []; if (this.onTool) this.onTool(); },
+  applyUndo(u, back) {
+    if (u.custom) { (back ? u.custom.undo : u.custom.redo)(); return u.custom.key; }
+    const parts = u.multi || [u];
+    for (const p of parts) this.restore(p.key, clone(back ? p.before : p.after));
+    return (back ? parts[0] : parts[parts.length - 1]).key;
+  },
   doUndo() {
     const u = this.undo.pop(); if (!u) return false;
-    this.redo.push(u); this.restore(u.key, clone(u.before));
-    if (this.onGoto) this.onGoto(u.key);
+    this.redo.push(u);
+    const key = this.applyUndo(u, true);
+    if (key != null && this.onGoto) this.onGoto(key);
+    if (this.onTool) this.onTool();
     return true;
   },
   doRedo() {
     const u = this.redo.pop(); if (!u) return false;
-    this.undo.push(u); this.restore(u.key, clone(u.after));
-    if (this.onGoto) this.onGoto(u.key);
+    this.undo.push(u);
+    const key = this.applyUndo(u, false);
+    if (key != null && this.onGoto) this.onGoto(key);
+    if (this.onTool) this.onTool();
     return true;
   },
 
@@ -722,6 +745,13 @@ export const Ink = {
     this.edit(this.sel.key, items => items.filter(i => !ids.has(i.id)));
     this.setSel(null);
   },
+  /** تحريك المحدد بالأسهم (خطوة تراجع لكل ضغطة). */
+  nudgeSel(dx, dy) {
+    if (!this.sel) return;
+    const ids = this.sel.ids;
+    this.edit(this.sel.key, items => { const out = items.map(i => { if (ids.has(i.id)) { moveItem(i, dx, dy); i.u = now(); } return i; }); connectAll(out); return out; });
+    this.renderSel();
+  },
   orderSel(front) {
     if (!this.sel) return;
     const ids = this.sel.ids;
@@ -742,6 +772,81 @@ export const Ink = {
     this.setSel({ key, ids: new Set(fresh.map(i => i.id)) });
   },
   duplicateSel() { if (!this.sel) return; const key = this.sel.key; this.copySel(false); this.paste(key); },
+  /**
+   * نقل عناصر من صفحة لصفحة (سحب التحديد فوق صفحة أخرى، أو «انقل إلى…»): بأرقام جديدة (والقديمة تُمسح عشان الأجهزة التانية)،
+   * والموصّلات تفضل ماسكة في أشكالها، وخطوة تراجع واحدة للصفحتين.
+   */
+  transfer(from, to, ids, dx, dy) {
+    from = String(from); to = String(to);
+    if (from === to) return null;
+    const set = new Set(ids), src = this.doc.items(from), moving = src.filter(i => set.has(i.id));
+    if (!moving.length) return null;
+    const beforeFrom = clone(src), beforeTo = clone(this.doc.items(to)), t = now();
+    const map = new Map(moving.map(i => [i.id, uid()]));
+    const fresh = moving.map(i => {
+      const c = clone(i); c.id = map.get(i.id); c.u = t; moveItem(c, dx, dy);
+      if (c.a1) { if (map.has(c.a1)) c.a1 = map.get(c.a1); else delete c.a1; }
+      if (c.a2) { if (map.has(c.a2)) c.a2 = map.get(c.a2); else delete c.a2; }
+      return c;
+    });
+    for (const i of moving) this.doc.del.set(i.id, t);
+    // خطوط كانت ماسكة في عنصر اتنقل وفضلت في صفحتها: تتفك
+    const rest = src.filter(i => !set.has(i.id)).map(i => { if (i.a1 && set.has(i.a1)) { i = clone(i); delete i.a1; i.u = t; } if (i.a2 && set.has(i.a2)) { i = clone(i); delete i.a2; i.u = t; } return i; });
+    this.doc.set(from, rest);
+    const target = this.doc.items(to).concat(fresh);
+    connectAll(target);
+    this.doc.set(to, target);
+    this.pushUndoMulti([{ key: from, before: beforeFrom }, { key: to, before: beforeTo }]);
+    this.changed([from, to]);
+    this.sel = null;
+    this.render(this.surfaces.get(from));
+    this.render(this.surfaces.get(to));
+    this.setSel(this.surfaces.has(to) ? { key: to, ids: new Set(fresh.map(i => i.id)) } : null);
+    if (this.onGoto) this.onGoto(to);
+    return fresh;
+  },
+  /** نقل التحديد لصفحة تانية: أعلاه يبدأ عند at (أو بنفس مكانه). */
+  moveSelTo(to, at) {
+    if (!this.sel) return null;
+    const b = this.selBox(); if (!b) return null;
+    const dx = at ? at[0] - b[0] : 0, dy = at ? at[1] - b[1] : 0;
+    return this.transfer(this.sel.key, to, [...this.sel.ids], dx, dy);
+  },
+  /**
+   * صورة للخط المكتوب باليد (للتحويل إلى نص): الخطوط المحددة — أو كل خطوط الصفحة — حبر أسود على أبيض.
+   * يرجّع {png (data:), box, ids} أو null لو مفيش كتابة.
+   */
+  strokesImage(key, ids) {
+    key = String(key);
+    const its = this.doc.items(key).filter(i => i.t === "stroke" && !i.tempPen && (!ids || ids.has(i.id)));
+    if (!its.length) return null;
+    const bs = its.map(bbox), pad = 14;
+    const box = [Math.min(...bs.map(b => b[0])) - pad, Math.min(...bs.map(b => b[1])) - pad, Math.max(...bs.map(b => b[2])) + pad, Math.max(...bs.map(b => b[3])) + pad];
+    const bw = box[2] - box[0], bh = box[3] - box[1];
+    const k = Math.max(0.5, Math.min(3, 1600 / Math.max(bw, bh)));
+    const c = document.createElement("canvas"); c.width = Math.max(8, Math.round(bw * k)); c.height = Math.max(8, Math.round(bh * k));
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.setTransform(k, 0, 0, k, -box[0] * k, -box[1] * k);
+    for (const it of its) {
+      const hl = (PENS[it.pen] || {}).blend;
+      x.fillStyle = hl ? "rgba(0,0,0,0.12)" : "#000";
+      x.fill(new Path2D(strokePath(it)));
+    }
+    return { png: c.toDataURL("image/png"), box, ids: its.map(i => i.id), w: c.width, h: c.height };
+  },
+  /** نص بدل الخط (أو جنبه): خطوة تراجع واحدة. */
+  replaceWithText(key, ids, text, box, keep) {
+    key = String(key);
+    const T = this.prefs.text, lines = String(text).split("\n").length;
+    const size = clamp(Math.round((box[3] - box[1]) / Math.max(1, lines) / 1.6), 14, 48);
+    const it = { id: uid(), t: "text", x: r2(box[0]), y: r2(keep ? box[3] + 6 : box[1]), w: r2(Math.max(160, box[2] - box[0])), h: r2(lines * size * 1.35 + 8), text: String(text), font: T.font, size, c: T.c, align: "start", dir: "auto", ly: "p", u: now() };
+    if (this.textLayout) Object.assign(it, this.textLayout(key, it, { mode: "convert", box }) || {});
+    const drop = new Set(keep ? [] : ids);
+    this.edit(key, items => items.filter(i => !drop.has(i.id)).concat([it]));
+    this.setSel(null);
+    return it;
+  },
   /** «ملصقاتي»: التحديد بيتحفظ ملصق تعيد استخدامه في أي كتاب. */
   saveSelAsSticker(name) {
     const its = this.selItems(); if (!its.length) return;
@@ -960,7 +1065,8 @@ export const Ink = {
         const items = this.doc.items(key);
         let out = [];
         for (const it of items) {
-          if (it.lock) { out.push(it); continue; }
+          // الممحاة تمسح الكتابة لا الصورة التي تكتب عليها (الصورة تُحذف بالتحديد + Delete)
+          if (it.lock || it.t === "image") { out.push(it); continue; }
           if (mode === "partial" && it.t === "stroke") {
             const runs = []; let cur = [];
             for (const pt of it.pts) { if (dist(pt, q) <= R + it.size / 2) { if (cur.length) runs.push(cur); cur = []; } else cur.push(pt); }
@@ -985,7 +1091,7 @@ export const Ink = {
           cursor.remove(); if (lasso) lasso.remove();
           if (mode === "area" && pts.length > 3) {
             const items = self.doc.items(key);
-            const keep = items.filter(it => { if (it.lock) return true; const b = bbox(it); const inside = inPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pts); if (inside) self.doc.del.set(it.id, now()); return !inside; });
+            const keep = items.filter(it => { if (it.lock || it.t === "image") return true; const b = bbox(it); const inside = inPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pts); if (inside) self.doc.del.set(it.id, now()); return !inside; });
             if (keep.length !== items.length) { changed = true; self.doc.pages.set(key, keep); }
           }
           if (changed) { self.pushUndo(key, before); self.changed([key]); self.render(s); }
@@ -1058,7 +1164,9 @@ export const Ink = {
     const onText = !box && [...this.doc.items(key)].reverse().find(i => (i.t === "text" || i.t === "callout") && hitDist(i, p) <= 4);
     if (onText && (tool === "text" || tool === "callout")) { requestAnimationFrame(() => this.editText(s, onText.id)); return; }
     if (tool === "text") {
-      const it = this.add(key, { t: "text", x: p[0], y: p[1] - (T.size * 0.6), w: box ? box[2] : 320, h: T.size * 1.5, text: "", font: T.font, size: T.size, c: T.c, bg: T.bg || null, bold: T.bold || null, align: T.align, dir: T.dir });
+      const base = { t: "text", x: p[0], y: p[1] - (T.size * 0.6), w: box ? box[2] : 320, h: T.size * 1.5, text: "", font: T.font, size: T.size, c: T.c, bg: T.bg || null, bold: T.bold || null, align: T.align, dir: T.dir };
+      if (this.textLayout) Object.assign(base, this.textLayout(key, base, { mode: "click", at: p, box }) || {});
+      const it = this.add(key, base);
       this.undo.pop(); // التراجع بيتسجل لما الكتابة تخلص
       requestAnimationFrame(() => this.editText(s, it.id, true));
     } else if (tool === "note") {
@@ -1128,15 +1236,48 @@ export const Ink = {
           self.doc.pages.set(key, out);
           self.render(s);
         },
-        end() {
+        end(q, ev) {
           // التحديد قد يُلغى أثناء السحب (اختصار لوحة مفاتيح): نختم ما تحرّك فعلًا — وإلا رمى هذا فلا يُحفظ النقل ولا يُسجَّل للتراجع
           const moved = self.sel?.ids || new Set(orig.map(x => x.id));
+          // أُفلت فوق صفحة أخرى: ينتقل إليها في مكان الإفلات نفسه
+          const to = mode === "move" && ev && ev.clientX != null ? self.surfaceAt(ev.clientX, ev.clientY) : null;
+          if (to && to.key !== key && q) {
+            const tp = self.toPage(to, ev);
+            self.doc.pages.set(key, before);   // نرجّع المصدر لحالته ونعمل النقل كخطوة واحدة
+            self.transfer(key, to.key, [...moved], (tp[0] - q[0]) + (q[0] - p[0]), (tp[1] - q[1]) + (q[1] - p[1]));
+            return;
+          }
+          // أُفلت برّه الصفحة (مش فوق صفحة تانية): يرجع جوّه حدودها بدل ما يختفي
+          if (mode === "move") {
+            const its = self.doc.items(key).filter(i => moved.has(i.id));
+            if (its.length) {
+              const bs = its.map(bbox), H = s.H || W * s.aspect;
+              const b0 = [Math.min(...bs.map(x => x[0])), Math.min(...bs.map(x => x[1])), Math.max(...bs.map(x => x[2])), Math.max(...bs.map(x => x[3]))];
+              const ddx = b0[0] < 0 ? -b0[0] : b0[2] > W ? Math.max(-b0[0], W - b0[2]) : 0, ddy = b0[1] < 0 ? -b0[1] : b0[3] > H ? Math.max(-b0[1], H - b0[3]) : 0;
+              if (ddx || ddy) { const out = self.doc.items(key).map(i => { if (!moved.has(i.id)) return i; const c = clone(i); moveItem(c, ddx, ddy); return c; }); connectAll(out); self.doc.pages.set(key, out); }
+            }
+          }
           for (const i of self.doc.items(key)) if (moved.has(i.id)) i.u = now();
           self.pushUndo(key, before); self.changed([key]); self.render(s);
         }
       };
     }
     const hit = this.topAt(s, p);
+    if (hit && hit.t === "image" && !e.shiftKey && !(this.sel && this.sel.ids.has(hit.id))) {
+      // الضغط على صورة مش محددة: نقرة = تحديدها، وسحب = دائرة حول الكتابة اللي عليها (الشرح على الصور)
+      const pts = [p];
+      const path = el("path", { class: "ink-lasso" }, s.live);
+      let far = false;
+      return {
+        pid: e.pointerId,
+        move(q) { pts.push(q); if (!far && Math.hypot(q[0] - p[0], q[1] - p[1]) > 8) far = true; if (far) path.setAttribute("d", "M " + pts.map(x => x.join(" ")).join(" L ") + " Z"); },
+        end() {
+          path.remove();
+          if (!far) { self.setSel({ key, ids: new Set([hit.id]) }); return; }
+          self.setSel(self.lassoIds(key, pts));
+        }
+      };
+    }
     if (hit) {
       const ids = e.shiftKey && this.sel && this.sel.key === key ? new Set(this.sel.ids) : new Set();
       if (ids.has(hit.id) && e.shiftKey) ids.delete(hit.id); else ids.add(hit.id);
@@ -1152,25 +1293,83 @@ export const Ink = {
       end() {
         path.remove();
         if (pts.length < 4) { self.setSel(null); return; }
-        const ids = new Set();
-        for (const it of self.doc.items(key)) {
-          if (it.lock) continue;
-          if (it.t === "stroke") { const n = it.pts.filter(pt => inPoly(pt, pts)).length; if (n > it.pts.length / 2) ids.add(it.id); }
-          else { const b = bbox(it); if (inPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pts)) ids.add(it.id); }
-        }
-        self.setSel(ids.size ? { key, ids } : null);
+        self.setSel(self.lassoIds(key, pts));
       }
     };
   },
+  /** العناصر جوه دايرة التحديد: الخط لو أغلبه جوه، والصورة لو الدايرة حواليها كلها، والباقي من نصه. */
+  lassoIds(key, pts) {
+    const ids = new Set();
+    for (const it of this.doc.items(key)) {
+      if (it.lock) continue;
+      if (it.t === "stroke") { const n = it.pts.filter(pt => inPoly(pt, pts)).length; if (n > it.pts.length / 2) ids.add(it.id); }
+      else if (it.t === "image") { const b = bbox(it); if ([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].every(c => inPoly(c, pts))) ids.add(it.id); }
+      else { const b = bbox(it); if (inPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pts)) ids.add(it.id); }
+    }
+    return ids.size ? { key, ids } : null;
+  },
 
-  // ---------------- لصق صورة من الحافظة
+  // ---------------- النسخ واللصق (الحافظة)
+  /** Ctrl+C / Ctrl+X على تحديد: نسخة داخلية + نص العناصر النصية في حافظة ويندوز (تلصقه في أي برنامج). */
+  onCopy(e, cut) {
+    if (!this.on || !this.sel) return;
+    const a = document.activeElement;
+    if (a && (a.isContentEditable || /INPUT|TEXTAREA/.test(a.tagName))) return;
+    const texts = this.selItems().filter(i => (i.t === "text" || i.t === "callout" || i.t === "note") && i.text).map(i => i.text);
+    this.copySel(!!cut);
+    this._copyDone = true;
+    this._clipId = uid();
+    try {
+      e.clipboardData.setData("text/plain", texts.join("\n") || "\u200b");
+      e.clipboardData.setData("application/x-masar-ink", this._clipId);
+      e.preventDefault();
+    } catch (x) { }
+  },
   onPaste(e) {
     if (!this.on) return;
     if (document.activeElement && (document.activeElement.isContentEditable || /INPUT|TEXTAREA/.test(document.activeElement.tagName))) return;
-    const s = this.visibleSurface(); if (!s) return;
-    const file = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
-    if (file) { e.preventDefault(); this.insertImageFile(file.getAsFile(), s); return; }
+    const s = (this.sel && this.surfaces.get(this.sel.key)) || this.visibleSurface(); if (!s) return;
+    const cd = e.clipboardData;
+    const files = [...(cd?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/"));
+    let mine = "", text = "";
+    try { mine = cd?.getData("application/x-masar-ink") || ""; text = cd?.getData("text/plain") || ""; } catch (x) { }
+    // اللي نسخته من الرسم (Ctrl+C) يتلصق زي ما هو؛ صورة من الحافظة؛ وأي نص منسوخ يبقى مربع نص
+    if (this.clip && (mine && mine === this._clipId || (!files.length && !text.replace(/\u200b/g, "").trim()))) { e.preventDefault(); this.paste(s.key); return; }
+    if (files.length) { e.preventDefault(); files.forEach((f, i) => this.insertImageFile(f.getAsFile(), s, null, i)); return; }
+    if (text.trim()) { e.preventDefault(); this.pasteText(s, text); return; }
     if (this.clip) { e.preventDefault(); this.paste(s.key); }
+  },
+  /** نص منسوخ ← مربع نص (في الدفتر على أول سطر فاضي). */
+  pasteText(s, text) {
+    text = String(text).replace(/\r\n?/g, "\n").replace(/\u200b/g, "").slice(0, 20000);
+    const T = this.prefs.text;
+    const r = s.layer.getBoundingClientRect(), vis = [Math.max(r.top, 0), Math.min(r.bottom, innerHeight)];
+    const cy = ((vis[0] + vis[1]) / 2 - r.top) / r.width * W;
+    let it = { t: "text", x: 80, y: r2(cy), w: W - 160, h: T.size * 1.5, text, font: T.font, size: T.size, c: T.c, bg: T.bg || null, bold: T.bold || null, align: T.align, dir: T.dir };
+    let key = s.key;
+    if (this.textLayout) { const o = this.textLayout(key, it, { mode: "paste" }) || {}; if (o._key) key = o._key; delete o._key; Object.assign(it, o); }
+    it = this.add(key, it);
+    this.setSel(null);
+    if (this.onGoto) this.onGoto(key);
+    return it;
+  },
+  /**
+   * الكتابة بالكيبورد من غير ما تختار أداة النص (الدفتر): حرف ← مربع نص جديد على أول سطر فاضي والحرف فيه.
+   * at = مكان محدد (اختياري).
+   */
+  typeText(s, ch, at) {
+    s ||= this.visibleSurface(); if (!s) return null;
+    const T = this.prefs.text;
+    let it = { t: "text", x: at ? at[0] : 80, y: at ? at[1] : 80, w: W - 160, h: T.size * 1.5, text: ch || "", font: T.font, size: T.size, c: T.c, bg: T.bg || null, bold: T.bold || null, align: T.align, dir: T.dir };
+    let key = s.key;
+    if (this.textLayout) { const o = this.textLayout(key, it, { mode: "type", at: at || null }) || {}; if (o._key) key = o._key; delete o._key; Object.assign(it, o); }
+    it = this.add(key, it);
+    this.undo.pop(); // التراجع بيتسجل لما الكتابة تخلص
+    this.setSel(null);
+    if (this.onGoto) this.onGoto(key);
+    const target = this.surfaces.get(key);
+    if (target) this.editText(target, it.id, true);
+    return it;
   },
   visibleSurface() {
     let best = null, area = 0;
@@ -1182,11 +1381,18 @@ export const Ink = {
     return best;
   },
   /** صورة ← بتتصغّر لحد 1600 بكسل وتتحط في نص الجزء الظاهر من الصفحة. */
-  async insertImageFile(file, s, at) {
-    if (!file) return;
-    s ||= this.visibleSurface(); if (!s) return;
-    const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
-    const img = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = url; });
+  async insertImageFile(file, s, at, nth = 0) {
+    if (!file) return null;
+    s ||= this.visibleSurface(); if (!s) return null;
+    if (file.type && !file.type.startsWith("image/")) { this.say("هذا الملف ليس صورة: " + (file.name || "")); return null; }
+    if (file.size > 60 * 1024 * 1024) { this.say("الصورة كبيرة جدًا (أكبر من 60 ميجا)"); return null; }
+    let url, img;
+    try {
+      url = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => j(fr.error); fr.readAsDataURL(file); });
+      img = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error("bad image")); i.src = url; });
+    } catch (e) { this.say("تعذّر فتح هذه الصورة" + (file.name ? ": " + file.name : "") + " — الصيغ المدعومة: PNG وJPG وGIF وWEBP وBMP"); return null; }
+    if (!img.width || !img.height) { this.say("الصورة فارغة"); return null; }
+    if (!s.layer.isConnected) s = this.visibleSurface() || s;
     const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
@@ -1195,9 +1401,15 @@ export const Ink = {
     const r = s.layer.getBoundingClientRect();
     const vis = [Math.max(r.top, 0), Math.min(r.bottom, innerHeight)];
     const cy = at ? at[1] : ((vis[0] + vis[1]) / 2 - r.top) / r.width * W;
-    const w = Math.min(500, W * 0.6), h = w * c.height / c.width;
-    this.add(s.key, { t: "image", img: data, x: at ? at[0] - w / 2 : (W - w) / 2, y: cy - h / 2, w, h });
-  }
+    let w = Math.min(500, W * 0.6), h = w * c.height / c.width;
+    // صورة طويلة جدًا: تتصغّر لحد ما تدخل في الصفحة
+    const maxH = (s.H || W * 1.414) * 0.9; if (h > maxH) { w = w * maxH / h; h = maxH; }
+    const off = nth * 30;
+    let x = (at ? at[0] - w / 2 : (W - w) / 2) + off, y = cy - h / 2 + off;
+    x = clamp(x, 0, W - w); y = clamp(y, 0, Math.max(0, (s.H || W * 1.414) - h));
+    return this.add(s.key, { t: "image", img: data, x: r2(x), y: r2(y), w: r2(w), h: r2(h) });
+  },
+  say(t) { if (this.onSay) this.onSay(t); else console.warn(t); }
 };
 
 // ---------------------------------------------------------------- الموصّلات

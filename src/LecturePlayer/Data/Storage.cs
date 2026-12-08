@@ -565,11 +565,11 @@ public static class Storage
                 for (int attempt = 0; ; attempt++)
                 {
                     try { File.Move(tmp, path, overwrite: true); return; }
-                    catch (Exception ex) when (attempt < 14 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp))
+                    catch (Exception ex) when (attempt < 24 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp))
                     {
                         Interlocked.Increment(ref WriteRetries);
-                        // انتظار متزايد بتذبذب عشوائي (حتى ~2.5 ث): لا يقع كل مرة في اللحظة نفسها التي يفتح فيها البرنامج الآخر الملف
-                        Thread.Sleep(20 * (attempt + 1) + Random.Shared.Next(0, 40));
+                        // انتظار متزايد (سقفه 200 مللي) بتذبذب عشوائي (حتى ~4 ث كلها): لا يقع كل مرة في اللحظة نفسها التي يفتح فيها البرنامج الآخر الملف
+                        Thread.Sleep(Math.Min(20 * (attempt + 1), 200) + Random.Shared.Next(0, 40));
                     }
                 }
             }

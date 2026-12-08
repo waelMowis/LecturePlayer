@@ -19,26 +19,42 @@ internal partial class MainForm
 
         // ---------- القوائم ----------
         var top = _menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
-        Check(top.Take(9).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
+        Check(top.Take(10).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الدفاتر", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
         var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
-        Check(_boardQuick.Text!.Contains("سبورة") && bar.IndexOf(_boardQuick) == bar.Count - 2 && bar.IndexOf(_lessonQuick) == bar.Count - 1,
-            "quick board and lesson buttons after the menus");
+        Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر") && bar.IndexOf(_boardQuick) == bar.Count - 3 && bar.IndexOf(_notebookQuick) == bar.Count - 2 && bar.IndexOf(_lessonQuick) == bar.Count - 1,
+            "quick board, notebook and lesson buttons after the menus");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
-        var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _lessonMenu && i != _lessonQuick).ToList();
+        var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _lessonMenu && i != _lessonQuick).ToList();
         foreach (var m in others) m.ShowDropDown();
         foreach (var m in others) m.HideDropDown();
         var stray = others.SelectMany(m => All(m.DropDownItems)).Where(i => (i.Text!.Contains("سبورة") || i.Text.Contains("دفتر")) && !i.Text.StartsWith("تراجع") && !i.Text.StartsWith("إعادة")).Select(i => i.Text).ToList();
-        Check(stray.Count == 0, "board commands only in «السبورة»: " + string.Join(" | ", stray));
+        Check(stray.Count == 0, "board commands only in «السبورة», notebook commands only in «الدفاتر»: " + string.Join(" | ", stray));
         _boardMenu.ShowDropDown();
         Until(() => false, 200);
         var bm = All(_boardMenu.DropDownItems).Select(i => i.Text ?? "").ToList();
-        Check(bm.Any(t => t.Contains("سبورة جديدة")) && bm.Any(t => t.Contains("دفتر جديد")) && bm.Any(t => t.Contains("سبوراتي")) && bm.Any(t => t.Contains("دفاتري")) && bm.Any(t => t.Contains("آخر السبورات")),
-            "board menu items: " + string.Join(" | ", bm));
-        Check(All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.B)) && All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.N))
-              && All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.L)), "board/notebook/code-lab shortcuts");
+        Check(bm.Any(t => t.Contains("سبورة جديدة")) && !bm.Any(t => t.Contains("دفتر")) && bm.Any(t => t.Contains("سبوراتي")) && bm.Any(t => t.Contains("آخر السبورات")),
+            "board menu items (no notebooks): " + string.Join(" | ", bm));
+        Check(All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.B)) && All(_boardMenu.DropDownItems).Any(i => i.ShortcutKeys == (Keys.Control | Keys.L)), "board/code-lab shortcuts");
         var heads = _boardMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text).ToList();
-        Check(heads.SequenceEqual(new[] { "السبورات", "الدفاتر", "أدوات الشرح" }) && bm.Any(t => t.Contains("PowerPoint")) && bm.Any(t => t.Contains("سجّل شرح") || t.Contains("أوقف التسجيل")) && bm.Any(t => t.Contains("معمل الكود")),
+        Check(heads.SequenceEqual(new[] { "السبورات", "أدوات الشرح" }) && bm.Any(t => t.Contains("PowerPoint")) && bm.Any(t => t.Contains("سجّل شرح") || t.Contains("أوقف التسجيل")) && bm.Any(t => t.Contains("معمل الكود")),
             "board menu groups: " + string.Join(" | ", heads));
+        _boardMenu.HideDropDown();
+        // قائمة «الدفاتر»: مستقلة، وأوامر الدفتر المفتوح فيها (معطّلة من غير دفتر — مش مستخبية)
+        _notebookMenu.ShowDropDown();
+        Until(() => false, 200);
+        var nm = All(_notebookMenu.DropDownItems).ToList();
+        var nheads = _notebookMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text ?? "").ToList();
+        Check(nm.Any(i => i.Text!.Contains("دفتر جديد") && i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.N)) && nm.Any(i => i.Text!.Contains("دفاتري")) && nm.Any(i => i.Text!.Contains("آخر الدفاتر"))
+              && nheads.Count == 4 && nheads[0] == "الدفاتر" && nheads[1].StartsWith("هذا الدفتر") && nheads[2] == "الكتابة" && nheads[3] == "التصدير",
+            "notebook menu: " + string.Join(" | ", nheads) + " — " + string.Join(" | ", nm.Select(i => i.Text)));
+        foreach (var want in new[] { "صفحة جديدة", "مقطع جديد", "القلم", "اكتب بلوحة المفاتيح", "حدّد جملة وانقلها", "أدرج صورة", "حوّل الكتابة بخط اليد إلى نص", "الدفتر كله PDF" })
+            Check(nm.Any(i => i.Text!.Contains(want) && !i.Enabled), "notebook command disabled with no notebook open: " + want);
+        SaveSmokeShot(this, "menu-notebooks");
+        _notebookMenu.HideDropDown();
+        ShowNotebookActivityMenu(_activityNotebook);
+        Until(() => false, 200);
+        Check(_activityNotebook.Caption == "دفاتر" && LastNotebookMenu is { Visible: true } lnm && lnm.Items.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("دفتر جديد")), "rail notebook icon opens the same menu");
+        LastNotebookMenu?.Close();
         var toolsTop = _menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "الأدوات");
         Check(!All(toolsTop.DropDownItems).Any(i => (i.Text ?? "").Contains("PowerPoint") || (i.Text ?? "").Contains("معمل الكود") || (i.Text ?? "").Contains("الجلسات والحصص")),
             "teaching tools and lessons are not repeated in «الأدوات»");
@@ -81,6 +97,27 @@ internal partial class MainForm
             Check(Until(() => InkStore.Count(InkStore.Load(InkStore.FileFor(_libraryPath, nb!.Id))) == 1, 8000), "notebook ink saved");
             Until(() => false, 600);
             SaveSmokeShot(this, "notebook");
+            // «حوّل الكتابة إلى نص»: الصورة تروح لـ«مسار» والنص يرجع ويحل محل الخط (رد جاهز بدل الذكاء الاصطناعي)
+            int pngBytes = 0;
+            SmokeAiInk = png => { pngBytes = png.Length; return "```\nالدرس الأول\n```"; };
+            try
+            {
+                Js("masar.boardTest().selectSection(masar.boardTest().meta.sections[0].id)");
+                Check(Until(() => Js("String(masar.inkTest().Ink.doc.items(masar.boardTest().vis()[0].id).filter(i=>i.t==='stroke').length)") == "1", 5000), "stroke on page 1");
+                Js("(()=>{const B=masar.boardTest();B.goTo(1,true);B.cmd('convert');})()");
+                Check(Until(() => Js("String((document.querySelector('.ink-ai-dlg textarea')||{}).value)") == "الدرس الأول", 10_000) && pngBytes > 500, "AI result dialog with the cleaned text (png " + pngBytes + ")");
+                SaveSmokeShot(this, "notebook-ai");
+                Js("document.querySelector('.ink-ai-dlg button.primary').click()");
+                Check(Until(() => Js("(()=>{const it=masar.inkTest().Ink.doc.items(masar.boardTest().vis()[0].id);return it.filter(i=>i.t==='stroke').length+','+it.filter(i=>i.t==='text').map(i=>i.text).join('|')})()") == "0,الدرس الأول", 5000), "handwriting replaced by text");
+            }
+            finally { SmokeAiInk = null; }
+            // أوامر الدفتر من قائمة «الدفاتر» بتوصل للقارئ
+            Check(OpenNotebook == nb, "open notebook known");
+            NotebookCommand("pen");
+            Check(Until(() => Js("masar.inkTest().Ink.on+','+masar.inkTest().Ink.tool") == "true,pen", 5000), "menu → pen");
+            _notebookMenu.ShowDropDown(); Until(() => false, 200);
+            Check(All(_notebookMenu.DropDownItems).Where(i => i.Text!.Contains("صفحة جديدة") || i.Text.Contains("حوّل الكتابة")).All(i => i.Enabled), "notebook commands enabled with the notebook open");
+            _notebookMenu.HideDropDown();
             // تصدير المقطع
             SmokeSavePath = Path.Combine(dir, "section.pdf");
             BoardExportFromMenu(nb!, "sec", false);
@@ -110,9 +147,11 @@ internal partial class MainForm
             Check(_undo.CanUndo && _undo.UndoLabel == "فحص التراجع", "Ctrl+Z with the reader shown goes to the reader, not the library");
             _undo.Undo(Storage.Serialize(_library));   // نُزيل نقطة الفحص من غير تطبيقها
             // رف الدفاتر وآخر الدفاتر في القائمة
-            _boardMenu.ShowDropDown(); Until(() => false, 200);
-            Check(All(_boardMenu.DropDownItems).Any(i => i.Text!.Contains("دفتر الفحص")), "recent notebooks list");
-            _boardMenu.HideDropDown();
+            _notebookMenu.ShowDropDown(); Until(() => false, 200);
+            var openItems = All(_notebookMenu.DropDownItems).ToList();
+            Check(openItems.Any(i => (i.Text ?? "").StartsWith("📓") && i.Text!.Contains("دفتر الفحص")), "recent notebooks list");
+            Check(openItems.Any(i => (i.Text ?? "").Contains("صفحة جديدة") && i.Enabled), "notebook commands enabled while a notebook is open");
+            _notebookMenu.HideDropDown();
             Console.WriteLine("SMOKE notebook: ok");
         }
         finally

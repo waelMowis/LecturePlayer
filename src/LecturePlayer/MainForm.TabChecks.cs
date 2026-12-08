@@ -154,9 +154,9 @@ internal sealed partial class MainForm
             _library.Sessions.Clear(); _library.Classes.Clear();
             GoHome();
             RefreshHome();
-            var rail = new[] { _activityHome, _activityExplorer, _activityClasses, _activityBoard, _activityPlan!, _activityReview, _activityLive, _activityIbada, _activityTools };
-            Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, plan, review, live, ibada, tools");
-            Check(_boardQuick.Available && _lessonQuick.Available && _lessonQuick.Text!.Contains("شرح حصة"), "quick buttons «سبورة» and «شرح حصة» for everyone");
+            var rail = new[] { _activityHome, _activityExplorer, _activityClasses, _activityBoard, _activityNotebook, _activityPlan!, _activityReview, _activityLive, _activityIbada, _activityTools };
+            Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, notebooks, plan, review, live, ibada, tools");
+            Check(_boardQuick.Available && _notebookQuick.Available && _lessonQuick.Available && _lessonQuick.Text!.Contains("شرح حصة"), "quick buttons «سبورة» «دفتر» and «شرح حصة» for everyone");
             // لا مجموعات ولا جلسات: عنوان واحد وأزرار صغيرة — ومن غير زر «المجموعات» (مكانها قائمة «الحصص»)
             // منذ 4.3.137: لا شيء يُعرض = لا قسم (كان ثلاثة أزرار عامة تزحم الرئيسية)، وأوامرها في «الحصص»
             var lm = LessonsMenuItems().OfType<ToolStripMenuItem>().Select(i => i.Text ?? "").ToList();

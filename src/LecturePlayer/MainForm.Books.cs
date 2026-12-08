@@ -1172,6 +1172,7 @@ internal sealed partial class MainForm
         pane.PickRequested += OnReaderPick;
         pane.PagesRemapped += OnPagesRemapped;
         pane.BoardChanged += OnBoardChanged;
+        pane.AiInkRequested += OnAiInkRequested;
         pane.Failed += (gen, code, message) =>
         {
             if (gen != _readerGen || IsDisposed) return;

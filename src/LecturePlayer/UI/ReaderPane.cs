@@ -49,6 +49,8 @@ internal sealed partial class ReaderPane : Panel
     public event Action<int, int[][]>? PagesRemapped;
     /// <summary>السبورة اتغيرت (صفحات/خلفيات): (رقم الفتحة، JSON).</summary>
     public event Action<int, string>? BoardChanged;
+    /// <summary>الدفتر طلب تحويل كتابة بخط اليد إلى نص: (gen، رقم الطلب، صورة PNG base64).</summary>
+    public event Action<int, string, string>? AiInkRequested;
 
     /// <summary>رقم آخر كتاب اتفتح (الرسايل القديمة بتتجاهل).</summary>
     public int Generation { get; private set; }
@@ -497,6 +499,18 @@ internal sealed partial class ReaderPane : Panel
         var r = await EvalAsync($"masar.boardSection({JsonSerializer.Serialize(name)})");
         try { return r == null ? null : JsonSerializer.Deserialize<string>(r) is { Length: > 0 } id ? id : null; } catch { return null; }
     }
+    /// <summary>رد «حوّل إلى نص» للدفتر.</summary>
+    public Task AiInkResultAsync(string id, bool ok, string textOrError)
+    {
+        var r = new System.Text.Json.Nodes.JsonObject { ["ok"] = ok, [ok ? "text" : "error"] = textOrError };
+        return Run($"masar.aiInkResult({JsonSerializer.Serialize(id)}, {JsonSerializer.Serialize(r.ToJsonString())})");
+    }
+    /// <summary>أمر في الدفتر المفتوح (من قائمة «الدفاتر»): "ok" أو السبب.</summary>
+    public async Task<string?> NotebookCommandAsync(string name)
+    {
+        var r = await EvalAsync($"masar.nbCmd({JsonSerializer.Serialize(name)})");
+        try { return r == null ? null : JsonSerializer.Deserialize<string>(r); } catch { return null; }
+    }
     public Task BoardImageAsync(string dataUrl, string name) => Run($"masar.boardImage({JsonSerializer.Serialize(dataUrl)}, {JsonSerializer.Serialize(name)})");
     public Task BoardExportAsync(string which, bool send) => Run($"masar.boardExport({JsonSerializer.Serialize(which)}, {(send ? "true" : "false")})");
 
@@ -825,6 +839,9 @@ internal sealed partial class ReaderPane : Panel
                     break;
                 case "pick" when m.Gen == Generation && m.Id != null:
                     PickRequested?.Invoke(m.Gen, m.Id, m.Kind ?? "", m.Name ?? "");
+                    break;
+                case "aiink" when m.Id != null && m.Data != null:
+                    AiInkRequested?.Invoke(m.Gen, m.Id, m.Data);
                     break;
                 case "board" when m.Board.ValueKind == JsonValueKind.Object:
                     BoardChanged?.Invoke(m.Gen, m.Board.GetRawText());

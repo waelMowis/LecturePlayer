@@ -13,6 +13,22 @@ permissions:
   contents: read
 
 jobs:
+  # 100 سيناريو للدفاتر (50 استخدام عادي + 50 خطأ متعمد) على القارئ الحقيقي في Chrome — tests/notebooks
+  notebooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright (يستخدم Chrome الموجود على الجهاز)
+        working-directory: tests/notebooks
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: npm install --no-save --no-audit --no-fund playwright@1.50.1
+      - name: سيناريوهات الدفاتر
+        run: node tests/notebooks/scenarios.mjs
+
   build:
     runs-on: windows-latest
     # معرّفات تطبيق Google تُكتب في البرنامج وقت البناء (LecturePlayer.csproj ← AssemblyMetadata)، لا في المستودع

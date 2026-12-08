@@ -3,7 +3,8 @@
 //  الشرح متخزّن برقم الصفحة الثابت (id) — ترتيب الصفحات مابيحركش الرسم.
 //  التصدير PDF فيكتور بنفس طريق «النسخة المشروحة».
 // =====================================================================
-import { Ink, InkDoc, renderSvg, W, onDark, adaptDark, safeColor } from "./ink.js";
+import { Ink, InkDoc, renderSvg, W, onDark, adaptDark, safeColor, bbox } from "./ink.js";
+const r2 = v => Math.round(v * 100) / 100;
 import { runJob, pagePlan, pagePng } from "./ink-export.js";
 import { Sci } from "./sci.js";
 
@@ -64,6 +65,73 @@ export const Board = {
     this.scroller.addEventListener("pointermove", e => { if (pan) { this.scroller.scrollLeft = pan.l - (e.clientX - pan.x); this.scroller.scrollTop = pan.t - (e.clientY - pan.y); } });
     this.scroller.addEventListener("pointerup", () => { pan = null; this.scroller.classList.remove("panning"); });
     window.addEventListener("resize", () => { if (this.ready) this.layout(); });
+    // سحب صور من ويندوز وإفلاتها على الصفحة: توضع مكان الإفلات
+    this.scroller.addEventListener("dragover", e => { if (this.ready && [...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+    this.scroller.addEventListener("drop", e => {
+      if (!this.ready || !e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      const s = Ink.surfaceAt(e.clientX, e.clientY) || this.curSurface();
+      const at = s && Ink.surfaceAt(e.clientX, e.clientY) ? Ink.toPage(s, e) : null;
+      const files = [...e.dataTransfer.files];
+      const imgs = files.filter(f => f.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name));
+      if (!imgs.length) { Ink.say("أفلت صورًا فقط (PNG أو JPG…) — ولإضافة صفحات PDF استخدم زر «صفحات PDF» في السبورة"); return; }
+      imgs.slice(0, 20).forEach((f, i) => Ink.insertImageFile(f, s, at, i));
+      if (imgs.length > 20) Ink.say("أُضيفت أول 20 صورة فقط");
+      this.refreshSoon();
+    });
+    Ink.textLayout = (key, it, o) => this.textLayout(key, it, o);
+  },
+
+  // ---------------------------------------------------------------- الكتابة على سطور الدفتر
+  /** ارتفاع سطر الكراسة بوحدات الشرح (24 نقطة) — وحدود الكتابة بين الهامشين. */
+  rows(p) { const row = 24 * W / p.w; return { row, H: W * p.h / p.w, L: 40, R: W * (1 - 0.085) - 10, top: row * 2 }; },
+  /** أول سطر فاضي في الصفحة (تحت آخر حاجة مكتوبة). */
+  nextFreeY(p) {
+    const { row, top, H } = this.rows(p);
+    let y = top;
+    for (const it of Ink.doc.items(p.id)) {
+      if (it.ly === "t" || it.tempPen) continue;
+      const b = bbox(it);
+      if (it.lock && b[3] - b[1] > H * 0.8) continue;   // صفحة PDF/صورة خلفية: مش «كتابة»
+      y = Math.max(y, Math.ceil((b[3] + 2) / row) * row);
+    }
+    return y;
+  },
+  /**
+   * مكان ومقاس نص جديد في الدفتر: يقعد على السطور (ارتفاع السطر = سطر الكراسة) بين الهامشين.
+   * type/paste: أول سطر فاضي (ولو الصفحة اتملت: الصفحة اللي بعدها أو صفحة جديدة). click: السطر اللي اتنقر فيه.
+   */
+  textLayout(key, it, o = {}) {
+    if (!this.nb()) return null;
+    let p = this.meta.pages.find(x => x.id === key); if (!p) return null;
+    const T = Ink.prefs.text;
+    let { row, H, L, R, top } = this.rows(p);
+    const size = Math.max(12, Math.min(T.size || 22, row * 0.72));
+    const out = { size, lh: r2(row) };
+    const lines = Math.max(1, String(it.text || "").split("\n").length);
+    if (o.mode === "click" && o.at) {
+      const y = Math.max(top, Math.floor(o.at[1] / row) * row);
+      out.y = r2(Math.min(y, H - row));
+      if (o.box) { out.x = o.box[0]; out.w = o.box[2]; }
+      else if (o.at[0] > W / 2) { out.x = L; out.w = r2(Math.max(160, Math.min(R, o.at[0] + 6) - L)); }
+      else { out.x = r2(o.at[0]); out.w = r2(Math.max(160, R - o.at[0])); }
+    } else if (o.mode === "convert") {
+      out.y = r2(Math.max(top, Math.floor(it.y / row) * row));
+      out.x = r2(Math.max(L, Math.min(it.x, R - 160))); out.w = r2(Math.max(160, Math.min(it.w, R - out.x)));
+    } else {
+      let y = this.nextFreeY(p);
+      if (y + row * Math.min(lines, 3) > H - row * 0.5) {
+        // الصفحة اتملت: نكمل في اللي بعدها في نفس المقطع (أو صفحة جديدة)
+        const V = this.vis(), i = V.indexOf(p);
+        let next = V[i + 1];
+        if (!next || this.nextFreeY(next) + row > H - row * 0.5) { next = this.addPage({}, i + 1); }
+        p = next; ({ row, H, L, R, top } = this.rows(p)); y = this.nextFreeY(p);
+        out._key = p.id;
+      }
+      out.y = r2(y); out.x = L; out.w = r2(R - L);
+    }
+    out.h = r2(lines * row);
+    return out;
   },
 
   // ---------------------------------------------------------------- فتح وقفل
@@ -241,6 +309,86 @@ export const Board = {
     this.markSide();
   },
   markSide() { for (const c of this.side.querySelectorAll(".bd-card")) c.classList.toggle("on", +c.dataset.n === this.cur); },
+  /** زرار الأداة الشغالة في شريط الدفتر. */
+  markTools() {
+    if (!this.tools) return;
+    const t = Ink.on ? (Ink.tool === "pen" && Ink.pen === "hl" ? "hl" : Ink.tool) : "";
+    for (const b of this.tools.querySelectorAll("[data-nbt]")) b.classList.toggle("on", b.dataset.nbt === t);
+  },
+  /**
+   * أوامر الدفتر (من شريطه، ومن قائمة «الدفاتر» في «مسار»). ترجع "ok" أو سبب عدم التنفيذ.
+   */
+  cmd(name) {
+    if (!this.ready) return "closed";
+    const inkOn = () => { if (!Ink.on && this.onInk) this.onInk(true); };
+    switch (name) {
+      case "page": this.addPage(); break;
+      case "section": this.addSection(); break;
+      case "title": this.rename(); break;
+      case "dup": this.duplicate(); break;
+      case "delpage": this.removePage(); break;
+      case "up": this.movePage(this.cur - 1, this.cur - 2); break;
+      case "down": this.movePage(this.cur - 1, this.cur); break;
+      case "pen": inkOn(); Ink.setTool("pen", Ink.pen === "hl" ? "pen" : Ink.pen); break;
+      case "hl": inkOn(); Ink.setTool("pen", "hl"); break;
+      case "eraser": inkOn(); Ink.setTool("eraser"); break;
+      case "select": inkOn(); Ink.setTool("select"); Ink.say("ارسم دائرة حول الجملة، ثم اسحبها إلى مكانها — أو إلى صفحة أخرى في العمود/الصفحات"); break;
+      case "hand": inkOn(); Ink.setTool("hand"); break;
+      case "text": {
+        inkOn(); Ink.setTool("text");
+        const s = this.curSurface();
+        if (s) Ink.typeText(s, "");
+        break;
+      }
+      case "image": this.pickImage(); break;
+      case "convert": inkOn(); if (this.onConvert) this.onConvert(); break;
+      case "undo": Ink.doUndo(); break;
+      case "redo": Ink.doRedo(); break;
+      case "export-page": this.exportPdf("cur"); break;
+      case "export-sec": this.exportPdf("sec"); break;
+      case "export-all": this.exportPdf("all"); break;
+      case "zoom-in": this.zoom(1); break;
+      case "zoom-out": this.zoom(-1); break;
+      case "zoom-fit": this.zoom(0); break;
+      default: return "unknown";
+    }
+    this.markTools();
+    return "ok";
+  },
+  /** قائمة «انقل إلى…» للتحديد: صفحات المقطع، صفحة جديدة، وأول صفحة في كل مقطع تاني. */
+  moveSelMenu(anchor) {
+    if (!Ink.sel || !this.ready) return;
+    const from = Ink.sel.key, items = [];
+    const go = (p, label) => items.push([label, () => this.moveSelToPage(p)]);
+    this.vis().forEach((p, i) => { if (p.id !== from) go(p, `📄 صفحة ${i + 1}` + (p.name ? ` · ${p.name}` : "")); });
+    items.push(["➕ صفحة جديدة بعد هذه", () => { const i = this.pageOf(from); const p = this.addPage({}, (i < 0 ? this.cur - 1 : i) + 1); this.moveSelToPage(p); }]);
+    if (this.nb()) for (const sec of this.meta.sections) {
+      if (sec.id === this.meta.sec) continue;
+      const pages = this.meta.pages.filter(p => p.sec === sec.id);
+      if (pages.length) items.push([`📁 «${sec.name}» — آخر صفحة`, () => this.moveSelToPage(pages[pages.length - 1])]);
+    }
+    this.menu(anchor, items);
+  },
+  /** التحديد ← صفحة تانية (أول مكان فاضي فيها، أو صفحة جديدة بعدها لو اتملت). */
+  moveSelToPage(p) {
+    if (!Ink.sel || !p) return;
+    const b = Ink.selBox(); if (!b) return;
+    if (p.sec && this.nb() && p.sec !== this.meta.sec) {
+      // صفحة في مقطع تاني: نفتحه الأول عشان الصفحة يبقى ليها سطح
+      const keep = { key: Ink.sel.key, ids: new Set(Ink.sel.ids) };
+      const before = Ink.doc.items(keep.key).filter(i => keep.ids.has(i.id));
+      Ink.flush();
+      this.meta.sec = p.sec; this.cur = Math.max(1, this.vis().indexOf(p) + 1);
+      this.changed(); this.goTo(this.cur, true);
+      Ink.sel = keep;   // سطح المصدر اتشال، لكن العناصر لسه في المستند
+      if (!before.length) return;
+    }
+    const { row, H } = this.rows(p);
+    let y = this.nb() ? this.nextFreeY(p) : row;
+    if (y + (b[3] - b[1]) > H) y = Math.max(0, Math.min(row * 2, H - (b[3] - b[1])));
+    Ink.moveSelTo(p.id, [Math.max(0, Math.min(b[0], W - (b[2] - b[0]))), y]);
+    this.refreshSoon();
+  },
   refreshSoon() { clearTimeout(this._rs); this._rs = setTimeout(() => this.renderSide(), 800); },
 
   // ---------------------------------------------------------------- أدوات السبورة
@@ -281,6 +429,7 @@ export const Board = {
   },
   /** شريط الدفتر: الصفحات والمقاطع وأدوات الكتابة بس. */
   buildNbTools(B) {
+    const T = (tool, label, title, fn) => { const b = B(label, title, fn); b.dataset.nbt = tool; return b; };
     this.tools.append(
       B("➕ صفحة", "صفحة جديدة بعد الحالية في هذا المقطع", () => this.addPage()),
       B("➕ مقطع", "مقطع جديد (مادة أو فصل أو وحدة) بصفحته الأولى", () => this.addSection()),
@@ -294,7 +443,14 @@ export const Board = {
         ...Object.entries(BGS).map(([k, [, l]]) => [(this.curPage().bg === k ? "✓ " : "") + l, () => this.setBg(k)]),
         null, ...Object.entries(PATS).map(([k, l]) => [(this.curPage().pat === k ? "✓ " : "") + l, () => this.setPat(k)]),
         null, ["على كل صفحات المقطع", () => this.bgAll(true)], ["على كل صفحات الدفتر", () => this.bgAll()]])),
-      B("🖼", "صورة على الصفحة (أو Ctrl+V)", () => this.pickImage()),
+      h("span", { cls: "sep" }),
+      // أدوات الكتابة في الدفتر (هي نفسها في قائمة «الدفاتر» في «مسار»)
+      T("pen", "🖊 قلم", "اكتب بالقلم أو الفأرة (أو القلم الرقمي)", () => this.cmd("pen")),
+      T("text", "⌨ كتابة", "اكتب بلوحة المفاتيح: ابدأ الكتابة مباشرة فينزل النص على أول سطر فاضي — أو انقر على سطر لتكتب فيه", () => this.cmd("text")),
+      T("select", "➤ تحديد ونقل", "ارسم دائرة حول جملة لتحديدها، ثم اسحبها إلى أي مكان — حتى إلى صفحة أخرى", () => this.cmd("select")),
+      T("eraser", "🧽 ممحاة", "امسح الكتابة (لا تمسح الصور)", () => this.cmd("eraser")),
+      B("🖼 صورة", "أدرج صورة أو أكثر (أو اسحبها من ويندوز إلى الصفحة، أو Ctrl+V)", () => this.pickImage()),
+      B("🪄 إلى نص", "حوّل الكتابة بخط اليد إلى نص بالذكاء الاصطناعي (المحدد، أو الصفحة كلها)", () => this.cmd("convert")),
       h("span", { cls: "sep" }),
       B("−", "تصغير (Ctrl+العجلة)", () => this.zoom(-1)),
       B("⟲", "مقاس الشاشة", () => this.zoom(0)),
@@ -384,14 +540,30 @@ export const Board = {
     const m = this.meta;
     if (m.sections.length <= 1) { alert("يجب أن يبقى مقطع واحد على الأقل"); return; }
     const sec = m.sections.find(x => x.id === id), pages = m.pages.filter(p => p.sec === id);
-    if (!confirm(`هل تريد حذف المقطع «${sec.name}» بكل صفحاته (${pages.length})؟ لا يمكن التراجع عن ذلك.`)) return;
-    for (const p of pages) Ink.clearPage(p.id, "all");
-    m.pages = m.pages.filter(p => p.sec !== id);
-    const i = m.sections.indexOf(sec);
-    m.sections.splice(i, 1);
-    if (m.sec === id) { m.sec = m.sections[Math.max(0, i - 1)].id; this.cur = 1; }
-    this.changed();
-    this.goTo(this.cur, true);
+    if (!confirm(`هل تريد حذف المقطع «${sec.name}» بكل صفحاته (${pages.length})؟ (يمكنك استرجاعه بـ Ctrl+Z ما دام الدفتر مفتوحًا)`)) return;
+    const saved = pages.map(p => ({ p, at: m.pages.indexOf(p), items: JSON.parse(JSON.stringify(Ink.doc.items(p.id))) }));
+    const secAt = m.sections.indexOf(sec), wasCur = m.sec === id;
+    const drop = () => {
+      for (const p of pages) { Ink.clearPage(p.id, "all"); Ink.undo.pop(); }
+      m.pages = m.pages.filter(p => p.sec !== id);
+      const i = m.sections.indexOf(sec);
+      if (i >= 0) m.sections.splice(i, 1);
+      if (m.sec === id || !m.sections.some(x => x.id === m.sec)) { m.sec = m.sections[Math.max(0, i - 1)].id; this.cur = 1; }
+      this.changed();
+      this.goTo(this.cur, true);
+    };
+    drop();
+    Ink.pushUndoCustom({
+      key: null,
+      undo: () => {
+        if (m.sections.includes(sec)) return;
+        m.sections.splice(Math.min(secAt, m.sections.length), 0, sec);
+        for (const x of saved) { m.pages.splice(Math.min(x.at, m.pages.length), 0, x.p); Ink.restore(x.p.id, JSON.parse(JSON.stringify(x.items))); }
+        if (wasCur) { m.sec = id; this.cur = 1; }
+        this.changed(); this.goTo(this.cur, true);
+      },
+      redo: () => { if (m.sections.includes(sec) && m.sections.length > 1) drop(); }
+    });
   },
   /** نقل صفحة لمقطع تاني (بتروح آخره). */
   movePageToSection(pageId, secId) {
@@ -448,12 +620,23 @@ export const Board = {
   removePage() {
     if (this.total <= 1) { alert(this.nb() ? "يجب أن تبقى صفحة واحدة في المقطع على الأقل — لحذف المقطع كله انقر عليه بالزر الأيمن" : "يجب أن تبقى صفحة واحدة على الأقل"); return; }
     const c = this.curPage();
-    if (Ink.doc.items(c.id).length && !confirm("هل تريد مسح هذه الصفحة بما عليها؟")) return;
-    Ink.clearPage(c.id, "all");
-    this.meta.pages.splice(this.meta.pages.indexOf(c), 1);
-    this.cur = Math.min(this.cur, this.total);
-    this.changed();
-    this.goTo(this.cur, true);
+    if (Ink.doc.items(c.id).length && !confirm("هل تريد مسح هذه الصفحة بما عليها؟ (يمكنك استرجاعها بـ Ctrl+Z)")) return;
+    const items = JSON.parse(JSON.stringify(Ink.doc.items(c.id))), at = this.meta.pages.indexOf(c), n = this.cur;
+    const drop = () => { Ink.clearPage(c.id, "all"); Ink.undo.pop(); const i = this.meta.pages.indexOf(c); if (i >= 0) this.meta.pages.splice(i, 1); this.cur = Math.min(this.cur, this.total); this.changed(); this.goTo(this.cur, true); };
+    drop();
+    // Ctrl+Z يرجّع الصفحة نفسها بمكانها وما عليها (لا رسمًا بلا صفحة)
+    Ink.pushUndoCustom({
+      key: null,
+      undo: () => {
+        if (this.meta.pages.includes(c)) return;
+        this.meta.pages.splice(Math.min(at, this.meta.pages.length), 0, c);
+        if (this.nb() && c.sec && !this.meta.sections.some(x => x.id === c.sec)) c.sec = this.meta.sec;
+        if (this.nb()) this.meta.sec = c.sec;
+        Ink.restore(c.id, JSON.parse(JSON.stringify(items)));
+        this.changed(); this.goTo(Math.max(1, this.vis().indexOf(c) + 1) || n, true);
+      },
+      redo: () => { if (this.meta.pages.includes(c) && this.total > 1) { if (this.nb()) this.meta.sec = c.sec; this.cur = this.vis().indexOf(c) + 1; drop(); } }
+    });
   },
   movePage(from, to) {
     if (to < 0 || to >= this.total || from === to) return;
@@ -507,7 +690,14 @@ export const Board = {
   },
 
   pickImage() {
-    const f = h("input", { type: "file", accept: "image/*", onchange: () => { if (f.files[0]) { const s = Ink.surfaces.get(this.curPage().id); Ink.insertImageFile(f.files[0], s); this.refreshSoon(); } } });
+    const f = h("input", { type: "file", accept: "image/*", multiple: true, onchange: () => {
+      const files = [...(f.files || [])].slice(0, 20);
+      if (!files.length) return;
+      if (this.onInk && !Ink.on) this.onInk(true);
+      const s = Ink.surfaces.get(this.curPage().id) || this.curSurface();
+      files.forEach((x, i) => Ink.insertImageFile(x, s, null, i));
+      this.refreshSoon();
+    } });
     f.click();
   },
   /** صفحة جديدة عليها صورة بمقاسها (لقطة شاشة مثلًا). */
