@@ -700,7 +700,7 @@ internal sealed partial class ReaderPane : Panel
                     SciWebRequested?.Invoke(m.Message, m.Name ?? "", m.Code ?? "");
                     break;
                 case "ardu" when m.Id != null && m.Code != null:
-                    _ = CompileArduinoAsync(m.Id, m.Code);
+                    _ = CompileArduinoAsync(m.Id, m.Code, m.Name);
                     break;
                 case "text" when m.Id != null && _texts.TryGetValue(m.Id, out var tx):
                     if (m.Pages.ValueKind == JsonValueKind.Array)

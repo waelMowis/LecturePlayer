@@ -37,6 +37,7 @@ internal partial class MainForm
           delay(100);
         }
         """;
+    private const string SmokeArduLedNoRes = "void setup() { pinMode(5, OUTPUT); pinMode(6, OUTPUT); digitalWrite(5, HIGH); }\nvoid loop() { }\n";
     private const string SmokeArduServo = """
         #include <Servo.h>
         Servo s;
@@ -76,9 +77,17 @@ internal partial class MainForm
         Check(Arduino.ToolsDir() != null, "toolchain next to the app");
         Check(Arduino.Explain("'dlay' was not declared in this scope", out bool known)?.Contains("dlay") == true && known, "explain");
 
+        Js("localStorage.setItem('masar.ardu.full','0');'ok'");
         Js("window.__ard=null;masar.sciTest().Sci.ardu.open({code:" + JsonSerializer.Serialize(SmokeArduGood) + "}).then(()=>window.__ard='ok',e=>window.__ard=String(e.message));'ok'");
         Check(Until(() => Js("String(window.__ard)") != "null", 15_000), "window opened");
-        Check(Js("String(window.__ard)+':'+!!document.querySelector('.ard-win wokwi-arduino-uno')+':'+(document.querySelectorAll('.ard-gut div').length===document.querySelector('.ard-ta').value.split('\\n').length)") == "ok:true:true", "window: " + Js("String(window.__ard)"));
+        Check(Js("String(window.__ard)+':'+!!document.querySelector('.ard-win wokwi-arduino-uno')+':'+!!document.querySelector('.ard-win .cm-editor')+':'+(masar.sciTest().Sci.ardu.editor.value.split('\\n').length>10)") == "ok:true:true:true", "window: " + Js("String(window.__ard)"));
+
+        // ملء الشاشة: الزر يكبّر البرنامج كله ويرجعه
+        bool full0 = _fullscreen;
+        Js("document.querySelector('.ard-win .ard-full').click();'ok'");
+        Check(Until(() => _fullscreen != full0, 5000), "fullscreen on");
+        Js("document.querySelector('.ard-win .ard-full').click();'ok'");
+        Check(Until(() => _fullscreen == full0, 5000), "fullscreen off");
 
         // كود فيه أخطاء
         Js("window.__arc=null;masar.sciTest().Sci.ardu.compile(" + JsonSerializer.Serialize(SmokeArduBad) + ").then(r=>window.__arc=r);'ok'");
@@ -112,7 +121,7 @@ internal partial class MainForm
 
         // عرض الأخطاء في النافذة
         Js("(()=>{const A=masar.sciTest().Sci.ardu;A.stop(true);A.ui.ta.value=" + JsonSerializer.Serialize(SmokeArduBad) + ";A.ui.ta.dispatchEvent(new Event('input'));A.run();return 'ok'})()");
-        Check(Until(() => Js("String(document.querySelectorAll('.ard-prob.err').length>=2&&document.querySelectorAll('.ard-gut div.err').length>=2)") == "true", 120_000), "errors shown in window");
+        Check(Until(() => Js("String(document.querySelectorAll('.ard-prob.err').length>=2&&document.querySelectorAll('.cm-lint-marker-error').length>=1)") == "true", 120_000), "errors shown in window");
         SaveSmokeShot(this, "arduino-errors");
         Js("masar.sciTest().Sci.apps.close();'ok'");
         Check(Until(() => Js("String(!document.querySelector('.ard-win'))") == "true", 3000), "window closed");
@@ -213,13 +222,14 @@ internal partial class MainForm
         Js("masar.sciTest().Sci.ardu.circuit.setCtl('us1',40);'ok'");
         Check(Until(() => Last() is "D=39" or "D=40" or "D=41", 10_000), "distance 40 cm: " + Last());
 
-        // 3) حساسات + مفتاح + RGB (بدون مقاومة ← تحذير)
+        // 3) حساسات + مفتاح + RGB بمقاومات (المحاكاة الكهربائية: من غير مقاومة الليد بيحترق)
         Run(SmokeArduSensors, """
             await C.addPart('photoresistor-sensor',{id:'ldr1',x:-200,y:-90},true);await C.addPart('ntc-temperature-sensor',{id:'ntc1',x:-200,y:20},true);
             await C.addPart('pir-motion-sensor',{id:'pir1',x:330,y:-60},true);await C.addPart('slide-switch',{id:'sw1',x:330,y:80},true);await C.addPart('rgb-led',{id:'rgb1',x:330,y:170},true);
             W('ldr1:VCC','uno:5V');W('ldr1:GND','uno:GND.2');W('ldr1:AO','uno:A0');W('ntc1:VCC','uno:5V');W('ntc1:GND','uno:GND.2');W('ntc1:OUT','uno:A1');
             W('pir1:VCC','uno:5V');W('pir1:GND','uno:GND.1');W('pir1:OUT','uno:7');W('sw1:1','uno:GND.1');W('sw1:2','uno:4');W('sw1:3','uno:5V');
-            W('rgb1:R','uno:3');W('rgb1:G','uno:5');W('rgb1:B','uno:6');W('rgb1:COM','uno:GND.3');C.setCtl('ntc1',40);C.setCtl('ldr1',20)
+            await C.addPart('resistor',{id:'ra',x:250,y:200},true);await C.addPart('resistor',{id:'rb',x:250,y:230},true);await C.addPart('resistor',{id:'rc',x:250,y:260},true);
+            W('uno:3','ra:1');W('ra:2','rgb1:R');W('uno:5','rb:1');W('rb:2','rgb1:G');W('uno:6','rc:1');W('rc:2','rgb1:B');W('rgb1:COM','uno:GND.3');C.setCtl('ntc1',40);C.setCtl('ldr1',20)
             """, "sensors circuit");
         // القراءة بعد ما الإضاءة (20 لوكس) تثبت — أول سطر ممكن يكون قبلها (كان بيطلع 7 أحيانًا)
         static int LdrOf(string line) => int.TryParse(System.Text.RegularExpressions.Regex.Match(line, @"L=(\d+)").Groups[1].Value, out var v) ? v : -1;
@@ -233,8 +243,8 @@ internal partial class MainForm
         SaveSmokeShot(this, "arduino-sensors");
 
         // التحذير: ليد بدون مقاومة
-        Js("(async()=>{const A=masar.sciTest().Sci.ardu;A.stop(true);const C=A.circuit;await C.addPart('led',{id:'led9',x:0,y:0},true);C.topology();C.moveTo('led9','A',...C.holeAt('uno','5'));C.changed(false);A.start(A.hex)})();'ok'");
-        Check(Until(() => Js("String(masar.sciTest().Sci.ardu.circuit.warn.some(w=>w.includes('بدون مقاومة')))") == "true", 10_000), "warning: LED without resistor: " + Js("JSON.stringify(masar.sciTest().Sci.ardu.circuit.warn)"));
+        Js("(async()=>{const A=masar.sciTest().Sci.ardu;A.stop(true);await A.open({code:" + JsonSerializer.Serialize(SmokeArduLedNoRes) + ",circuit:{parts:[{id:'uno',type:'uno',x:0,y:0}],wires:[]}});const C=A.circuit;await C.addPart('led',{id:'led9',x:0,y:0},true);C.topology();C.moveTo('led9','A',...C.holeAt('uno','5'));C.changed(false);await A.run()})();'ok'");
+        Check(Until(() => Js("String(masar.sciTest().Sci.ardu.circuit.warn.some(w=>w.includes('مقاومة')))") == "true", 240_000), "warning: LED without resistor: " + Js("JSON.stringify(masar.sciTest().Sci.ardu.circuit.warn)"));
         Js("masar.sciTest().Sci.ardu.stop(true);masar.sciTest().Sci.apps.close();'ok'");
         Console.WriteLine("SMOKE arduino circuit: ok");
         RunArduinoBlocksChecks(Js, Until);
@@ -269,7 +279,7 @@ internal partial class MainForm
         string code = Js("String(window.__abl.code||window.__abl.err)");
         Console.WriteLine("SMOKE arduino blocks code: " + code.Replace("\n", " | "));
         Check(code.Contains("Serial.begin(9600);") && code.Contains("= analogRead(A0);") && System.Text.RegularExpressions.Regex.IsMatch(code, @"if \(\w+ > 500\) \{") && code.Contains("digitalWrite(13, LOW);") && code.Contains("Serial.println("), "generated code: " + code);
-        Check(Js("String(window.__abl.cats===9&&window.__abl.preview)") == "true", "toolbox + preview: " + Js("JSON.stringify(window.__abl)"));
+        Check(Js("String(window.__abl.cats===13&&window.__abl.preview)") == "true", "toolbox + preview: " + Js("JSON.stringify(window.__abl)"));
         SaveSmokeShot(this, "arduino-blocks");
         Js("window.__abr=null;masar.sciTest().Sci.ardu.run().then(()=>window.__abr=String(masar.sciTest().Sci.ardu.uno?.running));'ok'");
         Check(Until(() => Js("String(window.__abr)") != "null", 240_000) && Js("String(window.__abr)") == "true", "blocks program compiled and running: " + Js("document.querySelector('.sci-win-msg').textContent"));
@@ -290,13 +300,14 @@ internal partial class MainForm
     {
         static void Check(bool ok, string what) { if (!ok) throw new Exception("arduino projects: " + what); }
         Js("masar.sciTest().Sci.open('comp'); 'ok'");
-        Check(Until(() => Js("document.querySelectorAll('.sci-panel .sci-tile[data-ardu]').length+':'+document.querySelectorAll('.sci-panel .sci-tile[data-project]').length") == "2:10", 5000), "comp tab tiles: " + Js("document.querySelectorAll('.sci-panel .sci-tile').length"));
+        Check(Until(() => Js("document.querySelectorAll('.sci-panel .sci-tile[data-ardu]').length+':'+document.querySelectorAll('.sci-panel .sci-tile[data-project]').length") == "2:"+Js("String(masar.sciTest().Sci.ardu.PROJECTS.length)"), 5000), "comp tab tiles: " + Js("document.querySelectorAll('.sci-panel .sci-tile').length"));
         SaveSmokeShot(this, "arduino-tab");
 
         // كل المشاريع بتترجم
         Js("""
             window.__apc=null;(async()=>{const A=masar.sciTest().Sci.ardu,r=[];
-            for(const p of A.PROJECTS){const c=await A.compile(p.code);r.push(p.id+':'+(c.ok?'ok':(c.error||c.problems.map(x=>x.line+' '+x.orig).join('; '))))}
+            for(const p of A.PROJECTS){const mc=((p.c&&p.c.parts)||[]).find(x=>x.type==='attiny85'||x.type==='nano'),list=[[p.id,p.code,mc?mc.type:'uno'],...Object.entries(p.codes||{}).map(([k,v])=>[p.id+'/'+k,v.code||v,'uno'])];
+            for(const [id,code,board] of list){if(!String(code||'').trim())continue;const c=await A.compile(code,board);r.push(id+':'+(c.ok?'ok':(c.error||c.problems.map(x=>x.line+' '+x.orig).join('; '))))}}
             window.__apc=r.join(' | ')})();'ok'
             """);
         Check(Until(() => Js("String(window.__apc)") != "null", 300_000), "projects compiled");

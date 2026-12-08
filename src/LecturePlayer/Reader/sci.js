@@ -301,8 +301,9 @@ export const Sci = {
           this.tile("🧩", "أردوينو بالكتل", "كتل عربية تتحول إلى كود أردوينو وتعمل في المحاكي نفسه", () => go(Ardu.open({ mode: "blocks" })), { "data-ardu": "blocks" })),
         this.section("البرمجة بالكتل (بدون إنترنت)",
           this.tile("🤖", "البرمجة بالكتل (مبنية على Scratch 3)", "قصص وألعاب ورسوم متحركة بالكتل، بالعربية، مع مكتبة الكائنات والخلفيات والأصوات", () => go(ScratchApp.open({})), { "data-scratch": "1" })),
-        this.section("مشاريع جاهزة (الكود والدائرة)", h("div", { cls: "sci-ardu-prj" }, Ardu.PROJECTS.map(p =>
-          this.tile(p.icon, p.name, p.sub, () => go(Ardu.openProject(p.id)), { "data-project": p.id })))),
+        ...["البدايات", "الحساسات", "الشاشات والإضاءة", "المحركات والصوت", "متقدم"].map(cat =>
+          this.section("مشاريع جاهزة: " + cat, h("div", { cls: "sci-ardu-prj" }, Ardu.PROJECTS.filter(p => (p.cat || "البدايات") === cat).map(p =>
+            this.tile(p.icon, p.name, p.sub, () => go(Ardu.openProject(p.id)), { "data-project": p.id }))))),
       ];
     }
     return [
