@@ -13,8 +13,8 @@ internal sealed record BookHighlightRef(Book Book, Highlight Highlight);
 /// </summary>
 internal sealed partial class MainForm
 {
-    /// <summary>للفحص: رد Claude بدل الطلب الحقيقي.</summary>
-    internal static Func<string, string>? SmokeClaudeReply;
+    /// <summary>للفحص: رد محفوظ بدل الطلب الحقيقي.</summary>
+    internal static Func<string, string>? SmokeAiReply;
 
     // =====================================================================
     //  التظليل
@@ -281,10 +281,10 @@ internal sealed partial class MainForm
     //  الذكاء الاصطناعي
     // =====================================================================
 
-    private async Task<string?> AskClaudeForBookAsync(string what, (string System, string User, int MaxTokens) prompt, CancellationToken ct)
+    private async Task<string?> AskAiForBookAsync(string what, (string System, string User, int MaxTokens) prompt, CancellationToken ct)
     {
-        if (SmokeClaudeReply != null) return SmokeClaudeReply(prompt.User);
-        return await RunClaudeAsync(what, prompt, ct);
+        if (SmokeAiReply != null) return SmokeAiReply(prompt.User);
+        return await RunAiAsync(what, prompt, ct);
     }
 
     /// <summary>بيجهّز النص (ولو الصفحات متصوّرة بيعرض الـ OCR) وبعدين يشغّل المهمة.</summary>
@@ -308,28 +308,28 @@ internal sealed partial class MainForm
             await work(text, cts.Token);
         }
         catch (OperationCanceledException) { ShowStatus("أُلغي"); }
-        catch (ClaudeException ex) { Dialogs.Error(this, ex.Message); }
-        catch (FormatException ex) { Dialogs.Error(this, $"ردّ Claude بشكل غير مفهوم ({what}). حاول مرة أخرى.\n\n{ex.Message}"); }
+        catch (AiException ex) { Dialogs.Error(this, ex.Message); }
+        catch (FormatException ex) { Dialogs.Error(this, $"ردّ {AiName} بشكل غير مفهوم ({what}). حاول مرة أخرى.\n\n{ex.Message}"); }
         catch (Exception ex) { Log.Error(what, ex); Dialogs.Error(this, $"فشل {what}:\n{ex.Message}"); }
         finally { EndSmart(cts); }
     }
 
     internal Task SummarizeBookPartAsync(Book b, string part, int from, int to) => WithBookTextAsync(b, from, to, "الملخص", async (text, ct) =>
     {
-        string? reply = await AskClaudeForBookAsync("الملخص", AiTasks.BookSummaryPrompt(b.Title, part, text.Joined(from, to)), ct);
+        string? reply = await AskAiForBookAsync("الملخص", AiTasks.BookSummaryPrompt(b.Title, part, text.Joined(from, to)), ct);
         if (reply == null) return;
         _lastBookAiText = reply;
-        if (SmokeClaudeReply != null) return;
+        if (SmokeAiReply != null) return;
         new TextViewerForm($"ملخص: {part} — {b.Title}", reply, NotesExporter.SafeFileName(b.Title + " - " + part) + " - ملخص.md",
             Act("ضعه في ملاحظات الكتاب", edited => AppendBookNotes(b, $"## ملخص: {part}\n\n{edited}"))) { Tag = LibraryBoundTag }.Show(this);
     });
 
     internal Task ExplainPageAsync(Book b, int page, string? question) => WithBookTextAsync(b, Math.Max(1, page - 1), page + 1, "الشرح", async (text, ct) =>
     {
-        string? reply = await AskClaudeForBookAsync("الشرح", AiTasks.BookExplainPrompt(b.Title, page, text.Joined(Math.Max(1, page - 1), page + 1), question), ct);
+        string? reply = await AskAiForBookAsync("الشرح", AiTasks.BookExplainPrompt(b.Title, page, text.Joined(Math.Max(1, page - 1), page + 1), question), ct);
         if (reply == null) return;
         _lastBookAiText = reply;
-        if (SmokeClaudeReply != null) return;
+        if (SmokeAiReply != null) return;
         new TextViewerForm($"الصفحة {page} — {b.Title}", (string.IsNullOrWhiteSpace(question) ? "" : $"**سؤالك:** {question}\n\n") + reply,
             NotesExporter.SafeFileName(b.Title) + $" - ص {page}.md",
             Act("ضعه في ملاحظات الكتاب", edited => AppendBookNotes(b, $"## صفحة {page}\n\n{edited}"))) { Tag = LibraryBoundTag }.Show(this);
@@ -337,12 +337,12 @@ internal sealed partial class MainForm
 
     internal Task QuizBookPartAsync(Book b, string part, int from, int to) => WithBookTextAsync(b, from, to, "الاختبار", async (text, ct) =>
     {
-        string? reply = await AskClaudeForBookAsync("الاختبار", AiTasks.BookQuizPrompt(b.Title, part, text.Joined(from, to)), ct);
+        string? reply = await AskAiForBookAsync("الاختبار", AiTasks.BookQuizPrompt(b.Title, part, text.Joined(from, to)), ct);
         if (reply == null) return;
         var questions = AiTasks.ParseBookQuiz(reply, b.PageCount);
         _lastBookQuiz = questions;
-        if (questions.Count == 0) { Dialogs.Info(this, "لم يُرجع Claude أسئلة صالحة. حاول مرة أخرى."); return; }
-        if (SmokeClaudeReply != null) return;
+        if (questions.Count == 0) { Dialogs.Info(this, $"لم يُرجع {AiName} أسئلة صالحة. حاول مرة أخرى."); return; }
+        if (SmokeAiReply != null) return;
         new QuizForm($"{part} — {b.Title}", questions, page => OpenBook(b, (int)page), (score, total) =>
             LogJournal(new JournalEntry { Kind = JournalEntry.Quiz, StartUtc = DateTime.UtcNow, Score = score, Total = total, CourseId = "book:" + b.Id, VideoPath = b.Path }),
             "اذهب إلى هذه الصفحة في الكتاب").Show(this);

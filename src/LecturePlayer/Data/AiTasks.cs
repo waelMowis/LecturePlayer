@@ -10,8 +10,8 @@ public sealed record QuizQuestion(string Question, List<string> Options, int Ans
 public sealed record AskSource(int Number, VideoItem Video, long TimeMs, string Text);
 
 /// <summary>
-/// المهام اللي بتستخدم Claude: ملخص، فصول، اختبار، واسأل الكورس.
-/// البرومبتات والتحليل هنا (بتتختبر من غير نت)، والإرسال في ClaudeClient.
+/// المهام اللي بتستخدم الذكاء الاصطناعي: ملخص، فصول، اختبار، واسأل الكورس.
+/// البرومبتات والتحليل هنا (بتتختبر من غير نت)، والإرسال في IAiClient (Data/AiProviders.cs).
 /// </summary>
 public static class AiTasks
 {

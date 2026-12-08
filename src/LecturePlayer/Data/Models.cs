@@ -1050,7 +1050,50 @@ public sealed class AppSettings
         set => ClaudeApiKeyProtected = SecretStore.Protect(value?.Trim());
     }
 
+    /// <summary>موديل Claude (اسم قديم، بيفضل عشان الإعدادات الموجودة).</summary>
     public string AiModel { get; set; } = ClaudeClient.DefaultModel;
+
+    /// <summary>المزوّد المختار: claude / openai / gemini / openrouter / ollama / custom.</summary>
+    public string AiProvider { get; set; } = AiProviders.ClaudeId;
+
+    /// <summary>مفاتيح باقي المزوّدين، كل واحد متشفّر بـ DPAPI زي مفتاح Claude.</summary>
+    public Dictionary<string, string> AiKeysProtected { get; set; } = new();
+    /// <summary>الموديل المختار لكل مزوّد غير Claude.</summary>
+    public Dictionary<string, string> AiModels { get; set; } = new();
+    /// <summary>عنوان الخادم لما المستخدم يغيّره (Ollama على جهاز تاني، أو خادم مخصص).</summary>
+    public Dictionary<string, string> AiBaseUrls { get; set; } = new();
+
+    public string GetAiKey(string provider) =>
+        provider == AiProviders.ClaudeId ? ClaudeApiKey
+        : AiKeysProtected.TryGetValue(provider, out var v) ? SecretStore.Unprotect(v) : "";
+
+    public void SetAiKey(string provider, string? key)
+    {
+        if (provider == AiProviders.ClaudeId) { ClaudeApiKey = key ?? ""; return; }
+        if (string.IsNullOrWhiteSpace(key)) AiKeysProtected.Remove(provider);
+        else AiKeysProtected[provider] = SecretStore.Protect(key.Trim());
+    }
+
+    public string GetAiModel(string provider) =>
+        provider == AiProviders.ClaudeId ? AiModel
+        : AiModels.TryGetValue(provider, out var m) && !string.IsNullOrWhiteSpace(m) ? m
+        : AiProviders.Find(provider).DefaultModel;
+
+    public void SetAiModel(string provider, string? model)
+    {
+        string m = string.IsNullOrWhiteSpace(model) ? AiProviders.Find(provider).DefaultModel : model.Trim();
+        if (provider == AiProviders.ClaudeId) AiModel = m;
+        else AiModels[provider] = m;
+    }
+
+    public string GetAiBaseUrl(string provider) =>
+        AiBaseUrls.TryGetValue(provider, out var u) && !string.IsNullOrWhiteSpace(u) ? u : AiProviders.Find(provider).BaseUrl;
+
+    public void SetAiBaseUrl(string provider, string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || url.Trim() == AiProviders.Find(provider).BaseUrl) AiBaseUrls.Remove(provider);
+        else AiBaseUrls[provider] = url.Trim();
+    }
 
     /// <summary>حد التوكنز في الشهر (0 = من غير حد).</summary>
     public long AiMonthlyTokenCap { get; set; } = 2_000_000;

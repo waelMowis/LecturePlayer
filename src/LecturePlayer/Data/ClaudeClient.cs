@@ -6,22 +6,11 @@ using System.Text.Json.Nodes;
 
 namespace LecturePlayer.Data;
 
-public sealed record ClaudeReply(string Text, int InputTokens, int OutputTokens, string? StopReason)
-{
-    public int TotalTokens => InputTokens + OutputTokens;
-}
-
-public sealed class ClaudeException : Exception
-{
-    public int? Status { get; }
-    public ClaudeException(string message, int? status = null) : base(message) => Status = status;
-}
-
 /// <summary>
 /// عميل بسيط لـ Claude Messages API (HttpClient من غير مكتبات).
 /// المفتاح بيتحفظ في إعدادات الجهاز ده بس (settings.json في فولدر البيانات)، مش في ملف القائمة المتزامن.
 /// </summary>
-public sealed class ClaudeClient
+public sealed class ClaudeClient : IAiClient
 {
     public const string Endpoint = "https://api.anthropic.com/v1/messages";
     public const string ApiVersion = "2023-06-01";
@@ -35,7 +24,7 @@ public sealed class ClaudeClient
 
     public ClaudeClient(string apiKey, HttpClient? http = null)
     {
-        if (string.IsNullOrWhiteSpace(apiKey)) throw new ClaudeException("لا يوجد مفتاح Claude. أضفه من الإعدادات ← الذكاء الاصطناعي (فعّل الوضع المتقدم إن لم يظهر).");
+        if (string.IsNullOrWhiteSpace(apiKey)) throw new AiException("لا يوجد مفتاح Claude. أضفه من الإعدادات ← الذكاء الاصطناعي (فعّل الوضع المتقدم إن لم يظهر).");
         _apiKey = apiKey.Trim();
         _http = http ?? SharedHttp;
     }
@@ -54,7 +43,7 @@ public sealed class ClaudeClient
         return body.ToJsonString();
     }
 
-    public static ClaudeReply ParseReply(string json)
+    public static AiReply ParseReply(string json)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -70,7 +59,7 @@ public sealed class ClaudeClient
             if (u.TryGetProperty("output_tokens", out var o)) outTok = o.GetInt32();
         }
         string? stop = root.TryGetProperty("stop_reason", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
-        return new ClaudeReply(sb.ToString(), inTok, outTok, stop);
+        return new AiReply(sb.ToString(), inTok, outTok, stop);
     }
 
     public static string ErrorMessage(int status, string body)
@@ -94,7 +83,7 @@ public sealed class ClaudeClient
         return $"خطأ من Claude ({status}). {hint}" + (msg != null ? "\n" + msg : "");
     }
 
-    public async Task<ClaudeReply> SendAsync(string model, string? system, IReadOnlyList<(string Role, string Content)> messages,
+    public async Task<AiReply> SendAsync(string model, string? system, IReadOnlyList<(string Role, string Content)> messages,
         int maxTokens, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, Endpoint)
@@ -107,17 +96,34 @@ public sealed class ClaudeClient
 
         HttpResponseMessage resp;
         try { resp = await _http.SendAsync(req, ct); }
-        catch (HttpRequestException ex) { throw new ClaudeException("لا يوجد اتصال بـ Claude: " + ex.Message); }
+        catch (HttpRequestException ex) { throw new AiException("لا يوجد اتصال بـ Claude: " + ex.Message); }
         using (resp)
         {
             string body = await resp.Content.ReadAsStringAsync(ct);
-            if (!resp.IsSuccessStatusCode) throw new ClaudeException(ErrorMessage((int)resp.StatusCode, body), (int)resp.StatusCode);
+            if (!resp.IsSuccessStatusCode) throw new AiException(ErrorMessage((int)resp.StatusCode, body), (int)resp.StatusCode);
             return ParseReply(body);
         }
     }
 
-    public Task<ClaudeReply> AskAsync(string model, string? system, string user, int maxTokens, CancellationToken ct) =>
+    public Task<AiReply> AskAsync(string model, string? system, string user, int maxTokens, CancellationToken ct) =>
         SendAsync(model, system, new[] { ("user", user) }, maxTokens, ct);
+
+    /// <summary>الموديلات المتاحة للمفتاح ده (GET /v1/models).</summary>
+    public async Task<List<string>> ListModelsAsync(CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/v1/models?limit=100");
+        req.Headers.Add("x-api-key", _apiKey);
+        req.Headers.Add("anthropic-version", ApiVersion);
+        HttpResponseMessage resp;
+        try { resp = await _http.SendAsync(req, ct); }
+        catch (HttpRequestException ex) { throw new AiException("لا يوجد اتصال بـ Claude: " + ex.Message); }
+        using (resp)
+        {
+            string body = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode) throw new AiException(ErrorMessage((int)resp.StatusCode, body), (int)resp.StatusCode);
+            return OpenAiCompatClient.ParseModelIds(body);
+        }
+    }
 }
 
 /// <summary>حد شهري للتوكنز عشان الفاتورة متفاجئكش.</summary>
@@ -136,7 +142,7 @@ public static class AiBudget
         return $"وصلت إلى الحد الشهري للذكاء الاصطناعي ({used:N0} من {s.AiMonthlyTokenCap:N0} وحدة).\nارفع الحد من الإعدادات إن أردت المتابعة.";
     }
 
-    public static void Record(AppSettings s, DateTime nowUtc, ClaudeReply r)
+    public static void Record(AppSettings s, DateTime nowUtc, AiReply r)
     {
         string key = MonthKey(nowUtc);
         if (s.AiUsageMonth != key) { s.AiUsageMonth = key; s.AiUsageTokens = 0; }
