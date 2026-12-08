@@ -181,7 +181,7 @@ internal sealed partial class MainForm
 
     private void MarkUdemyWatched(VideoItem v)
     {
-        v.Watched = true;
+        v.SetWatched(true);
         v.Touch();
         LogWatched(v);
         RefreshGroup(_currentGroup);

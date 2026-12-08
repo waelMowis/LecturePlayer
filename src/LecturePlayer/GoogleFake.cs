@@ -35,6 +35,30 @@ internal sealed class GoogleFake : HttpMessageHandler
     public bool GrantDriveScope = true;
     public int DevicePendingPolls = 2;
     public bool DeviceDeny;
+    /// <summary>عدد أسئلة الموافقة التالية التي تفشل كأن الشبكة انقطعت لحظة.</summary>
+    public int DeviceNetFailPolls;
+    /// <summary>سؤال الموافقة التالي يرد «انتهت مدة الكود» (مرة واحدة)، والكود التالي مختلف.</summary>
+    public bool DeviceExpireOnce;
+    private int _deviceCodes;
+    /// <summary>الصلاحيات التي تُمنح فوق Drive (التقويم مثلًا).</summary>
+    public string ExtraScope = "";
+    /// <summary>تقويم Google الوهمي: التقاويم والمواعيد (بالمعرّف)، وكل تغيير يأخذ رقمًا (رمز المزامنة).</summary>
+    public readonly Dictionary<string, JsonObject> Calendars = new();
+    public readonly Dictionary<string, JsonObject> CalEvents = new();
+    private readonly Dictionary<string, long> _calSeqOf = new();
+    private long _calSeq;
+    /// <summary>تعديل من «واجهة Google» في الفحص: الموعد يأخذ ختمًا جديدًا ورقم تغيير.</summary>
+    public void CalTouch(string id, Action<JsonObject> change)
+    {
+        lock (_lock)
+        {
+            var e = CalEvents[id];
+            change(e);
+            e["updated"] = DateTime.UtcNow.AddSeconds(2).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
+            _calSeqOf[id] = ++_calSeq;
+        }
+    }
+    public void CalAdd(JsonObject e) { lock (_lock) { CalEvents[(string)e["id"]!] = e; e["status"] ??= "confirmed"; e["updated"] = DateTime.UtcNow.AddSeconds(2).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"); _calSeqOf[(string)e["id"]!] = ++_calSeq; } }
     public bool Offline;        // كل طلب يفشل كأن الإنترنت مقطوع
     public int PageSize = 7;    // صفحات صغيرة: السرد على صفحات يُفحص
     public long Limit = 15L * 1024 * 1024 * 1024;
@@ -58,6 +82,8 @@ internal sealed class GoogleFake : HttpMessageHandler
         Data.GoogleAuth.DeviceCodeUrl = Host + "/device/code";
         Data.GoogleAuth.RevokeUrl = Host + "/revoke";
         Data.GoogleAuth.Http = new HttpClient(this, disposeHandler: false);
+        Data.GoogleCalendarSync.Api = Host + "/calendar/v3";
+        MainForm.CalendarHttp = new HttpClient(this, disposeHandler: false);
         Data.GoogleDrive.ApiBase = Host + "/drive/v3";
         Data.GoogleDrive.UploadBase = Host + "/upload/drive/v3";
         Data.GoogleAuth.TestDesktopId = "desk-id"; Data.GoogleAuth.TestDesktopSecret = "desk-secret";
@@ -72,6 +98,8 @@ internal sealed class GoogleFake : HttpMessageHandler
         Data.GoogleAuth.DeviceCodeUrl = "https://oauth2.googleapis.com/device/code";
         Data.GoogleAuth.RevokeUrl = "https://oauth2.googleapis.com/revoke";
         Data.GoogleAuth.Http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        Data.GoogleCalendarSync.Api = "https://www.googleapis.com/calendar/v3";
+        MainForm.CalendarHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         Data.GoogleDrive.ApiBase = "https://www.googleapis.com/drive/v3";
         Data.GoogleDrive.UploadBase = "https://www.googleapis.com/upload/drive/v3";
         Data.GoogleAuth.TestDesktopId = Data.GoogleAuth.TestDesktopSecret = Data.GoogleAuth.TestTvId = Data.GoogleAuth.TestTvSecret = null;
@@ -89,7 +117,7 @@ internal sealed class GoogleFake : HttpMessageHandler
         string access = "acc-" + Guid.NewGuid().ToString("N"), refresh = "ref-" + Guid.NewGuid().ToString("N");
         AccessTokens.Add(access);
         var o = new JsonObject { ["access_token"] = access, ["expires_in"] = 3599, ["id_token"] = IdToken(), ["token_type"] = "Bearer",
-            ["scope"] = GrantDriveScope ? "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/drive.file" : "openid email" };
+            ["scope"] = (GrantDriveScope ? "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/drive.file" : "openid email") + (ExtraScope.Length > 0 ? " " + ExtraScope : "") };
         if (withRefresh) { RefreshTokens.Add(refresh); o["refresh_token"] = refresh; }
         return o;
     }
@@ -116,6 +144,11 @@ internal sealed class GoogleFake : HttpMessageHandler
         string path = req.RequestUri!.AbsolutePath;
         var q = Data.GoogleAuth.Query(req.RequestUri.Query.Length > 0 ? "?" + req.RequestUri.Query.TrimStart('?') : "");
         byte[] body = req.Content == null ? Array.Empty<byte>() : await req.Content.ReadAsByteArrayAsync(ct);
+        if (path == "/token" && DeviceNetFailPolls > 0 && Encoding.UTF8.GetString(body).Contains("device_code"))
+        {
+            DeviceNetFailPolls--;
+            throw new HttpRequestException("network blip (fake)");
+        }
         lock (_lock)
         {
             Log.Add(req.Method + " " + path);
@@ -127,6 +160,7 @@ internal sealed class GoogleFake : HttpMessageHandler
             if (bearer == null || !AccessTokens.Contains(bearer)) return Json(HttpStatusCode.Unauthorized, new JsonObject { ["error"] = new JsonObject { ["code"] = 401 } });
 
             if (req.Method != HttpMethod.Get) Writes++;
+            if (path.StartsWith("/calendar/v3/")) return Calendar(req.Method, path["/calendar/v3".Length..], q, body);
             if (path == "/drive/v3/about")
                 return Json(HttpStatusCode.OK, new JsonObject { ["storageQuota"] = new JsonObject { ["limit"] = Limit.ToString(), ["usage"] = Files.Values.Sum(f => (long)f.Data.Length).ToString() } });
             if (path == "/drive/v3/files" && req.Method == HttpMethod.Get) return List(q);
@@ -178,7 +212,10 @@ internal sealed class GoogleFake : HttpMessageHandler
         if (path == "/device/code")
         {
             _devicePolls = 0;
-            return Json(HttpStatusCode.OK, new JsonObject { ["device_code"] = "dev-code", ["user_code"] = "ABCD-EFGH", ["verification_url"] = "https://www.google.com/device", ["interval"] = 1, ["expires_in"] = 600 });
+            _deviceCodes++;
+            string userCode = _expiredIssued ? "NEXT-CODE" : "ABCD-EFGH";
+            _expiredIssued = false;
+            return Json(HttpStatusCode.OK, new JsonObject { ["device_code"] = "dev-code", ["user_code"] = userCode, ["verification_url"] = "https://www.google.com/device", ["interval"] = 1, ["expires_in"] = 600 });
         }
         string grant = form.GetValueOrDefault("grant_type") ?? "";
         if (grant == "authorization_code")
@@ -190,10 +227,62 @@ internal sealed class GoogleFake : HttpMessageHandler
         if (grant.EndsWith("device_code"))
         {
             if (DeviceDeny) return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "access_denied" });
+            if (DeviceExpireOnce) { DeviceExpireOnce = false; _expiredIssued = true; return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "expired_token" }); }
             if (++_devicePolls <= DevicePendingPolls) return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "authorization_pending" });
             return form.GetValueOrDefault("client_secret") == "tv-secret" ? Json(HttpStatusCode.OK, Tokens()) : Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "invalid_client" });
         }
         return Json(HttpStatusCode.BadRequest, new JsonObject { ["error"] = "unsupported_grant_type" });
+    }
+
+    private bool _expiredIssued;
+
+    /// <summary>واجهة تقويم Google (ما يستعمله «مسار» منها فقط).</summary>
+    private HttpResponseMessage Calendar(HttpMethod m, string path, Dictionary<string, string> q, byte[] body)
+    {
+        var seg = path.Trim('/').Split('/').Select(Uri.UnescapeDataString).ToArray();   // calendars/{id}/events/{eid}
+        string Now() => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
+        if (seg.Length == 1 && seg[0] == "calendars" && m == HttpMethod.Post)
+        {
+            var c = JsonNode.Parse(body)!.AsObject();
+            string id = "cal" + (Calendars.Count + 1) + "@group.calendar.google.com";
+            c["id"] = id; Calendars[id] = c;
+            return Json(HttpStatusCode.OK, (JsonObject)c.DeepClone());
+        }
+        if (seg.Length < 2 || seg[0] != "calendars" || !Calendars.ContainsKey(seg[1])) return Json(HttpStatusCode.NotFound, new JsonObject { ["error"] = "calendar" });
+        if (seg.Length == 2) return Json(HttpStatusCode.OK, (JsonObject)Calendars[seg[1]].DeepClone());
+        if (seg[2] != "events") return Json(HttpStatusCode.NotFound, new JsonObject());
+        if (seg.Length == 3 && m == HttpMethod.Get)
+        {
+            long since = long.TryParse(q.GetValueOrDefault("syncToken"), out long t) ? t : -1;
+            var items = CalEvents.Where(kv => since < 0 ? (q.GetValueOrDefault("showDeleted") == "true" || (string?)kv.Value["status"] != "cancelled") : _calSeqOf.GetValueOrDefault(kv.Key) > since)
+                .Select(kv => (JsonNode)kv.Value.DeepClone()).ToArray();
+            return Json(HttpStatusCode.OK, new JsonObject { ["items"] = new JsonArray(items), ["nextSyncToken"] = _calSeq.ToString() });
+        }
+        if (seg.Length == 3 && m == HttpMethod.Post)
+        {
+            var e = JsonNode.Parse(body)!.AsObject();
+            string id = (string?)e["id"] ?? "g" + Interlocked.Increment(ref _seq);
+            if (CalEvents.ContainsKey(id)) return Json(HttpStatusCode.Conflict, new JsonObject { ["error"] = "duplicate" });
+            e["id"] = id; e["status"] ??= "confirmed"; e["updated"] = Now();
+            CalEvents[id] = e; _calSeqOf[id] = ++_calSeq;
+            return Json(HttpStatusCode.OK, (JsonObject)e.DeepClone());
+        }
+        string eid = seg.Length > 3 ? seg[3] : "";
+        if (!CalEvents.TryGetValue(eid, out var cur)) return Json(HttpStatusCode.NotFound, new JsonObject());
+        if (m == HttpMethod.Put)
+        {
+            var e = JsonNode.Parse(body)!.AsObject();
+            e["id"] = eid; e["status"] ??= "confirmed"; e["updated"] = Now();
+            CalEvents[eid] = e; _calSeqOf[eid] = ++_calSeq;
+            return Json(HttpStatusCode.OK, (JsonObject)e.DeepClone());
+        }
+        if (m == HttpMethod.Delete)
+        {
+            if ((string?)cur["status"] == "cancelled") return Json(HttpStatusCode.Gone, new JsonObject());
+            cur["status"] = "cancelled"; cur["updated"] = Now(); _calSeqOf[eid] = ++_calSeq;
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        }
+        return Json(HttpStatusCode.OK, (JsonObject)cur.DeepClone());
     }
 
     private HttpResponseMessage List(Dictionary<string, string> q)

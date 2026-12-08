@@ -247,7 +247,7 @@ public static class Udemy
                 // التقدّم على يوديمي بالدروس بس (completed_lecture_ids)
                 if (lec.Kind is not ("Quiz" or "Practice") && completed.Contains(lec.Id) && !v.Watched)
                 {
-                    v.Watched = true;
+                    v.SetWatched(true);
                     v.Touch();
                     watched++;
                 }

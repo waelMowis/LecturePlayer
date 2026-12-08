@@ -48,16 +48,18 @@ public static class GoogleAuth
     }
 
     /// <summary>نتيجة الدخول: رمز التجديد (يُحفظ مشفّرًا) ورمز الوصول وبيانات الحساب.</summary>
-    public sealed record SignIn(string RefreshToken, string AccessToken, DateTime ExpiresUtc, string Subject, string Email, string Name, bool Device);
+    public sealed record SignIn(string RefreshToken, string AccessToken, DateTime ExpiresUtc, string Subject, string Email, string Name, bool Device, string Scope = "");
 
-    public sealed class AuthException : Exception { public AuthException(string m, Exception? inner = null) : base(m, inner) { } }
+    public class AuthException : Exception { public AuthException(string m, Exception? inner = null) : base(m, inner) { } }
 
     // ------------------------------------------------------------------ الكمبيوتر: المتصفح + 127.0.0.1
 
     /// <summary>
     /// يفتح صفحة Google في المتصفح (openBrowser) وينتظر الرد على منفذ محلي. لا يرى «مسار» كلمة المرور.
     /// </summary>
-    public static async Task<SignIn> SignInDesktopAsync(Action<string> openBrowser, CancellationToken ct)
+    /// <param name="extraScope">صلاحية إضافية تُطلب الآن (التقويم)، مع ما مُنح من قبل (include_granted_scopes).</param>
+    /// <param name="loginHint">بريد الحساب المسجَّل: صفحة Google تختاره مباشرة.</param>
+    public static async Task<SignIn> SignInDesktopAsync(Action<string> openBrowser, CancellationToken ct, string? extraScope = null, string? loginHint = null)
     {
         if (!DesktopConfigured) throw new AuthException("تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج.");
         CheckClient(DesktopClientId, TestDesktopId != null);
@@ -71,12 +73,15 @@ public static class GoogleAuth
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
             string redirect = $"http://127.0.0.1:{port}";
-            string url = AuthorizeUrl + "?" + Form(new()
+            var query = new Dictionary<string, string>
             {
-                ["client_id"] = DesktopClientId, ["redirect_uri"] = redirect, ["response_type"] = "code", ["scope"] = Scopes,
+                ["client_id"] = DesktopClientId, ["redirect_uri"] = redirect, ["response_type"] = "code", ["scope"] = extraScope == null ? Scopes : Scopes + " " + extraScope,
                 ["code_challenge"] = challenge, ["code_challenge_method"] = "S256", ["state"] = state,
                 ["access_type"] = "offline", ["prompt"] = "consent select_account",
-            });
+            };
+            if (extraScope != null) query["include_granted_scopes"] = "true";
+            if (loginHint is { Length: > 0 }) query["login_hint"] = loginHint;
+            string url = AuthorizeUrl + "?" + Form(query);
             openBrowser(url);
 
             // رد المتصفح: GET /?code=...&state=... (أو error=access_denied)
@@ -127,18 +132,35 @@ public static class GoogleAuth
             Math.Max(1, (int?)r["interval"] ?? 5), DateTime.UtcNow.AddSeconds((int?)r["expires_in"] ?? 1800));
     }
 
-    /// <summary>ينتظر موافقة المستخدم من هاتفه.</summary>
+    /// <summary>انتهت مدة الكود قبل الموافقة: النافذة تطلب كودًا جديدًا وحدها.</summary>
+    public sealed class DeviceCodeExpired : AuthException { public DeviceCodeExpired() : base("انتهت مدة الكود. اطلب كودًا جديدًا.") { } }
+
+    /// <summary>
+    /// ينتظر موافقة المستخدم من هاتفه. انقطاع الشبكة أو خطأ مؤقت عند Google (5xx) لا يُفشل الدخول: يُعاد السؤال حتى تنتهي مدة الكود.
+    /// </summary>
     public static async Task<SignIn> WaitDeviceAsync(DeviceCode dc, CancellationToken ct, int? intervalMsForTest = null)
     {
         int interval = intervalMsForTest ?? dc.IntervalSec * 1000;
+        int netErrors = 0;
         while (DateTime.UtcNow < dc.ExpiresUtc)
         {
             await Task.Delay(interval, ct);
-            var (status, body) = await PostRawAsync(TokenUrl, new()
+            HttpStatusCode status; JsonObject body;
+            try
             {
-                ["client_id"] = TvClientId, ["client_secret"] = TvClientSecret, ["device_code"] = dc.Code,
-                ["grant_type"] = "urn:ietf:params:oauth:grant-type:device_code",
-            }, ct);
+                (status, body) = await PostRawAsync(TokenUrl, new()
+                {
+                    ["client_id"] = TvClientId, ["client_secret"] = TvClientSecret, ["device_code"] = dc.Code,
+                    ["grant_type"] = "urn:ietf:params:oauth:grant-type:device_code",
+                }, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or IOException)
+            {
+                netErrors++;
+                Log.Info($"device sign-in: network error {netErrors}, retrying: {ex.Message}");
+                continue;
+            }
+            if ((int)status >= 500) { netErrors++; continue; }
             if (status == HttpStatusCode.OK) return FromToken(body, device: true);
             string err = (string?)body["error"] ?? "";
             if (err == "authorization_pending") continue;
@@ -147,7 +169,7 @@ public static class GoogleAuth
             if (err == "expired_token") break;
             throw new AuthException("تعذّر تسجيل الدخول: " + err);
         }
-        throw new AuthException("انتهت مدة الكود. اطلب كودًا جديدًا.");
+        throw new DeviceCodeExpired();
     }
 
     // ------------------------------------------------------------------ التجديد والخروج
@@ -184,7 +206,7 @@ public static class GoogleAuth
         string scope = (string?)tok["scope"] ?? Scopes;
         if (!scope.Contains("drive.file")) throw new AuthException("لم تُمنح صلاحية ملفات «مسار» في Drive. سجّل الدخول مرة أخرى ووافق على كل الصلاحيات المطلوبة.");
         return new SignIn(refresh, access, DateTime.UtcNow.AddSeconds(((int?)tok["expires_in"] ?? 3600) - 60),
-            (string?)claims?["sub"] ?? "", (string?)claims?["email"] ?? "", (string?)claims?["name"] ?? (string?)claims?["email"] ?? "", device);
+            (string?)claims?["sub"] ?? "", (string?)claims?["email"] ?? "", (string?)claims?["name"] ?? (string?)claims?["email"] ?? "", device, scope);
     }
 
     /// <summary>محتوى id_token (وصل مباشرة من Google عبر HTTPS، فلا حاجة للتحقق من توقيعه هنا).</summary>

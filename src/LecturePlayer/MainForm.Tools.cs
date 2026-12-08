@@ -28,7 +28,7 @@ internal sealed partial class MainForm
     {
         var item = _undo.Undo(Storage.Serialize(_library));
         if (item == null) { ShowStatus("لا يوجد ما يُتراجع عنه"); return; }
-        ApplySnapshot(item.Value.Snapshot, restoreStates: IsStateCheckpoint(item.Value.Label));
+        ApplyUndoItem(item.Value.Label, item.Value.Snapshot);
         ShowStatus($"تراجعت عن: {item.Value.Label}  (Ctrl+Y للإعادة)", 4);
     }
 
@@ -36,7 +36,7 @@ internal sealed partial class MainForm
     {
         var item = _undo.Redo(Storage.Serialize(_library));
         if (item == null) { ShowStatus("لا يوجد ما يُعاد"); return; }
-        ApplySnapshot(item.Value.Snapshot, restoreStates: IsStateCheckpoint(item.Value.Label));
+        ApplyUndoItem(item.Value.Label, item.Value.Snapshot);
         ShowStatus($"أُعيدت: {item.Value.Label}", 4);
     }
 
@@ -47,10 +47,38 @@ internal sealed partial class MainForm
     private static bool IsStateCheckpoint(string label) =>
         label is "تصفير التقدّم" or WatchedCheckpoint or "وسم «مقروء»" or "وسم الفصل «مقروء»" or "الفصل «غير مقروء»";
 
+    /// <summary>
+    /// تراجع أو إعادة: نقطة من التقويم تعيد التقويم وحده (كل تعديل فيه له نقطته)، وغيرها تعيد المكتبة ويبقى التقويم كما هو الآن —
+    /// كان التراجع عن أي شيء يعيد التقويم إلى لقطة قديمة فتختفي مواعيد أُضيفت أو عُلّمت بعدها.
+    /// </summary>
+    private void ApplyUndoItem(string label, string json)
+    {
+        if (IsCalendarCheckpoint(label)) ApplyCalendarSnapshot(json);
+        else ApplySnapshot(json, restoreStates: IsStateCheckpoint(label));
+    }
+
+    private void ApplyCalendarSnapshot(string json)
+    {
+        var restored = Storage.FromJson(json, _libraryPath, _settings.PathMappings);
+        var before = (_library.Calendar ?? new()).Select(LibrarySync.EventKey).ToHashSet();
+        var now = restored.Calendar ?? new();
+        // الحالة المستعادة تُختم بوقت أحدث، فتصل إلى الأجهزة الأخرى ولا تعود الملغاة بالدمج
+        foreach (var e in now) if (_library.Calendar?.FirstOrDefault(x => x.Id == e.Id) is { } cur && System.Text.Json.JsonSerializer.Serialize(cur, Storage.JsonOptions) != System.Text.Json.JsonSerializer.Serialize(e, Storage.JsonOptions))
+            { e.UpdatedUtc = cur.UpdatedUtc > e.UpdatedUtc ? cur.UpdatedUtc : e.UpdatedUtc; e.Touch(); }
+        _library.Calendar = now;
+        foreach (string key in before.Except(now.Select(LibrarySync.EventKey))) _deletedKeys.Add(key);   // ما أُزيل بالتراجع لا يعود من جهاز آخر
+        foreach (string key in now.Select(LibrarySync.EventKey)) _deletedKeys.Remove(key);
+        MarkDirty();
+        _calView?.Call("refetch");
+        if (_welcome.Visible) RefreshHomeTop();
+        ScheduleGoogleCalendarSync();
+    }
+
     private void ApplySnapshot(string json, bool restoreStates = false)
     {
         CommitNotes();
         var restored = Storage.FromJson(json, _libraryPath, _settings.PathMappings);
+        restored.Calendar = _library.Calendar ?? new();   // التقويم له نقاط تراجع خاصة به: لا يرجع مع الهيكل
         if (!restoreStates) LibrarySync.CopyNewerStates(restored, _library); // التقدم الأحدث ميضيعش مع التراجع
         else
         {

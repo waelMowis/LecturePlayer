@@ -353,7 +353,7 @@ public static class Moodle
                     existing[mref] = v;
                     if (!firstImport) added++;
                 }
-                if (mod.Completed && !v.Watched) { v.Watched = true; v.Touch(); watched++; }
+                if (mod.Completed && !v.Watched) { v.SetWatched(true); v.Touch(); watched++; }
             }
         }
         int videos = course.AllVideos.Count(v => v.SourceRef != null && !IsActivity(v.Path));

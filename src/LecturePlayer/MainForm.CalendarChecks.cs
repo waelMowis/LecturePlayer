@@ -142,6 +142,106 @@ internal sealed partial class MainForm
             return r.Overdue.Count == 1 && r.Overdue[0].Event.Title == "م2" ? null : "المتأخر: " + string.Join("،", r.Overdue.Select(o => o.Event.Title));
         });
 
+        A("CA-15", "«شوهد» لا يرجع إلى الوراء بالدمج: جهاز لم يصله التحديث يفتح فيديو مكتملًا دقيقة فيبقى مكتملًا؛ والإلغاء الصريح الأحدث يتزامن", () =>
+        {
+            VideoItem V(bool watched, DateTime updated, DateTime? stamp) => new() { Path = @"C:\w\a.mp4", Title = "a", DurationMs = 600_000, Watched = watched, UpdatedUtc = updated, WatchedUtc = stamp, LastPositionMs = watched ? 0 : 60_000 };
+            CourseLibrary Lib(VideoItem v) { var l = new CourseLibrary(); l.Courses.Add(new Course { Id = "w", Name = "w", Groups = { new LectureGroup { Id = "wg", Name = "wg", Videos = { v } } } }); return l; }
+            var t0 = DateTime.UtcNow.AddMinutes(-30);
+            // الجهاز الرئيسي أكمل الفيديو (مختوم)، واللاب فتحه بعده بنسخة قديمة (بلا ختم، ومعدَّل أحدث)
+            var main = Lib(V(true, t0, t0)); var lap = Lib(V(false, t0.AddMinutes(10), null));
+            LibrarySync.Merge(main, lap);
+            if (!main.AllVideos.First().Watched) return "على الرئيسي: رجع «غير مشاهَد»";
+            var lap2 = Lib(V(false, t0.AddMinutes(10), null)); LibrarySync.Merge(lap2, Lib(V(true, t0, t0)));
+            if (!lap2.AllVideos.First().Watched) return "على اللاب: لم يأخذ «شوهد»";
+            if (lap2.AllVideos.First().LastPositionMs != 60_000) return "الموضع الأحدث ضاع";
+            // إلغاء صريح أحدث (مختوم) يفوز
+            var a = Lib(V(true, t0, t0)); LibrarySync.Merge(a, Lib(V(false, t0.AddMinutes(20), t0.AddMinutes(20))));
+            if (a.AllVideos.First().Watched) return "الإلغاء الصريح الأحدث لم يتزامن";
+            // نسختان قديمتان بلا ختم: «شوهد» تبقى
+            var b = Lib(V(true, t0, null)); LibrarySync.Merge(b, Lib(V(false, t0.AddMinutes(5), null)));
+            if (!b.AllVideos.First().Watched) return "بلا ختم: ضاعت «شوهد»";
+            var v = new VideoItem(); v.SetWatched(true);
+            return v.WatchedUtc != null ? null : "SetWatched لا يختم";
+        });
+
+        A("CA-16", "دمج موعد متكرر عُدّل على جهازين: «تم» والحضور لكل يوم من الأحدث فيه، والإلغاء يتزامن، والأيام المحذوفة تُجمع", () =>
+        {
+            var e = new CalendarEvent { Title = "حصة", Kind = "class", Start = sat.AddHours(17), Repeat = new() { DayOfWeek.Saturday, DayOfWeek.Monday }, UpdatedUtc = DateTime.UtcNow.AddMinutes(-10) };
+            var a = new CourseLibrary(); a.Calendar.Add(e.Copy());
+            var b = new CourseLibrary(); b.Calendar.Add(e.Copy());
+            CalendarPlan.SetAttendance(a.Calendar[0], "2026-12-05", CalendarPlan.Attended);
+            Thread.Sleep(5);
+            CalendarPlan.SetAttendance(b.Calendar[0], "2026-12-07", CalendarPlan.Absent);
+            b.Calendar[0].Title = "حصة الرياضيات"; b.Calendar[0].Touch();
+            CalendarPlan.SkipDay(b.Calendar[0], "2026-12-12");
+            LibrarySync.Merge(a, b);
+            var m = a.Calendar[0];
+            if (m.Title != "حصة الرياضيات") return "العنوان الأحدث لم يفز";
+            if (m.Attendance?.GetValueOrDefault("2026-12-05") != CalendarPlan.Attended || m.Attendance?.GetValueOrDefault("2026-12-07") != CalendarPlan.Absent) return "ضاع حضور يوم: " + string.Join(",", m.Attendance ?? new());
+            if (m.Skip?.Contains("2026-12-12") != true) return "اليوم المحذوف ضاع";
+            // إلغاء «حضرت» على الجهاز الثاني بعد ذلك يتزامن (لا يعود من الأول)
+            var b2 = new CourseLibrary(); b2.Calendar.Add(m.Copy());
+            Thread.Sleep(5);
+            CalendarPlan.SetAttendance(b2.Calendar[0], "2026-12-05", null);
+            LibrarySync.Merge(a, b2);
+            if (a.Calendar[0].Attendance?.ContainsKey("2026-12-05") == true) return "الإلغاء لم يتزامن";
+            LibrarySync.Merge(b2, a);
+            return b2.Calendar[0].Attendance?.ContainsKey("2026-12-05") == true ? "الإلغاء عاد من الجهاز الآخر" : null;
+        });
+
+        A("CA-17", "حذف يوم واحد من موعد متكرر: لا يظهر في يومه ويبقى في باقي أيامه، ويُصدَّر EXDATE ويعود بالاستيراد", () =>
+        {
+            var e = new CalendarEvent { Title = "حصة", Kind = "class", Start = sat.AddHours(17), End = sat.AddHours(18), Repeat = new() { DayOfWeek.Saturday, DayOfWeek.Monday } };
+            CalendarPlan.SkipDay(e, "2026-12-07");
+            var days = CalendarPlan.Occurrences(new[] { e }, sat, sat.AddDays(7)).Select(o => o.Day).ToList();
+            if (days.Contains("2026-12-07") || !days.Contains("2026-12-05")) return "الأيام: " + string.Join(",", days);
+            string ics = CalendarPlan.ToIcs(new[] { e }, "ف");
+            if (!ics.Contains("EXDATE:20261207T170000")) return "لا EXDATE في الملف";
+            var back = CalendarPlan.FromIcs(ics);
+            return back.Count == 1 && back[0].Skip?.SequenceEqual(new[] { "2026-12-07" }) == true ? null : "الاستيراد: " + string.Join(",", back.FirstOrDefault()?.Skip ?? new());
+        });
+
+        A("CA-18", "ملف ics من Google: كل أسبوعين (INTERVAL)، وعدد مرات (COUNT)، والأيام الملغاة (EXDATE)، والحصة المعدَّلة (RECURRENCE-ID)، والشهري يُعدّ غير مفهوم", () =>
+        {
+            string ics = string.Join("\r\n", new[]
+            {
+                "BEGIN:VCALENDAR",
+                "BEGIN:VEVENT", "UID:bi@google.com", "DTSTART:20261205T170000", "DTEND:20261205T180000", "RRULE:FREQ=WEEKLY;INTERVAL=2;WKST=SA;BYDAY=SA", "SUMMARY:كل أسبوعين", "END:VEVENT",
+                "BEGIN:VEVENT", "UID:cnt@google.com", "DTSTART:20261205T090000", "RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=SA,MO", "EXDATE:20261207T090000", "SUMMARY:ثلاث مرات", "END:VEVENT",
+                "BEGIN:VEVENT", "UID:cnt@google.com", "RECURRENCE-ID:20261212T090000", "DTSTART:20261212T110000", "SUMMARY:ثلاث مرات (نُقلت)", "END:VEVENT",
+                "BEGIN:VEVENT", "UID:mon@google.com", "DTSTART:20261205T090000", "RRULE:FREQ=MONTHLY;BYMONTHDAY=5", "SUMMARY:شهري", "END:VEVENT",
+                "END:VCALENDAR"
+            });
+            var got = CalendarPlan.FromIcs(ics, TimeZoneInfo.Utc, out int bad);
+            if (bad != 1) return "غير المفهوم: " + bad;
+            var bi = got.First(e => e.Title == "كل أسبوعين");
+            var biDays = CalendarPlan.Occurrences(new[] { bi }, sat, sat.AddDays(28)).Select(o => o.Day).ToList();
+            if (!biDays.SequenceEqual(new[] { "2026-12-05", "2026-12-19" })) return "كل أسبوعين: " + string.Join(",", biDays);
+            var cnt = got.First(e => e.Title == "ثلاث مرات");
+            var cDays = CalendarPlan.Occurrences(new[] { cnt }, sat, sat.AddDays(28)).Select(o => o.Day).ToList();
+            // COUNT=3: السبت 5 والاثنين 7 (ملغى) والسبت 12 (نُقل): يبقى السبت 5 فقط من السلسلة
+            if (!cDays.SequenceEqual(new[] { "2026-12-05" })) return "COUNT والإلغاء والنقل: " + string.Join(",", cDays);
+            var moved = got.FirstOrDefault(e => e.Title == "ثلاث مرات (نُقلت)");
+            if (moved == null || moved.Start != new DateTime(2026, 12, 12, 11, 0, 0) || moved.Repeats) return "الحصة المعدَّلة: " + moved?.Start;
+            return got.Count == 4 ? null : "العدد: " + got.Count;
+        });
+
+        A("CA-19", "الاستيراد الثاني يحدّث ولا يكرر: ملف صدّره «مسار» لا يضيف شيئًا، والموعد المعروف بالـ UID يُحدَّث بوقته الجديد", () =>
+        {
+            var cal = new List<CalendarEvent>
+            {
+                new() { Title = "مهمة", Start = sat.AddHours(10) },
+                new() { Title = "حصة", Kind = "class", Start = sat.AddHours(17), Repeat = new() { DayOfWeek.Monday, DayOfWeek.Saturday }, Remind = 10, Link = "https://zoom.us/j/2" }
+            };
+            var again = MergeImported(cal, CalendarPlan.FromIcs(CalendarPlan.ToIcs(cal, "ف")));
+            if (again.Added + again.Updated != 0 || cal.Count != 2) return $"ملف «مسار» نفسه: أُضيف {again.Added}، حُدّث {again.Updated}";
+            string G(string when) => "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x1@google.com\r\nDTSTART:" + when + "\r\nSUMMARY:اجتماع\r\nEND:VEVENT\r\nEND:VCALENDAR";
+            MergeImported(cal, CalendarPlan.FromIcs(G("20261206T100000")));
+            var r = MergeImported(cal, CalendarPlan.FromIcs(G("20261206T120000")));
+            var meet = cal.Where(e => e.Title == "اجتماع").ToList();
+            return r.Updated == 1 && meet.Count == 1 && meet[0].Start.Hour == 12 ? null : $"اجتماع: {meet.Count} نسخة، حُدّث {r.Updated}";
+        });
+
         // ---------------------------------------------------------------- الواجهة الحقيقية
         string cdir = Path.Combine(dir, "تقويم");
         Directory.CreateDirectory(cdir);
@@ -225,7 +325,9 @@ internal sealed partial class MainForm
                 Eval($"masar.test.fillAndSave({{title:'الأساسيات', kind:'lecture', date:'{today}', from:'21:00', to:'22:00', lec:'g:cal-ui-2:cal-ui'}})");
                 if (!Until(() => Count() == 3, 5_000)) return "المحاضرة لم تُحفظ";
                 if (_library.Calendar[2].GroupId != "cal-ui-2" || _library.Calendar[2].CourseId != "cal-ui") return "المحاضرة غير مربوطة";
-                if (!_dirty) return "لم تُعلَّم المكتبة للحفظ";
+                // الحفظ التلقائي (كل 10 ثوانٍ) قد يسبق هذا السطر: المطلوب أن تكون معلَّمة للحفظ أو حُفظت فعلًا
+                if (!_dirty && !(File.Exists(_libraryPath) && Storage.LoadLibrary(_libraryPath).Calendar is { } savedCal && new[] { "مراجعة الفصل الأول", "حصة زوم", "الأساسيات" }.All(n => savedCal.Any(e => e.Title == n))))
+                    return "لم تُعلَّم المكتبة للحفظ";
                 if (!Until(() => Rendered("مراجعة الفصل الأول") && Rendered("حصة زوم") && Rendered("الأساسيات"), 8_000)) return "لم تظهر: " + Eval("JSON.stringify(masar.test.rendered())");
                 Shot("calendar-month");
                 return null;
@@ -337,6 +439,51 @@ internal sealed partial class MainForm
                 if (!PlanShown || _tabStrip.ExtraRectForTest.IsEmpty) return "الشريط الجانبي لم يفتحها";
                 ClosePlan();   // ✕ التبويب (ExtraClosed)
                 return !PlanShown && _tabStrip.ExtraRectForTest.IsEmpty ? null : "✕ التبويب لم يغلق";
+            });
+
+            A("CA-20", "التراجع: عن عملية في المكتبة لا يمسح مواعيد أُضيفت بعدها؛ وعن حذف موعد يعيده وحده؛ وعن إضافة موعد يحذفه ويُسجَّل للمزامنة", () =>
+            {
+                var keep = new CalendarEvent { Title = "موعد بعد نقطة التراجع", Start = DateTime.Today.AddHours(9) };
+                Checkpoint("عملية في المكتبة");
+                _library.Calendar!.Add(keep);
+                UndoLast();
+                if (!_library.Calendar!.Any(e => e.Id == keep.Id)) return "التراجع عن عملية في المكتبة مسح موعدًا أُضيف بعدها";
+                CalendarCheckpoint("حذف موعد");
+                _library.Calendar!.RemoveAll(e => e.Id == keep.Id);
+                UndoLast();
+                if (!_library.Calendar!.Any(e => e.Id == keep.Id)) return "التراجع عن الحذف لم يعده";
+                var added = new CalendarEvent { Title = "مضاف ثم متراجع عنه", Start = DateTime.Today.AddHours(11) };
+                CalendarCheckpoint("حفظ موعد");
+                _library.Calendar!.Add(added);
+                UndoLast();
+                if (_library.Calendar!.Any(e => e.Id == added.Id)) return "التراجع عن الإضافة لم يحذفه";
+                return _deletedKeys.Contains(LibrarySync.EventKey(added)) ? null : "ما أُزيل بالتراجع لم يُسجَّل للمزامنة";
+            });
+
+            A("CA-21", "أول فتح لـ«خطتي» بعد تشغيل البرنامج يعرض المواعيد الموجودة (كان يظهر فارغًا حتى تغيير العرض)", () =>
+            {
+                ClosePlan();
+                if (_calView != null) { _videoArea.Controls.Remove(_calView); _calView.Dispose(); _calView = null; }
+                _settings.CalendarView = "dayGridMonth";
+                _library.Calendar!.Add(new CalendarEvent { Title = "موجود قبل الفتح", Start = DateTime.Today.AddHours(10), End = DateTime.Today.AddHours(11) });
+                ShowPlan();
+                v = _calView;
+                if (v == null || !Until(() => v.PageReady, 45_000)) return "الصفحة لم تجهز";
+                return Until(() => Rendered("موجود قبل الفتح"), 8_000) ? null : "الموعد الموجود لم يظهر عند أول فتح: " + Eval("JSON.stringify(masar.test.rendered())");
+            });
+
+            A("CA-22", "«🗑 هذا اليوم» على موعد متكرر يحذف يومه وحده من الصفحة", () =>
+            {
+                if (v is not { PageReady: true }) return "التقويم غير جاهز";
+                var today = DateTime.Today;
+                var rep = new CalendarEvent { Title = "متكرر للحذف", Start = today.AddHours(15), End = today.AddHours(16), Repeat = Enum.GetValues<DayOfWeek>().ToList() };
+                _library.Calendar!.Add(rep);
+                AfterCalendarChanged();
+                if (!Until(() => Rendered("متكرر للحذف"), 8_000)) return "لم يظهر";
+                Eval("masar.test.clickEvent('متكرر للحذف')");
+                if (Eval("masar.test.popButton('skip')") != "true") return "لا زر «هذا اليوم»";
+                if (!Until(() => rep.Skip?.Count == 1, 5_000)) return "لم يُحذف اليوم";
+                return _library.Calendar.Contains(rep) ? null : "حُذف الموعد كله";
             });
         }
         finally

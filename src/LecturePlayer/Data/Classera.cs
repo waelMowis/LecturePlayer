@@ -285,7 +285,7 @@ public static class Classera
                     existing[iref] = v;
                     if (!firstImport) added++;
                 }
-                if (progress != null && progress.Completed.Contains(item.Id) && !v.Watched) { v.Watched = true; v.Touch(); marked++; }
+                if (progress != null && progress.Completed.Contains(item.Id) && !v.Watched) { v.SetWatched(true); v.Touch(); marked++; }
             }
         }
         var all = course.AllVideos.Where(v => v.SourceRef?.StartsWith("cls-", StringComparison.Ordinal) == true).ToList();
