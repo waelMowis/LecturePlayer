@@ -162,7 +162,7 @@ internal sealed partial class MainForm
 
             // ---------- الذكاء (رد محفوظ بدل Claude) ----------
             string? prompt = null;
-            SmokeClaudeReply = user =>
+            SmokeAiReply = user =>
             {
                 prompt = user;
                 return user.Contains("الشكل بالضبط")
@@ -214,7 +214,7 @@ internal sealed partial class MainForm
         finally
         {
             SmokeAskText = null;
-            SmokeClaudeReply = null;
+            SmokeAiReply = null;
             _settings.DailyPagesGoal = goal;
             if (ReaderShown) CloseReader(showHome: true);
             var ids = added.Select(b => b.Id).ToHashSet();

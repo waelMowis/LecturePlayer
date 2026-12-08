@@ -256,7 +256,7 @@ internal sealed class AskForm : ToolWindow
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
         _go.Enabled = false;
-        _answer.Text = "جارٍ البحث في نصوص الفيديوهات وسؤال Claude…";
+        _answer.Text = "جارٍ البحث في نصوص الفيديوهات وسؤال الذكاء الاصطناعي…";
         _sources.Items.Clear();
         try
         {

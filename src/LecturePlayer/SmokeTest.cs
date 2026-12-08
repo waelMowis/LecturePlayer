@@ -55,6 +55,7 @@ internal static class SmokeTest
             FolderLinkSelfTest();
             Console.WriteLine("SMOKE folder link OK");
             HierarchySelfTest();
+            AiProvidersSelfTest();
             Console.WriteLine("SMOKE hierarchy OK");
             LibVLCSharp.Shared.Core.Initialize();
             FormatsSelfTest();
@@ -605,6 +606,54 @@ internal static class SmokeTest
     }
 
     /// <summary>الهيكل: موضوع ← مكان ← كورس ← محاضرة ← فيديو، والتوافق مع القوائم القديمة والدمج بين الأجهزة.</summary>
+    /// <summary>مزوّدين الذكاء الاصطناعي: بناء الطلب وقراءة الرد والإعدادات، من غير نت.</summary>
+    internal static void AiProvidersSelfTest()
+    {
+        static void Check(bool ok, string what) { if (!ok) throw new Exception("ai providers: " + what); }
+        var openai = LecturePlayer.Data.AiProviders.Find("openai");
+        var gemini = LecturePlayer.Data.AiProviders.Find("gemini");
+        Check(LecturePlayer.Data.AiProviders.Find("nope").Id == "claude" && LecturePlayer.Data.AiProviders.Find(null).Id == "claude", "fallback to claude");
+
+        using (var body = System.Text.Json.JsonDocument.Parse(LecturePlayer.Data.OpenAiCompatClient.BuildBody(openai, "gpt-x", "sys", new[] { ("user", "hi") }, 1000)))
+        {
+            var r = body.RootElement;
+            Check(r.GetProperty("model").GetString() == "gpt-x", "model");
+            Check(r.GetProperty("messages")[0].GetProperty("role").GetString() == "system" && r.GetProperty("messages")[1].GetProperty("content").GetString() == "hi", "messages");
+            Check(r.GetProperty("max_completion_tokens").GetInt32() == 1000 + openai.ReasoningHeadroom && !r.TryGetProperty("max_tokens", out _), "openai max tokens field");
+        }
+        using (var body = System.Text.Json.JsonDocument.Parse(LecturePlayer.Data.OpenAiCompatClient.BuildBody(gemini, "g", null, new[] { ("user", "hi") }, 500)))
+            Check(body.RootElement.GetProperty("max_tokens").GetInt32() == 500 + gemini.ReasoningHeadroom && body.RootElement.GetProperty("messages").GetArrayLength() == 1, "gemini body");
+
+        var reply = LecturePlayer.Data.OpenAiCompatClient.ParseReply(
+            "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"مرحبا\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3}}");
+        Check(reply.Text == "مرحبا" && reply.InputTokens == 12 && reply.OutputTokens == 3 && reply.StopReason == "stop", "parse reply");
+        var parts = LecturePlayer.Data.OpenAiCompatClient.ParseReply("{\"choices\":[{\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"text\",\"text\":\"b\"}]}}]}");
+        Check(parts.Text == "ab" && parts.TotalTokens == 0, "parse parts");
+
+        var ids = LecturePlayer.Data.OpenAiCompatClient.ParseModelIds(
+            "{\"data\":[{\"id\":\"models/gemini-3.8-flash\"},{\"id\":\"text-embedding-3\"},{\"id\":\"gpt-6-luna\"},{\"id\":\"gpt-6-luna\"},{\"id\":\"tts-1\"}]}");
+        Check(ids.SequenceEqual(new[] { "gemini-3.8-flash", "gpt-6-luna" }), "model ids: " + string.Join(",", ids));
+
+        string err = LecturePlayer.Data.OpenAiCompatClient.ErrorMessage("Gemini", 400, "[{\"error\":{\"code\":400,\"message\":\"API key not valid\"}}]");
+        Check(err.Contains("Gemini") && err.Contains("API key not valid"), "gemini error: " + err);
+
+        var st = new LecturePlayer.Data.AppSettings();
+        Check(st.AiProvider == "claude" && st.GetAiModel("claude") == LecturePlayer.Data.ClaudeClient.DefaultModel, "defaults");
+        st.SetAiKey("gemini", " k1 ");
+        st.SetAiModel("gemini", "");
+        st.SetAiBaseUrl("ollama", "http://pc:11434/v1");
+        st.SetAiBaseUrl("gemini", gemini.BaseUrl);
+        Check(st.GetAiKey("gemini") == "k1" && st.GetAiKey("openai") == "" && !st.AiKeysProtected["gemini"].Contains("k1"), "key stored protected");
+        Check(st.GetAiModel("gemini") == gemini.DefaultModel && st.GetAiBaseUrl("ollama") == "http://pc:11434/v1" && !st.AiBaseUrls.ContainsKey("gemini"), "model/url");
+        st.SetAiKey("gemini", "");
+        Check(!st.AiKeysProtected.ContainsKey("gemini"), "key removed");
+
+        bool threw = false;
+        try { LecturePlayer.Data.AiProviders.Create(openai, "", openai.BaseUrl); } catch (LecturePlayer.Data.AiException) { threw = true; }
+        Check(threw, "openai needs key");
+        Check(LecturePlayer.Data.AiProviders.Create(LecturePlayer.Data.AiProviders.Find("ollama"), "", "") is LecturePlayer.Data.OpenAiCompatClient, "ollama without key");
+    }
+
     private static void HierarchySelfTest()
     {
         static void Check(bool ok, string what) { if (!ok) throw new Exception("hierarchy: " + what); }

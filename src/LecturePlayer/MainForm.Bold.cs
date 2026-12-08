@@ -342,10 +342,10 @@ internal sealed partial class MainForm
         if (c.WatchedCount == 0 && !force) return;
         string text = Recap.LocalRecap(c, DateTime.UtcNow);
         new TextViewerForm("ما سبق: " + c.Name, text, NotesExporter.SafeFileName(c.Name) + " - ما سبق.md",
-            Act("ملخص أذكى بـ Claude", text => { _ = RecapWithClaudeAsync(c); })) { Tag = LibraryBoundTag }.Show(this);
+            Act($"ملخص أذكى بـ {AiName}", text => { _ = RecapWithAiAsync(c); })) { Tag = LibraryBoundTag }.Show(this);
     }
 
-    private async Task RecapWithClaudeAsync(Course c)
+    private async Task RecapWithAiAsync(Course c)
     {
         var cts = BeginSmart();
         if (cts == null) return;
@@ -355,14 +355,14 @@ internal sealed partial class MainForm
                 .Select(v => (v, TranscriptStore.Load(_libraryPath, v))).ToList();
             if (recent.All(x => x.Item2 == null && string.IsNullOrWhiteSpace(x.v.Notes)))
             {
-                Dialogs.Info(this, "آخر الفيديوهات لم يُحوَّل كلامها إلى نص ولا توجد عليها ملاحظات — حوّل كلامها إلى نص أولًا (الأدوات ← الذكاء الاصطناعي) ليتمكن Claude من تلخيصها.");
+                Dialogs.Info(this, "آخر الفيديوهات لم يُحوَّل كلامها إلى نص ولا توجد عليها ملاحظات — حوّل كلامها إلى نص أولًا (الأدوات ← الذكاء الاصطناعي) ليتمكن الذكاء الاصطناعي من تلخيصها.");
                 return;
             }
-            string? text = await RunClaudeAsync("ما سبق", Recap.Prompt(c, recent), cts.Token);
-            if (text != null) new TextViewerForm("ما سبق (Claude): " + c.Name, text, NotesExporter.SafeFileName(c.Name) + " - ما سبق.md").Show(this);
+            string? text = await RunAiAsync("ما سبق", Recap.Prompt(c, recent), cts.Token);
+            if (text != null) new TextViewerForm($"ما سبق ({AiName}): " + c.Name, text, NotesExporter.SafeFileName(c.Name) + " - ما سبق.md").Show(this);
         }
         catch (OperationCanceledException) { }
-        catch (ClaudeException ex) { Dialogs.Error(this, ex.Message); }
+        catch (AiException ex) { Dialogs.Error(this, ex.Message); }
         catch (Exception ex) { Log.Error("recap", ex); Dialogs.Error(this, ex.Message); }
         finally { EndSmart(cts); }
     }

@@ -65,20 +65,112 @@ internal static class SettingsDialog
         var updates = kit.Row("تحديث تلقائي", new ToggleSwitch { Text = "اعرض عليّ الإصدارات الجديدة فور صدورها", Checked = s.CheckUpdates });
         kit.Note($"الإصدار الحالي: {UpdateChecker.CurrentVersion.ToString(3)}.  يمكنك التحقق بنفسك من: مساعدة ← التحقق من التحديثات.");
 
-        TextBox? key = null;
-        SelectBox? model = null, whisper = null, lang = null;
+        TextBox? key = null, baseUrl = null;
+        SelectBox? model = null, whisper = null, lang = null, provider = null;
         NumberBox? cap = null;
         var langs = new[] { ("auto", "تلقائي"), ("ar", "عربي"), ("en", "الإنجليزية") };
+        // نسخة من إعدادات كل مزوّد: التنقّل بين المزوّدين في النافذة لا يضيّع ما كُتب، ولا شيء يُحفظ إلا بـ «حفظ»
+        var keys = AiProviders.All.ToDictionary(p => p.Id, p => s.GetAiKey(p.Id));
+        var models = AiProviders.All.ToDictionary(p => p.Id, p => s.GetAiModel(p.Id));
+        var urls = AiProviders.All.ToDictionary(p => p.Id, p => s.GetAiBaseUrl(p.Id));
+        string current = AiProviders.Find(s.AiProvider).Id;
         if (adv)
         {
-            kit.Header("الذكاء الاصطناعي (Claude)");
-            key = kit.Row("مفتاح Claude", new TextBox { Text = s.ClaudeApiKey, UseSystemPasswordChar = true, RightToLeft = RightToLeft.No });
-            kit.Note("تنشئه من console.anthropic.com — يُحفظ مشفّرًا على هذا الجهاز فقط، ولا يُكتب في ملف المكتبة.");
+            kit.Header("الذكاء الاصطناعي");
+            provider = kit.Row("المزوّد", new SelectBox { RightToLeft = RightToLeft.No });
+            foreach (var p in AiProviders.All) provider.Items.Add(p.Name);
+            var info = kit.Note("", 40);
+            key = kit.Row("المفتاح", new TextBox { UseSystemPasswordChar = true, RightToLeft = RightToLeft.No });
+            baseUrl = kit.Row("عنوان الخادم", new TextBox { RightToLeft = RightToLeft.No });
             model = kit.Row("النموذج", new SelectBox { Editable = true, RightToLeft = RightToLeft.No });
-            model.Items.AddRange(ClaudeClient.KnownModels);
-            model.Text = s.AiModel;
+
+            var tools = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Padding = Padding.Empty };
+            var refresh = new PillButton("تحديث قائمة النماذج", PillStyle.Subtle) { Height = 30 };
+            var test = new PillButton("اختبار الاتصال", PillStyle.Subtle) { Height = 30 };
+            tools.Controls.Add(refresh);
+            tools.Controls.Add(test);
+            kit.Row("", tools, 34);
+            var result = kit.Note("", 22);
+
+            void Store()
+            {
+                keys[current] = key.Text;
+                models[current] = model.Text;
+                if (baseUrl.Enabled) urls[current] = baseUrl.Text;
+            }
+            void Load()
+            {
+                var p = AiProviders.Find(current);
+                key.Text = keys[current];
+                key.Enabled = p.Id != "ollama";
+                baseUrl.Text = urls[current];
+                baseUrl.Enabled = p.EditableUrl;
+                model.Items.Clear();
+                model.Items.AddRange(p.KnownModels);
+                model.Text = models[current];
+                string where = p.KeyUrl.Length > 0 && p.NeedsKey ? $"المفتاح من {p.KeyUrl}. " : "";
+                info.Text = where + "يُحفظ مشفّرًا على هذا الجهاز فقط، ولا يُكتب في ملف المكتبة." + (p.Note.Length > 0 ? "\n" + p.Note : "");
+                result.Text = "";
+            }
+            provider.SelectedIndex = Array.FindIndex(AiProviders.All, p => p.Id == current);
+            Load();
+            provider.SelectedIndexChanged += (_, _) =>
+            {
+                if (provider.SelectedIndex < 0) return;
+                Store();
+                current = AiProviders.All[provider.SelectedIndex].Id;
+                Load();
+            };
+
+            IAiClient? Client()
+            {
+                Store();
+                var p = AiProviders.Find(current);
+                try { return AiProviders.Create(p, keys[current], urls[current]); }
+                catch (AiException ex) { result.ForeColor = Theme.Danger; result.Text = ex.Message; return null; }
+            }
+            async Task Busy(PillButton b, Func<CancellationToken, Task> work)
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                refresh.Enabled = test.Enabled = false;
+                result.ForeColor = Theme.Muted;
+                result.Text = "جارٍ الاتصال…";
+                try { await work(cts.Token); }
+                catch (AiException ex) { result.ForeColor = Theme.Danger; result.Text = ex.Message.Split('\n')[0]; }
+                catch (OperationCanceledException) { result.ForeColor = Theme.Danger; result.Text = "انتهت المهلة دون رد."; }
+                catch (Exception ex) { result.ForeColor = Theme.Danger; result.Text = ex.Message; }
+                finally { refresh.Enabled = test.Enabled = true; }
+            }
+            refresh.Click += async (_, _) =>
+            {
+                var c = Client();
+                if (c == null) return;
+                await Busy(refresh, async ct =>
+                {
+                    var list = await c.ListModelsAsync(ct);
+                    string keep = model.Text;
+                    model.Items.Clear();
+                    model.Items.AddRange(list);
+                    model.Text = keep.Length > 0 ? keep : list.FirstOrDefault() ?? "";
+                    result.ForeColor = Theme.Muted;
+                    result.Text = list.Count > 0 ? $"وُجد {list.Count} نموذجًا. اختر من القائمة." : "لم يُرجع الخادم أي نموذج.";
+                });
+            };
+            test.Click += async (_, _) =>
+            {
+                var c = Client();
+                if (c == null) return;
+                string m = string.IsNullOrWhiteSpace(model.Text) ? AiProviders.Find(current).DefaultModel : model.Text.Trim();
+                await Busy(test, async ct =>
+                {
+                    await c.AskAsync(m, null, "Reply with the single word: OK", 20, ct);
+                    result.ForeColor = Theme.Muted;
+                    result.Text = $"✓ الاتصال يعمل ({m})";
+                });
+            };
+
             cap = kit.Row("حد الاستخدام في الشهر", new NumberBox { Minimum = 0, Maximum = 100_000_000, Increment = 100_000, ThousandsSeparator = true, Value = Math.Clamp(s.AiMonthlyTokenCap, 0, 100_000_000) });
-            kit.Note($"بوحدات Claude (الكلمة نحو وحدة ونصف). 0 = بلا حد.  استهلاك هذا الشهر: {AiBudget.UsedThisMonth(s, DateTime.UtcNow):N0}.");
+            kit.Note($"لكل المزوّدين معًا، بوحدات الذكاء الاصطناعي (الكلمة نحو وحدة ونصف). 0 = بلا حد. Ollama على جهازك لا يُحسب.  استهلاك هذا الشهر: {AiBudget.UsedThisMonth(s, DateTime.UtcNow):N0}.");
 
             kit.Header("تحويل كلام الفيديو إلى نص");
             whisper = kit.Row("الدقة", new SelectBox());
@@ -111,8 +203,19 @@ internal static class SettingsDialog
         s.OpenLastLibraryOnStart = openLast.Checked;
         s.OpenLastWhenSignedIn = openSigned.Checked;
         s.OnlineCookiesBrowser = browsers[Math.Max(0, cookies.SelectedIndex)].Item1;
-        if (key != null) s.ClaudeApiKey = key.Text;
-        if (model != null) s.AiModel = string.IsNullOrWhiteSpace(model.Text) ? ClaudeClient.DefaultModel : model.Text.Trim();
+        if (provider != null && key != null && model != null && baseUrl != null)
+        {
+            keys[current] = key.Text;
+            models[current] = model.Text;
+            if (baseUrl.Enabled) urls[current] = baseUrl.Text;
+            foreach (var p in AiProviders.All)
+            {
+                s.SetAiKey(p.Id, keys[p.Id]);
+                s.SetAiModel(p.Id, models[p.Id]);
+                s.SetAiBaseUrl(p.Id, urls[p.Id]);
+            }
+            s.AiProvider = current;
+        }
         if (cap != null) s.AiMonthlyTokenCap = (long)cap.Value;
         if (whisper != null) s.WhisperModel = Tools.WhisperModels[Math.Max(0, whisper.SelectedIndex)].Name;
         if (lang != null) s.TranscriptLanguage = langs[Math.Max(0, lang.SelectedIndex)].Item1;

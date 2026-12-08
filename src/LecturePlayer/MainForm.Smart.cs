@@ -7,7 +7,7 @@ namespace LecturePlayer;
 
 /// <summary>
 /// المرحلة 3 — المشغل الذكي: نص الفيديو (يوتيوب أو whisper على الجهاز)، البحث في الكلام،
-/// ملخص وفصول واختبار و«اسأل الكورس» بـ Claude، ونسخ الكود من الشاشة (OCR).
+/// ملخص وفصول واختبار و«اسأل الكورس» بالذكاء الاصطناعي، ونسخ الكود من الشاشة (OCR).
 /// </summary>
 internal sealed partial class MainForm
 {
@@ -287,37 +287,55 @@ internal sealed partial class MainForm
     }
 
     // =====================================================================
-    //  Claude
+    //  الذكاء الاصطناعي (Claude أو ChatGPT أو Gemini … حسب الإعدادات)
     // =====================================================================
 
-    private ClaudeClient? GetClaude()
+    /// <summary>اسم المزوّد المختار للرسائل («Claude»، «Gemini» …).</summary>
+    private string AiName => AiProviders.ShortName(AiProviders.Find(_settings.AiProvider));
+
+    private IAiClient? GetAi()
     {
-        string key = _settings.ClaudeApiKey;
-        if (string.IsNullOrWhiteSpace(key))
+        var p = AiProviders.Find(_settings.AiProvider);
+        string key = _settings.GetAiKey(p.Id);
+        if (p.NeedsKey && string.IsNullOrWhiteSpace(key))
         {
-            if (Dialogs.Confirm(this, "هذه الميزات تستخدم الذكاء الاصطناعي Claude، وتحتاج إلى «مفتاح» تنشئه مرة واحدة من موقع console.anthropic.com.\n\n" +
-                                      "يُحفظ المفتاح مشفّرًا على هذا الجهاز فقط، ولا يُكتب في ملف المكتبة.\n\nهل تفتح الإعدادات لإضافته؟", "Claude"))
+            string where = p.Id == AiProviders.ClaudeId
+                ? "تنشئه مرة واحدة من موقع console.anthropic.com"
+                : $"تنشئه مرة واحدة من {p.KeyUrl}";
+            if (Dialogs.Confirm(this, $"هذه الميزات تستخدم الذكاء الاصطناعي ({p.Name})، وتحتاج إلى «مفتاح» {where}.\n\n" +
+                                      "يمكنك أيضًا اختيار مزوّد آخر من الإعدادات: ChatGPT أو Gemini (له مستوى مجاني) أو Ollama على جهازك.\n\n" +
+                                      "يُحفظ المفتاح مشفّرًا على هذا الجهاز فقط، ولا يُكتب في ملف المكتبة.\n\nهل تفتح الإعدادات لإضافته؟", AiName))
                 SettingsDialog();
-            key = _settings.ClaudeApiKey;
-            if (string.IsNullOrWhiteSpace(key)) return null;
+            p = AiProviders.Find(_settings.AiProvider);
+            key = _settings.GetAiKey(p.Id);
+            if (p.NeedsKey && string.IsNullOrWhiteSpace(key)) return null;
         }
-        return new ClaudeClient(key);
+        return AiProviders.Create(p, key, _settings.GetAiBaseUrl(p.Id));
     }
 
-    /// <summary>طلب لـ Claude مع الحد الشهري وتسجيل الاستهلاك.</summary>
-    private async Task<string?> RunClaudeAsync(string what, (string System, string User, int MaxTokens) prompt, CancellationToken ct)
+    /// <summary>طلب للذكاء الاصطناعي مع الحد الشهري وتسجيل الاستهلاك.</summary>
+    private async Task<string?> RunAiAsync(string what, (string System, string User, int MaxTokens) prompt, CancellationToken ct)
     {
-        var claude = GetClaude();
-        if (claude == null) return null;
-        string? block = AiBudget.CheckCanSpend(_settings, DateTime.UtcNow, AiBudget.Estimate(prompt.System + prompt.User, prompt.MaxTokens));
-        if (block != null) { Dialogs.Info(this, block); return null; }
+        var ai = GetAi();
+        if (ai == null) return null;
+        var p = AiProviders.Find(_settings.AiProvider);
+        if (p.Metered)
+        {
+            string? block = AiBudget.CheckCanSpend(_settings, DateTime.UtcNow, AiBudget.Estimate(prompt.System + prompt.User, prompt.MaxTokens));
+            if (block != null) { Dialogs.Info(this, block); return null; }
+        }
 
-        ShowStatus($"Claude يعمل على {what}…", 120);
-        var reply = await claude.AskAsync(_settings.AiModel, prompt.System, prompt.User, prompt.MaxTokens, ct);
-        AiBudget.Record(_settings, DateTime.UtcNow, reply);
-        SaveSettings();
-        Log.Info($"claude {what}: {reply.InputTokens}+{reply.OutputTokens} tokens");
-        ShowStatus($"{what} جاهز ✓  (استهلك {reply.TotalTokens:N0} وحدة — هذا الشهر {AiBudget.UsedThisMonth(_settings, DateTime.UtcNow):N0})", 6);
+        ShowStatus($"{AiName} يعمل على {what}…", 120);
+        var reply = await ai.AskAsync(_settings.GetAiModel(p.Id), prompt.System, prompt.User, prompt.MaxTokens, ct);
+        if (p.Metered)
+        {
+            AiBudget.Record(_settings, DateTime.UtcNow, reply);
+            SaveSettings();
+        }
+        Log.Info($"ai[{p.Id}] {what}: {reply.InputTokens}+{reply.OutputTokens} tokens");
+        ShowStatus(p.Metered
+            ? $"{what} جاهز ✓  (استهلك {reply.TotalTokens:N0} وحدة — هذا الشهر {AiBudget.UsedThisMonth(_settings, DateTime.UtcNow):N0})"
+            : $"{what} جاهز ✓", 6);
         return reply.Text;
     }
 
@@ -334,8 +352,8 @@ internal sealed partial class MainForm
             await work(t, cts.Token);
         }
         catch (OperationCanceledException) { ShowStatus("أُلغي"); }
-        catch (ClaudeException ex) { Dialogs.Error(this, ex.Message); }
-        catch (FormatException ex) { Dialogs.Error(this, $"ردّ Claude بشكل غير مفهوم ({what}). حاول مرة أخرى.\n\n{ex.Message}"); }
+        catch (AiException ex) { Dialogs.Error(this, ex.Message); }
+        catch (FormatException ex) { Dialogs.Error(this, $"ردّ {AiName} بشكل غير مفهوم ({what}). حاول مرة أخرى.\n\n{ex.Message}"); }
         catch (Exception ex) { Log.Error(what, ex); Dialogs.Error(this, $"فشل {what}:\n{ex.Message}"); }
         finally { EndSmart(cts); }
     }
@@ -351,7 +369,7 @@ internal sealed partial class MainForm
         }
         return WithTranscriptAsync(v, "الملخص", async (t, ct) =>
         {
-            string? text = await RunClaudeAsync("الملخص", AiTasks.SummaryPrompt(v!.Title, t), ct);
+            string? text = await RunAiAsync("الملخص", AiTasks.SummaryPrompt(v!.Title, t), ct);
             if (text == null) return;
             File.WriteAllText(SummaryPath(v), text, new System.Text.UTF8Encoding(false));
             ShowSummary(v, text);
@@ -379,11 +397,11 @@ internal sealed partial class MainForm
 
     private Task ChaptersAsync(VideoItem? v) => WithTranscriptAsync(v, "الفصول", async (t, ct) =>
     {
-        string? text = await RunClaudeAsync("الفصول", AiTasks.ChaptersPrompt(v!.Title, t), ct);
+        string? text = await RunAiAsync("الفصول", AiTasks.ChaptersPrompt(v!.Title, t), ct);
         if (text == null) return;
         long duration = v.DurationMs > 0 ? v.DurationMs : t.DurationMs + 60_000;
         var chapters = AiTasks.ParseChapters(text, duration);
-        if (chapters.Count == 0) { Dialogs.Info(this, "لم يُرجع Claude فصولًا."); return; }
+        if (chapters.Count == 0) { Dialogs.Info(this, $"لم يُرجع {AiName} فصولًا."); return; }
 
         int added = 0;
         foreach (var ch in chapters)
@@ -406,10 +424,10 @@ internal sealed partial class MainForm
 
     private Task QuizAsync(VideoItem? v) => WithTranscriptAsync(v, "الاختبار", async (t, ct) =>
     {
-        string? text = await RunClaudeAsync("الاختبار", AiTasks.QuizPrompt(v!.Title, t), ct);
+        string? text = await RunAiAsync("الاختبار", AiTasks.QuizPrompt(v!.Title, t), ct);
         if (text == null) return;
         var questions = AiTasks.ParseQuiz(text);
-        if (questions.Count == 0) { Dialogs.Info(this, "لم يُرجع Claude أسئلة صالحة. حاول مرة أخرى."); return; }
+        if (questions.Count == 0) { Dialogs.Info(this, $"لم يُرجع {AiName} أسئلة صالحة. حاول مرة أخرى."); return; }
         var g = _library.FindGroupOf(v);
         new QuizForm(v.Title, questions, ms => PlayAt(v, ms), (score, total) =>
         {
@@ -440,7 +458,7 @@ internal sealed partial class MainForm
             if (top.Count == 0) return ("لم أجد أي جزء في نصوص الفيديوهات قريبًا من سؤالك. جرّب كلمات أخرى (أو المصطلح بالإنجليزية).", new List<AskSource>());
             var sources = top.Select((x, i) => new AskSource(i + 1, x.Video, x.Chunk.StartMs, x.Chunk.Text)).ToList();
             var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            string? answer = await RunClaudeAsync("الإجابة", AiTasks.AskPrompt(course.Name, question, sources), cts.Token);
+            string? answer = await RunAiAsync("الإجابة", AiTasks.AskPrompt(course.Name, question, sources), cts.Token);
             return (answer ?? "أُلغي.", sources);
         }, PlayAt).Show(this);
     }
