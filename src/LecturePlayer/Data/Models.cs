@@ -879,7 +879,6 @@ public sealed class AppSettings
     public string ReaderTheme { get; set; } = "normal";
     /// <summary>أدوات الشرح: ألوان كل قلم ومقاسه، آخر الألوان، الأختام و«ملصقاتي» (JSON بيكتبه القارئ).</summary>
     public string? InkPrefs { get; set; }
-    public bool NotionAutoSync { get; set; } = true;
     // 4.3.138: نوشن أُزيل من البرنامج. مفتاحه المشفّر وصفحته وإعداد التحديث كانت هنا: لم تعد تُقرأ، وتسقط من ملف الإعدادات عند أول حفظ.
 
     /// <summary>جودة دروس المنصات (يوديمي، كلاسيرا…): أعلى جودة لحد الرقم ده (9999 = أعلى المتاح، 0 = سيبها للموقع).</summary>
