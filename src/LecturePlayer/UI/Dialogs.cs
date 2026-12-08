@@ -53,12 +53,13 @@ internal static class Dialogs
     /// <summary>للفحص الآلي فقط: ما «يكتبه المستخدم» في نافذة الإدخال (العنوان، النص الابتدائي) ← النص، أو null = إلغاء. يمر بقاعدة القص نفسها.</summary>
     internal static Func<string, string, string?>? SmokeInput;
 
-    public static string? Input(IWin32Window owner, string title, string prompt, string initial = "")
+    /// <summary>allowEmpty: مربع فارغ مع «موافق» يرجّع "" (مسح اسم مثلًا) بدل null (إلغاء).</summary>
+    public static string? Input(IWin32Window owner, string title, string prompt, string initial = "", bool allowEmpty = false)
     {
         if (SmokeInput != null)
         {
             string? typed = SmokeInput(title, initial)?.Trim();
-            return string.IsNullOrEmpty(typed) ? null : typed;
+            return typed == null ? null : typed.Length == 0 && !allowEmpty ? null : typed;
         }
         using var kit = new FormKit(title, 460);
         kit.Note(prompt, 22, Theme.Text);
@@ -76,7 +77,7 @@ internal static class Dialogs
         kit.Form.Shown += (_, _) => { box.Focus(); box.SelectAll(); };
         if (kit.Show(owner) != DialogResult.OK) return null;
         string text = box.Text.Trim();
-        return text.Length == 0 ? null : text;
+        return text.Length == 0 && !allowEmpty ? null : text;
     }
 
 }

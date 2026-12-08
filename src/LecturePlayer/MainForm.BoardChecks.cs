@@ -51,6 +51,11 @@ internal partial class MainForm
             Js("masar.inkFlush()");
             Check(Until(() => InkStore.Count(InkStore.Load(InkStore.FileFor(_libraryPath, b.Id))) == 12, 8000), "board ink saved");
             Check(Until(() => b.InkCount == 12, 5000), "board ink count");
+            // «تحديث» من قائمة الزر الأيمن (أو أي إعادة تحميل للصفحة) كان يمسح السبورة ويقطع صلتها بالبرنامج فيبدو معلّقًا: يُمنع
+            Js("window.__keep=1;location.reload();'ok'");
+            Until(() => false, 1500);
+            Check(Js("String(window.__keep===1 && masar.boardTest().meta.pages.length===2)") == "true", "page reload blocked — board still shown");
+            Check(ReaderShown && _currentBook == b, "board still open after a reload attempt");
             Until(() => false, 600);
             SaveSmokeShot(this, "board");
 
