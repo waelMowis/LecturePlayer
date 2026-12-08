@@ -10,6 +10,12 @@ public static class Storage
     public const string LibraryFilter = "مكتبة «مسار» (*.lpl)|*.lpl|كل الملفات|*.*";
 
     internal static JsonSerializerOptions JsonOptions => Options;
+
+    /// <summary>
+    /// قفل كتابة ملفات المكتبة: حفظ البرنامج (دمج ما على القرص ثم الكتابة) ودمج مزامنة الحساب في الخلفية لا يتداخلان،
+    /// فلا يكتب أحدهما فوق ما كتبه الآخر بين قراءته وكتابته.
+    /// </summary>
+    public static readonly object LibraryWriteLock = new();
     /// <summary>سطر JSON واحد (سجل المذاكرة) بلا مسافات، والعربي مقروء.</summary>
     internal static readonly JsonSerializerOptions JsonLineOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly JsonSerializerOptions Options = new()

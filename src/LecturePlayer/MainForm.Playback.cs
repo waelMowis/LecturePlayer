@@ -171,7 +171,7 @@ internal sealed partial class MainForm
 
         var v = _currentVideo;
         if (!v.Watched) LogWatched(v);
-        v.Watched = true;
+        v.SetWatched(true);
         v.LastPositionMs = 0;
         v.Touch();
         MarkDirtyFor(v);
@@ -547,7 +547,7 @@ internal sealed partial class MainForm
         v.LastPositionMs = t;
         // قاعدة 92% نفسها عند الإيقاف والتبديل والإغلاق (لا عند الدقّة الدورية فقط)
         long whole = _mp.Length;
-        if (!v.Watched && whole > 0 && t >= whole * 0.92) { v.Watched = true; v.Touch(); LogWatched(v); RefreshGroup(_currentGroup); }
+        if (!v.Watched && whole > 0 && t >= whole * 0.92) { v.SetWatched(true); v.Touch(); LogWatched(v); RefreshGroup(_currentGroup); }
         MarkDirtyFor(v);   // موضع المقطع المؤقت يبقى في الذاكرة (يكمل منه إن فُتح ثانية قبل إغلاق البرنامج) ولا يُكتب
         RefreshVideo(v);
     }
@@ -811,7 +811,7 @@ internal sealed partial class MainForm
                     v.Touch();
                     if (!v.Watched && t >= len * 0.92)
                     {
-                        v.Watched = true;
+                        v.SetWatched(true);
                         LogWatched(v);
                         RefreshGroup(_currentGroup);
                     }

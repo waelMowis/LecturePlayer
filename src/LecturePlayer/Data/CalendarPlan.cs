@@ -25,12 +25,27 @@ public sealed class CalendarEvent
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Color { get; set; }
     /// <summary>يتكرر أسبوعيًا في هذه الأيام (null = لا يتكرر).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<DayOfWeek>? Repeat { get; set; }
+    /// <summary>التكرار كل كم أسبوع (null أو 1 = كل أسبوع). الأسابيع تُعدّ من أسبوع البداية، والأسبوع يبدأ يوم WeekStartDay.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RepeatWeeks { get; set; }
+    /// <summary>أول يوم في الأسبوع لحساب «كل أسبوعين» (WKST في ملف ics، والافتراضي الاثنين).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DayOfWeek? WeekStartDay { get; set; }
     /// <summary>آخر يوم للتكرار (ضمنه).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? RepeatUntil { get; set; }
     /// <summary>أيام أُنجز فيها (yyyy-MM-dd): لكل تكرار إنجازه.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? Done { get; set; }
     /// <summary>الحضور لكل يوم: «حضرت» أو «غبت».</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, string>? Attendance { get; set; }
+    /// <summary>
+    /// متى تغيّر «تم» (d:يوم) أو الحضور (a:يوم) لكل يوم: الدمج بين جهازين يأخذ كل يوم من الأحدث فيه،
+    /// فلا تضيع علامة يوم على جهاز لأن الموعد عُدّل على الجهاز الآخر.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, DateTime>? DayStamps { get; set; }
+    /// <summary>أيام حُذفت من الموعد المتكرر وحده (yyyy-MM-dd): لا يظهر فيها.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? Skip { get; set; }
+    /// <summary>UpdatedUtc حين زُومن الموعد آخر مرة مع تقويم Google: ما عُدّل بعده يُرفع.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? GoogleSyncedUtc { get; set; }
+    /// <summary>UID من ملف ics استُورد منه الموعد: الاستيراد الثاني يحدّثه بدل تكراره.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? IcsUid { get; set; }
     /// <summary>تذكير قبل الموعد بدقائق (null = بلا تذكير).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Remind { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
@@ -43,6 +58,8 @@ public sealed class CalendarEvent
         var c = (CalendarEvent)MemberwiseClone();
         c.Repeat = Repeat?.ToList(); c.Done = Done?.ToList();
         c.Attendance = Attendance == null ? null : new Dictionary<string, string>(Attendance);
+        c.DayStamps = DayStamps == null ? null : new Dictionary<string, DateTime>(DayStamps);
+        c.Skip = Skip?.ToList();
         return c;
     }
 }
@@ -106,6 +123,8 @@ public static class CalendarPlan
             for (var d = first; d <= last; d = d.AddDays(1))
             {
                 if (d < e.Start.Date || !days.Contains(d.DayOfWeek)) continue;
+                if (e.Skip?.Contains(DayKey(d)) == true) continue;
+                if (e.RepeatWeeks is > 1 and var n && WeekIndex(e, d) % n != 0) continue;
                 var s = d + e.Start.TimeOfDay;
                 if (s < to && s + len > from) list.Add(new CalendarOccurrence(e, s, s + len, DayKey(d)));
             }
@@ -114,21 +133,78 @@ public static class CalendarPlan
         return list;
     }
 
+    /// <summary>رقم أسبوع اليوم من أسبوع بداية الموعد (للتكرار كل عدة أسابيع).</summary>
+    private static int WeekIndex(CalendarEvent e, DateTime d)
+    {
+        var ws = e.WeekStartDay ?? DayOfWeek.Monday;
+        DateTime Week(DateTime x) => x.Date.AddDays(-(((int)x.DayOfWeek - (int)ws + 7) % 7));
+        return (int)((Week(d) - Week(e.Start)).TotalDays / 7);
+    }
+
     public static void SetDone(CalendarEvent e, string day, bool done)
     {
-        e.Done ??= new();
-        if (done) { if (!e.Done.Contains(day)) e.Done.Add(day); }
-        else e.Done.Remove(day);
-        if (e.Done.Count == 0) e.Done = null;
+        ApplyDone(e, day, done);
+        StampDay(e, "d:" + day);
         e.Touch();
     }
 
     public static void SetAttendance(CalendarEvent e, string day, string? value)
     {
+        ApplyAttendance(e, day, value);
+        StampDay(e, "a:" + day);
+        e.Touch();
+    }
+
+    private static void ApplyDone(CalendarEvent e, string day, bool done)
+    {
+        e.Done ??= new();
+        if (done) { if (!e.Done.Contains(day)) e.Done.Add(day); }
+        else e.Done.Remove(day);
+        if (e.Done.Count == 0) e.Done = null;
+    }
+
+    private static void ApplyAttendance(CalendarEvent e, string day, string? value)
+    {
         e.Attendance ??= new();
         if (value is Attended or Absent) e.Attendance[day] = value; else e.Attendance.Remove(day);
         if (e.Attendance.Count == 0) e.Attendance = null;
+    }
+
+    private static void StampDay(CalendarEvent e, string key)
+    {
+        e.DayStamps ??= new();
+        e.DayStamps[key] = Stamp.Next(e.DayStamps.GetValueOrDefault(key));
+    }
+
+    /// <summary>يحذف يومًا واحدًا من موعد متكرر (يبقى في باقي أيامه).</summary>
+    public static void SkipDay(CalendarEvent e, string day)
+    {
+        e.Skip ??= new();
+        if (!e.Skip.Contains(day)) e.Skip.Add(day);
         e.Touch();
+    }
+
+    /// <summary>
+    /// دمج نسختين من موعد واحد: newer (الأحدث تعديلًا) هي الأساس، و«تم» والحضور لكل يوم من الأحدث في ذلك اليوم،
+    /// والأيام المحذوفة من التكرار تُجمع من الاثنتين، ومعرّف Google لا يضيع.
+    /// </summary>
+    public static CalendarEvent MergeEvent(CalendarEvent newer, CalendarEvent older)
+    {
+        var r = newer.Copy();
+        foreach (var (key, at) in older.DayStamps ?? new())
+        {
+            if (r.DayStamps?.TryGetValue(key, out var mine) == true && mine >= at) continue;
+            string day = key[2..];
+            if (key.StartsWith("d:")) ApplyDone(r, day, older.Done?.Contains(day) == true);
+            else if (key.StartsWith("a:")) ApplyAttendance(r, day, older.Attendance?.GetValueOrDefault(day));
+            else continue;
+            r.DayStamps ??= new();
+            r.DayStamps[key] = at;
+        }
+        if (older.Skip is { Count: > 0 }) r.Skip = (r.Skip ?? new()).Union(older.Skip).ToList();
+        if (older.GoogleSyncedUtc > r.GoogleSyncedUtc || r.GoogleSyncedUtc == null) r.GoogleSyncedUtc = older.GoogleSyncedUtc ?? r.GoogleSyncedUtc;
+        r.IcsUid ??= older.IcsUid;
+        return r;
     }
 
     /// <summary>
@@ -226,7 +302,11 @@ public static class CalendarPlan
             {
                 string by = string.Join(",", e.Repeat!.Distinct().OrderBy(d => ((int)d + 1) % 7).Select(d => IcsDays[(int)d]));
                 string until = e.RepeatUntil is { } u ? ";UNTIL=" + u.Date.AddDays(1).AddSeconds(-1).ToString("yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture) : "";
-                L($"RRULE:FREQ=WEEKLY;BYDAY={by}{until}");
+                string every = e.RepeatWeeks is > 1 and var wk ? $";INTERVAL={wk};WKST={IcsDays[(int)(e.WeekStartDay ?? DayOfWeek.Monday)]}" : "";
+                L($"RRULE:FREQ=WEEKLY{every};BYDAY={by}{until}");
+                foreach (string day in e.Skip ?? new())
+                    if (DateTime.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd))
+                        L(e.AllDay ? "EXDATE;VALUE=DATE:" + sd.ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "EXDATE:" + Local(sd + e.Start.TimeOfDay));
             }
             L("SUMMARY:" + Esc(e.Title));
             string desc = (KindName(e.Kind) + (e.Notes is { Length: > 0 } n ? "\n" + n : "")).Trim();
@@ -270,9 +350,22 @@ public static class CalendarPlan
     /// يقرأ ملف .ics (من تقويم Google أو Outlook): العنوان والوقت والرابط والوصف، والتكرار الأسبوعي.
     /// الأوقات بتوقيت عالمي (Z) تُحوَّل إلى وقت الجهاز. ما لا يُفهم يُتجاهل.
     /// </summary>
-    public static List<CalendarEvent> FromIcs(string text, TimeZoneInfo? zone = null)
+    public static List<CalendarEvent> FromIcs(string text, TimeZoneInfo? zone = null) => FromIcs(text, zone, out _);
+
+    /// <summary>
+    /// مثل FromIcs، ويعدّ المواعيد التي تكرارها لا يُفهم (شهري أو سنوي…) فاستُورد أول ظهور لها فقط.
+    /// يفهم: UID، والتكرار اليومي والأسبوعي مع INTERVAL وCOUNT وUNTIL، والأيام الملغاة (EXDATE)،
+    /// والحصة المعدَّلة من سلسلة (RECURRENCE-ID): تُحذف من السلسلة في يومها وتُضاف موعدًا مستقلًا (والملغاة تُحذف فقط).
+    /// </summary>
+    public static List<CalendarEvent> FromIcs(string text, TimeZoneInfo? zone, out int unsupported)
     {
         zone ??= TimeZoneInfo.Local;
+        unsupported = 0;
+        int badRules = 0;
+        var counts = new Dictionary<CalendarEvent, int>();
+        var exdates = new Dictionary<CalendarEvent, List<DateTime>>();
+        var overrides = new List<(CalendarEvent Ev, DateTime Original, bool Cancelled)>();
+        DateTime? recId = null; bool cancelled = false;
         var lines = new List<string>();
         foreach (var raw in text.Replace("\r\n", "\n").Split('\n'))
         {
@@ -284,12 +377,17 @@ public static class CalendarPlan
         bool inAlarm = false;
         foreach (var line in lines)
         {
-            if (line == "BEGIN:VEVENT") { cur = new CalendarEvent { Kind = "other" }; continue; }
+            if (line == "BEGIN:VEVENT") { cur = new CalendarEvent { Kind = "other" }; recId = null; cancelled = false; continue; }
             if (line == "BEGIN:VALARM") { inAlarm = true; continue; }
             if (line == "END:VALARM") { inAlarm = false; continue; }
             if (line == "END:VEVENT")
             {
-                if (cur is { Start.Year: > 1 }) { if (cur.Title.Length == 0) cur.Title = "موعد"; list.Add(cur); }
+                if (cur is { Start.Year: > 1 })
+                {
+                    if (cur.Title.Length == 0) cur.Title = "موعد";
+                    if (recId is { } original) overrides.Add((cur, original, cancelled));
+                    else if (!cancelled) list.Add(cur);
+                }
                 cur = null;
                 continue;
             }
@@ -311,6 +409,15 @@ public static class CalendarPlan
             switch (key)
             {
                 case "SUMMARY": cur.Title = Unesc(value).Trim(); break;
+                case "UID": cur.IcsUid = value.Trim() is { Length: > 0 } uid ? uid : null; break;
+                case "STATUS": cancelled = value.Trim().Equals("CANCELLED", StringComparison.OrdinalIgnoreCase); break;
+                case "RECURRENCE-ID":
+                    if (ParseIcsDate(head, value, zone) is { } ri) recId = ri.Value;
+                    break;
+                case "EXDATE":
+                    foreach (string x in value.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        if (ParseIcsDate(head, x, zone) is { } ex) { if (!exdates.TryGetValue(cur, out var l)) exdates[cur] = l = new(); l.Add(ex.Value); }
+                    break;
                 case "DESCRIPTION": cur.Notes = Unesc(value).Trim() is { Length: > 0 } d ? d : null; break;
                 case "URL": cur.Link = value.Trim(); break;
                 case "LOCATION":
@@ -323,25 +430,57 @@ public static class CalendarPlan
                     if (ParseIcsDate(head, value, zone) is { } en) cur.End = en.AllDay && en.Value <= cur.Start.AddDays(1) ? null : en.Value;
                     break;
                 case "RRULE":
-                    var parts = value.Split(';').Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0].ToUpperInvariant(), p => p[1]);
-                    if (parts.GetValueOrDefault("FREQ") == "WEEKLY")
+                    var parts = value.Split(';').Select(p => p.Split('=', 2)).Where(p => p.Length == 2).GroupBy(p => p[0].ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First()[1]);
+                    string freq = parts.GetValueOrDefault("FREQ")?.ToUpperInvariant() ?? "";
+                    int interval = int.TryParse(parts.GetValueOrDefault("INTERVAL"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int iv) && iv > 1 ? iv : 1;
+                    if (freq == "WEEKLY" || freq == "DAILY" && interval == 1)
                     {
-                        var days = (parts.GetValueOrDefault("BYDAY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
-                            .Select(x => Array.IndexOf(IcsDays, x[^2..])).Where(i => i >= 0).Select(i => (DayOfWeek)i).ToList();
-                        cur.Repeat = days.Count > 0 ? days : new List<DayOfWeek> { cur.Start.DayOfWeek };
+                        if (freq == "WEEKLY")
+                        {
+                            var days = (parts.GetValueOrDefault("BYDAY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                .Where(x => x.Length >= 2).Select(x => Array.IndexOf(IcsDays, x[^2..].ToUpperInvariant())).Where(i => i >= 0).Select(i => (DayOfWeek)i).ToList();
+                            cur.Repeat = days.Count > 0 ? days : new List<DayOfWeek> { cur.Start.DayOfWeek };
+                            if (interval > 1)
+                            {
+                                cur.RepeatWeeks = interval;
+                                int w = Array.IndexOf(IcsDays, (parts.GetValueOrDefault("WKST") ?? "MO").ToUpperInvariant());
+                                cur.WeekStartDay = (DayOfWeek)(w < 0 ? 1 : w);
+                            }
+                        }
+                        else cur.Repeat = Enum.GetValues<DayOfWeek>().ToList();
                         if (parts.GetValueOrDefault("UNTIL") is { } until && ParseIcsDate("UNTIL", until, zone) is { } u) cur.RepeatUntil = u.Value.Date;
+                        if (int.TryParse(parts.GetValueOrDefault("COUNT"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count) && count > 0) counts[cur] = count;
                     }
-                    else if (parts.GetValueOrDefault("FREQ") == "DAILY")
-                    {
-                        cur.Repeat = Enum.GetValues<DayOfWeek>().ToList();
-                        if (parts.GetValueOrDefault("UNTIL") is { } until && ParseIcsDate("UNTIL", until, zone) is { } u) cur.RepeatUntil = u.Value.Date;
-                    }
+                    else badRules++;   // شهري أو سنوي أو يومي بفاصل: يُستورد أول ظهور فقط
                     break;
             }
         }
+        foreach (var (e, n) in counts)
+        {
+            // COUNT: آخر يوم = يوم الظهور رقم n (قبل حذف الأيام الملغاة، كما في RFC 5545)
+            var probe = e.Copy(); probe.Skip = null; probe.RepeatUntil = null;
+            var occ = Occurrences(new[] { probe }, e.Start.Date, e.Start.Date.AddDays(Math.Min(3660, 7.0 * n * Math.Max(1, e.RepeatWeeks ?? 1) + 7)));
+            if (occ.Count >= n) e.RepeatUntil = occ[n - 1].Start.Date;
+        }
+        foreach (var (e, days) in exdates)
+            if (e.Repeats) e.Skip = days.Select(d => DayKey(d)).Distinct().ToList();
+        foreach (var (ov, original, isCancelled) in overrides)
+        {
+            // الحصة المعدَّلة: تُحذف من سلسلتها في يومها الأصلي، وتُضاف موعدًا مستقلًا (ما لم تكن ملغاة)
+            if (list.FirstOrDefault(x => x.IcsUid != null && x.IcsUid == ov.IcsUid && x.Repeats) is { } master)
+                (master.Skip ??= new()).Add(DayKey(original));
+            if (isCancelled) continue;
+            ov.IcsUid = ov.IcsUid + "#" + DayKey(original);
+            list.Add(ov);
+        }
+        foreach (var e in list) if (e.Skip != null) e.Skip = e.Skip.Distinct().ToList();
         foreach (var e in list) e.Kind = Guess(e);
+        unsupported = badRules;
         return list;
     }
+
+    /// <summary>معرّف «مسار» من UID ملف صدّره «مسار» نفسه (id@masar)، وإلا null.</summary>
+    public static string? MasarIdOf(string? uid) => uid is { Length: > 6 } && uid.EndsWith("@masar", StringComparison.Ordinal) ? uid[..^6] : null;
 
     private static string Guess(CalendarEvent e) =>
         e.Link != null && (e.Link.Contains("zoom.", StringComparison.OrdinalIgnoreCase) || e.Link.Contains("meet.google", StringComparison.OrdinalIgnoreCase) || e.Link.Contains("teams.microsoft", StringComparison.OrdinalIgnoreCase))

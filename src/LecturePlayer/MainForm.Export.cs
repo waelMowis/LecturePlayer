@@ -166,6 +166,7 @@ internal sealed partial class MainForm
                 {
                     v.NotionBlockId = null;
                     v.Watched = false;
+                    v.WatchedUtc = null;
                     v.LastPositionMs = 0;
                     v.Notes = null;
                     v.Bookmarks.Clear();

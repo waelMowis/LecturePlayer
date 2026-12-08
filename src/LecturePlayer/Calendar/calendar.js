@@ -214,7 +214,10 @@
     if (p.link) h += '<button data-a="open" class="primary">🔗 افتح الرابط</button>';
     if (p.kind === 'class') h += '<button data-a="att">✓ حضرت</button><button data-a="abs">✗ غبت</button>';
     else h += '<button data-a="done">' + (p.done ? '↺ لم يُنجز' : '✓ تم') + '</button>';
-    h += '<button data-a="edit">✎ تعديل</button><button data-a="del" class="danger">🗑</button></div>';
+    h += '<button data-a="edit">✎ تعديل</button>';
+    // الموعد المتكرر: حذف هذا اليوم وحده، أو الموعد بكل أيامه
+    if (p.repeat) h += '<button data-a="skip" class="danger" title="حذف هذا اليوم فقط">🗑 هذا اليوم</button><button data-a="del" class="danger" title="حذف الموعد بكل أيامه">🗑 كل الأيام</button></div>';
+    else h += '<button data-a="del" class="danger" title="حذف">🗑</button></div>';
     pop.innerHTML = h;
     pop.hidden = false;
     const r = (anchor || document.body).getBoundingClientRect();
@@ -232,6 +235,7 @@
       else if (a === 'att') post({ t: 'attend', id: p.eid, day: p.day, value: p.attendance === 'حضرت' ? null : 'حضرت' });
       else if (a === 'abs') post({ t: 'attend', id: p.eid, day: p.day, value: p.attendance === 'غبت' ? null : 'غبت' });
       else if (a === 'edit') openEditor(p.series, null);
+      else if (a === 'skip') post({ t: 'skip', id: p.eid, day: p.day });
       else if (a === 'del') { if (!p.repeat || confirmDelete()) post({ t: 'delete', id: p.eid }); }
     });
   }

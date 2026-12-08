@@ -166,6 +166,7 @@ internal sealed partial class MainForm
         AccountStatus = report.Errors.Count > 0 ? $"تمت المزامنة مع {report.Errors.Count} خطأ" : "متزامن ✓";
         RegisterAccountLibraries();
         if (HasLibrary) MergeExternalChanges();   // ما نزل من جهاز آخر يُدمج في المفتوحة
+        if (GoogleCalendarOn) await SyncGoogleCalendarAsync(user);   // «خطتي» مع تقويم Google (بعد الدمج: ما أضافه جهاز آخر يُرفع أيضًا)
         if (_waitingLibraryPath != null) CheckWaitingLibrary();
         OfferTidyOnce();
         IbadaAfterSync();
@@ -265,7 +266,8 @@ internal sealed partial class MainForm
             "نعم: يُمسح كل ما يخص حسابك من هذا الجهاز عند تسجيل الخروج، ويُسجَّل خروجك تلقائيًا عند إغلاق «مسار» أو بعد ساعة ونصف بلا استخدام.\n" +
             "لا: جهازك الشخصي، ويبقى حسابك مسجَّلًا.", "تسجيل الدخول");
         GoogleAuth.SignIn r;
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        // المتصفح: عشر دقائق. الكود من الهاتف: نافذته فيها «إلغاء»، والكود يتجدد وحده (كان الحد عشر دقائق يغلقها والكود صالح نصف ساعة)
+        using var cts = device ? new CancellationTokenSource() : new CancellationTokenSource(TimeSpan.FromMinutes(10));
         try
         {
             if (device) r = await DeviceSignInDialogAsync(cts);
@@ -325,11 +327,11 @@ internal sealed partial class MainForm
     private async Task<GoogleAuth.SignIn> DeviceSignInDialogAsync(CancellationTokenSource cts)
     {
         var dc = await GoogleAuth.StartDeviceAsync(cts.Token);
-        string shortUrl = dc.VerificationUrl.Replace("https://", "").Replace("www.", "").TrimEnd('/');
+        static string ShortUrl(GoogleAuth.DeviceCode d) => d.VerificationUrl.Replace("https://", "").Replace("www.", "").TrimEnd('/');
         using var form = new Form
         {
             Text = "تسجيل الدخول بحساب Google", RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(720, 420), BackColor = Theme.Back, ForeColor = Theme.Text,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(720, 440), BackColor = Theme.Back, ForeColor = Theme.Text,
         };
         var title = new Label { Dock = DockStyle.Top, Height = 52, Padding = new Padding(20, 16, 20, 0), Font = new Font(Font.FontFamily, 14f, FontStyle.Bold), Text = "سجّل الدخول من هاتفك" };
 
@@ -343,13 +345,17 @@ internal sealed partial class MainForm
             AutoSize = true, Font = new Font("Consolas", 34f, FontStyle.Bold), Text = dc.UserCode, RightToLeft = RightToLeft.No,
             ForeColor = Theme.Text, BackColor = Theme.Panel, Padding = new Padding(16, 6, 16, 6), Margin = new Padding(0, 8, 0, 0),
         };
+        var copy = new Button { Text = "📋 انسخ الكود", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
+        copy.Click += (_, _) => { try { Clipboard.SetText(code.Text); copy.Text = "✓ نُسخ"; } catch (Exception ex) { Log.Info("copy device code: " + ex.Message); } };
+        var url = Step($"أو افتح على الهاتف: {ShortUrl(dc)}", 10f);
         var right = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(0, 8, 20, 0) };
         right.Controls.AddRange(new Control[]
         {
             Step("1) امسح الرمز بكاميرا هاتفك.", 12f, FontStyle.Bold),
-            Step($"أو افتح على الهاتف: {shortUrl}", 10f),
+            url,
             Step("2) اكتب هذا الكود في الصفحة:", 12f, FontStyle.Bold),
             code,
+            copy,
             Step("3) اختر حسابك ووافق. هذه الشاشة تكمل وحدها.", 12f, FontStyle.Bold),
             Step("لا تكتب كلمة مرور حسابك على هذه الشاشة.", 10f),
         });
@@ -360,7 +366,7 @@ internal sealed partial class MainForm
         body.Controls.Add(right, 1, 0);
 
         var wait = new Label { Dock = DockStyle.Bottom, Height = 32, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted };
-        void Remaining() { int m = Math.Max(0, (int)Math.Ceiling((dc.ExpiresUtc - DateTime.UtcNow).TotalMinutes)); wait.Text = $"في انتظار موافقتك من الهاتف… (الكود صالح {(m >= 3 && m <= 10 ? m + " دقائق" : m + " دقيقة")})"; }
+        void Remaining() { int m = Math.Max(0, (int)Math.Ceiling((dc.ExpiresUtc - DateTime.UtcNow).TotalMinutes)); wait.Text = $"في انتظار موافقتك من الهاتف… (الكود صالح {(m >= 3 && m <= 10 ? m + " دقائق" : m + " دقيقة")}، ثم يتجدد وحده)"; }
         Remaining();
         using var tick = new System.Windows.Forms.Timer { Interval = 15_000 };
         tick.Tick += (_, _) => Remaining();
@@ -370,11 +376,39 @@ internal sealed partial class MainForm
         form.Controls.AddRange(new Control[] { body, wait, cancel, title });
         form.FormClosed += (_, _) => cts.Cancel();
         DeviceDialogForTest?.Invoke(form, qr.Image!);
-        var task = GoogleAuth.WaitDeviceAsync(dc, cts.Token, SmokeDeviceIntervalMs);
+
+        // الكود انتهت مدته قبل الموافقة: كود جديد ورمز جديد في النافذة نفسها (حتى ثلاث مرات، نحو ساعتين)
+        async Task<GoogleAuth.SignIn> Loop()
+        {
+            for (int round = 0; ; round++)
+            {
+                try { return await GoogleAuth.WaitDeviceAsync(dc, cts.Token, SmokeDeviceIntervalMs); }
+                catch (GoogleAuth.DeviceCodeExpired) when (round < SmokeDeviceRenewals)
+                {
+                    dc = await GoogleAuth.StartDeviceAsync(cts.Token);
+                    void Apply()
+                    {
+                        if (form.IsDisposed) return;
+                        var old = qr.Image; qr.Image = QrImage(dc.VerificationUrl, 8); old?.Dispose();
+                        code.Text = dc.UserCode; url.Text = $"أو افتح على الهاتف: {ShortUrl(dc)}"; copy.Text = "📋 انسخ الكود";
+                        Remaining();
+                    }
+                    if (form.IsHandleCreated && form.InvokeRequired) form.Invoke(Apply); else Apply();
+                    DeviceCodeRenewedForTest?.Invoke(dc.UserCode);
+                    Log.Info($"device sign-in: code expired, new code (round {round + 1})");
+                }
+            }
+        }
+        var task = Loop();
         _ = task.ContinueWith(_ => Ui(() => { if (!form.IsDisposed) form.Close(); }), TaskScheduler.Default);
         if (!task.IsCompleted) form.ShowDialog(this);
         return await task;
     }
+
+    /// <summary>كم مرة يتجدد الكود وحده قبل أن تتوقف النافذة.</summary>
+    internal static int SmokeDeviceRenewals = 3;
+    /// <summary>للفحص الآلي: الكود الجديد بعد انتهاء القديم.</summary>
+    internal static Action<string>? DeviceCodeRenewedForTest;
 
     /// <summary>صورة QR (أسود على أبيض بهامش هادئ كما في المواصفة) — QRCoder (رخصة MIT).</summary>
     internal static Bitmap QrImage(string text, int moduleSize)
@@ -620,6 +654,10 @@ internal sealed partial class MainForm
             menu.DropDownItems.Add(Item("افتح مكتبتي من حسابي…", OpenAccountLibraryNow));
             menu.DropDownItems.Add(Item("رتّب مكتباتي (النسخ القديمة والسبورات المكررة)…", () => TidyLibrariesDialog()));
             menu.DropDownItems.Add(Item("حدّث الآن (يحدث وحده كل دقيقتين)", () => _ = SyncNowAsync(user: true)));
+            if (!a.SharedDevice && !a.Device)
+                menu.DropDownItems.Add(a.CalendarSync
+                    ? Item("أوقف مزامنة «خطتي» مع تقويم Google", DisableGoogleCalendar)
+                    : Item("زامن «خطتي» مع تقويم Google…", () => _ = EnableGoogleCalendarAsync()));
             menu.DropDownItems.Add(Item("نقل المكتبة المفتوحة إلى حسابي…", MoveLibraryToAccount));
             menu.DropDownItems.Add(Item("فتح مجلد الحساب", () => { if (AccountRoot is { } r) { Directory.CreateDirectory(r); OpenFolder(r); } }));
             menu.DropDownItems.Add(new ToolStripSeparator());

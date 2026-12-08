@@ -104,6 +104,79 @@ internal sealed partial class MainForm
                 return null;
             });
 
+            A("G-30", "الدخول بكود: انقطاع الشبكة لحظة أثناء الانتظار لا يُفشله؛ وانتهاء الكود يأتي بكود جديد في النافذة نفسها ثم يكمل؛ وزر «انسخ الكود»", () =>
+            {
+                fake.DevicePendingPolls = 1; fake.DeviceDeny = false; fake.DeviceNetFailPolls = 2;
+                var dc = Wait(() => GoogleAuth.StartDeviceAsync(CancellationToken.None));
+                var r = Wait(() => GoogleAuth.WaitDeviceAsync(dc, CancellationToken.None, 20));
+                if (!r.Device || fake.DeviceNetFailPolls != 0) return "الانقطاع أفشل الدخول";
+                fake.DeviceExpireOnce = true;
+                try { var dc2 = Wait(() => GoogleAuth.StartDeviceAsync(CancellationToken.None)); Wait(() => GoogleAuth.WaitDeviceAsync(dc2, CancellationToken.None, 20)); return "لم يُبلَّغ بانتهاء الكود"; }
+                catch (GoogleAuth.DeviceCodeExpired) { }
+                // النافذة: الكود الأول ينتهي ← كود جديد يظهر فيها وحده ← الموافقة تكمل الدخول
+                fake.DeviceExpireOnce = true; fake.DevicePendingPolls = 3;
+                string? renewed = null, shownAfter = null; Form? dialog = null; Button? copyBtn = null;
+                var oldInterval = SmokeDeviceIntervalMs; SmokeDeviceIntervalMs = 20;
+                DeviceDialogForTest = (f, img) => { dialog = f; copyBtn = AllControls(f).OfType<Button>().FirstOrDefault(b => b.Text.Contains("انسخ")); };
+                DeviceCodeRenewedForTest = c => { renewed = c; shownAfter = dialog == null ? null : AllControls(dialog).OfType<Label>().FirstOrDefault(l => l.Text == c)?.Text; };
+                GoogleAuth.SignIn? got = null;
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                    if (!RunTask(async () => got = await DeviceSignInDialogAsync(cts)) || got == null) return "النافذة لم تكمل الدخول بعد تجدد الكود";
+                }
+                finally { DeviceDialogForTest = null; DeviceCodeRenewedForTest = null; SmokeDeviceIntervalMs = oldInterval; }
+                if (renewed != "NEXT-CODE") return "لم يُطلب كود جديد: " + renewed;
+                if (shownAfter == null) return "الكود الجديد لم يظهر في النافذة";
+                return copyBtn != null ? null : "لا زر «انسخ الكود»";
+            });
+
+            A("G-31", "تقويم Google: يُنشأ تقويم «خطتي — مسار» ويُرفع ما في «خطتي» (المتكرر بتكراره ويومه المحذوف)؛ وما أُضيف أو عُدّل أو حُذف في Google ينزل؛ والحذف والتعديل هنا يُرفعان؛ وجهاز ثانٍ لا يكرر المواعيد", () =>
+            {
+                var sync = new GoogleCalendarSync(new HttpClient(fake, false), Tok);
+                var lib = new CourseLibrary();
+                var sat = new DateTime(2026, 12, 5);
+                var task = new CalendarEvent { Title = "مراجعة", Kind = "task", Start = sat.AddHours(10), End = sat.AddHours(11) };
+                var cls = new CalendarEvent { Title = "حصة زوم", Kind = "class", Start = sat.AddHours(19), End = sat.AddHours(20), Repeat = new() { DayOfWeek.Saturday, DayOfWeek.Monday },
+                    RepeatUntil = sat.AddDays(30), Link = "https://zoom.us/j/1", Remind = 15 };
+                CalendarPlan.SkipDay(cls, "2026-12-07");
+                lib.Calendar.AddRange(new[] { task, cls });
+                var r1 = Wait(() => sync.SyncAsync(lib, CancellationToken.None));
+                if (lib.GoogleCalendar?.CalendarId == null || fake.Calendars.Count != 1) return "لم يُنشأ التقويم";
+                if (r1.Pushed != 2 || !fake.CalEvents.ContainsKey(GoogleCalendarSync.GoogleIdOf(task.Id))) return "الرفع الأول: " + r1;
+                var gc = fake.CalEvents[GoogleCalendarSync.GoogleIdOf(cls.Id)];
+                string rec = gc["recurrence"]?.ToJsonString() ?? "";
+                if (!rec.Contains("FREQ=WEEKLY") || !rec.Contains("BYDAY=SA,MO") || !rec.Contains("EXDATE")) return "التكرار في Google: " + rec;
+                var back = sync.FromGoogle(gc);
+                if (back == null || !GoogleCalendarSync.SameContent(back, cls)) return "الموعد المتكرر لا يعود كما هو من Google";
+                // لا تغيير ← لا شيء يُرفع
+                var r2 = Wait(() => sync.SyncAsync(lib, CancellationToken.None));
+                if (r2.Changes != 0) return "مزامنة بلا تغيير غيّرت: " + r2;
+                // في Google: موعد جديد، وتعديل «مراجعة»، وحذف الحصة
+                fake.CalAdd(new System.Text.Json.Nodes.JsonObject { ["id"] = "fromgoogle001", ["summary"] = "من جوجل",
+                    ["start"] = new System.Text.Json.Nodes.JsonObject { ["dateTime"] = new DateTimeOffset(sat.AddDays(2).AddHours(9), TimeZoneInfo.Local.GetUtcOffset(sat)).ToString("yyyy-MM-dd'T'HH:mm:sszzz") },
+                    ["end"] = new System.Text.Json.Nodes.JsonObject { ["dateTime"] = new DateTimeOffset(sat.AddDays(2).AddHours(10), TimeZoneInfo.Local.GetUtcOffset(sat)).ToString("yyyy-MM-dd'T'HH:mm:sszzz") } });
+                fake.CalTouch(GoogleCalendarSync.GoogleIdOf(task.Id), e => e["summary"] = "مراجعة الفصل الثاني");
+                fake.CalTouch(GoogleCalendarSync.GoogleIdOf(cls.Id), e => e["status"] = "cancelled");
+                var r3 = Wait(() => sync.SyncAsync(lib, CancellationToken.None));
+                var g = lib.Calendar.FirstOrDefault(x => x.Id == "fromgoogle001");
+                if (g == null || g.Start != sat.AddDays(2).AddHours(9)) return "الموعد الجديد من Google لم ينزل بوقته: " + g?.Start;
+                if (task.Title != "مراجعة الفصل الثاني") return "تعديل Google لم ينزل";
+                if (lib.Calendar.Contains(cls) || !r3.RemovedKeys.Contains(LibrarySync.EventKey(cls))) return "الحذف في Google لم يُحذف هنا";
+                // هنا: حذف «مراجعة» وتعديل الموعد الذي جاء من Google
+                lib.Calendar.Remove(task); lib.Deleted[LibrarySync.EventKey(task)] = DateTime.UtcNow.AddSeconds(5);
+                g.Title = "من جوجل (عُدّل في مسار)"; g.Touch();
+                var r4 = Wait(() => sync.SyncAsync(lib, CancellationToken.None));
+                if ((string?)fake.CalEvents[GoogleCalendarSync.GoogleIdOf(task.Id)]["status"] != "cancelled") return "الحذف هنا لم يُحذف من Google: " + r4;
+                if ((string?)fake.CalEvents["fromgoogle001"]["summary"] != "من جوجل (عُدّل في مسار)") return "التعديل هنا لم يُرفع: " + r4;
+                // جهاز ثانٍ بنسخة قديمة من المكتبة (بلا ختم مزامنة) يرفع الموعد نفسه: لا يتكرر في Google
+                int before = fake.CalEvents.Count;
+                var other = new CourseLibrary { GoogleCalendar = new GoogleCalendarState { CalendarId = lib.GoogleCalendar!.CalendarId } };
+                var dup = g.Copy(); dup.GoogleSyncedUtc = null; dup.Touch(); other.Calendar.Add(dup);
+                Wait(() => sync.SyncAsync(other, CancellationToken.None));
+                return fake.CalEvents.Count == before ? null : $"تكرر في Google: {before} ← {fake.CalEvents.Count}";
+            });
+
             A("G-03", "رمز الوصول المنتهي يُجدَّد وحده ويكمل الطلب؛ ورمز التجديد الملغى يعني «سجّل الدخول من جديد»", () =>
             {
                 var drive = new GoogleDrive(new HttpClient(fake, false), Tok);

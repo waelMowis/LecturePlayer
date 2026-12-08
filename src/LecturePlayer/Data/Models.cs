@@ -22,6 +22,21 @@ public sealed class VideoItem
 
     public bool Watched { get; set; }
 
+    /// <summary>
+    /// متى تغيّرت «شوهد» آخر مرة (بتعليمها أو بإلغائها). الدمج بين الأجهزة يأخذ «شوهد» من الأحدث في هذا الختم وحده،
+    /// لا من آخر تعديل للموضع: فتح الفيديو دقيقة على جهاز لم يصله التحديث لا يُرجع فيديو مكتملًا «غير مشاهَد».
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? WatchedUtc { get; set; }
+
+    /// <summary>يعلّم الفيديو مشاهَدًا أو يلغي ذلك، ويختم وقت التغيير (للدمج).</summary>
+    public void SetWatched(bool watched)
+    {
+        if (Watched == watched && WatchedUtc != null) return;
+        Watched = watched;
+        WatchedUtc = Stamp.Next(WatchedUtc ?? DateTime.MinValue);
+    }
+
     /// <summary>ملاحظاتك على الفيديو ده.</summary>
     public string? Notes { get; set; }
 
@@ -503,6 +518,8 @@ public sealed class CourseLibrary
     public List<ClassGroup> Classes { get; set; } = new();
     /// <summary>تقويم «خطتي»: المواعيد التي أضافها المستخدم (تتزامن مع المكتبة).</summary>
     public List<CalendarEvent> Calendar { get; set; } = new();
+    /// <summary>مزامنة «خطتي» مع تقويم Google (null = لم تُفعَّل على أي جهاز).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public GoogleCalendarState? GoogleCalendar { get; set; }
 
     // ---------------- الكتب ----------------
 
@@ -849,6 +866,9 @@ public sealed class GoogleAccountInfo
     public DateTime LastSyncUtc { get; set; }
     /// <summary>جهاز مشترك: خروج تلقائي (إغلاق أو بلا استخدام) تعذّر فيه رفع آخر التغييرات — لم يُمسح شيء، ويكتمل الخروج عند أول رفع ناجح.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool PendingSignOut { get; set; }
+    /// <summary>هذا الجهاز يزامن «خطتي» مع تقويم Google (مُنحت صلاحية التقويم).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool CalendarSync { get; set; }
+    public DateTime? CalendarSyncedUtc { get; set; }
     /// <summary>الجهاز المشترك: رمز التجديد في الذاكرة فقط، لا يُكتب على القرص (إن انطفأ الجهاز ضاع الرمز معه، فلا يدخل به أحد بعده).</summary>
     [JsonIgnore] public string? MemoryToken { get; set; }
     [JsonIgnore]

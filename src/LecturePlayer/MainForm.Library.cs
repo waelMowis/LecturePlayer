@@ -417,6 +417,7 @@ internal sealed partial class MainForm
     {
         error = null;
         if (string.IsNullOrEmpty(_libraryPath)) return true;
+        lock (Storage.LibraryWriteLock)
         try
         {
             MergeExternalChanges(); // لو الملف اتغير من جهاز تاني، ندمج الأول عشان منمسحش شغله
@@ -1364,7 +1365,7 @@ internal sealed partial class MainForm
 
     private void SetWatched(VideoItem v, bool watched, bool refresh = true)
     {
-        v.Watched = watched;
+        v.SetWatched(watched);
         if (!watched || v != _currentVideo) v.LastPositionMs = 0;
         v.Touch();
         MarkDirty();
@@ -1383,7 +1384,7 @@ internal sealed partial class MainForm
         Checkpoint("تصفير التقدّم");
         foreach (var v in list)
         {
-            v.Watched = false;
+            v.SetWatched(false);
             v.LastPositionMs = 0;
             v.Touch();
         }

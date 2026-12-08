@@ -116,6 +116,8 @@ internal sealed partial class MainForm
         {
             case "ready":
                 v.Call("init", new { lib = CalendarLibrary(), view = _settings.CalendarView ?? "dayGridMonth", sideHidden = _settings.CalendarSideHidden });
+                // الصفحة طلبت مواعيد العرض الأول قبل «ready» فلم يصلها الرد (Call لا يعمل قبل الجاهزية): تطلبها من جديد
+                v.Call("refetch");
                 foreach (var a in _calAfterReady.ToList()) a(v);
                 _calAfterReady.Clear();
                 break;
@@ -124,7 +126,7 @@ internal sealed partial class MainForm
                     v.Call("onEvents", Int(m, "id") ?? 0, CalendarOccurrencesJson(from, to));
                 break;
             case "save":
-                if (m.TryGetProperty("ev", out var evj) && SaveCalendarEvent(evj) is { } saved)
+                if (m.TryGetProperty("ev", out var evj) && CalendarCheckpoint("حفظ موعد") && SaveCalendarEvent(evj) is { } saved)
                 {
                     AfterCalendarChanged();
                     v.Call("toast", "حُفظ «" + saved.Title + "»");
@@ -134,6 +136,7 @@ internal sealed partial class MainForm
             case "move":
                 if (lib.Calendar.FirstOrDefault(x => x.Id == Str(m, "id")) is { } mv && When(Str(m, "start")) is { } ms)
                 {
+                    CalendarCheckpoint("نقل موعد");
                     mv.Start = ms;
                     mv.End = When(Str(m, "end"));
                     mv.AllDay = Bool(m, "allDay");
@@ -144,16 +147,26 @@ internal sealed partial class MainForm
             case "delete":
                 if (lib.Calendar.FirstOrDefault(x => x.Id == Str(m, "id")) is { } del)
                 {
-                    Checkpoint("حذف موعد");
+                    CalendarCheckpoint("حذف موعد");
                     lib.Calendar.Remove(del);
                     _deletedKeys.Add(LibrarySync.EventKey(del));
                     AfterCalendarChanged();
                     v.Call("toast", "حُذف «" + del.Title + "» — للتراجع: Ctrl+Z");
                 }
                 break;
+            case "skip":
+                if (lib.Calendar.FirstOrDefault(x => x.Id == Str(m, "id")) is { } sk && Str(m, "day") is { } sday)
+                {
+                    CalendarCheckpoint("حذف يوم من موعد");
+                    CalendarPlan.SkipDay(sk, sday);
+                    AfterCalendarChanged();
+                    v.Call("toast", "حُذف هذا اليوم من «" + sk.Title + "» — للتراجع: Ctrl+Z");
+                }
+                break;
             case "done":
                 if (lib.Calendar.FirstOrDefault(x => x.Id == Str(m, "id")) is { } dn && Str(m, "day") is { } dd)
                 {
+                    CalendarCheckpoint("إنجاز موعد");
                     CalendarPlan.SetDone(dn, dd, Bool(m, "on"));
                     AfterCalendarChanged();
                 }
@@ -161,6 +174,7 @@ internal sealed partial class MainForm
             case "attend":
                 if (lib.Calendar.FirstOrDefault(x => x.Id == Str(m, "id")) is { } at && Str(m, "day") is { } ad)
                 {
+                    CalendarCheckpoint("حضور موعد");
                     CalendarPlan.SetAttendance(at, ad, Str(m, "value"));
                     AfterCalendarChanged();
                 }
@@ -185,6 +199,10 @@ internal sealed partial class MainForm
                 break;
             case "import":
                 ImportCalendar();
+                break;
+            case "gsync":
+                if (GoogleCalendarOn) _ = SyncNowAsync(user: true);
+                else _ = EnableGoogleCalendarAsync();
                 break;
             case "report":
                 if (When(Str(m, "week")) is { } wk) v.Call("showReport", CalendarReportJson(DateOnly.FromDateTime(wk)));
@@ -237,8 +255,14 @@ internal sealed partial class MainForm
         return ev;
     }
 
+    /// <summary>نقاط تراجع التقويم: التراجع عنها يعيد التقويم وحده، والتراجع عن غيرها لا يمسّ التقويم.</summary>
+    internal const string CalendarCheckpointPrefix = "📅 ";
+    internal static bool IsCalendarCheckpoint(string? label) => label?.StartsWith(CalendarCheckpointPrefix, StringComparison.Ordinal) == true;
+    private bool CalendarCheckpoint(string label) { Checkpoint(CalendarCheckpointPrefix + label); return true; }
+
     private void AfterCalendarChanged()
     {
+        ScheduleGoogleCalendarSync();
         MarkDirty();
         _calView?.Call("refetch");
         if (_welcome.Visible) RefreshHomeTop();
@@ -318,7 +342,7 @@ internal sealed partial class MainForm
             return;
         }
         if (made.Count == 0) { v.Call("toast", "لا محاضرات تحتاج موعدًا"); return; }
-        Checkpoint("توزيع على التقويم");
+        CalendarCheckpoint("توزيع على التقويم");
         _library.Calendar!.AddRange(made);
         AfterCalendarChanged();
         v.Call("gotoDate", CalendarPlan.DayKey(made[0].Start));
@@ -386,17 +410,63 @@ internal sealed partial class MainForm
             path = dlg.FileName;
         }
         List<CalendarEvent> got;
-        try { got = CalendarPlan.FromIcs(File.ReadAllText(path)); }
+        int unsupported;
+        try { got = CalendarPlan.FromIcs(File.ReadAllText(path), null, out unsupported); }
         catch (Exception ex) { Log.Error("calendar import", ex); Dialogs.Error(this, "تعذّر قراءة الملف: " + ex.Message); return; }
-        // ما سبق استيراده (العنوان والوقت نفسهما) لا يتكرر
-        var have = (_library.Calendar ?? new()).Select(e => e.Title + "|" + Iso(e.Start)).ToHashSet();
-        var fresh = got.Where(e => have.Add(e.Title + "|" + Iso(e.Start))).ToList();
-        if (fresh.Count == 0) { _calView?.Call("toast", got.Count == 0 ? "لا مواعيد في الملف" : "كل مواعيد الملف موجودة في التقويم"); return; }
-        Checkpoint("استيراد مواعيد");
-        _library.Calendar!.AddRange(fresh);
+        var r = MergeImported(_library.Calendar ??= new(), got, () => CalendarCheckpoint("استيراد مواعيد"));
+        string extra = unsupported > 0 ? $" — {unsupported} موعدًا تكراره شهري أو سنوي: استُورد أول ظهور له فقط" : "";
+        if (r.Added + r.Updated == 0) { _calView?.Call("toast", (got.Count == 0 ? "لا مواعيد في الملف" : "كل مواعيد الملف موجودة في التقويم") + extra); return; }
         AfterCalendarChanged();
-        _calView?.Call("gotoDate", CalendarPlan.DayKey(fresh.Min(e => e.Start)));
-        _calView?.Call("toast", $"⬆ استُورد {fresh.Count} موعدًا" + (got.Count > fresh.Count ? $" ({got.Count - fresh.Count} موجود من قبل)" : ""));
+        if (r.First is { } first) _calView?.Call("gotoDate", CalendarPlan.DayKey(first));
+        _calView?.Call("toast", $"⬆ استُورد {r.Added} موعدًا" + (r.Updated > 0 ? $"، وحُدّث {r.Updated}" : "") + (r.Same > 0 ? $" ({r.Same} موجود من قبل)" : "") + extra);
+    }
+
+    /// <summary>
+    /// يدمج مواعيد ملف ics في التقويم: الموعد الذي يُعرف (صدّره «مسار» نفسه، أو استُورد من قبل بالـ UID نفسه) يُحدَّث بدل تكراره،
+    /// وما ليس له UID يُعرف بالعنوان والوقت. checkpoint يُستدعى مرة قبل أول تغيير.
+    /// </summary>
+    internal static (int Added, int Updated, int Same, DateTime? First) MergeImported(List<CalendarEvent> calendar, List<CalendarEvent> got, Action? checkpoint = null)
+    {
+        int added = 0, updated = 0, same = 0;
+        DateTime? first = null;
+        bool marked = false;
+        void Mark() { if (!marked) { checkpoint?.Invoke(); marked = true; } }
+        var have = calendar.Select(e => e.Title + "|" + Iso(e.Start)).ToHashSet();
+        foreach (var e in got)
+        {
+            var known = (CalendarPlan.MasarIdOf(e.IcsUid) is { } mid ? calendar.FirstOrDefault(x => x.Id == mid) : null)
+                        ?? (e.IcsUid != null ? calendar.FirstOrDefault(x => x.IcsUid == e.IcsUid) : null);
+            if (known != null)
+            {
+                string Sig(CalendarEvent x) => string.Join("|", x.Title, Iso(x.Start), x.End is { } en ? Iso(en) : "", x.AllDay, string.Join(",", (x.Repeat ?? new()).OrderBy(d => d)),
+                    x.RepeatUntil?.ToString("yyyyMMdd", CultureInfo.InvariantCulture), x.RepeatWeeks, x.Link, x.Notes, x.Remind, string.Join(",", x.Skip ?? new()));
+                bool fromMasar = CalendarPlan.MasarIdOf(e.IcsUid) != null;
+                // ما صدّره «مسار» يحمل في الوصف اسم النوع: لا يُكتب فوق الملاحظات
+                string? notes = fromMasar ? known.Notes : e.Notes;
+                var before = Sig(known);
+                var probe = known.Copy();
+                probe.Title = e.Title; probe.Start = e.Start; probe.End = e.End; probe.AllDay = e.AllDay; probe.Repeat = e.Repeat; probe.RepeatUntil = e.RepeatUntil;
+                probe.RepeatWeeks = e.RepeatWeeks; probe.WeekStartDay = e.WeekStartDay; probe.Link = e.Link ?? known.Link; probe.Notes = notes; probe.Remind = e.Remind ?? known.Remind;
+                probe.Skip = e.Skip;
+                // ملف «مسار» يكتب نهاية لكل موعد (ساعة لما لا نهاية له): لا يُعدّ ذلك تعديلًا
+                if (fromMasar && known.End == null && !known.AllDay && probe.End == probe.Start + CalendarPlan.Length(known)) probe.End = null;
+                if (Sig(probe) == before) { same++; continue; }
+                Mark();
+                known.Title = probe.Title; known.Start = probe.Start; known.End = probe.End; known.AllDay = probe.AllDay; known.Repeat = probe.Repeat; known.RepeatUntil = probe.RepeatUntil;
+                known.RepeatWeeks = probe.RepeatWeeks; known.WeekStartDay = probe.WeekStartDay; known.Link = probe.Link; known.Notes = probe.Notes; known.Remind = probe.Remind; known.Skip = probe.Skip;
+                known.Touch();
+                updated++;
+                if (first == null || known.Start < first) first = known.Start;
+                continue;
+            }
+            if (!have.Add(e.Title + "|" + Iso(e.Start))) { same++; continue; }
+            if (CalendarPlan.MasarIdOf(e.IcsUid) != null) e.IcsUid = null;   // موعد صدّره «مسار» وحُذف منه: يعود موعدًا جديدًا
+            Mark();
+            calendar.Add(e);
+            added++;
+            if (first == null || e.Start < first) first = e.Start;
+        }
+        return (added, updated, same, first);
     }
 
     // =====================================================================

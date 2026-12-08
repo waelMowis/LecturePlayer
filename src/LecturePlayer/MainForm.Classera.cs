@@ -139,7 +139,7 @@ internal sealed partial class MainForm
                         int marked = 0;
                         foreach (var v in course.AllVideos)
                             if (!v.Watched && v.SourceRef is { } sr && sr.StartsWith("cls-", StringComparison.Ordinal) && p.Completed.Contains(sr[(sr.IndexOf(':') + 1)..]))
-                            { v.Watched = true; v.Touch(); marked++; RefreshVideo(v); }
+                            { v.SetWatched(true); v.Touch(); marked++; RefreshVideo(v); }
                         if (marked > 0) { MarkDirty(); RefreshCourse(course); }
                         break;
                 }

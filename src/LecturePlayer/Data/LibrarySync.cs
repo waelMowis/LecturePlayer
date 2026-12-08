@@ -62,8 +62,10 @@ public static class LibrarySync
             if (!localVideos.TryGetValue(VideoKey(rv), out var lv)) continue;
             if (rv.UpdatedUtc <= lv.UpdatedUtc)
             {
-                // الحالة هنا أحدث: الموضع والمشاهدة منها، لكن ملاحظة أو علامة كُتبت هناك لا تضيع
-                if (MergeNotesAndMarks(rv, lv, local.Deleted)) { lv.Touch(); result.UpdatedVideos++; }
+                // الحالة هنا أحدث: الموضع منها، لكن ملاحظة أو علامة كُتبت هناك لا تضيع، و«شوهد» من الأحدث في ختمه
+                bool changed = MergeNotesAndMarks(rv, lv, local.Deleted);
+                changed |= MergeWatched(rv, lv);
+                if (changed) { lv.Touch(); result.UpdatedVideos++; }
                 continue;
             }
             CopyState(rv, lv, local.Deleted);
@@ -139,8 +141,16 @@ public static class LibrarySync
             if (deletedKeys.Contains(EventKey(re))) continue;
             int i = local.Calendar.FindIndex(x => x.Id == re.Id);
             if (i < 0) { local.Calendar.Add(re); result.UpdatedInfo++; }
-            else if (re.UpdatedUtc > local.Calendar[i].UpdatedUtc) { local.Calendar[i] = re; result.UpdatedInfo++; }
+            else
+            {
+                var le = local.Calendar[i];
+                var merged = re.UpdatedUtc > le.UpdatedUtc ? CalendarPlan.MergeEvent(re, le) : CalendarPlan.MergeEvent(le, re);
+                if (System.Text.Json.JsonSerializer.Serialize(merged, Storage.JsonOptions) == System.Text.Json.JsonSerializer.Serialize(le, Storage.JsonOptions)) continue;
+                local.Calendar[i] = merged; result.UpdatedInfo++;
+            }
         }
+        if (remote.GoogleCalendar is { } rgc && (local.GoogleCalendar == null || rgc.UpdatedUtc > local.GoogleCalendar.UpdatedUtc))
+            local.GoogleCalendar = rgc;
         local.Classes ??= new();
         foreach (var rc in remote.Classes ?? new List<ClassGroup>())
         {
@@ -205,7 +215,7 @@ public static class LibrarySync
                     if (SameFileOtherPath(lg, rv, remoteKeys) is { } same)
                     {
                         if (rv.UpdatedUtc > same.UpdatedUtc) { CopyState(rv, same, local.Deleted); result.UpdatedVideos++; }
-                        else if (MergeNotesAndMarks(rv, same, local.Deleted)) { same.Touch(); result.UpdatedVideos++; }
+                        else if (MergeNotesAndMarks(rv, same, local.Deleted) | MergeWatched(rv, same)) { same.Touch(); result.UpdatedVideos++; }
                         localVideos[key] = same;
                         continue;
                     }
@@ -591,10 +601,35 @@ public static class LibrarySync
         return changed;
     }
 
+    /// <summary>
+    /// «شوهد» بين نسختين: إن اتفقتا فلا تعارض. وإلا فالأحدث في ختم «شوهد» (WatchedUtc) يفوز، والمختومة تفوز على غير المختومة
+    /// (نسخة من إصدار قديم)، وبلا ختم في الاثنتين تبقى «شوهد» (المشاهدة لا تُلغى إلا بأمر صريح، وهو يُختم).
+    /// <paramref name="a"/> هي النسخة الأحدث تعديلًا، فلها التعادل.
+    /// </summary>
+    internal static (bool Watched, DateTime? At) WatchedWinner(VideoItem a, VideoItem b)
+    {
+        DateTime? at = a.WatchedUtc > b.WatchedUtc ? a.WatchedUtc : b.WatchedUtc ?? a.WatchedUtc;
+        if (a.Watched == b.Watched) return (a.Watched, at);
+        if (a.WatchedUtc is { } x && b.WatchedUtc is { } y) return x >= y ? (a.Watched, x) : (b.Watched, y);
+        if (a.WatchedUtc != null) return (a.Watched, a.WatchedUtc);
+        if (b.WatchedUtc != null) return (b.Watched, b.WatchedUtc);
+        return (true, null);
+    }
+
+    /// <summary>يأخذ في target «شوهد» من other إن كان ختمها هناك أحدث. true لو تغيّر.</summary>
+    private static bool MergeWatched(VideoItem other, VideoItem target)
+    {
+        var (w, at) = WatchedWinner(target, other);
+        if (w == target.Watched && at == target.WatchedUtc) return false;
+        bool flipped = w != target.Watched;
+        target.Watched = w; target.WatchedUtc = at;
+        return flipped;
+    }
+
     private static void CopyState(VideoItem from, VideoItem to, IDictionary<string, DateTime>? deleted = null)
     {
         to.LastPositionMs = from.LastPositionMs;
-        to.Watched = from.Watched;
+        (to.Watched, to.WatchedUtc) = WatchedWinner(from, to);
         to.IsNew = from.IsNew;
         // الأحدث يفوز، لكن ملاحظة مكتوبة لا تُمحى بملاحظة فارغة، وعلامة لم تُحذف عمدًا لا تسقط
         string? keepNotes = to.Notes;
