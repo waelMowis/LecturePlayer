@@ -222,13 +222,14 @@ internal partial class MainForm
         Js("masar.sciTest().Sci.ardu.circuit.setCtl('us1',40);'ok'");
         Check(Until(() => Last() is "D=39" or "D=40" or "D=41", 10_000), "distance 40 cm: " + Last());
 
-        // 3) حساسات + مفتاح + RGB (بدون مقاومة ← تحذير)
+        // 3) حساسات + مفتاح + RGB بمقاومات (المحاكاة الكهربائية: من غير مقاومة الليد بيحترق)
         Run(SmokeArduSensors, """
             await C.addPart('photoresistor-sensor',{id:'ldr1',x:-200,y:-90},true);await C.addPart('ntc-temperature-sensor',{id:'ntc1',x:-200,y:20},true);
             await C.addPart('pir-motion-sensor',{id:'pir1',x:330,y:-60},true);await C.addPart('slide-switch',{id:'sw1',x:330,y:80},true);await C.addPart('rgb-led',{id:'rgb1',x:330,y:170},true);
             W('ldr1:VCC','uno:5V');W('ldr1:GND','uno:GND.2');W('ldr1:AO','uno:A0');W('ntc1:VCC','uno:5V');W('ntc1:GND','uno:GND.2');W('ntc1:OUT','uno:A1');
             W('pir1:VCC','uno:5V');W('pir1:GND','uno:GND.1');W('pir1:OUT','uno:7');W('sw1:1','uno:GND.1');W('sw1:2','uno:4');W('sw1:3','uno:5V');
-            W('rgb1:R','uno:3');W('rgb1:G','uno:5');W('rgb1:B','uno:6');W('rgb1:COM','uno:GND.3');C.setCtl('ntc1',40);C.setCtl('ldr1',20)
+            await C.addPart('resistor',{id:'ra',x:250,y:200},true);await C.addPart('resistor',{id:'rb',x:250,y:230},true);await C.addPart('resistor',{id:'rc',x:250,y:260},true);
+            W('uno:3','ra:1');W('ra:2','rgb1:R');W('uno:5','rb:1');W('rb:2','rgb1:G');W('uno:6','rc:1');W('rc:2','rgb1:B');W('rgb1:COM','uno:GND.3');C.setCtl('ntc1',40);C.setCtl('ldr1',20)
             """, "sensors circuit");
         // القراءة بعد ما الإضاءة (20 لوكس) تثبت — أول سطر ممكن يكون قبلها (كان بيطلع 7 أحيانًا)
         static int LdrOf(string line) => int.TryParse(System.Text.RegularExpressions.Regex.Match(line, @"L=(\d+)").Groups[1].Value, out var v) ? v : -1;
