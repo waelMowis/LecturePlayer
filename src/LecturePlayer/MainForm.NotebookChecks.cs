@@ -45,7 +45,7 @@ internal partial class MainForm
         var nm = All(_notebookMenu.DropDownItems).ToList();
         var nheads = _notebookMenu.DropDownItems.OfType<ToolStripLabel>().Select(l => l.Text ?? "").ToList();
         Check(nm.Any(i => i.Text!.Contains("دفتر جديد") && i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.N)) && nm.Any(i => i.Text!.Contains("دفاتري")) && nm.Any(i => i.Text!.Contains("آخر الدفاتر"))
-              && nheads.Count == 5 && nheads[0] == "الدفاتر" && nheads[1].StartsWith("هذا الدفتر") && nheads[2] == "الكتابة" && nheads[3] == "التصدير" ,
+              && nheads.Count == 4 && nheads[0] == "الدفاتر" && nheads[1].StartsWith("هذا الدفتر") && nheads[2] == "الكتابة" && nheads[3] == "التصدير",
             "notebook menu: " + string.Join(" | ", nheads) + " — " + string.Join(" | ", nm.Select(i => i.Text)));
         foreach (var want in new[] { "صفحة جديدة", "مقطع جديد", "القلم", "اكتب بلوحة المفاتيح", "حدّد جملة وانقلها", "أدرج صورة", "حوّل الكتابة بخط اليد إلى نص", "الدفتر كله PDF" })
             Check(nm.Any(i => i.Text!.Contains(want) && !i.Enabled), "notebook command disabled with no notebook open: " + want);
