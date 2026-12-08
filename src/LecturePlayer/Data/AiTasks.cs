@@ -19,6 +19,33 @@ public static class AiTasks
         "اكتب بالعربية الفصحى المبسّطة الواضحة، واترك المصطلحات التقنية وأسماء الأكواد بالإنجليزية كما هي. " +
         "لا تخترع معلومات غير موجودة في النص.";
 
+    // ---------------- الدفتر: الكتابة بخط اليد ← نص ----------------
+
+    /// <summary>صورة كتابة بخط اليد (حبر أسود على أبيض) ← النص نفسه بس، بنفس اللغة والسطور.</summary>
+    public static (string System, string User, int MaxTokens) HandwritingPrompt() => (
+        "You transcribe handwriting from a student's digital notebook. The image is black ink on white. " +
+        "Output ONLY the transcribed text, nothing else: no quotes, no explanations, no Markdown fences, no translation. " +
+        "Keep the original language (usually Arabic; may be English, or mixed), the line breaks, and the reading order (Arabic right-to-left). " +
+        "Write math as plain text using Unicode symbols (×, ÷, √, ², π, ≤, →). " +
+        "If a word is unclear, write your best guess. If there is no readable writing at all, output exactly: [فارغ]",
+        "حوّل الكتابة بخط اليد في الصورة إلى نص.",
+        1500);
+
+    /// <summary>تنظيف رد الذكاء الاصطناعي: أسوار الكود وعلامات التنصيص، و«[فارغ]» = مفيش كلام.</summary>
+    public static string CleanHandwriting(string? reply)
+    {
+        string t = (reply ?? "").Trim();
+        if (t.StartsWith("```"))
+        {
+            int nl = t.IndexOf('\n');
+            t = nl >= 0 ? t[(nl + 1)..] : t.Trim('`');
+            if (t.EndsWith("```")) t = t[..^3];
+            t = t.Trim();
+        }
+        if (t.Length >= 2 && (t[0] == '"' && t[^1] == '"' || t[0] == '«' && t[^1] == '»')) t = t[1..^1].Trim();
+        return t == "[فارغ]" || t == "[empty]" ? "" : t.Replace("\r\n", "\n");
+    }
+
     // ---------------- ملخص ----------------
 
     public static (string System, string User, int MaxTokens) SummaryPrompt(string videoTitle, Transcript t) => (

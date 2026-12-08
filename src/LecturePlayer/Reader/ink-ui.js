@@ -33,6 +33,7 @@ export const InkUI = {
     this.toast = h("div", { id: "inktoast", hidden: true });
     document.body.append(this.bar, this.pop, this.selbar, this.toast);
     Ink.onTool = () => this.refresh();
+    Ink.onSay = t => this.say(t, 4000);
     Ink.onSel = () => this.showSelBar();
     Ink.onChange = () => { if (!this.selbar.hidden) this.placeSelBar(); };
     document.addEventListener("pointerdown", e => {
@@ -141,6 +142,8 @@ export const InkUI = {
   dock() {
     const b = this.bar;
     const docked = !b.hidden && !b.classList.contains("horizontal") && b.offsetLeft < 80;
+    // الشريط الرأسي ما يعدّيش آخر الشاشة (الشاشات الصغيرة): يتقص ويتمرّر بدل ما آخر زراير تختفي
+    b.style.setProperty("--bar-top", Math.max(0, b.offsetTop) + "px");
     document.body.classList.toggle("inkbar-left", docked);
   },
   applyBarPos() {
@@ -339,6 +342,8 @@ export const InkUI = {
       h("button", { title: "إلى الأمام (فوق البقية)", onclick: () => Ink.orderSel(true) }, "⬆"),
       h("button", { title: "خلف", onclick: () => Ink.orderSel(false) }, "⬇"),
       h("button", { title: "تكرار (Ctrl+D)", onclick: () => Ink.duplicateSel() }, "⧉"),
+      this.opts.onMoveMenu ? h("button", { title: "انقل إلى صفحة أخرى… (أو اسحب التحديد وأفلته فوق الصفحة)", onclick: e => this.opts.onMoveMenu(e.currentTarget) }, "↪") : null,
+      this.opts.onAiInk && its.some(i => i.t === "stroke") ? h("button", { title: "حوّل الكتابة بخط اليد إلى نص (ذكاء اصطناعي)", onclick: () => this.convertToText(sel.key, new Set(sel.ids)) }, "🪄") : null,
       h("button", { title: "احفظه في «ملصقاتي»", onclick: () => { const n = prompt("اسم الملصق:", "ملصق " + (Ink.prefs.myStickers.length + 1)); if (n != null) { Ink.saveSelAsSticker(n.trim()); this.say("حُفظ في «ملصقاتي» ⭐"); } } }, "⭐"),
       h("button", { title: "مسح (Delete)", onclick: () => Ink.deleteSel() }, "🗑"));
     b.hidden = false;
@@ -351,6 +356,46 @@ export const InkUI = {
     let y = r.top - 76; if (y < 4) y = r.bottom + 10;
     this.selbar.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + "px";
     this.selbar.style.top = Math.min(innerHeight - 40, y) + "px";
+  },
+
+  // ---------------------------------------------------------------- تحويل الخط إلى نص (ذكاء اصطناعي)
+  /** key/ids: الخطوط المحددة (أو كل خطوط الصفحة لو ids فاضي). */
+  async convertToText(key, ids) {
+    if (!this.opts.onAiInk) return;
+    if (this._aiBusy) { this.say("التحويل السابق لم ينتهِ بعد…"); return; }
+    if (ids && ![...ids].some(id => Ink.doc.items(key).some(i => i.id === id && i.t === "stroke"))) ids = null;
+    const img = Ink.strokesImage(key, ids);
+    if (!img) { this.say("لا توجد كتابة بخط اليد هنا لتحويلها — اكتب بالقلم أولًا، أو حدد ما كتبته (➤)", 4500); return; }
+    this._aiBusy = true;
+    this.say("🪄 جارٍ تحويل الكتابة إلى نص…", 120000);
+    let r;
+    try { r = await this.opts.onAiInk(img.png); }
+    catch (e) { r = { ok: false, error: (e && e.message) || String(e) }; }
+    finally { this._aiBusy = false; this.toast.hidden = true; }
+    if (!r || !r.ok) { if (r && r.error && r.error !== "cancel") this.say("تعذّر التحويل: " + r.error, 6000); return; }
+    const text = String(r.text || "").trim();
+    if (!text) { this.say("لم يتعرّف الذكاء الاصطناعي على كلام في هذه الكتابة", 5000); return; }
+    // ما زالت الخطوط موجودة؟ (ممكن تكون اتمسحت أو الصفحة اتقفلت أثناء الانتظار)
+    const alive = new Set(Ink.doc.items(key).map(i => i.id)), still = img.ids.filter(id => alive.has(id));
+    this.aiDialog(text, still.length ? (txt, keep) => Ink.replaceWithText(key, still, txt, img.box, keep) : null);
+  },
+  aiDialog(text, apply) {
+    document.querySelector(".ink-ai-dlg")?.remove();
+    const ta = h("textarea", { dir: "auto", rows: 6 }); ta.value = text;
+    const close = () => d.remove();
+    const d = h("div", { cls: "ink-ai-dlg", role: "dialog" },
+      h("h4", {}, "🪄 الكتابة بعد تحويلها إلى نص — راجعها وعدّلها"),
+      ta,
+      h("div", { cls: "row" },
+        apply ? h("button", { cls: "primary", onclick: () => { const t = ta.value.trim(); if (t) apply(t, false); close(); this.say("استُبدلت الكتابة بالنص — Ctrl+Z للتراجع"); } }, "استبدل الكتابة بالنص") : null,
+        apply ? h("button", { onclick: () => { const t = ta.value.trim(); if (t) apply(t, true); close(); } }, "ضع النص تحتها") : null,
+        h("button", { onclick: async () => { try { await navigator.clipboard.writeText(ta.value); this.say("نُسخ النص"); } catch (x) { ta.select(); document.execCommand("copy"); } } }, "انسخ"),
+        h("button", { onclick: close }, "إغلاق")),
+      apply ? null : h("div", { cls: "hint" }, "الكتابة الأصلية لم تعد موجودة — انسخ النص."));
+    d.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") close(); }, true);
+    d.addEventListener("pointerdown", e => e.stopPropagation());
+    document.body.appendChild(d);
+    ta.focus();
   },
 
   // ---------------------------------------------------------------- الكيبورد
@@ -366,8 +411,12 @@ export const InkUI = {
     if (ctrl && !e.altKey) {
       if (low === "z" && !e.shiftKey) { Ink.doUndo(); return ok(); }
       if (low === "y" || (low === "z" && e.shiftKey)) { Ink.doRedo(); return ok(); }
-      if (low === "c" && Ink.sel) { Ink.copySel(false); this.say("نُسخ"); return ok(); }
-      if (low === "x" && Ink.sel) { Ink.copySel(true); return ok(); }
+      if ((low === "c" || low === "x") && Ink.sel) {
+        // حدث النسخ/القص (onCopy) هو اللي بينسخ — وبيكتب النص في حافظة ويندوز كمان. لو ماجاش: ننسخ هنا
+        const cut = low === "x"; Ink._copyDone = false; e.stopPropagation();
+        setTimeout(() => { if (!Ink._copyDone && Ink.sel) { Ink.copySel(cut); Ink._clipId = null; } this.say(cut ? "قُصّ — الصقه بـ Ctrl+V" : "نُسخ — الصقه بـ Ctrl+V"); }, 0);
+        return true;
+      }
       if (low === "d" && Ink.sel) { Ink.duplicateSel(); return ok(); }
       if (low === "a" && Ink.tool === "select") { const s = Ink.visibleSurface(); if (s) Ink.setSel({ key: s.key, ids: new Set(Ink.doc.items(s.key).map(i => i.id)) }); return ok(); }
       // Ctrl+V بيتعامل معاه حدث اللصق (صورة أو اللي اتنسخ)
@@ -375,6 +424,17 @@ export const InkUI = {
     }
     if (e.altKey) return false;
     if ((k === "Delete" || k === "Backspace") && Ink.sel) { Ink.deleteSel(); return ok(); }
+    // الأسهم تحرّك المحدد (Shift = خطوة أكبر)
+    if (Ink.sel && /^Arrow(Left|Right|Up|Down)$/.test(k)) {
+      const st = e.shiftKey ? 20 : 3;
+      Ink.nudgeSel(k === "ArrowLeft" ? -st : k === "ArrowRight" ? st : 0, k === "ArrowUp" ? -st : k === "ArrowDown" ? st : 0);
+      return ok();
+    }
+    // الدفتر: أي حرف = كتابة (نص جديد على أول سطر فاضي) — اختصارات الحروف للأدوات في السبورة والكتب بس
+    if (this.opts.typing && this.opts.typing() && !e.metaKey && ((k.length === 1 && k !== " ") || k === "Enter") && !e.isComposing) {
+      const s = this.opts.typingSurface ? this.opts.typingSurface() : Ink.visibleSurface();
+      if (s) { Ink.typeText(s, k === "Enter" ? "" : k); this.refresh(); return ok(); }
+    }
     if (k === "Escape") {
       if (!this.pop.hidden) { this.closePop(); return ok(); }
       if (Ink.sel) { Ink.setSel(null); return ok(); }

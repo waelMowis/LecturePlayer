@@ -344,18 +344,20 @@ internal partial class MainForm
     /// قائمة «السبورة» (هي نفسها من زر «سبورة» في الشريط الجانبي): مجموعات بعناوين —
     /// السبورات · الدفاتر · أدوات الشرح (العرض والأقلام والتسجيل ومعمل الكود). وآخر السبورات والدفاتر بتتحدّث كل ما تتفتح.
     /// </summary>
+    private ToolStripMenuItem RecentBoardsMenu(string text, bool notebooks)
+    {
+        var host = SubMenu(text);
+        var list = HasLibrary ? RecentBoards(notebooks).ToList() : new List<Book>();
+        if (list.Count == 0) host.DropDownItems.Add(new ToolStripMenuItem("(لا يوجد بعد)") { Enabled = false, ForeColor = Theme.Muted });
+        foreach (var b in list) { var bb = b; host.DropDownItems.Add(Item((notebooks ? "📓  " : "🧑‍🏫  ") + (b.Title.Length > 45 ? b.Title[..45] + "…" : b.Title), () => OpenBook(bb))); }
+        return host;
+    }
+
     internal List<ToolStripItem> BoardMenuItems()
     {
         var items = new List<ToolStripItem>();
         void Head(string text) => items.Add(new ToolStripLabel(text) { ForeColor = Theme.Muted, Font = new Font(SystemFonts.MenuFont ?? Font, FontStyle.Bold) });
-        ToolStripMenuItem Recent(string text, bool notebooks)
-        {
-            var host = SubMenu(text);
-            var list = HasLibrary ? RecentBoards(notebooks).ToList() : new List<Book>();
-            if (list.Count == 0) host.DropDownItems.Add(new ToolStripMenuItem("(لا يوجد بعد)") { Enabled = false, ForeColor = Theme.Muted });
-            foreach (var b in list) { var bb = b; host.DropDownItems.Add(Item((notebooks ? "📓  " : "🧑‍🏫  ") + (b.Title.Length > 45 ? b.Title[..45] + "…" : b.Title), () => OpenBook(bb))); }
-            return host;
-        }
+        ToolStripMenuItem Recent(string text, bool notebooks) => RecentBoardsMenu(text, notebooks);
         var g = HasLibrary ? SelectedGroup() : null;
         var lecture = Item(g != null ? $"➕  سبورة للمحاضرة «{(g.Name.Length > 30 ? g.Name[..30] + "…" : g.Name)}»…" : "➕  سبورة للمحاضرة المحددة… (اختر محاضرة أولًا)",
             () => { if (SelectedGroup() is { } sg) OpenLectureBoard(sg); });
@@ -366,12 +368,7 @@ internal partial class MainForm
         items.Add(lecture);
         items.Add(Recent("🕘  آخر السبورات", false));
         items.Add(Item("📂  كل السبورات (رف «سبوراتي»)", () => { if (EnsureLibrary()) ShowBoardsShelf(); }));
-        items.Add(new ToolStripSeparator());
-        Head("الدفاتر");
-        items.Add(Item("➕  دفتر جديد…", () => NewNotebookDialog(), Keys.Control | Keys.Alt | Keys.N));
-        items.Add(Recent("🕘  آخر الدفاتر", true));
-        items.Add(Item("📂  كل الدفاتر (رف «دفاتري»)", () => { if (EnsureLibrary()) ShowNotebooksShelf(); }));
-        items.Add(new ToolStripSeparator());
+        items.Add(new ToolStripSeparator());   // الدفاتر لها قائمتها «الدفاتر» وزرارها في الشريط الجانبي
         Head("أدوات الشرح");
         items.Add(Item("📽  عرض PowerPoint…", () => AddPresentationsDialog(SelectedShelfContext()), display: "Ctrl+Shift+P"));
         items.Add(Item("🖊  أقلام على الشاشة (فوق أي برنامج)", ToggleScreenInk, display: "Ctrl+Shift+F8"));

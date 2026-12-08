@@ -108,6 +108,8 @@ async function open(o) {
     // السبورة مفتوحة = الأقلام جاهزة (والشريط تحت أدوات السبورة لو مكانه مش متحفظ)
     if (!Ink.prefs.barPos) { const r = boardArea.querySelector(".bd-tools").getBoundingClientRect(); InkUI.bar.style.top = (r.bottom + 8) + "px"; InkUI.bar.style.left = "10px"; }
     InkUI.setOn(true);
+    // الدفتر يفتح والقلم في الإيد (مش آخر أداة اتسابت — ممحاة مثلًا — فتبان الكتابة كأنها مش شغالة)
+    if (Board.nb() && Ink.tool !== "pen") Ink.setTool("pen", Ink.pen === "hl" ? "pen" : Ink.pen);
     return;
   }
   if (o.format === "epub") {
@@ -654,6 +656,10 @@ function onKeyDown(e) {
   // نوافذ الأدوات الكبيرة (محاكي أردوينو…) ليها اختصاراتها: بس F11 بيوصل للبرنامج (ملء الشاشة)
   if (e.target && e.target.closest && e.target.closest(".sci-win")) { if (k === "F11") { e.preventDefault(); post({ t: "key", k: e.keyCode, c: ctrl, s: e.shiftKey, a: e.altKey }); } return; }
   if (InkUI.key(e)) return;
+  // الدفتر وأدوات الكتابة مقفولة: أي حرف يفتحها ويكتب على أول سطر فاضي
+  if (!Ink.on && S.kind === "board" && Board.ready && Board.nb() && !ctrl && !e.altKey && !e.metaKey && k.length === 1 && k !== " " && !typing(document.activeElement) && !(document.activeElement && document.activeElement.isContentEditable)) {
+    setInk(true); if (InkUI.key(e)) return;
+  }
   if (k === "F5" && (S.kind === "board" || (S.kind === "pdf" && S.doc)) && !ctrl && !e.altKey) { e.preventDefault(); setPresent(); return; }
   if (k === "Escape" && document.body.classList.contains("present")) { e.preventDefault(); setPresent(false); return; }
   if (ctrl && e.shiftKey && (k === "d" || k === "D") && (S.kind === "board" || (S.kind === "pdf" && S.doc))) { e.preventDefault(); toggleInk(); return; }
@@ -690,7 +696,9 @@ function onKeyDown(e) {
   }
   // اختصارات البرنامج (F11، F6، Esc، Ctrl+…، Alt+…) بتتنفذ في «مسار»
   const fn = /^F\d{1,2}$/.test(k);
-  const forward = fn || k === "Escape" || e.altKey || (ctrl && !inText && !["c", "C", "a", "A"].includes(k)) || (ctrl && inText && !["c", "C", "a", "A", "v", "V", "x", "X", "z", "Z", "y", "Y"].includes(k));
+  // Ctrl+V/Ctrl+X وأدوات الشرح أو السبورة مفتوحة: للصق صورة/نص/رسم منسوخ هنا (كان بيتبعت للبرنامج فاللصق ماكانش بيحصل أبدًا)
+  const clip = ctrl && !e.altKey && (e.code === "KeyV" || e.code === "KeyX" || e.code === "KeyC") && (Ink.on || S.kind === "board");
+  const forward = !clip && (fn || k === "Escape" || e.altKey || (ctrl && !inText && !["c", "C", "a", "A"].includes(k)) || (ctrl && inText && !["c", "C", "a", "A", "v", "V", "x", "X", "z", "Z", "y", "Y"].includes(k)));
   if (forward && !["Control", "Shift", "Alt", "Meta"].includes(k)) {
     e.preventDefault();
     post({ t: "key", k: e.keyCode, c: ctrl, s: e.shiftKey, a: e.altKey });
@@ -749,6 +757,12 @@ window.masar = {
   /** لقطة شاشة جاية من البرنامج ← صفحة جديدة في السبورة. */
   boardSection: (name) => { if (S.kind !== "board" || !Board.nb()) return ""; const sec = Board.addSection(String(name || "")); Board.flush(); return sec ? sec.id : ""; },
   boardImage: (dataUrl, name) => { if (S.kind === "board") Board.addImagePage(dataUrl, name); return "ok"; },
+  /** أوامر الدفتر من قائمة «الدفاتر» في «مسار». */
+  nbCmd: name => (S.kind === "board" && Board.ready) ? Board.cmd(String(name || "")) : "closed",
+  /** حالة الدفتر للقائمة: مفتوح؟ والأداة الشغالة. */
+  nbState: () => JSON.stringify({ open: S.kind === "board" && Board.ready, nb: S.kind === "board" && Board.ready && Board.nb(), tool: Ink.on ? Ink.tool : "", sel: !!Ink.sel, undo: Ink.undo.length, redo: Ink.redo.length }),
+  /** رد الذكاء الاصطناعي على «حوّل إلى نص»: {ok, text} أو {ok:false, error}. */
+  aiInkResult: (id, r) => { const f = aiWaits.get(id); if (f) { aiWaits.delete(id); f(typeof r === "string" ? JSON.parse(r) : r); } return "ok"; },
   /** صورة الصفحة بالشرح (PNG) ← save. */
   pagePng: (id, page, save, scale) => { runPagePng(id, page, save, scale); return "ok"; },
   state: () => JSON.stringify({ kind: S.kind, page: hasDoc() ? curPage() : 0, pages: pageTotal(), scale: S.kind === "epub" ? "font:" + E.font : String(viewer.currentScaleValue), spread: S.spread, theme: S.theme, rtl: S.rtl, read: [...S.read], gen: S.opts.gen })
@@ -886,10 +900,34 @@ Ink.onGoto = key => {
   const p = +key; if (p && S.doc && Math.abs(p - viewer.currentPageNumber) > 1) goTo(p);
 };
 InkUI.init({
-  onToggle: on => { $("inkBtn").classList.toggle("on", on); post({ t: "cmd", gen: S.opts.gen, name: on ? "ink-on" : "ink-off", page: curPage() }); },
+  onToggle: on => { $("inkBtn").classList.toggle("on", on); post({ t: "cmd", gen: S.opts.gen, name: on ? "ink-on" : "ink-off", page: curPage() }); Board.markTools(); },
   onPresent: on => setPresent(on),
-  onExport: () => post({ t: "cmd", gen: S.opts.gen, name: "ink-save", page: curPage() })
+  onExport: () => post({ t: "cmd", gen: S.opts.gen, name: "ink-save", page: curPage() }),
+  onRefresh: () => { if (S.kind === "board") Board.markTools(); },
+  // الدفتر: الكتابة بالكيبورد مباشرة على أول سطر فاضي
+  typing: () => S.kind === "board" && Board.ready && Board.nb(),
+  typingSurface: () => Board.curSurface(),
+  onMoveMenu: anchor => { if (S.kind === "board") Board.moveSelMenu(anchor); },
+  onAiInk: png => aiInk(png)
 });
+Board.onInk = on => setInk(on);
+Board.onConvert = () => {
+  const s = Board.curSurface(); if (!s) return;
+  const sel = Ink.sel && Ink.sel.key === s.key ? new Set(Ink.sel.ids) : null;
+  InkUI.convertToText(s.key, sel);
+};
+// ---------------------------------------------------------------- تحويل الخط إلى نص: «مسار» بيكلّم الذكاء الاصطناعي ويرجّع النص
+const aiWaits = new Map();
+let aiSeq = 0;
+function aiInk(png) {
+  const id = "ai" + (++aiSeq);
+  return new Promise(resolve => {
+    const t = setTimeout(() => { aiWaits.delete(id); resolve({ ok: false, error: "انتهت المهلة دون رد — تأكد من الاتصال بالإنترنت وحاول مرة أخرى" }); }, 150000);
+    aiWaits.set(id, r => { clearTimeout(t); resolve(r); });
+    if (!host) { aiWaits.delete(id); clearTimeout(t); resolve({ ok: false, error: "التحويل يعمل داخل «مسار» فقط" }); return; }
+    post({ t: "aiink", gen: S.opts.gen, id, data: String(png).replace(/^data:image\/png;base64,/, "") });
+  });
+}
 function applyInkPrefs() {
   Ink.penOnly = !!Ink.prefs.penOnly; Ink.recognize = !!Ink.prefs.recognize;
   InkUI.applyBarPos(); InkUI.refresh();

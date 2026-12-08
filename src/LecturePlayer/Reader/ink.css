@@ -75,7 +75,7 @@ body.night .ink-hl, body.night .ink-hl path { mix-blend-mode: screen; }
 #inkbar {
   position: fixed; z-index: 30; left: 10px; top: 56px; display: flex; flex-direction: column; gap: 3px; padding: 5px;
   background: #2b2d31f2; border-radius: 12px; box-shadow: 0 6px 22px #000a; direction: ltr; user-select: none; touch-action: none;
-  max-height: calc(100vh - 70px); overflow-y: auto; scrollbar-width: none;
+  max-height: calc(100vh - var(--bar-top, 60px) - 10px); overflow-y: auto; scrollbar-width: thin;
 }
 #inkbar[hidden] { display: none; }
 #inkbar.horizontal { flex-direction: row; max-height: none; max-width: calc(100vw - 20px); overflow-x: auto; }
@@ -227,3 +227,14 @@ body.inkbar-left .bd-pages { padding-left: 80px; }
 .bd-page.nb::after { content: attr(data-date); position: absolute; top: calc(var(--bw) * 0.036); left: calc(var(--bw) * 0.04); font: calc(var(--bw) * 0.02) "Segoe UI", Tahoma, sans-serif; color: #868e96; direction: rtl; pointer-events: none; }
 .bd-page.nb.dark::before { color: #a5d8ff; }
 .bd-page.nb.dark::after { color: #ced4da; }
+/* نص الدفتر: يقعد على سطور الكراسة */
+.ink-text.ruled { padding-top: 0; padding-bottom: 0; }
+/* نافذة «حوّل إلى نص» */
+.ink-ai-dlg { position: fixed; z-index: 60; left: 50%; top: 18%; transform: translateX(-50%); width: min(560px, 92vw); background: #25262b; color: #e9ecef; border: 1px solid #3b3d44; border-radius: 12px; box-shadow: 0 12px 40px #000b; padding: 14px 16px; direction: rtl; font: 14px "Segoe UI", Tahoma, sans-serif; }
+.ink-ai-dlg h4 { margin: 0 0 8px; font-size: 14px; }
+.ink-ai-dlg textarea { width: 100%; box-sizing: border-box; background: #1a1b1e; color: #f1f3f5; border: 1px solid #444; border-radius: 8px; padding: 8px; font: 16px "Segoe UI", Tahoma, sans-serif; resize: vertical; }
+.ink-ai-dlg .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.ink-ai-dlg button { background: #34373c; color: #e9ecef; border: 1px solid #4a4d55; border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
+.ink-ai-dlg button.primary { background: #1971c2; border-color: #1971c2; color: #fff; }
+.ink-ai-dlg .hint { color: #adb5bd; font-size: 12px; margin-top: 6px; }
+.bd-tools button.on { background: #1971c2; color: #fff; }

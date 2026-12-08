@@ -108,6 +108,41 @@ public sealed class ClaudeClient : IAiClient
     public Task<AiReply> AskAsync(string model, string? system, string user, int maxTokens, CancellationToken ct) =>
         SendAsync(model, system, new[] { ("user", user) }, maxTokens, ct);
 
+    /// <summary>رسالة فيها صورة PNG (base64) ونص — كل موديلات Claude بتقرا الصور.</summary>
+    public static string BuildImageBody(string model, string? system, string user, byte[] png, int maxTokens)
+    {
+        var body = new JsonObject { ["model"] = model, ["max_tokens"] = maxTokens };
+        if (!string.IsNullOrWhiteSpace(system)) body["system"] = system;
+        body["messages"] = new JsonArray(new JsonObject
+        {
+            ["role"] = "user",
+            ["content"] = new JsonArray(
+                new JsonObject { ["type"] = "image", ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = "image/png", ["data"] = Convert.ToBase64String(png) } },
+                new JsonObject { ["type"] = "text", ["text"] = user })
+        });
+        return body.ToJsonString();
+    }
+
+    public async Task<AiReply> AskWithImageAsync(string model, string? system, string user, byte[] png, int maxTokens, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, Endpoint)
+        {
+            Content = new StringContent(BuildImageBody(model, system, user, png, maxTokens), Encoding.UTF8, "application/json")
+        };
+        req.Headers.Add("x-api-key", _apiKey);
+        req.Headers.Add("anthropic-version", ApiVersion);
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        HttpResponseMessage resp;
+        try { resp = await _http.SendAsync(req, ct); }
+        catch (HttpRequestException ex) { throw new AiException("لا يوجد اتصال بـ Claude: " + ex.Message); }
+        using (resp)
+        {
+            string body = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode) throw new AiException(ErrorMessage((int)resp.StatusCode, body), (int)resp.StatusCode);
+            return ParseReply(body);
+        }
+    }
+
     /// <summary>الموديلات المتاحة للمفتاح ده (GET /v1/models).</summary>
     public async Task<List<string>> ListModelsAsync(CancellationToken ct)
     {

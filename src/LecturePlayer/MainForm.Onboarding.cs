@@ -156,10 +156,10 @@ internal sealed partial class MainForm
         {
             _settings.AdvancedMode = adv;
             ApplyMode();
-            var tops = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i != _boardQuick && i != _lessonQuick && i is not TopBarItem).Select(i => i.Text).ToList();
+            var tops = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i != _boardQuick && i != _notebookQuick && i != _lessonQuick && i is not TopBarItem).Select(i => i.Text).ToList();
             Console.WriteLine($"SMOKE menus ({(adv ? "advanced" : "simple")}): {tops.Count}");
             // نفس القوايم ونفس الأوامر في الوضعين (الفرق في عناصر الشاشة بس)
-            if (!tops.SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }))
+            if (!tops.SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الدفاتر", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }))
                 throw new Exception("top menus: " + string.Join(" | ", tops));
             int hidden = CountHidden(_menu.Items);
             if (hidden > 0) throw new Exception($"{hidden} menu commands hidden in {(adv ? "advanced" : "simple")} mode");

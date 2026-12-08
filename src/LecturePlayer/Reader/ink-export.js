@@ -166,14 +166,16 @@ async function textPng(it, R) {
   const w = it.w, h0 = Math.max(it.h || 0, (it.size || 22) * 1.6);
   // نقيس الطول الحقيقي الأول (النص ممكن يكون نزل سطور أكتر من المحفوظ)
   const m = document.createElement("canvas").getContext("2d");
-  const needH = drawText(m, it.text, { x: 0, y: 0, w: w * R, size: (it.size || 22) * R, font: it.font, bold: it.bold, color: it.c, align: it.align, dir: it.dir, padX: 6 * R, padY: 4 * R }) / R;
+  // نص الدفتر (lh): السطر بارتفاع سطر الكراسة ومن غير هامش فوق — زي ما بيبان على الشاشة
+  const ruled = it.t === "text" && it.lh > 0, lineH = ruled ? it.lh / (it.size || 22) : 1.35, padY = ruled ? 0 : 4;
+  const needH = drawText(m, it.text, { x: 0, y: 0, w: w * R, size: (it.size || 22) * R, font: it.font, bold: it.bold, color: it.c, align: it.align, dir: it.dir, padX: 6 * R, padY: padY * R, lineH }) / R;
   const h = it.t === "callout" ? it.h : Math.max(h0 * 0, needH);
   c.width = Math.ceil(w * R); c.height = Math.ceil(h * R);
   const ctx = c.getContext("2d");
   if (it.t === "text" && it.bg) { ctx.fillStyle = it.bg; ctx.beginPath(); ctx.roundRect(0, 0, c.width, c.height, 4 * R); ctx.fill(); }
   drawText(ctx, it.text, {
     x: 0, y: 0, w: c.width, h: c.height, size: (Math.min(it.size || 22, it.t === "callout" ? 999 : 999)) * R, font: it.font, bold: it.bold, color: it.t === "callout" ? (it.tc || "#222") : it.c,
-    align: it.t === "callout" ? "center" : it.align, dir: it.dir, padX: (it.t === "callout" ? 12 : 6) * R, padY: (it.t === "callout" ? 8 : 4) * R, vcenter: it.t === "callout"
+    align: it.t === "callout" ? "center" : it.align, dir: it.dir, padX: (it.t === "callout" ? 12 : 6) * R, padY: (it.t === "callout" ? 8 : padY) * R, vcenter: it.t === "callout", lineH: it.t === "callout" ? 1.35 : lineH
   });
   return { png: await canvasBlob(c), box: [it.x, it.y, w, h] };
 }
@@ -284,7 +286,7 @@ export async function pagePng({ pdfPage, items, scale = 2 }) {
         ctx.save();
         if (it.rot) { const b = [it.x, it.y, it.x + it.w, it.y + it.h], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; ctx.translate(cx, cy); ctx.rotate(it.rot * Math.PI / 180); ctx.translate(-cx, -cy); }
         if (it.t === "text" && it.bg) { ctx.fillStyle = it.bg; ctx.fillRect(it.x, it.y, it.w, it.h || it.size * 1.5); }
-        drawText(ctx, it.text, { x: it.x, y: it.y, w: it.w, h: it.h, size: it.size || 22, font: it.font, bold: it.bold, color: it.t === "callout" ? "#222" : it.c, align: it.t === "callout" ? "center" : it.align, dir: it.dir, padX: it.t === "callout" ? 12 : 6, padY: it.t === "callout" ? 8 : 4, vcenter: it.t === "callout" });
+        drawText(ctx, it.text, { x: it.x, y: it.y, w: it.w, h: it.h, size: it.size || 22, font: it.font, bold: it.bold, color: it.t === "callout" ? "#222" : it.c, align: it.t === "callout" ? "center" : it.align, dir: it.dir, padX: it.t === "callout" ? 12 : 6, padY: it.t === "callout" ? 8 : it.lh > 0 ? 0 : 4, vcenter: it.t === "callout", lineH: it.t === "text" && it.lh > 0 ? it.lh / (it.size || 22) : 1.35 });
         ctx.restore();
       }
     } else if (it.t === "image" || it.t === "sticker" || it.t === "step" || it.t === "note") {

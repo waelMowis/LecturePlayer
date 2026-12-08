@@ -20,6 +20,8 @@ public sealed class AiException : Exception
 public interface IAiClient
 {
     Task<AiReply> AskAsync(string model, string? system, string user, int maxTokens, CancellationToken ct);
+    /// <summary>طلب ومعاه صورة PNG (قراءة الكتابة بخط اليد في الدفتر). الموديل لازم يدعم الصور.</summary>
+    Task<AiReply> AskWithImageAsync(string model, string? system, string user, byte[] png, int maxTokens, CancellationToken ct);
     Task<List<string>> ListModelsAsync(CancellationToken ct);
 }
 
@@ -121,6 +123,21 @@ public sealed class OpenAiCompatClient : IAiClient
             [p.MaxTokensField] = maxTokens + p.ReasoningHeadroom
         };
         return body.ToJsonString();
+    }
+
+    /// <summary>صيغة OpenAI للصور: content = [نص, image_url (data:image/png;base64,…)] — Gemini وOpenRouter وOllama بيفهموها.</summary>
+    public static string BuildImageBody(AiProviderInfo p, string model, string? system, string user, byte[] png, int maxTokens)
+    {
+        var arr = new JsonArray();
+        if (!string.IsNullOrWhiteSpace(system)) arr.Add(new JsonObject { ["role"] = "system", ["content"] = system });
+        arr.Add(new JsonObject
+        {
+            ["role"] = "user",
+            ["content"] = new JsonArray(
+                new JsonObject { ["type"] = "text", ["text"] = user },
+                new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64," + Convert.ToBase64String(png) } })
+        });
+        return new JsonObject { ["model"] = model, ["messages"] = arr, [p.MaxTokensField] = maxTokens + p.ReasoningHeadroom }.ToJsonString();
     }
 
     public static AiReply ParseReply(string json)
@@ -238,6 +255,22 @@ public sealed class OpenAiCompatClient : IAiClient
         var reply = ParseReply(await SendAsync(req, ct));
         if (reply.Text.Length == 0 && reply.StopReason == "length")
             throw new AiException($"استهلك {Name} كل المساحة في التفكير ولم يكتب ردًّا. جرّب نموذجًا أسرع أو جزءًا أقصر.");
+        return reply;
+    }
+
+    public async Task<AiReply> AskWithImageAsync(string model, string? system, string user, byte[] png, int maxTokens, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(model)) throw new AiException($"اختر النموذج من الإعدادات ← الذكاء الاصطناعي ({Name}).");
+        using var req = Request(HttpMethod.Post, "/chat/completions", BuildImageBody(_p, model, system, user, png, maxTokens));
+        AiReply reply;
+        try { reply = ParseReply(await SendAsync(req, ct)); }
+        catch (AiException ex) when (ex.Status is 400 or 404 or 415 or 422)
+        {
+            // موديل نصي بس (Ollama صغير مثلًا): رسالة واضحة بدل رسالة الخادم
+            throw new AiException(ex.Message + $"\n\nقد يكون النموذج «{model}» لا يقرأ الصور. اختر نموذجًا يدعم الصور (مثل Claude أو GPT أو Gemini، أو llava/qwen-vl في Ollama).", ex.Status);
+        }
+        if (reply.Text.Length == 0 && reply.StopReason == "length")
+            throw new AiException($"استهلك {Name} كل المساحة في التفكير ولم يكتب ردًّا. جرّب نموذجًا أسرع.");
         return reply;
     }
 

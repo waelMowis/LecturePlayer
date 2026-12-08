@@ -602,6 +602,7 @@ internal sealed partial class MainForm : Form
         UpdateActivityIndicators();
         _activityClasses = Act(Glyphs.People, "الحصص", "حصص اليوم: ابدأ حصة مجموعة من حيث توقفت، وأنهِها بالواجب والتصدير — والمجموعات وجدولها", () => ShowClassesActivityMenu(_activityClasses), top);
         _activityBoard = Act(Glyphs.Board, "سبورة", "السبورة البيضاء: سبورة جديدة أو افتح إحدى سبوراتك", () => ShowBoardActivityMenu(_activityBoard), top);
+        _activityNotebook = Act(NotebookGlyph, "دفاتر", "الدفاتر: دفتر جديد أو افتح أحد دفاترك — وأوامر الدفتر المفتوح (صفحات، كتابة، صور، تحويل الخط إلى نص)", () => ShowNotebookActivityMenu(_activityNotebook), top);
         _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم، تضيف إليه المهام والمحاضرات ومواعيد الحضور", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, top);
         _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, top);
         _activityLive = Act(Glyphs.Radio, "بث", "بث مباشر: راديو وتلفزيون — المفضلة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, top);
@@ -1019,14 +1020,18 @@ internal sealed partial class MainForm : Form
 
         // ملف · تحرير · المكتبة · السبورة · الحصص · التشغيل · عرض · الأدوات · مساعدة — وبعدها زرارا «سبورة» و«شرح حصة» السريعان
         _boardMenu = BuildBoardMenu();
-        _boardQuick = new ToolStripMenuItem("🧑‍🏫  سبورة") { ForeColor = Theme.Text, ToolTipText = "افتح آخر سبورة (أو سبورة جديدة إن لم توجد) — وكل أوامر السبورات والدفاتر وأدوات الشرح في قائمة «السبورة»", Margin = new Padding(14, 0, 0, 0) };
+        _boardQuick = new ToolStripMenuItem("🧑‍🏫  سبورة") { ForeColor = Theme.Text, ToolTipText = "افتح آخر سبورة (أو سبورة جديدة إن لم توجد) — وكل أوامر السبورات وأدوات الشرح في قائمة «السبورة»", Margin = new Padding(14, 0, 0, 0) };
         _boardQuick.Click += (_, _) => OpenLastBoardOrNew();
+        // الدفاتر مستقلة: قائمة «الدفاتر» بعد «السبورة»، وزرار «📓 دفتر» بعد زرار السبورة
+        _notebookMenu = BuildNotebookMenu();
+        _notebookQuick = new ToolStripMenuItem("📓  دفتر") { ForeColor = Theme.Text, ToolTipText = "افتح آخر دفتر (أو دفترًا جديدًا إن لم يوجد) — وكل أوامر الدفاتر في قائمة «الدفاتر»", Margin = new Padding(4, 0, 0, 0) };
+        _notebookQuick.Click += (_, _) => OpenLastNotebookOrNew();
         // «شرح حصة» بعد «السبورة»، وزرارها السريع بعد زرار السبورة
         _lessonMenu = BuildLessonMenu();
         _lessonQuick = new ToolStripMenuItem("📘  شرح حصة") { ForeColor = Theme.Text, Margin = new Padding(4, 0, 0, 0) };
         _lessonQuick.Click += (_, _) => NewLessonDialog();
         ApplyLessonQuick();
-        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _lessonMenu, play, view, tools, help, _boardQuick, _lessonQuick });
+        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _notebookMenu, _lessonMenu, play, view, tools, help, _boardQuick, _notebookQuick, _lessonQuick });
         BuildTopBar();
     }
 
