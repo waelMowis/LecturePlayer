@@ -14,6 +14,7 @@ function post(msg) {
   if (host) host.postMessage(s); else (window.__posted ||= []).push(msg);
 }
 Sci.post = post;   // الأدوات العلمية بتطلب من البرنامج يفتح مصادر أونلاين
+Sci.cmd = name => post({ t: "cmd", gen: S.opts.gen, name });   // أوامر للبرنامج (ملء الشاشة لمحاكي أردوينو)
 window.addEventListener("error", e => post({ t: "log", message: "error: " + (e.message || e) + " @" + (e.filename || "") + ":" + (e.lineno || "") }));
 window.addEventListener("unhandledrejection", e => post({ t: "log", message: "rejection: " + (e.reason && (e.reason.message || e.reason)) }));
 const $ = id => document.getElementById(id);
@@ -650,6 +651,8 @@ function onKeyDown(e) {
   const k = e.key, ctrl = e.ctrlKey || e.metaKey;
   if (document.body.classList.contains("pe-on")) return; // محرر الصفحات بيتعامل مع الكيبورد بتاعه
   if (document.body.classList.contains("sci-on") || (e.target && e.target.closest && e.target.closest(".sci-panel, .sci-dlg, .ML__keyboard"))) return; // محرر المعادلات
+  // نوافذ الأدوات الكبيرة (محاكي أردوينو…) ليها اختصاراتها: بس F11 بيوصل للبرنامج (ملء الشاشة)
+  if (e.target && e.target.closest && e.target.closest(".sci-win")) { if (k === "F11") { e.preventDefault(); post({ t: "key", k: e.keyCode, c: ctrl, s: e.shiftKey, a: e.altKey }); } return; }
   if (InkUI.key(e)) return;
   if (k === "F5" && (S.kind === "board" || (S.kind === "pdf" && S.doc)) && !ctrl && !e.altKey) { e.preventDefault(); setPresent(); return; }
   if (k === "Escape" && document.body.classList.contains("present")) { e.preventDefault(); setPresent(false); return; }

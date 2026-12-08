@@ -21,7 +21,7 @@ export function loadBlockly() {
 const PINS = [...Array.from({ length: 14 }, (_, i) => [String(i), String(i)]), ...["A0", "A1", "A2", "A3", "A4", "A5"].map(a => [a, a])];
 const APINS = ["A0", "A1", "A2", "A3", "A4", "A5"].map(a => [a, a]);
 const PWM = ["3", "5", "6", "9", "10", "11"].map(a => [a, a]);
-const C = { io: 200, time: 120, serial: 160, dev: 20, prog: 45 };
+const C = { io: 200, time: 120, serial: 160, dev: 20, prog: 45, disp: 290, light: 330, sens: 175 };
 
 // ---------------------------------------------------------------- الكتل
 function define(B) {
@@ -59,7 +59,32 @@ function define(B) {
     { type: "ard_lcd_print", message0: "اكتب على شاشة LCD في العمود %1 السطر %2 : %3", args0: [{ type: "field_number", name: "COL", value: 0, min: 0, max: 15, precision: 1 }, { type: "field_dropdown", name: "ROW", options: [["الأول", "0"], ["الثاني", "1"]] }, { type: "input_value", name: "V" }],
       inputsInline: true, previousStatement: null, nextStatement: null, colour: C.dev, tooltip: "شاشة LCD موصّلة على الأطراف RS=12 و E=11 و D4..D7 = 5 و 4 و 3 و 2" },
     { type: "ard_lcd_clear", message0: "امسح شاشة LCD", previousStatement: null, nextStatement: null, colour: C.dev },
-    { type: "ard_ultrasonic", message0: "المسافة بالسنتيمتر من حساس المسافة: TRIG %1 ECHO %2", args0: [{ type: "field_dropdown", name: "T", options: PINS }, { type: "field_dropdown", name: "E", options: PINS }], output: "Number", colour: C.dev, tooltip: "حساس المسافة HC-SR04" },
+    { type: "ard_ultrasonic", message0: "المسافة بالسنتيمتر من حساس المسافة: TRIG %1 ECHO %2", args0: [{ type: "field_dropdown", name: "T", options: PINS }, { type: "field_dropdown", name: "E", options: PINS }], output: "Number", colour: C.sens, tooltip: "حساس المسافة HC-SR04" },
+    // الشاشات
+    { type: "ard_lcdi2c_print", message0: "اكتب على شاشة LCD ‏(I2C) في العمود %1 السطر %2 : %3", args0: [{ type: "field_number", name: "COL", value: 0, min: 0, max: 19, precision: 1 }, { type: "field_dropdown", name: "ROW", options: [["الأول", "0"], ["الثاني", "1"], ["الثالث", "2"], ["الرابع", "3"]] }, { type: "input_value", name: "V" }],
+      inputsInline: true, previousStatement: null, nextStatement: null, colour: C.disp, tooltip: "شاشة LCD بوحدة I2C على العنوان 0x20 بمكتبة Adafruit_LiquidCrystal (SDA = A4 و SCL = A5)" },
+    { type: "ard_lcdi2c_clear", message0: "امسح شاشة LCD ‏(I2C)", previousStatement: null, nextStatement: null, colour: C.disp },
+    { type: "ard_oled_print", message0: "اكتب على شاشة OLED عند x %1 y %2 بحجم %3 : %4", args0: [{ type: "field_number", name: "X", value: 0, min: 0, max: 127, precision: 1 }, { type: "field_number", name: "Y", value: 0, min: 0, max: 63, precision: 1 }, { type: "field_dropdown", name: "S", options: [["1", "1"], ["2", "2"], ["3", "3"]] }, { type: "input_value", name: "V" }],
+      inputsInline: true, previousStatement: null, nextStatement: null, colour: C.disp, tooltip: "شاشة OLED ‏SSD1306 على العنوان 0x3C. النص يظهر بعد كتلة «اعرض على OLED»." },
+    { type: "ard_oled_clear", message0: "امسح شاشة OLED", previousStatement: null, nextStatement: null, colour: C.disp },
+    { type: "ard_oled_show", message0: "اعرض على شاشة OLED", previousStatement: null, nextStatement: null, colour: C.disp },
+    // الإضاءة
+    { type: "ard_rgb", message0: "ليد RGB على الأطراف أحمر %1 أخضر %2 أزرق %3 : اللون %4 %5 %6", args0: [{ type: "field_dropdown", name: "R", options: PWM }, { type: "field_dropdown", name: "G", options: [PWM[2], ...PWM] }, { type: "field_dropdown", name: "B", options: [PWM[3], ...PWM] }, { type: "input_value", name: "RV", check: "Number" }, { type: "input_value", name: "GV", check: "Number" }, { type: "input_value", name: "BV", check: "Number" }],
+      inputsInline: true, previousStatement: null, nextStatement: null, colour: C.light, tooltip: "ليد ثلاثي الألوان (سالب مشترك): كل لون من 0 إلى 255" },
+    { type: "ard_neo_set", message0: "NeoPixel على الطرف %1 (عدد %2): البكسل %3 باللون %4 %5 %6", args0: [{ type: "field_dropdown", name: "PIN", options: PINS }, { type: "field_number", name: "N", value: 8, min: 1, max: 300, precision: 1 }, { type: "input_value", name: "I", check: "Number" }, { type: "input_value", name: "RV", check: "Number" }, { type: "input_value", name: "GV", check: "Number" }, { type: "input_value", name: "BV", check: "Number" }],
+      inputsInline: true, previousStatement: null, nextStatement: null, colour: C.light, tooltip: "يحدد لون بكسل (يبدأ العدّ من 0). الألوان تظهر بعد كتلة «اعرض NeoPixel»." },
+    { type: "ard_neo_show", message0: "اعرض NeoPixel على الطرف %1", args0: [{ type: "field_dropdown", name: "PIN", options: PINS }], previousStatement: null, nextStatement: null, colour: C.light },
+    { type: "ard_neo_clear", message0: "أطفئ كل بكسلات NeoPixel على الطرف %1", args0: [{ type: "field_dropdown", name: "PIN", options: PINS }], previousStatement: null, nextStatement: null, colour: C.light },
+    // الحساسات
+    { type: "ard_dht", message0: "%1 من حساس DHT22 على الطرف %2", args0: [{ type: "field_dropdown", name: "W", options: [["درجة الحرارة", "readTemperature"], ["الرطوبة", "readHumidity"]] }, { type: "field_dropdown", name: "PIN", options: PINS }], output: "Number", colour: C.sens, tooltip: "مكتبة DHT: القراءة كل ثانيتين على الأقل" },
+    { type: "ard_ir", message0: "كود زر الريموت من المستقبل على الطرف %1", args0: [{ type: "field_dropdown", name: "PIN", options: PINS }], output: "Number", colour: C.sens, tooltip: "يعطي رقم الزر المضغوط، أو ‎-1 إذا لم يُضغط زر" },
+    { type: "ard_pulsein", message0: "عرض النبضة %1 على الطرف %2 (ميكروثانية)", args0: [{ type: "field_dropdown", name: "V", options: [["المرتفعة", "HIGH"], ["المنخفضة", "LOW"]] }, { type: "field_dropdown", name: "PIN", options: PINS }], output: "Number", colour: C.sens, tooltip: "pulseIn" },
+    // المحركات
+    { type: "ard_stepper", message0: "حرّك المحرك الخطوي (الأطراف 8 و 9 و 10 و 11) %1 خطوة بسرعة %2 لفة/دقيقة", args0: [{ type: "input_value", name: "N", check: "Number" }, { type: "input_value", name: "RPM", check: "Number" }],
+      inputsInline: true, previousStatement: null, nextStatement: null, colour: C.dev, tooltip: "مكتبة Stepper: ‏200 خطوة = لفة كاملة. رقم سالب = عكس الاتجاه." },
+    // رياضيات وملاحظات
+    { type: "ard_constrain", message0: "قيّد %1 بين %2 و %3", args0: ["V", "A", "B"].map(n => ({ type: "input_value", name: n, check: "Number" })), inputsInline: true, output: "Number", colour: 230, tooltip: "constrain" },
+    { type: "ard_comment", message0: "ملاحظة: %1", args0: [{ type: "field_input", name: "T", text: "اكتب ملاحظة" }], previousStatement: null, nextStatement: null, colour: 60, tooltip: "تعليق في الكود (لا يُنفَّذ)" },
   ]));
 }
 
@@ -135,6 +160,28 @@ export function makeGenerator(B) {
     G.need("us" + t + "_" + e, null, `pinMode(${t}, OUTPUT); pinMode(${e}, INPUT);`);
     return [`distanceCm(${t}, ${e})`, O.CALL];
   };
+  const lcdi2c = () => { G.need("#wire", "#include <Wire.h>"); G.need("#lcdi2c", "#include <Adafruit_LiquidCrystal.h>"); G.need("lcdi2c", "Adafruit_LiquidCrystal lcdI2C(0);", "lcdI2C.begin(16, 2); lcdI2C.setBacklight(1);"); };
+  F.ard_lcdi2c_print = b => { lcdi2c(); return `lcdI2C.setCursor(${b.getFieldValue("COL") | 0}, ${b.getFieldValue("ROW")});\nlcdI2C.print(${V(b, "V", O.NONE, '""')});\n`; };
+  F.ard_lcdi2c_clear = () => { lcdi2c(); return "lcdI2C.clear();\n"; };
+  const oled = () => { G.need("#wire", "#include <Wire.h>"); G.need("#gfx", "#include <Adafruit_GFX.h>"); G.need("#oled", "#include <Adafruit_SSD1306.h>"); G.need("oled", "Adafruit_SSD1306 oled(128, 64, &Wire, -1);", "oled.begin(SSD1306_SWITCHCAPVCC, 0x3C); oled.clearDisplay(); oled.setTextColor(SSD1306_WHITE);"); };
+  F.ard_oled_print = b => { oled(); return `oled.setTextSize(${b.getFieldValue("S")});\noled.setCursor(${b.getFieldValue("X") | 0}, ${b.getFieldValue("Y") | 0});\noled.print(${V(b, "V", O.NONE, '""')});\n`; };
+  F.ard_oled_clear = () => { oled(); return "oled.clearDisplay();\n"; };
+  F.ard_oled_show = () => { oled(); return "oled.display();\n"; };
+  F.ard_rgb = b => { const r = b.getFieldValue("R"), g = b.getFieldValue("G"), bl = b.getFieldValue("B"); return `analogWrite(${r}, ${V(b, "RV")});\nanalogWrite(${g}, ${V(b, "GV")});\nanalogWrite(${bl}, ${V(b, "BV")});\n`; };
+  const neo = b => { const p = b.getFieldValue("PIN"), n = "strip" + p.replace(/\W/g, ""); G.need("#neo", "#include <Adafruit_NeoPixel.h>"); if (!G.defs.has("neo" + p)) G.need("neo" + p, `Adafruit_NeoPixel ${n}(${b.getFieldValue("N") || 8}, ${p}, NEO_GRB + NEO_KHZ800);`, `${n}.begin();`); return n; };
+  F.ard_neo_set = b => `${neo(b)}.setPixelColor(${V(b, "I")}, ${V(b, "RV")}, ${V(b, "GV")}, ${V(b, "BV")});\n`;
+  F.ard_neo_show = b => `${neo(b)}.show();\n`;
+  F.ard_neo_clear = b => { const n = neo(b); return `${n}.clear();\n${n}.show();\n`; };
+  F.ard_dht = b => { const p = b.getFieldValue("PIN"), n = "dht" + p.replace(/\W/g, ""); G.need("#dht", "#include <DHT.h>"); G.need("dht" + p, `DHT ${n}(${p}, DHT22);`, `${n}.begin();`); return [`${n}.${b.getFieldValue("W")}()`, O.CALL]; };
+  F.ard_ir = b => {
+    const p = b.getFieldValue("PIN"); G.need("#ir", "#include <IRremote.hpp>"); G.need("ir" + p, null, `IrReceiver.begin(${p});`);
+    G.need("irCode", "int irCode() {\n  if (!IrReceiver.decode()) return -1;\n  int c = IrReceiver.decodedIRData.command;\n  IrReceiver.resume();\n  return c;\n}");
+    return ["irCode()", O.CALL];
+  };
+  F.ard_pulsein = b => [`pulseIn(${b.getFieldValue("PIN")}, ${b.getFieldValue("V")})`, O.CALL];
+  F.ard_stepper = b => { G.need("#stepper", "#include <Stepper.h>"); G.need("stepper", "Stepper stepper(200, 8, 9, 10, 11);"); return `stepper.setSpeed(${V(b, "RPM", O.NONE, "60")});\nstepper.step(${V(b, "N", O.NONE, "200")});\n`; };
+  F.ard_constrain = b => [`constrain(${V(b, "V")}, ${V(b, "A")}, ${V(b, "B")})`, O.CALL];
+  F.ard_comment = b => `// ${String(b.getFieldValue("T")).replace(/\n/g, " ")}\n`;
   // الكتل الجاهزة في Blockly
   F.controls_if = b => {
     let n = 0, code = "";
@@ -198,13 +245,23 @@ export const TOOLBOX = {
       { kind: "block", type: "math_number" }, { kind: "block", type: "math_arithmetic", inputs: { ...sh("A", num(1)), ...sh("B", num(1)) } },
       { kind: "block", type: "math_modulo", inputs: { ...sh("DIVIDEND", num(10)), ...sh("DIVISOR", num(3)) } },
       { kind: "block", type: "math_random_int", inputs: { ...sh("FROM", num(1)), ...sh("TO", num(100)) } },
-      { kind: "block", type: "ard_map", inputs: { ...sh("V", { type: "ard_analog_read" }), ...sh("A", num(0)), ...sh("B", num(1023)), ...sh("C", num(0)), ...sh("D", num(255)) } }] },
+      { kind: "block", type: "ard_map", inputs: { ...sh("V", { type: "ard_analog_read" }), ...sh("A", num(0)), ...sh("B", num(1023)), ...sh("C", num(0)), ...sh("D", num(255)) } },
+      { kind: "block", type: "ard_constrain", inputs: { ...sh("V", num(0)), ...sh("A", num(0)), ...sh("B", num(255)) } }] },
     { kind: "category", name: "النصوص", categorystyle: "text_category", contents: [{ kind: "block", type: "text" }] },
     { kind: "category", name: "المتغيرات", categorystyle: "variable_category", custom: "VARIABLE" },
-    { kind: "category", name: "المحركات والشاشات", colour: C.dev, contents: [
-      { kind: "block", type: "ard_servo", inputs: sh("A", num(90)) },
+    { kind: "category", name: "المحركات", colour: C.dev, contents: [
+      { kind: "block", type: "ard_servo", inputs: sh("A", num(90)) }, { kind: "block", type: "ard_stepper", inputs: { ...sh("N", num(200)), ...sh("RPM", num(60)) } }] },
+    { kind: "category", name: "الشاشات", colour: C.disp, contents: [
       { kind: "block", type: "ard_lcd_print", inputs: sh("V", { type: "text", fields: { TEXT: "Hello" } }) }, { kind: "block", type: "ard_lcd_clear" },
-      { kind: "block", type: "ard_ultrasonic" }] },
+      { kind: "block", type: "ard_lcdi2c_print", inputs: sh("V", { type: "text", fields: { TEXT: "Hello" } }) }, { kind: "block", type: "ard_lcdi2c_clear" },
+      { kind: "block", type: "ard_oled_print", inputs: sh("V", { type: "text", fields: { TEXT: "Hello" } }) }, { kind: "block", type: "ard_oled_clear" }, { kind: "block", type: "ard_oled_show" }] },
+    { kind: "category", name: "الإضاءة", colour: C.light, contents: [
+      { kind: "block", type: "ard_rgb", inputs: { ...sh("RV", num(255)), ...sh("GV", num(0)), ...sh("BV", num(0)) } },
+      { kind: "block", type: "ard_neo_set", inputs: { ...sh("I", num(0)), ...sh("RV", num(255)), ...sh("GV", num(0)), ...sh("BV", num(0)) } },
+      { kind: "block", type: "ard_neo_show" }, { kind: "block", type: "ard_neo_clear" }] },
+    { kind: "category", name: "الحساسات", colour: C.sens, contents: [
+      { kind: "block", type: "ard_ultrasonic" }, { kind: "block", type: "ard_dht" }, { kind: "block", type: "ard_ir" }, { kind: "block", type: "ard_pulsein" }] },
+    { kind: "category", name: "ملاحظات", colour: 60, contents: [{ kind: "block", type: "ard_comment" }] },
   ],
 };
 

@@ -10,7 +10,21 @@ namespace LecturePlayer.Data;
 public static class Arduino
 {
     public sealed record Problem(int Line, int Col, string Kind, string Msg, string Orig);
-    public sealed record Result(bool Ok, string? Hex, List<Problem> Problems, int Flash, int FlashMax, int Ram, int RamMax, string? Error, long Ms);
+    /// <summary>متغير عام في البرنامج (للمصحح): الاسم + العنوان في ذاكرة البيانات + الحجم بالبايت.</summary>
+    public sealed record Var(string Name, int Addr, int Size);
+    public sealed record Result(bool Ok, string? Hex, List<Problem> Problems, int Flash, int FlashMax, int Ram, int RamMax, string? Error, long Ms)
+    {
+        public List<Var>? Vars { get; init; }
+        public string? Board { get; init; }
+    }
+
+    /// <summary>اللوحات المدعومة ← FQBN (أونو، نانو، ATtiny85 بنواة attiny من damellis).</summary>
+    public static string Fqbn(string board) => board switch
+    {
+        "nano" => "arduino:avr:nano:cpu=atmega328",
+        "attiny85" => "attiny:avr:ATtinyX5:cpu=attiny85,clock=internal8",
+        _ => "arduino:avr:uno",
+    };
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
     public static string WorkDir => Path.Combine(Storage.AppDataDir, "arduino");
@@ -34,7 +48,9 @@ public static class Arduino
     /// <summary>البرمجة بالكتل (مبنية على Scratch 3): الواجهة المجمّدة + مكتبة الوسائط.</summary>
     public static string? ScratchDir() => BundledDir("scratch", "scratch-gui.js");
 
-    public static async Task<Result> CompileAsync(string code, CancellationToken ct = default)
+    public static async Task<Result> CompileAsync(string code, CancellationToken ct = default) => await CompileAsync(code, "uno", ct);
+
+    public static async Task<Result> CompileAsync(string code, string board, CancellationToken ct = default)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         string? tools = ToolsDir();
@@ -45,12 +61,14 @@ public static class Arduino
         try
         {
             string sketch = Path.Combine(WorkDir, "sketch", "masar");
-            string build = Path.Combine(WorkDir, "build");
+            // لكل لوحة مجلد بناء (الترجمة لأونو بعد ATtiny ماتتلخبطش)
+            string build = Path.Combine(WorkDir, board is "nano" or "attiny85" ? "build-" + board : "build");
             string outDir = Path.Combine(WorkDir, "out");
             Directory.CreateDirectory(sketch);
             Directory.CreateDirectory(outDir);
-            string hexPath = Path.Combine(outDir, "masar.ino.hex");
+            string hexPath = Path.Combine(outDir, "masar.ino.hex"), elfPath = Path.Combine(outDir, "masar.ino.elf");
             if (File.Exists(hexPath)) File.Delete(hexPath);
+            if (File.Exists(elfPath)) File.Delete(elfPath);
             await File.WriteAllTextAsync(Path.Combine(sketch, "masar.ino"), code, new UTF8Encoding(false), ct);
 
             // ترجمة سابقة لم تكتمل (سقطت أداة الترجمة، أو أُغلق البرنامج أو انقطعت الكهرباء أثناءها): ملفات البناء الجزئية
@@ -71,7 +89,7 @@ public static class Arduino
             Task<ProcessRunner.Result> Cli()
             {
                 // للفحص الآلي فقط: أول تشغيل يفشل كما تفشل أداة سقطت (لا خطأ في الكود)
-                string fqbn = SmokeToolFailures > 0 && SmokeToolFailures-- > 0 ? "arduino:avr:masar-smoke-missing" : "arduino:avr:uno";
+                string fqbn = SmokeToolFailures > 0 && SmokeToolFailures-- > 0 ? "arduino:avr:masar-smoke-missing" : Fqbn(board);
                 var args = new List<string>
                 {
                     "--config-file", Path.Combine(tools, "arduino-cli.yaml"), "--no-color",
@@ -82,7 +100,7 @@ public static class Arduino
             }
             var r = await Cli();
             string all = r.StdErr + "\n" + r.StdOut;
-            var problems = Parse(all);
+            var problems = Parse(all, board);
             bool Failed() => r.ExitCode != 0 || !File.Exists(hexPath);
             // فشل بلا خطأ في كود المستخدم = الأداة نفسها تعثّرت: بناء نظيف ومحاولة ثانية قبل إبلاغ المستخدم
             if (!r.TimedOut && Failed() && problems.Count == 0)
@@ -92,7 +110,7 @@ public static class Arduino
                 if (File.Exists(hexPath)) File.Delete(hexPath);
                 r = await Cli();
                 all = r.StdErr + "\n" + r.StdOut;
-                problems = Parse(all);
+                problems = Parse(all, board);
             }
             if (r.TimedOut) return Fail("استغرقت الترجمة وقتًا أطول من المتوقع. أعد المحاولة.", sw);   // العلامة تبقى: البناء التالي نظيف
             if (Failed())
@@ -109,7 +127,8 @@ public static class Arduino
             }
             TryDelete(marker);
             var (flash, flashMax, ram, ramMax) = Sizes(r.StdOut);
-            return new Result(true, await File.ReadAllTextAsync(hexPath, ct), problems, flash, flashMax, ram, ramMax, null, sw.ElapsedMilliseconds);
+            var vars = await GlobalsAsync(tools, elfPath, code, ct);
+            return new Result(true, await File.ReadAllTextAsync(hexPath, ct), problems, flash, flashMax, ram, ramMax, null, sw.ElapsedMilliseconds) { Vars = vars, Board = board };
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
@@ -119,6 +138,35 @@ public static class Arduino
         }
         finally { Gate.Release(); }
     }
+
+    /// <summary>
+    /// المتغيرات العامة في البرنامج (للمصحح): avr-nm من أدوات avr-gcc المدمجة ← الأسماء اللي مكتوبة في كود الطالب بس
+    /// (مش متغيرات النواة والمكتبات). أي فشل هنا مايوقفش الترجمة: المصحح بيشتغل من غير قيم المتغيرات.
+    /// </summary>
+    private static async Task<List<Var>?> GlobalsAsync(string tools, string elf, string code, CancellationToken ct)
+    {
+        try
+        {
+            if (!File.Exists(elf)) return null;
+            string? nm = Directory.EnumerateFiles(Path.Combine(tools, "data"), "avr-nm.exe", SearchOption.AllDirectories).FirstOrDefault();
+            if (nm == null) return null;
+            var r = await ProcessRunner.RunAsync(nm, new List<string> { "-S", "-C", elf }, TimeSpan.FromSeconds(20), ct, workingDirectory: WorkDir);
+            var list = new List<Var>();
+            foreach (string line in r.StdOut.Split('\n'))
+            {
+                var m = NmRx.Match(line.Trim());
+                if (!m.Success) continue;
+                string name = m.Groups[4].Value;
+                int addr = Convert.ToInt32(m.Groups[1].Value, 16) - 0x800000, size = Convert.ToInt32(m.Groups[2].Value, 16);
+                if (addr < 0 || addr > 0x10000 || size <= 0 || size > 512 || !Regex.IsMatch(name, @"^[A-Za-z_]\w*$")) continue;
+                if (!Regex.IsMatch(code, @"\b" + Regex.Escape(name) + @"\b")) continue;
+                list.Add(new Var(name, addr, size));
+            }
+            return list.OrderBy(v => v.Addr).Take(80).ToList();
+        }
+        catch (Exception ex) { Log.Info("arduino nm: " + ex.Message); return null; }
+    }
+    private static readonly Regex NmRx = new(@"^([0-9a-fA-F]{8})\s+([0-9a-fA-F]{8})\s+([bBdD])\s+(.+)$", RegexOptions.CultureInvariant);
 
     private static Result Fail(string msg, System.Diagnostics.Stopwatch sw) => new(false, null, new(), 0, 0, 0, 0, msg, sw.ElapsedMilliseconds);
 
@@ -144,7 +192,9 @@ public static class Arduino
     private static readonly Regex LineRx = new(@"(?:^|[\\/])masar\.ino:(\d+):(\d+):\s*(fatal error|error|warning):\s*(.+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex LinkRx = new(@"undefined reference to [`'‘]([\w:]+)", RegexOptions.CultureInvariant);
 
-    public static List<Problem> Parse(string output)
+    public static List<Problem> Parse(string output) => Parse(output, "uno");
+
+    public static List<Problem> Parse(string output, string board)
     {
         var list = new List<Problem>();
         var seen = new HashSet<string>();
@@ -165,7 +215,7 @@ public static class Arduino
                 : $"الدالة «{fn}» مستخدمة لكنها غير معرّفة.", orig));
         }
         if (output.Contains("Sketch too big", StringComparison.Ordinal) || output.Contains("text section exceeds available space", StringComparison.Ordinal))
-            list.Add(new Problem(0, 0, "error", "البرنامج أكبر من ذاكرة لوحة أردوينو أونو (32 كيلوبايت).", "Sketch too big"));
+            list.Add(new Problem(0, 0, "error", board == "attiny85" ? "البرنامج أكبر من ذاكرة ATtiny85 ‏(8 كيلوبايت)." : "البرنامج أكبر من ذاكرة لوحة أردوينو (32 كيلوبايت).", "Sketch too big"));
         return list;
     }
 
@@ -175,7 +225,7 @@ public static class Arduino
     [
         (new(@"^'([^']+)' was not declared in this scope"), "«{1}» غير معرّف في هذا الموضع. تأكد من كتابة الاسم بالحروف نفسها (الكبيرة والصغيرة مختلفة)، أو عرّفه قبل استخدامه."),
         (new(@"^'([^']+)' does not name a type"), "«{1}» ليس نوعًا معروفًا. هل أخطأت في كتابته، أو نسيت سطر include للمكتبة؟ وقد يعني أيضًا أن أمرًا كُتب خارج الدوال."),
-        (new(@"^([^:]+\.h): No such file or directory"), "المكتبة «{1}» غير موجودة. المكتبات المتاحة: Servo و LiquidCrystal ومكتبات أردوينو الأساسية (EEPROM و SPI و Wire و SoftwareSerial)."),
+        (new(@"^([^:]+\.h): No such file or directory"), "المكتبة «{1}» غير موجودة. المكتبات المتاحة: Servo و LiquidCrystal و LiquidCrystal_I2C و Adafruit_LiquidCrystal و Adafruit_NeoPixel و IRremote و Keypad و Stepper و Adafruit_SSD1306 و Adafruit_GFX و DHT ومكتبات أردوينو الأساسية (EEPROM و SPI و Wire و SoftwareSerial)."),
         (new(@"^expected ';' before"), "تنقص فاصلة منقوطة «;» في نهاية أمر (غالبًا في نهاية السطر السابق)."),
         (new(@"^expected ';'"), "تنقص فاصلة منقوطة «;» في نهاية الأمر."),
         (new(@"^expected '\}' at end of input"), "ينقص قوس إغلاق «}». كل قوس «{» يحتاج إلى قوس «}» يقابله."),

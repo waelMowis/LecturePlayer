@@ -1389,6 +1389,9 @@ internal sealed partial class MainForm
         {
             case "mark": AddPageMark(b, page > 0 ? page : Math.Max(1, b.LastPage)); break;
             case "fullscreen": ToggleFullscreen(); break;
+            // محاكي أردوينو (وأي أداة كبيرة): ملء الشاشة بأمر صريح، فالرجوع مايقلبش الحالة لو المستخدم غيّرها بنفسه
+            case "full-on": if (!_fullscreen) ToggleFullscreen(); break;
+            case "full-off": if (_fullscreen) ToggleFullscreen(); break;
             case "close": CloseActiveTab(); break;
             case "ai": ShowReaderAiMenu(); break;
             case "present-on": OnReaderPresent(true); break;
