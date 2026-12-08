@@ -144,6 +144,8 @@ public static class LibrarySync
             else
             {
                 var le = local.Calendar[i];
+                // النسختان من التعديل نفسه (الحالة الغالبة عند كل حفظ): لا دمج ولا مقارنة
+                if (re.UpdatedUtc == le.UpdatedUtc) continue;
                 var merged = re.UpdatedUtc > le.UpdatedUtc ? CalendarPlan.MergeEvent(re, le) : CalendarPlan.MergeEvent(le, re);
                 if (System.Text.Json.JsonSerializer.Serialize(merged, Storage.JsonOptions) == System.Text.Json.JsonSerializer.Serialize(le, Storage.JsonOptions)) continue;
                 local.Calendar[i] = merged; result.UpdatedInfo++;
