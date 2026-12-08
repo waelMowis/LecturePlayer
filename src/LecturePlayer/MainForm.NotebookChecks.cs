@@ -147,9 +147,11 @@ internal partial class MainForm
             Check(_undo.CanUndo && _undo.UndoLabel == "فحص التراجع", "Ctrl+Z with the reader shown goes to the reader, not the library");
             _undo.Undo(Storage.Serialize(_library));   // نُزيل نقطة الفحص من غير تطبيقها
             // رف الدفاتر وآخر الدفاتر في القائمة
-            _boardMenu.ShowDropDown(); Until(() => false, 200);
-            Check(All(_boardMenu.DropDownItems).Any(i => i.Text!.Contains("دفتر الفحص")), "recent notebooks list");
-            _boardMenu.HideDropDown();
+            _notebookMenu.ShowDropDown(); Until(() => false, 200);
+            var openItems = All(_notebookMenu.DropDownItems).ToList();
+            Check(openItems.Any(i => (i.Text ?? "").StartsWith("📓") && i.Text!.Contains("دفتر الفحص")), "recent notebooks list");
+            Check(openItems.Any(i => (i.Text ?? "").Contains("صفحة جديدة") && i.Enabled), "notebook commands enabled while a notebook is open");
+            _notebookMenu.HideDropDown();
             Console.WriteLine("SMOKE notebook: ok");
         }
         finally
