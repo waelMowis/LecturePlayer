@@ -237,7 +237,7 @@ internal sealed partial class MainForm
                 ix.Add(new(4, "id-a", "a.mp4", false, "video/mp4", 1)); ix.AddParent(4, 3);
                 ix.Add(new(5, "id-b", "b.mp4", false, "video/mp4", 1)); ix.AddParent(5, 3);
                 ix.Add(new(6, "id-pdf", "شرح.pdf", false, "application/pdf", 1)); ix.AddParent(6, 3);
-                ix.Add(new(7, "id-new", "جديد.mp4", false, "video/mp4", 1)); ix.AddParent(7, 3);
+                ix.Add(new(7, "fs-new", "جديد.mp4", false, "video/mp4", 1)); ix.AddParent(7, 3);
                 for (int i = 0; i < 170; i++) { ix.Add(new(100 + i, "big-" + i, $"v{i}.mp4", false, "video/mp4", 1)); ix.AddParent(100 + i, 2); }
                 DriveFsIndexForTest = ix;
                 DriveFsIndex.IsDriveFsPathForTest = p => p.StartsWith(@"G:\", StringComparison.OrdinalIgnoreCase);
@@ -251,10 +251,10 @@ internal sealed partial class MainForm
                 LastDriveMessageForTest = null;
                 var t = LinkDriveLecturesAsync(course);
                 if (!Until(() => t.IsCompleted, 20_000)) return "لم ينتهِ";
-                if (batches.Count != 1 || !batches[0].ToHashSet().SetEquals(new[] { "id-a", "id-b", "id-pdf", "id-new" })) return "أرقام النافذة: " + string.Join(",", batches.SelectMany(x => x));
+                if (batches.Count != 1 || !batches[0].ToHashSet().SetEquals(new[] { "id-a", "id-b", "id-pdf", "fs-new" })) return "أرقام النافذة: " + string.Join(",", batches.SelectMany(x => x));
                 if (a.DriveId != "id-a" || b.DriveId != null || other.DriveId != null) return $"الربط: {a.DriveId} / {b.DriveId} / {other.DriveId}";
                 if (pdf.DriveId != "id-pdf") return "المرفق لم يُربط";
-                var nv = s1.Videos.FirstOrDefault(v => v.DriveId == "id-new");
+                var nv = s1.Videos.FirstOrDefault(v => v.DriveId == "fs-new");
                 if (nv == null || nv.Path != @"G:\ملفاتي\دورة\S1\جديد.mp4" || !nv.IsNew) return "الجديد لم يُضف بمساره";
                 if (LastDriveMessageForTest?.Contains("b") != true || !LastDriveMessageForTest.Contains("Ctrl+A")) return "التقرير: " + LastDriveMessageForTest;
                 // دورة كبيرة: نوافذ من 80 ملفًا
