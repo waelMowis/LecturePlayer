@@ -23,7 +23,8 @@ internal sealed partial class MainForm
     private CancellationTokenSource? _resolveCts;
     private VideoItem? _resolvingVideo;
 
-    private static bool IsAvailable(VideoItem v) => v.IsOnline || FileCache.Exists(v.LocalPath);
+    /// <summary>يعمل على هذا الجهاز: من النت، أو ملفه موجود، أو مربوط بملفه في Google Drive وفيه حساب.</summary>
+    private bool IsAvailable(VideoItem v) => v.IsOnline || FileCache.Exists(v.LocalPath) || PlaysFromDrive(v);
 
     // =====================================================================
     //  المنيو

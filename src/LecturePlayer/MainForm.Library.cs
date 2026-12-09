@@ -980,7 +980,9 @@ internal sealed partial class MainForm
             : v.IsOnline ? "online" : "video";
         node.ForeColor = !exists ? Theme.Danger : playing ? Theme.Accent : v.Watched ? Theme.Muted : Theme.Text;
         node.ToolTipText = v.IsOnline ? (IsDownloaded(v) ? "منزّل للمشاهدة دون إنترنت:\n" : "من الإنترنت:\n") + v.Path
+            : exists && PlaysFromDrive(v) ? "يعمل من Google Drive (ليس على هذا الجهاز):\n" + v.Path
             : exists ? v.LocalPath
+            : v.DriveId != null ? "مربوط بـ Google Drive: ادخل بحسابك في «مسار» ليعمل هنا:\n" + v.Path
             : "الملف غير موجود على هذا الجهاز:\n" + v.Path;
         if (v.IsClassera) node.ToolTipText = Classera.Platform + (v.PlatformInfo != null ? "\n" + v.PlatformInfo : "") + (v.Watched ? "\n✓ أُنجز" : "");
         if (time.Length > 0) node.ToolTipText = time + "\n" + node.ToolTipText;

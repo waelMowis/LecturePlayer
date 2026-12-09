@@ -48,6 +48,13 @@ public sealed class VideoItem
     public string? FileUrl { get; set; }
 
     /// <summary>
+    /// معرّف الملف نفسه في Google Drive (محاضرة شاركها المحاضر مثلًا)، يُربط من «محاضرات من Google Drive…».
+    /// جهاز عليه Google Drive يشغّل الملف من مساره كالعادة، وجهاز بلا Drive يشغّله من Drive مباشرة بحساب «مسار».
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DriveId { get; set; }
+
+    /// <summary>
     /// آخر مرة حالة الفيديو اتغيرت (مكان الاستكمال، المشاهدة، الملاحظات، العلامات).
     /// بيستخدم في الدمج بين الأجهزة: الأحدث يكسب.
     /// </summary>

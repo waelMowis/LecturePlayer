@@ -364,6 +364,8 @@ internal sealed partial class MainForm
             if (v.LastPositionMs > 0) items.Add(MenuItem("⏮  تشغيل من البداية", () => { if (node != null) PlayNode(node, fromStart: true); }));
         }
         else items.Add(MenuItem("⚠  الملف غير موجود — حدّد مكانه الجديد…", () => RelocateMissing(v)));
+        if (!v.IsOnline && (v.DriveId != null || !FileCache.Exists(v.LocalPath) || LooksLikeGoogleDrivePath(v.LocalPath)))
+            items.Add(MenuItem(v.DriveId != null ? "☁  مربوط بـ Google Drive — أعد الربط…" : "☁  اربط بملفه في Google Drive (ليعمل على كل أجهزتك)…", () => _ = LinkDriveLecturesAsync()));
         items.Add(MenuItem(v.Watched ? "✔  وسم كغير مُشاهَد" : "✔  وسم كمُشاهَد", () => SetWatched(v, !v.Watched), "W"));
         if (v.Watched || v.LastPositionMs > 0)
             items.Add(MenuItem("↺  تصفير التقدّم (يبدأ من البداية)", () => ResetWatched(new[] { v }, $"«{v.Title}»")));
@@ -381,7 +383,7 @@ internal sealed partial class MainForm
             file.Add(MenuItem("🌐  فتح في المتصفح", () => OpenInBrowser(v.Path)));
             file.Add(MenuItem("📋  نسخ الرابط", () => { try { Clipboard.SetText(v.Path); } catch { } }));
         }
-        else if (IsAvailable(v)) file.Add(MenuItem("📂  فتح مكان الملف", () => OpenInExplorer(v.LocalPath)));
+        else if (FileCache.Exists(v.LocalPath)) file.Add(MenuItem("📂  فتح مكان الملف", () => OpenInExplorer(v.LocalPath)));
         if (file.Count > 0) items.Add(SubMenuOf(v.IsOnline ? "🌐  الرابط والتنزيل" : "📂  الملف", file.ToArray()));
         items.Add(MenuItem("ℹ  الخصائص (المدة والتقدّم والملفات)…", () => ShowProperties(v), "Alt+Enter"));
         items.Add(Sep());

@@ -25,6 +25,8 @@ internal sealed class GoogleFake : HttpMessageHandler
     private static class Data_ { public const string FolderMime = "application/vnd.google-apps.folder"; }
 
     public readonly Dictionary<string, FakeFile> Files = new();
+    /// <summary>مجلدات مشاركة لا يرى «مسار» ما داخلها (اختير المجلد وحده في نافذة Google).</summary>
+    public readonly HashSet<string> HiddenChildren = new();
     public readonly HashSet<string> RefreshTokens = new(), AccessTokens = new();
     public int Revokes;
     public int Requests;
@@ -288,6 +290,13 @@ internal sealed class GoogleFake : HttpMessageHandler
     private HttpResponseMessage List(Dictionary<string, string> q)
     {
         var all = Files.Values.Where(f => !f.Trashed).OrderBy(f => f.Id).ToList();
+        // «'id' in parents»: ما داخل مجلد (ملفات مشاركة)؛ والمجلد الذي لا يُسمح بقراءة ما فيه (HiddenChildren) يرجع فارغًا كما يفعل Google بصلاحية drive.file
+        var inParent = System.Text.RegularExpressions.Regex.Match(q.GetValueOrDefault("q") ?? "", @"'([^']+)' in parents");
+        if (inParent.Success)
+        {
+            string pid = inParent.Groups[1].Value;
+            all = HiddenChildren.Contains(pid) ? new() : all.Where(f => f.Parents.Contains(pid)).ToList();
+        }
         int start = int.TryParse(q.GetValueOrDefault("pageToken"), out int s) ? s : 0;
         int size = Math.Min(PageSize, int.TryParse(q.GetValueOrDefault("pageSize"), out int ps) ? ps : 100);
         var page = all.Skip(start).Take(size).ToList();

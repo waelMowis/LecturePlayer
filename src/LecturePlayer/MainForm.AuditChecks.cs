@@ -345,6 +345,7 @@ internal sealed partial class MainForm
             RunTempPlayChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunPackageChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunAccountChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
+            RunDriveLectureChecks(A, dir);
             RunWorkspaceChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunIbadaChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunAdhkarChecks(A);
