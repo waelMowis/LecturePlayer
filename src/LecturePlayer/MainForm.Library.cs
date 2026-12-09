@@ -933,7 +933,7 @@ internal sealed partial class MainForm
     {
         node.Text = CourseMarks(c) + Modern.Bidi(c.Name);
         // رقم واحد بس: خلصت كام من كام (المدة في التلميح)
-        _tree.SetRow(node, new LectureTreeView.RowInfo(_library.LinkOf(c) != null ? "🔄" : "", $"{c.WatchedCount}/{c.VideoCount}", c.IsCompleted));
+        _tree.SetRow(node, new LectureTreeView.RowInfo((_library.LinkOf(c) != null ? "🔄" : "") + DriveMark(c.AllVideos), $"{c.WatchedCount}/{c.VideoCount}", c.IsCompleted));
         node.ImageKey = node.SelectedImageKey = NodeImageKey("course", c.IconKey, c.ColorHex, c.IsCompleted);
         bool current = _currentGroup != null && c.Groups.Contains(_currentGroup);
         node.ForeColor = current ? Theme.Accent : c.IsCompleted ? Theme.Success
@@ -948,7 +948,7 @@ internal sealed partial class MainForm
         node.Text = Modern.Bidi(g.Name) + clip;
         int fresh = g.NewCount;
         // علامات الخطة القديمة (الموعد والحضور من نوشن) أُزيلت في 4.3.138: المواعيد في تقويم «خطتي»
-        string meta = g.IsPlaylist ? "🔄" : "";
+        string meta = (g.IsPlaylist ? "🔄" : "") + DriveMark(g.Videos);
         _tree.SetRow(node, fresh > 0
             ? new LectureTreeView.RowInfo(meta, $"{fresh} جديد", Accent: true)
             : new LectureTreeView.RowInfo(meta, $"{g.WatchedCount}/{g.Videos.Count}", g.IsCompleted));
@@ -980,9 +980,8 @@ internal sealed partial class MainForm
             : v.IsOnline ? "online" : "video";
         node.ForeColor = !exists ? Theme.Danger : playing ? Theme.Accent : v.Watched ? Theme.Muted : Theme.Text;
         node.ToolTipText = v.IsOnline ? (IsDownloaded(v) ? "منزّل للمشاهدة دون إنترنت:\n" : "من الإنترنت:\n") + v.Path
-            : exists && PlaysFromDrive(v) ? "يعمل من Google Drive (ليس على هذا الجهاز):\n" + v.Path
+            : v.HasDrive || DriveOfflineFile(v) != null ? PlaySourceText(v) + ":\n" + (IsDrivePseudoPath(v.Path) ? DriveLinks.FileName(v.Path) : v.LocalPath)
             : exists ? v.LocalPath
-            : v.DriveId != null ? "مربوط بـ Google Drive: ادخل بحسابك في «مسار» ليعمل هنا:\n" + v.Path
             : "الملف غير موجود على هذا الجهاز:\n" + v.Path;
         if (v.IsClassera) node.ToolTipText = Classera.Platform + (v.PlatformInfo != null ? "\n" + v.PlatformInfo : "") + (v.Watched ? "\n✓ أُنجز" : "");
         if (time.Length > 0) node.ToolTipText = time + "\n" + node.ToolTipText;

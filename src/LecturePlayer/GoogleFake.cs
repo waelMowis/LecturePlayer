@@ -34,6 +34,8 @@ internal sealed class GoogleFake : HttpMessageHandler
     public int Writes;          // طلبات تكتب في Drive (لا قراءة)
     public long UploadedBytes;  // بايتات المحتوى المستلمة في الرفع
     public string Email = "teacher@example.com", Subject = "sub-123", Name = "معلم الفحص";
+    /// <summary>حساب من اختار في نافذة اختيار الملفات (null = حساب «مسار» نفسه).</summary>
+    public string? PickerEmail;
     public bool GrantDriveScope = true;
     public int DevicePendingPolls = 2;
     public bool DeviceDeny;
@@ -164,7 +166,8 @@ internal sealed class GoogleFake : HttpMessageHandler
             if (req.Method != HttpMethod.Get) Writes++;
             if (path.StartsWith("/calendar/v3/")) return Calendar(req.Method, path["/calendar/v3".Length..], q, body);
             if (path == "/drive/v3/about")
-                return Json(HttpStatusCode.OK, new JsonObject { ["storageQuota"] = new JsonObject { ["limit"] = Limit.ToString(), ["usage"] = Files.Values.Sum(f => (long)f.Data.Length).ToString() } });
+                return Json(HttpStatusCode.OK, new JsonObject { ["storageQuota"] = new JsonObject { ["limit"] = Limit.ToString(), ["usage"] = Files.Values.Sum(f => (long)f.Data.Length).ToString() },
+                    ["user"] = new JsonObject { ["emailAddress"] = PickerEmail ?? Email } });
             if (path == "/drive/v3/files" && req.Method == HttpMethod.Get) return List(q);
             if (path == "/drive/v3/files" && req.Method == HttpMethod.Post)
             {

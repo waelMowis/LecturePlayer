@@ -91,7 +91,7 @@ public static class GoogleAuth
     /// لا هذا الجهاز: الملف المختار يُفتح بعدها على كل أجهزتك، حتى الداخلة بالكود من الهاتف.
     /// يُرجع معرّفات ما اختير (فارغة = لم يختر شيئًا).
     /// </summary>
-    public static async Task<List<string>> PickDesktopAsync(Action<string> openBrowser, CancellationToken ct, string? loginHint = null)
+    public static async Task<PickResult> PickDesktopAsync(Action<string> openBrowser, CancellationToken ct, string? loginHint = null)
     {
         if (!DesktopConfigured) throw new AuthException("تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج.");
         CheckClient(DesktopClientId, TestDesktopId != null);
@@ -109,18 +109,33 @@ public static class GoogleAuth
             if (loginHint is { Length: > 0 }) query["login_hint"] = loginHint;
             return query;
         }, openBrowser, "تم اختيار الملفات ✓", ct);
-        // إكمال الإذن عند Google (الرمز نفسه لا يلزم: إذن drive.file يخص «مسار» كله، فرمز الحساب المسجَّل يقرأ الملفات المختارة)
+        // إكمال الإذن عند Google. الرمز نفسه لا يلزم للقراءة (إذن drive.file يخص «مسار» كله)، لكنه يقول بأي حساب اختار المستخدم
+        string? email = null;
         try
         {
-            await PostAsync(TokenUrl, new()
+            var tok = await PostAsync(TokenUrl, new()
             {
                 ["code"] = code, ["client_id"] = DesktopClientId, ["client_secret"] = DesktopClientSecret,
                 ["redirect_uri"] = redirect, ["grant_type"] = "authorization_code", ["code_verifier"] = verifier,
             }, ct);
+            if ((string?)tok["access_token"] is { Length: > 0 } access)
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, AboutUserUrl());
+                req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", access);
+                using var res = await Http.SendAsync(req, ct);
+                if (res.IsSuccessStatusCode && JsonNode.Parse(await res.Content.ReadAsStringAsync(ct)) is JsonObject about)
+                    email = (string?)about["user"]?["emailAddress"];
+            }
         }
-        catch (Exception ex) when (ex is AuthException or HttpRequestException && !ct.IsCancellationRequested) { Log.Info("picker token exchange: " + ex.Message); }
-        return (q.GetValueOrDefault("picked_file_ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+        catch (Exception ex) when (ex is AuthException or HttpRequestException or System.Text.Json.JsonException && !ct.IsCancellationRequested) { Log.Info("picker token exchange: " + ex.Message); }
+        var ids = (q.GetValueOrDefault("picked_file_ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+        return new PickResult(ids, email);
     }
+
+    /// <summary>ما اختاره المستخدم في نافذة Google، والحساب الذي اختار به (null = لم يُعرف).</summary>
+    public sealed record PickResult(List<string> Ids, string? Email);
+
+    internal static string AboutUserUrl() => GoogleDrive.ApiBase + "/about?fields=" + Uri.EscapeDataString("user(emailAddress)");
 
     public const string DriveFileScope = "https://www.googleapis.com/auth/drive.file";
 

@@ -48,10 +48,13 @@ internal sealed partial class MainForm
                     string target = $"{q["redirect_uri"]}/?{reply}&state={Uri.EscapeDataString(q["state"])}";
                     _ = Task.Run(async () => { using var h = new HttpClient(); await h.GetStringAsync(target); });
                 }
-                var ids = Wait(() => GoogleAuth.PickDesktopAsync(u => Approve(u, "code=good-code&picked_file_ids=f-a%2Cf-b%2Cf-a&scope=" + Uri.EscapeDataString(GoogleAuth.DriveFileScope)), CancellationToken.None, "me@example.com"));
-                if (!ids.SequenceEqual(new[] { "f-a", "f-b" })) return "المعرّفات: " + string.Join(",", ids);
+                fake.PickerEmail = "picker@example.com";
+                var pick = Wait(() => GoogleAuth.PickDesktopAsync(u => Approve(u, "code=good-code&picked_file_ids=f-a%2Cf-b%2Cf-a&scope=" + Uri.EscapeDataString(GoogleAuth.DriveFileScope)), CancellationToken.None, "me@example.com"));
+                fake.PickerEmail = null;
+                if (!pick.Ids.SequenceEqual(new[] { "f-a", "f-b" })) return "المعرّفات: " + string.Join(",", pick.Ids);
+                if (pick.Email != "picker@example.com") return "حساب من اختار لم يُعرف: " + pick.Email;
                 var none = Wait(() => GoogleAuth.PickDesktopAsync(u => Approve(u, "code=good-code"), CancellationToken.None));
-                if (none.Count != 0) return "اختيار فارغ أرجع: " + string.Join(",", none);
+                if (none.Ids.Count != 0) return "اختيار فارغ أرجع: " + string.Join(",", none.Ids);
                 try { Wait(() => GoogleAuth.PickDesktopAsync(u => Approve(u, "error=access_denied"), CancellationToken.None)); return "قُبل إلغاء النافذة"; }
                 catch (GoogleAuth.AuthException) { }
                 return null;
@@ -99,7 +102,8 @@ internal sealed partial class MainForm
                 Add("single", "منفرد.mp4", "wk1");
                 fake.HiddenChildren.Add("locked");
                 var got = Wait(() => CollectDriveMediaAsync(drive, new[] { "course", "locked", "single", "no-such-id" }, CancellationToken.None));
-                var names = got.Files.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                if (!got.Files.Any(f => f.Name == "ملاحظات.pdf")) return "المرفقات (PDF) لم تُقرأ مع الفيديوهات";
+                var names = got.Files.Where(DriveLinks.IsMediaFile).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
                 var want = new[] { "الدرس 2.mkv", "مقدمة.mp4", "منفرد.mp4" }.OrderBy(n => n, StringComparer.Ordinal).ToList();
                 if (!names.SequenceEqual(want)) return "الملفات: " + string.Join("، ", names);
                 if (!got.UnreadableFolders.SequenceEqual(new[] { "مجلد مقفول" })) return "المقفول: " + string.Join("، ", got.UnreadableFolders);
@@ -167,9 +171,13 @@ internal sealed partial class MainForm
                 byte[] body = Wait(() => res.Content.ReadAsByteArrayAsync());
                 return res.StatusCode == System.Net.HttpStatusCode.PartialContent && body.Length == 60 && body[0] == 40 ? null : $"{res.StatusCode} {body.Length}";
             });
+
+            RunDriveLectureChecks2(A, dir, fake);
         }
         finally
         {
+            PickDriveForTest = null; DriveConfirmForTest = null;
+            _accessToken = null;
             _settings.Account = oldAccount;
             FileCache.Clear();
             GoogleFake.Uninstall();

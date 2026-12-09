@@ -369,7 +369,7 @@ internal sealed partial class MainForm
     /// <summary>الملف المحلي اللي يتشغّل: فيديو عادي = مكانه، فيديو نت متنزّل = الملف المتنزّل.</summary>
     private string? PlayableLocalFile(VideoItem v)
     {
-        if (!v.IsOnline) return File.Exists(v.LocalPath) ? v.LocalPath : null;
+        if (!v.IsOnline) return File.Exists(v.LocalPath) ? v.LocalPath : DriveOfflineFile(v);   // أو نسخة منزّلة من Google Drive
         return _settings.OfflineFiles.TryGetValue(v.Path, out var f) && File.Exists(f) ? f : null;
     }
 

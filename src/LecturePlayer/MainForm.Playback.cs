@@ -35,8 +35,10 @@ internal sealed partial class MainForm
             DumpVlcLog("error");
             // فيديو من النت: نجرّب رابط جديد بطريقة تانية قبل ما نقول إنه فشل
             if (TryRecoverLive()) return;
+            if (TryExplainDriveError()) return;   // من Google Drive: الرسالة مع «نزّله»
             if (!TryRecoverOnlineError()) ShowBanner("هذا الفيديو لا يعمل — قد يكون الملف تالفًا أو ناقصًا", BannerKind.Error, "الفيديو التالي", () => PlayNext(false), seconds: 12);
         }); };
+        WireDriveStalls();
         _mp.LengthChanged += (_, e) =>
         {
             long length = e.Length;

@@ -413,6 +413,11 @@ internal sealed partial class MainForm
         string target = Storage.ResolveAttachment(a, _libraryPath);
         // PDF: في قارئ الكتب (بيفتكر الصفحة وبيتابع قرايتك)
         if (IsReadableAttachment(a, target)) { OpenCoursePdf(target, a.Name); return; }
+        if (!a.IsLink && !File.Exists(target) && !Directory.Exists(target) && !string.IsNullOrEmpty(a.DriveId))
+        {
+            _ = FetchDriveAttachmentAsync(a);   // PDF شاركه المحاضر: يُفتح من Google Drive
+            return;
+        }
         if (!a.IsLink && !File.Exists(target) && !Directory.Exists(target))
         {
             Dialogs.Error(this, "الملف غير موجود على هذا الجهاز:\n" + a.Target);

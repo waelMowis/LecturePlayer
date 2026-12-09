@@ -206,7 +206,7 @@ public sealed class GoogleDrive
             {
                 using var res = await RawAsync(() =>
                 {
-                    var r = new HttpRequestMessage(HttpMethod.Get, $"{ApiBase}/files/{id}?alt=media");
+                    var r = new HttpRequestMessage(HttpMethod.Get, $"{ApiBase}/files/{Uri.EscapeDataString(id)}?alt=media&supportsAllDrives=true");
                     if (have > 0) r.Headers.Range = new RangeHeaderValue(have, null);
                     return r;
                 }, ct, HttpCompletionOption.ResponseHeadersRead);

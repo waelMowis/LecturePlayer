@@ -9,7 +9,11 @@ namespace LecturePlayer.Data;
 /// </summary>
 public static class PlaylistSync
 {
-    public sealed record Result(List<VideoItem> Added, int MissingFromSource);
+    public sealed record Result(List<VideoItem> Added, int MissingFromSource)
+    {
+        /// <summary>فيديوهات المحاضرة التي لم تعد في القائمة (تبقى عندك).</summary>
+        public List<VideoItem> Missing { get; init; } = new();
+    }
 
     private static readonly Regex VideoIdRx = new(@"(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})", RegexOptions.Compiled);
 
@@ -51,10 +55,10 @@ public static class PlaylistSync
         }
 
         var source = new HashSet<string>(listing.Entries.Select(e => Key(e.Url)), StringComparer.Ordinal);
-        int missing = g.Videos.Count(v => v.IsOnline && !source.Contains(Key(v.Path)));
+        var missing = g.Videos.Where(v => v.IsOnline && !source.Contains(Key(v.Path))).ToList();
         g.LastSyncedUtc = nowUtc;
         g.InfoUpdatedUtc = nowUtc;
-        return new Result(added, missing);
+        return new Result(added, missing.Count) { Missing = missing };
     }
 
     private static int FirstOnlineIndex(LectureGroup g)

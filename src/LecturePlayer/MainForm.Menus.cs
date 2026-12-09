@@ -243,7 +243,7 @@ internal sealed partial class MainForm
             MenuItem("🔗  فيديوهات أو قائمة من يوتيوب…", () => AddUrlsDialog(null, c))));
         items.Add(MenuItem("➕  دورة جديدة بعدها…", () => AddCourse(after: c)));
         if (CourseRefreshItem(c) is { } r) items.Add(r);
-        if (DriveLinkItem(c.AllVideos) is { } dl) items.Add(dl);
+        if (DriveLinkItem(c.AllVideos, c, null) is { } dl) items.Add(dl);
         items.Add(Sep());
         items.Add(MenuItem("✏  إعادة تسمية…", RenameSelected, "F2"));
         items.Add(AppearanceMenuItem(c));
@@ -270,6 +270,7 @@ internal sealed partial class MainForm
         };
         if (c.AllVideos.Any(v => v.IsDownloadable))
             share.Add(MenuItem("⬇  تنزيل الدورة كلها (فيديو أو MP3)…", () => DownloadCourse(c)));
+        if (BackToOnlineItem(c.AllVideos, $"الدورة «{c.Name}»") is { } bo) share.Add(bo);
         if (SignedIn && c.AllVideos.Any(v => !v.IsOnline))
             share.Add(MenuItem("☁  ارفع الدورة إلى حسابي (لتعمل على أجهزتك الأخرى)…", () => _ = UploadCourseToAccountAsync(c)));
         items.Add(SubMenuOf("📤  حفظ ومشاركة", share.ToArray()));
@@ -307,7 +308,8 @@ internal sealed partial class MainForm
         items.Add(MenuItem("➕  محاضرة جديدة بعدها…", () => AddGroup(after: g)));
         if (BoardOf(g) == null) items.Add(MenuItem("➕  سبورة لهذه المحاضرة (اشرح/لخّص بالرسم)…", () => OpenLectureBoard(g)));
         if (g.IsPlaylist) items.Add(MenuItem("🔄  اجلب الجديد من يوتيوب", () => _ = SyncPlaylistsAsync(new[] { g }, quiet: false)));
-        if (DriveLinkItem(g.Videos) is { } gdl) items.Add(gdl);
+        if (DriveLinkItem(g.Videos, null, g) is { } gdl) items.Add(gdl);
+        if (BackToOnlineItem(g.Videos, $"«{g.Name}»") is { } gbo) items.Add(gbo);
         items.Add(Sep());
         items.Add(MenuItem("✏  إعادة تسمية…", RenameSelected, "F2"));
         if (!platform)
@@ -366,8 +368,7 @@ internal sealed partial class MainForm
             if (v.LastPositionMs > 0) items.Add(MenuItem("⏮  تشغيل من البداية", () => { if (node != null) PlayNode(node, fromStart: true); }));
         }
         else items.Add(MenuItem("⚠  الملف غير موجود — حدّد مكانه الجديد…", () => RelocateMissing(v)));
-        if (!v.IsOnline && (v.DriveId != null || !FileCache.Exists(v.LocalPath) || LooksLikeGoogleDrivePath(v.LocalPath)))
-            items.Add(MenuItem(v.DriveId != null ? "☁  مربوط بـ Google Drive — أعد الربط…" : "☁  اربط بملفه في Google Drive (ليعمل على كل أجهزتك)…", () => _ = LinkDriveLecturesAsync()));
+        if (DriveVideoItem(v) is { } dv) items.Add(dv);
         items.Add(MenuItem(v.Watched ? "✔  وسم كغير مُشاهَد" : "✔  وسم كمُشاهَد", () => SetWatched(v, !v.Watched), "W"));
         if (v.Watched || v.LastPositionMs > 0)
             items.Add(MenuItem("↺  تصفير التقدّم (يبدأ من البداية)", () => ResetWatched(new[] { v }, $"«{v.Title}»")));
@@ -380,7 +381,7 @@ internal sealed partial class MainForm
         var file = new List<ToolStripItem>();
         if (v.IsOnline)
         {
-            if (IsDownloaded(v)) file.Add(MenuItem("حذف النسخة المنزّلة", () => RemoveOffline(v)));
+            if (IsDownloaded(v)) file.Add(MenuItem("🌐  ارجع للإنترنت (النسخة المنزّلة)…", () => RemoveOfflineCopies(new[] { v }, v.Title, askKeep: true)));
             else if (v.IsDownloadable) file.Add(MenuItem("⬇  تنزيل (فيديو أو MP3)…", () => DownloadFromLibrary(new[] { v }, v.Title)));
             file.Add(MenuItem("🌐  فتح في المتصفح", () => OpenInBrowser(v.Path)));
             file.Add(MenuItem("📋  نسخ الرابط", () => { try { Clipboard.SetText(v.Path); } catch { } }));

@@ -15,6 +15,22 @@ public static class DriveLinks
         /// <summary>أسماء لم تُحسم (أكثر من فيديو أو ملف بالاسم نفسه في المجلد نفسه).</summary>
         public List<string> Ambiguous { get; } = new();
         public List<VideoItem> LinkedVideos { get; } = new();
+        public int LinkedAttachments;
+    }
+
+    /// <summary>مرفقات (PDF وغيره) بالاسم نفسه في المحاضرات: تُربط بملفاتها في Drive (ما لم تُربط به من قبل).</summary>
+    public static int ApplyAttachments(IEnumerable<Attachment> attachments, IReadOnlyList<GoogleDrive.RemoteFile> files)
+    {
+        var byName = files.Where(f => !f.IsFolder && !DriveLinks.IsMediaFile(f)).GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        int n = 0;
+        foreach (var a in attachments)
+        {
+            if (a.IsLink || !byName.TryGetValue(FileName(a.Target), out var f) || a.DriveId == f.Id) continue;
+            a.DriveId = f.Id;
+            n++;
+        }
+        return n;
     }
 
     /// <summary>ملف فيديو أو صوت (بامتداده) — ما سواه من المختار يُتجاهل.</summary>

@@ -576,7 +576,7 @@ public static class LibrarySync
     }
 
     private static Attachment CloneAttachment(Attachment a) =>
-        new() { Id = a.Id, Name = a.Name, Target = a.Target, RelativePath = a.RelativePath };
+        new() { Id = a.Id, Name = a.Name, Target = a.Target, RelativePath = a.RelativePath, DriveId = a.DriveId };
 
     private static Bookmark Clone(Bookmark b) => new()
     {
