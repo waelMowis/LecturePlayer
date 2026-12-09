@@ -268,7 +268,7 @@ internal sealed partial class MainForm
         if (r.AlreadyLinked > 0) lines.Add($"• {r.AlreadyLinked} مربوطة من قبل.");
         if (r.Ambiguous.Count > 0)
             lines.Add($"• لم تُربط {r.Ambiguous.Count} لأن هنا أكثر من فيديو بالاسم نفسه: " + Few(r.Ambiguous, r.Ambiguous.Count)
-                      + "\n  اربط كل واحد منها من قائمته (كليك يمين على الفيديو).");
+                      + "\n  اربط كل واحد منها من قائمته (بالنقر بزر الفأرة الأيمن على الفيديو).");
         if (r.Unmatched.Count > 0 && added == 0)
             lines.Add($"• {r.Unmatched.Count} ملف ليس هنا فيديو باسمه: " + Few(r.Unmatched.Select(f => f.Name), r.Unmatched.Count)
                       + (addOffered ? "" : "\n  أضفها كعادتك، أو اربطها من قائمة الدورة لتُعرض عليك إضافتها."));
@@ -438,7 +438,7 @@ internal sealed partial class MainForm
                 if (request != _playRequest || _closing) return;
                 Log.Info("drive play offline: " + ex.Message);
                 LastDriveMessageForTest = "offline";
-                ShowBanner($"«{v.Title}» على Google Drive ويحتاج إنترنت.\nلما يرجع النت نزّله للمشاهدة بدون إنترنت (كليك يمين ← Google Drive).",
+                ShowBanner($"«{v.Title}» على Google Drive ويحتاج إنترنت.\nلما يرجع النت نزّله للمشاهدة بدون إنترنت (من قائمة الفيديو ← Google Drive).",
                     BannerKind.Warning, "أعد المحاولة", () => { if (_library.FindGroupOf(v) is { } g) PlayVideo(g, v, startMs); }, seconds: 15, key: "drive-net");
                 return;
             }
