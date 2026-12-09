@@ -643,7 +643,7 @@ internal static class SmokeTest
         st.SetAiModel("gemini", "");
         st.SetAiBaseUrl("ollama", "http://pc:11434/v1");
         st.SetAiBaseUrl("gemini", gemini.BaseUrl);
-        Check(st.GetAiKey("gemini") == "k1" && st.GetAiKey("openai") == "" && !st.AiKeysProtected["gemini"].Contains("k1"), "key stored protected");
+        Check(st.GetAiKey("gemini") == "k1" && st.GetAiKey("openai") == "" && st.AiKeysProtected["gemini"] is { Length: > 2 } stored && stored != "k1" && stored != " k1 ", "key stored protected");   // لا «Contains»: نص DPAPI العشوائي قد يحوي «k1» صدفة
         Check(st.GetAiModel("gemini") == gemini.DefaultModel && st.GetAiBaseUrl("ollama") == "http://pc:11434/v1" && !st.AiBaseUrls.ContainsKey("gemini"), "model/url");
         st.SetAiKey("gemini", "");
         Check(!st.AiKeysProtected.ContainsKey("gemini"), "key removed");
