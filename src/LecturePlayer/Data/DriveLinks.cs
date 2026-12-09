@@ -38,6 +38,7 @@ public static class DriveLinks
                 var already = candidates.FirstOrDefault(v => v.DriveId == f.Id);
                 if (already != null) { r.AlreadyLinked++; taken.Add(already); continue; }
                 var pool = candidates.Where(v => !taken.Contains(v)).ToList();
+                if (pool.Count == 0) { r.Unmatched.Add(f); continue; }   // كل فيديو بهذا الاسم أخذ ملفًا آخر: لا فيديو له، لا «تعادل»
                 bool sole = pool.Count == 1 && sameName.Count() == 1;
                 if (!sole)
                 {
