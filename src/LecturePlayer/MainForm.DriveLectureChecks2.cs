@@ -184,6 +184,108 @@ internal sealed partial class MainForm
                 _settings.GoneOnline.Remove(PlaylistSync.Key(y2.Path));
                 return null;
             });
+
+            A("DL-14", "أرقام الملفات من قاعدة برنامج Google Drive على الجهاز: تُقرأ بـ winsqlite3، والمسار كاملًا يفرّق بين ملفين بالاسم نفسه، واختصار المشاركة مرساة، والمحذوف والتعادل لا يُخمَّن", () =>
+            {
+                string root = Path.Combine(dir, "drivefs-" + Guid.NewGuid().ToString("N")[..6]);
+                string acct = Path.Combine(root, "108929243189124120584");
+                Directory.CreateDirectory(acct);
+                using (var db = DriveFsIndex.Sqlite.Open(Path.Combine(acct, "metadata_sqlite_db")))
+                {
+                    db.Exec("CREATE TABLE items (stable_id INTEGER PRIMARY KEY NOT NULL, id TEXT UNIQUE NOT NULL, trashed BOOLEAN NOT NULL, is_tombstone BOOLEAN NOT NULL, mime_type TEXT NOT NULL, is_folder BOOLEAN NOT NULL, file_size INTEGER, local_title TEXT)");
+                    db.Exec("CREATE TABLE stable_parents (item_stable_id INTEGER NOT NULL, parent_stable_id INTEGER NOT NULL, local_title_hash INTEGER NOT NULL)");
+                    void Item(long sid, string id, string title, bool folder, bool trashed = false) =>
+                        db.Exec($"INSERT INTO items VALUES ({sid}, '{id}', {(trashed ? 1 : 0)}, 0, '{(folder ? "application/vnd.google-apps.folder" : "video/mp4")}', {(folder ? 1 : 0)}, 10, '{title.Replace("'", "''")}')");
+                    void Parent(long item, long parent) => db.Exec($"INSERT INTO stable_parents VALUES ({item}, {parent}, 0)");
+                    Item(1, "root", "ملفاتي", true);
+                    Item(2, "asp", "Asp.Net", true);
+                    Item(3, "doaa", "Eng Doaa", true); Parent(3, 2);
+                    Item(4, "nada", "Eng Nada", true); Parent(4, 2);
+                    Item(5, "s2d", "Session 02", true); Parent(5, 3);
+                    Item(6, "s2n", "Session 02", true); Parent(6, 4);
+                    Item(7, "vid-doaa", "Part 01 Revision.mp4", false); Parent(7, 5);
+                    Item(8, "vid-nada", "Part 01 Revision.mp4", false); Parent(8, 6);
+                    Item(9, "vid-new", "Part 06 جديد.mp4", false); Parent(9, 5);
+                    Item(10, "vid-old", "قديم.mp4", false, trashed: true); Parent(10, 5);
+                }
+                DriveFsIndex.RootForTest = root;
+                try
+                {
+                    var ix = DriveFsIndex.TryLoad();
+                    if (ix == null) return "لم تُقرأ القاعدة";
+                    string? R(string p) => ix.Resolve(p);
+                    if (R(@"G:\ملفاتي\ROUTE - Asp.Net\Eng Doaa\Session 02\Part 01 Revision.mp4") != "vid-doaa") return "مسار م. دعاء: " + R(@"G:\ملفاتي\ROUTE - Asp.Net\Eng Doaa\Session 02\Part 01 Revision.mp4");
+                    if (R(@"G:\ملفاتي\ROUTE - Asp.Net\Eng Nada\Session 02\Part 01 Revision.mp4") != "vid-nada") return "مسار م. ندى";
+                    if (R(@"G:\.shortcut-targets-by-id\asp\Asp.Net\Eng Nada\Session 02\Part 01 Revision.mp4") != "vid-nada") return "اختصار المشاركة";
+                    if (R(@"G:\x\Session 02\Part 01 Revision.mp4") != null) return "خُمّن المتعادل";
+                    if (R(@"D:\أخرى\Part 01 Revision.mp4") != null) return "رُبط ملف بلا مجلد مطابق";
+                    if (R(@"G:\ملفاتي\Asp.Net\Eng Doaa\Session 02\قديم.mp4") != null) return "المحذوف يُقرأ";
+                    var files = ix.FilesIn("s2d").Select(n => n.Id).OrderBy(x => x).ToList();
+                    if (!files.SequenceEqual(new[] { "vid-doaa", "vid-new" })) return "ملفات المجلد: " + string.Join(",", files);
+                    return ix.ParentOf("vid-new")?.Id == "s2d" ? null : "مجلد الملف";
+                }
+                finally { DriveFsIndex.RootForTest = null; try { Directory.Delete(root, true); } catch { } }
+            });
+
+            A("DL-15", "الربط العام من جهاز عليه Google Drive: نافذة Google بأرقام ملفات الدورة وحدها (دفعات)، والربط بالمسار لما اختير، والمرفق يُربط، والجديد في المجلد يُضاف بمساره، وغير المختار يُذكر", () =>
+            {
+                SignIn();
+                var ix = new DriveFsIndex();
+                ix.Add(new(1, "root", "ملفاتي", true, "", 0));
+                ix.Add(new(2, "crs", "دورة", true, "", 0)); ix.AddParent(2, 1);
+                ix.Add(new(3, "s1", "S1", true, "", 0)); ix.AddParent(3, 2);
+                ix.Add(new(4, "id-a", "a.mp4", false, "video/mp4", 1)); ix.AddParent(4, 3);
+                ix.Add(new(5, "id-b", "b.mp4", false, "video/mp4", 1)); ix.AddParent(5, 3);
+                ix.Add(new(6, "id-pdf", "شرح.pdf", false, "application/pdf", 1)); ix.AddParent(6, 3);
+                ix.Add(new(7, "id-new", "جديد.mp4", false, "video/mp4", 1)); ix.AddParent(7, 3);
+                for (int i = 0; i < 170; i++) { ix.Add(new(100 + i, "big-" + i, $"v{i}.mp4", false, "video/mp4", 1)); ix.AddParent(100 + i, 2); }
+                DriveFsIndexForTest = ix;
+                DriveFsIndex.IsDriveFsPathForTest = p => p.StartsWith(@"G:\", StringComparison.OrdinalIgnoreCase);
+                var a = V(@"G:\ملفاتي\دورة\S1\a.mp4"); var b = V(@"G:\ملفاتي\دورة\S1\b.mp4"); var other = V(@"D:\محلي\a.mp4");
+                var pdf = new Attachment { Name = "شرح", Target = @"G:\ملفاتي\دورة\S1\شرح.pdf" };
+                var s1 = new LectureGroup { Name = "S1", Videos = { a, b, other }, Attachments = { pdf } };
+                var course = AddCourse("فحص الربط العام", s1);
+                var batches = new List<IReadOnlyList<string>>();
+                PickDriveBatchForTest = batch => { batches.Add(batch); return new GoogleAuth.PickResult(batch.Where(x => x != "id-b").ToList(), null); };
+                DriveConfirmForTest = _ => true;
+                LastDriveMessageForTest = null;
+                var t = LinkDriveLecturesAsync(course);
+                if (!Until(() => t.IsCompleted, 20_000)) return "لم ينتهِ";
+                if (batches.Count != 1 || !batches[0].ToHashSet().SetEquals(new[] { "id-a", "id-b", "id-pdf", "id-new" })) return "أرقام النافذة: " + string.Join(",", batches.SelectMany(x => x));
+                if (a.DriveId != "id-a" || b.DriveId != null || other.DriveId != null) return $"الربط: {a.DriveId} / {b.DriveId} / {other.DriveId}";
+                if (pdf.DriveId != "id-pdf") return "المرفق لم يُربط";
+                var nv = s1.Videos.FirstOrDefault(v => v.DriveId == "id-new");
+                if (nv == null || nv.Path != @"G:\ملفاتي\دورة\S1\جديد.mp4" || !nv.IsNew) return "الجديد لم يُضف بمساره";
+                if (LastDriveMessageForTest?.Contains("b") != true || !LastDriveMessageForTest.Contains("Ctrl+A")) return "التقرير: " + LastDriveMessageForTest;
+                // دورة كبيرة: نوافذ من 80 ملفًا
+                var big = new LectureGroup { Name = "كبيرة" };
+                for (int i = 0; i < 170; i++) big.Videos.Add(V($@"G:\ملفاتي\دورة\v{i}.mp4"));
+                var bigCourse = AddCourse("فحص دورة كبيرة", big);
+                batches.Clear();
+                DriveConfirmForTest = _ => false;   // لا إضافة جديد
+                t = LinkDriveLecturesAsync(bigCourse);
+                if (!Until(() => t.IsCompleted, 20_000)) return "لم ينتهِ (الكبيرة)";
+                if (!batches.Select(x => x.Count).SequenceEqual(new[] { 80, 80, 10 })) return "الدفعات: " + string.Join(",", batches.Select(x => x.Count));
+                return big.Videos.All(v => v.HasDrive) ? null : "الكبيرة لم تُربط كلها";
+            });
+
+            A("DL-16", "نافذة Google بأرقام ملفات: file_ids في الرابط، وبلا اختيار مجلدات", () =>
+            {
+                string? seen = null;
+                void Approve(string url)
+                {
+                    seen = url;
+                    var q = GoogleAuth.Query(url);
+                    string target = $"{q["redirect_uri"]}/?code=good-code&picked_file_ids=id-1&state={Uri.EscapeDataString(q["state"])}";
+                    _ = Task.Run(async () => { using var h = new HttpClient(); await h.GetStringAsync(target); });
+                }
+                var t = GoogleAuth.PickDesktopAsync(Approve, CancellationToken.None, null, new[] { "id-1", "id-2" });
+                if (!Until(() => t.IsCompleted, 20_000)) return "لم ينتهِ";
+                var q2 = GoogleAuth.Query(seen!);
+                if (q2.GetValueOrDefault("file_ids") != "id-1,id-2") return "file_ids=" + q2.GetValueOrDefault("file_ids");
+                if (q2.ContainsKey("allow_folder_selection")) return "المجلدات مسموحة مع أرقام بعينها";
+                return t.Result.Ids.SequenceEqual(new[] { "id-1" }) ? null : "المختار: " + string.Join(",", t.Result.Ids);
+            });
         }
         finally
         {
@@ -191,6 +293,7 @@ internal sealed partial class MainForm
             _settings.OfflineFiles.Clear();
             foreach (var (k, val) in oldOffline) _settings.OfflineFiles[k] = val;
             DriveConfirmForTest = null; PickDriveForTest = null; LastDriveMessageForTest = null;
+            PickDriveBatchForTest = null; DriveFsIndexForTest = null; DriveFsIndex.IsDriveFsPathForTest = null; DriveFsIndex.RootForTest = null;
             _driveGone.Clear();
             if (added.Count > 0) { MarkDirty(); RebuildTree(); }
         }

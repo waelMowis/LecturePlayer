@@ -62,7 +62,7 @@ internal sealed partial class MainForm
     /// «اربط بـ Google Drive»: نافذة Google لاختيار المحاضرات المشاركة، ثم ربطها بفيديوهات الدورة أو المحاضرة أو الفيديو الذي فُتح منه الأمر
     /// (أو المكتبة كلها من قائمة الحساب).
     /// </summary>
-    internal async Task LinkDriveLecturesAsync(Course? course = null, LectureGroup? group = null, VideoItem? single = null)
+    internal async Task LinkDriveLecturesAsync(Course? course = null, LectureGroup? group = null, VideoItem? single = null, bool again = false)
     {
         if (_driveBusy) { ShowStatus("الربط بـ Google Drive يعمل بالفعل…", 4); return; }
         if (!HasLibrary) { Dialogs.Info(this, "افتح مكتبتك أولًا: المحاضرات تُربط بفيديوهاتها فيها."); return; }
@@ -72,17 +72,19 @@ internal sealed partial class MainForm
             if (!await SignInAsync(device: false, sharedChoice: false) || Account is null) return;
         }
         var a = Account!;
-        if (a.SharedDevice && PickDriveForTest == null)
+        if (a.SharedDevice && !PickerFaked)
         {
             Dialogs.Info(this, "اختر المحاضرات من جهازك الشخصي (نافذة اختيار الملفات تفتح في المتصفح بحسابك).\n\nبعدها تعمل المحاضرات على هذا الجهاز أيضًا مع مكتبتك.", "محاضرات من Google Drive");
             return;
         }
-        if (PickDriveForTest == null && !GoogleAuth.DesktopConfigured) { Dialogs.Error(this, "تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج."); return; }
+        if (!PickerFaked && !GoogleAuth.DesktopConfigured) { Dialogs.Error(this, "تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج."); return; }
+        // جهاز عليه برنامج Google Drive: أرقام الملفات من الجهاز نفسه، ونافذة Google تعرض ملفات الدورة وحدها (Ctrl+A)
+        if (!again && await TryLinkFromLocalDriveAsync(course, group, single, a)) return;
         string what = single != null ? $"ملف الفيديو «{single.Title}» نفسه (ولو كان اسمه في Drive مختلفًا)"
             : group != null ? $"مجلد المحاضرة «{group.Name}» أو ملفاتها"
             : course != null ? $"مجلد الدورة «{course.Name}» (أو ملفاتها)"
             : "ملفات الفيديو نفسها (يمكنك تحديد عدة ملفات معًا)، أو مجلد المحاضرات كله";
-        if (PickDriveForTest == null && !Dialogs.Confirm(this,
+        if (PickDriveForTest == null && !again && !Dialogs.Confirm(this,
                 "ستفتح صفحة Google لاختيار المحاضرات من Google Drive (من «مشاركة معي» أو من مجلداتك).\n\n" +
                 $"• اختر {what}.\n" +
                 "• «مسار» يربط كل ملف بالفيديو الذي يحمل اسمه، فيعمل من Drive على أي جهاز ليس عليه الملف.\n" +
@@ -194,6 +196,10 @@ internal sealed partial class MainForm
         var notLinked = single != null ? new List<VideoItem>()
             : scope.Where(v => !v.IsOnline && v.Path.Length > 0 && !v.HasDrive).ToList();
         ShowDriveReport(DriveLinkReport(r, found, added, offered, notLinked));
+        // مجلد لم يسمح Google بقراءة ما فيه: خطوة موجّهة لاختيار ملفاته نفسها
+        if (found.UnreadableFolders.Count > 0 && DriveConfirm(
+                $"افتح نافذة Google مرة أخرى، وادخل المجلد «{found.UnreadableFolders[0]}»، واضغط Ctrl+A لتحديد كل ما فيه ثم «اختيار». متابعة؟", "اختر ملفات المجلد"))
+            BeginInvoke(() => _ = LinkDriveLecturesAsync(course, group, single, again: true));
     }
 
     /// <summary>يضيف ملفات Drive إلى الدورة: في المحاضرة نفسها، أو في محاضرة باسم مجلدها (تُنشأ إن لم توجد).</summary>

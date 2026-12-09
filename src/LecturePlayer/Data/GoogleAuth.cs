@@ -91,7 +91,8 @@ public static class GoogleAuth
     /// لا هذا الجهاز: الملف المختار يُفتح بعدها على كل أجهزتك، حتى الداخلة بالكود من الهاتف.
     /// يُرجع معرّفات ما اختير (فارغة = لم يختر شيئًا).
     /// </summary>
-    public static async Task<PickResult> PickDesktopAsync(Action<string> openBrowser, CancellationToken ct, string? loginHint = null)
+    /// <param name="fileIds">تعرض النافذة هذه الملفات وحدها (أرقامها من برنامج Google Drive على الجهاز): يحددها المستخدم كلها بـ Ctrl+A.</param>
+    public static async Task<PickResult> PickDesktopAsync(Action<string> openBrowser, CancellationToken ct, string? loginHint = null, IReadOnlyCollection<string>? fileIds = null)
     {
         if (!DesktopConfigured) throw new AuthException("تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج.");
         CheckClient(DesktopClientId, TestDesktopId != null);
@@ -107,6 +108,11 @@ public static class GoogleAuth
                 ["prompt"] = "consent", ["trigger_onepick"] = "true", ["allow_multiple"] = "true", ["allow_folder_selection"] = "true",
             };
             if (loginHint is { Length: > 0 }) query["login_hint"] = loginHint;
+            if (fileIds is { Count: > 0 })
+            {
+                query["file_ids"] = string.Join(",", fileIds);
+                query.Remove("allow_folder_selection");   // ملفات بعينها: لا مجلدات (اختيار المجلد لا يسمح بما فيه)
+            }
             return query;
         }, openBrowser, "تم اختيار الملفات ✓", ct);
         // إكمال الإذن عند Google. الرمز نفسه لا يلزم للقراءة (إذن drive.file يخص «مسار» كله)، لكنه يقول بأي حساب اختار المستخدم
