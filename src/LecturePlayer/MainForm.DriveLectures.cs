@@ -163,4 +163,19 @@ internal sealed partial class MainForm
         || path.Contains(@"\.shortcut-targets-by-id\", StringComparison.OrdinalIgnoreCase) || path.Contains(@"\Other computers\", StringComparison.OrdinalIgnoreCase)
         || path.Contains(@"\Google Drive\", StringComparison.OrdinalIgnoreCase) || path.Contains("\\ملفاتي\\", StringComparison.Ordinal)
         || path.Contains("\\الأقراص المشتركة\\", StringComparison.Ordinal);
+
+    /// <summary>
+    /// «اربط بـ Google Drive» في قائمة الدورة والمحاضرة: يظهر ما دام فيها فيديو من الجهاز، ويقول كم منها مربوط.
+    /// الربط نفسه يطابق ما تختاره في نافذة Google بفيديوهات المكتبة كلها، فاختر ملفات هذه الدورة أو مجلدها.
+    /// </summary>
+    private ToolStripMenuItem? DriveLinkItem(IEnumerable<VideoItem> videos)
+    {
+        var local = videos.Where(v => !v.IsOnline && v.Path.Length > 0).ToList();
+        if (local.Count == 0) return null;
+        int linked = local.Count(v => v.DriveId != null);
+        string text = linked == 0 ? "☁  اربط بـ Google Drive (لتعمل على كل أجهزتك)…"
+            : linked == local.Count ? $"☁  مربوطة بـ Google Drive ✓ ({linked}) — أعد الربط…"
+            : $"☁  Google Drive: {linked} من {local.Count} مربوطة — اربط الباقي…";
+        return MenuItem(text, () => _ = LinkDriveLecturesAsync());
+    }
 }

@@ -243,6 +243,7 @@ internal sealed partial class MainForm
             MenuItem("🔗  فيديوهات أو قائمة من يوتيوب…", () => AddUrlsDialog(null, c))));
         items.Add(MenuItem("➕  دورة جديدة بعدها…", () => AddCourse(after: c)));
         if (CourseRefreshItem(c) is { } r) items.Add(r);
+        if (DriveLinkItem(c.AllVideos) is { } dl) items.Add(dl);
         items.Add(Sep());
         items.Add(MenuItem("✏  إعادة تسمية…", RenameSelected, "F2"));
         items.Add(AppearanceMenuItem(c));
@@ -306,6 +307,7 @@ internal sealed partial class MainForm
         items.Add(MenuItem("➕  محاضرة جديدة بعدها…", () => AddGroup(after: g)));
         if (BoardOf(g) == null) items.Add(MenuItem("➕  سبورة لهذه المحاضرة (اشرح/لخّص بالرسم)…", () => OpenLectureBoard(g)));
         if (g.IsPlaylist) items.Add(MenuItem("🔄  اجلب الجديد من يوتيوب", () => _ = SyncPlaylistsAsync(new[] { g }, quiet: false)));
+        if (DriveLinkItem(g.Videos) is { } gdl) items.Add(gdl);
         items.Add(Sep());
         items.Add(MenuItem("✏  إعادة تسمية…", RenameSelected, "F2"));
         if (!platform)
