@@ -24,7 +24,7 @@ internal sealed partial class MainForm
     private VideoItem? _resolvingVideo;
 
     /// <summary>يعمل على هذا الجهاز: من النت، أو ملفه موجود، أو مربوط بملفه في Google Drive وفيه حساب.</summary>
-    private bool IsAvailable(VideoItem v) => v.IsOnline || FileCache.Exists(v.LocalPath) || PlaysFromDrive(v);
+    private bool IsAvailable(VideoItem v) => v.IsOnline || FileCache.Exists(v.LocalPath) || DriveOfflineFile(v) != null || PlaysFromDrive(v);
 
     // =====================================================================
     //  المنيو

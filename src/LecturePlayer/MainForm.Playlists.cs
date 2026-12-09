@@ -27,6 +27,7 @@ internal sealed partial class MainForm
         _syncingPlaylists = true;
         var startedIn = _library;
         var report = new List<(LectureGroup Group, int Added, int Missing)>();
+        var offerDownload = new List<(LectureGroup Group, List<VideoItem> Videos)>();
         var errors = new List<string>();
         bool checkpointed = false;
         try
@@ -45,10 +46,21 @@ internal sealed partial class MainForm
                 if (!checkpointed && listing.Entries.Count > 0) { Checkpoint("تحديث قوائم يوتيوب"); checkpointed = true; }
                 var r = PlaylistSync.Apply(g, listing, DateTime.UtcNow);
                 MarkDirty();
+                // ما اختفى من يوتيوب يُتذكَّر (حذف نسخته المنزّلة نهائي)، وما عاد يُنسى
+                foreach (var ov in g.Videos.Where(x => x.IsOnline))
+                    if (r.Missing.Contains(ov)) _settings.GoneOnline.Add(PlaylistSync.Key(ov.Path));
+                    else _settings.GoneOnline.Remove(PlaylistSync.Key(ov.Path));
+                // القائمة منزّلة على الجهاز (نصفها على الأقل): الجديد يُعرض تنزيله مثلها
+                if (r.Added.Count > 0)
+                {
+                    var old = g.Videos.Where(x => x.IsOnline && !r.Added.Contains(x)).ToList();
+                    int down = old.Count(IsDownloaded);
+                    if (down > 0 && down * 2 >= old.Count) offerDownload.Add((g, r.Added.Where(x => x.IsDownloadable).ToList()));
+                }
                 if (r.Added.Count > 0 || r.MissingFromSource > 0) report.Add((g, r.Added.Count, r.MissingFromSource));
             }
         }
-        finally { _syncingPlaylists = false; }
+        finally { _syncingPlaylists = false; SaveSettings(); }
 
         int total = report.Sum(x => x.Added);
         SaveLibrary();
@@ -72,6 +84,23 @@ internal sealed partial class MainForm
             if (missing > 0) lines.Add($"\nيوجد {missing} فيديو حُذفت من قوائم يوتيوب (أو أصبحت خاصة). تركتها عندك بتقدّمك وملاحظاتك.");
             if (errors.Count > 0) lines.Add("\nتعذّر التحديث:\n" + string.Join("\n", errors.Take(5)));
             if (lines.Count > 0) Dialogs.Info(this, string.Join("\n", lines), "تحديث قوائم يوتيوب");
+        }
+        OfferDownloadNew(offerDownload, quiet);
+    }
+
+    /// <summary>للفحص الآلي: آخر عرض لتنزيل الجديد (اسم المحاضرة، العدد).</summary>
+    internal static (string Group, int Count)? LastDownloadOfferForTest;
+
+    /// <summary>قائمة منزّلة على الجهاز وجاءها جديد: يُسأل المستخدم أينزّله مثل باقيها (إشعار بزر في التحديث التلقائي).</summary>
+    private void OfferDownloadNew(List<(LectureGroup Group, List<VideoItem> Videos)> offers, bool quiet)
+    {
+        foreach (var (g, vids) in offers.Where(o => o.Videos.Count > 0))
+        {
+            LastDownloadOfferForTest = (g.Name, vids.Count);
+            string text = $"«{g.Name}» منزّلة على جهازك وفيها {vids.Count} فيديو جديد. تنزّله مثلها للمشاهدة بدون إنترنت؟";
+            if (DriveConfirmForTest != null) { if (DriveConfirmForTest(text)) DownloadFromLibrary(vids, g.Name); continue; }
+            if (quiet) ShowBanner(text, BannerKind.Info, "⬇ نزّله", () => DownloadFromLibrary(vids, g.Name), seconds: 0, key: "pl-new-" + g.Id);
+            else if (Dialogs.Confirm(this, text, "فيديوهات جديدة")) DownloadFromLibrary(vids, g.Name);
         }
     }
 

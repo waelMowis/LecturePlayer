@@ -51,8 +51,12 @@ public sealed class VideoItem
     /// معرّف الملف نفسه في Google Drive (محاضرة شاركها المحاضر مثلًا)، يُربط من «محاضرات من Google Drive…».
     /// جهاز عليه Google Drive يشغّل الملف من مساره كالعادة، وجهاز بلا Drive يشغّله من Drive مباشرة بحساب «مسار».
     /// </summary>
+    /// «""» = فُكّ ربطه عمدًا (يصل الفك إلى الأجهزة الأخرى، ولا تعيد نسخة قديمة الربط).
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DriveId { get; set; }
+
+    /// <summary>مربوط فعلًا بملف في Google Drive.</summary>
+    [JsonIgnore] public bool HasDrive => !string.IsNullOrEmpty(DriveId);
 
     /// <summary>
     /// آخر مرة حالة الفيديو اتغيرت (مكان الاستكمال، المشاهدة، الملاحظات، العلامات).
@@ -183,6 +187,10 @@ public sealed class Attachment
     public string? RelativePath { get; set; }
 
     [JsonIgnore] public bool IsLink => MediaFiles.IsUrl(Target);
+
+    /// <summary>ملف المرفق في Google Drive (PDF شاركه المحاضر): على جهاز بلا الملف يُنزَّل من Drive ويُفتح.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DriveId { get; set; }
 }
 
 /// <summary>مجموعة = محاضرة فيها كذا فيديو.</summary>
@@ -960,6 +968,9 @@ public sealed class AppSettings
 
     /// <summary>فيديوهات يوتيوب المتنزلة على الجهاز ده: الرابط ← الملف.</summary>
     public Dictionary<string, string> OfflineFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>فيديوهات يوتيوب لم تعد في قائمتها (حُذفت أو صارت خاصة) عند آخر تحديث — مفتاح PlaylistSync.Key. حذف نسختها المنزّلة نهائي.</summary>
+    public HashSet<string> GoneOnline { get; set; } = new(StringComparer.Ordinal);
 
     // ---------- التنزيل من يوتيوب ----------
     /// <summary>آخر اختيارات في شاشة التنزيل (بتتفتكر للمرة الجاية).</summary>

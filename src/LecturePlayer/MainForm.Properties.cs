@@ -121,6 +121,12 @@ internal partial class MainForm
         if (course != null && tag is Course) Add(G, "المحاضرات", course.Groups.Count.ToString());
         Add(G, "المصدر", SourceKindText(st, tag is VideoItem vv ? vv : null));
         if (video != null) Add(G, video.IsOnline ? "الرابط" : "الملف", video.IsOnline ? video.Path : video.LocalPath);
+        if (video != null) Add(G, "التشغيل", PlaySourceText(video));
+        if (tag is Course or LectureGroup)
+        {
+            int localCount = vids.Count(x => !x.IsOnline && x.Path.Length > 0), linkedCount = vids.Count(x => x.HasDrive);
+            if (linkedCount > 0) Add(G, "Google Drive", $"☁ {linkedCount} من {localCount} مربوطة" + (vids.Count(x => DriveOfflineFile(x) != null) is > 0 and var cp ? $" · {cp} منزّلة على هذا الجهاز" : ""));
+        }
         string? folder = lecture?.SourceFolder ?? course?.SourceFolder;
         if (tag is Course or LectureGroup && folder != null) Add(G, "المجلد", folder);
         string? url = lecture?.SourceUrl is { } su && (lecture.IsPlaylist) ? su : course?.SourceUrl;
