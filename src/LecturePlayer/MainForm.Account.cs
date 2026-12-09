@@ -658,6 +658,7 @@ internal sealed partial class MainForm
                 menu.DropDownItems.Add(a.CalendarSync
                     ? Item("أوقف مزامنة «خطتي» مع تقويم Google", DisableGoogleCalendar)
                     : Item("زامن «خطتي» مع تقويم Google…", () => _ = EnableGoogleCalendarAsync()));
+            menu.DropDownItems.Add(Item("محاضرات من Google Drive (تعمل على كل أجهزتك)…", () => _ = LinkDriveLecturesAsync()));
             menu.DropDownItems.Add(Item("نقل المكتبة المفتوحة إلى حسابي…", MoveLibraryToAccount));
             menu.DropDownItems.Add(Item("فتح مجلد الحساب", () => { if (AccountRoot is { } r) { Directory.CreateDirectory(r); OpenFolder(r); } }));
             menu.DropDownItems.Add(new ToolStripSeparator());

@@ -49,6 +49,39 @@ public sealed class GoogleDrive
         return all;
     }
 
+    // ------------------------------------------------------------------ ملفات اختارها المستخدم (منها المشاركة معه)
+
+    /// <summary>بيانات ملف واحد بمعرّفه (ولو كان في مجلد شاركه غيرك، أو في Drive مشترك). null = لا يراه «مسار».</summary>
+    public async Task<RemoteFile?> GetAsync(string id, CancellationToken ct)
+    {
+        try { return Parse(await JsonAsync(HttpMethod.Get, $"{ApiBase}/files/{Uri.EscapeDataString(id)}?supportsAllDrives=true&fields={Uri.EscapeDataString(Fields)}", null, ct)); }
+        catch (DriveException ex) when (ex.Status is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) { return null; }
+    }
+
+    /// <summary>
+    /// ما داخل مجلد (غير المحذوف). بصلاحية drive.file قد لا يُرى إلا ما اختاره المستخدم منه: القائمة الفارغة لا تعني أن المجلد فارغ.
+    /// </summary>
+    public async Task<List<RemoteFile>> ListChildrenAsync(string folderId, CancellationToken ct)
+    {
+        var all = new List<RemoteFile>();
+        string? page = null;
+        string q = $"'{folderId.Replace("\\", "\\\\").Replace("'", "\\'")}' in parents and trashed=false";
+        do
+        {
+            string url = $"{ApiBase}/files?q={Uri.EscapeDataString(q)}&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields={Uri.EscapeDataString("nextPageToken,files(" + Fields + ")")}"
+                         + (page != null ? "&pageToken=" + Uri.EscapeDataString(page) : "");
+            JsonObject body;
+            try { body = await JsonAsync(HttpMethod.Get, url, null, ct); }
+            catch (DriveException ex) when (ex.Status is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) { break; }
+            foreach (var f in body["files"]?.AsArray() ?? new JsonArray()) if (f is JsonObject o) all.Add(Parse(o));
+            page = (string?)body["nextPageToken"];
+        } while (page != null);
+        return all;
+    }
+
+    /// <summary>رابط محتوى الملف (يُطلب برمز الوصول، ويقبل Range للتقديم والرجوع).</summary>
+    public static string MediaUrl(string id) => $"{ApiBase}/files/{Uri.EscapeDataString(id)}?alt=media&supportsAllDrives=true";
+
     public async Task<(long Limit, long Usage)> QuotaAsync(CancellationToken ct)
     {
         var b = await JsonAsync(HttpMethod.Get, $"{ApiBase}/about?fields=storageQuota", null, ct);

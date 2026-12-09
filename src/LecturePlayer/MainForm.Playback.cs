@@ -211,6 +211,7 @@ internal sealed partial class MainForm
             // مقطع مؤقت حُذف ملفه أو نُقل: لا «مكان جديد» يُحفظ له (ليس من المكتبة)
             if (IsTemp(v)) { ShowStatus("الملف لم يعد موجودًا: " + Path.GetFileName(v.Path), 5); return; }
             if (FetchFromAccount(g, v, startAtMs)) return;   // دورة مرفوعة إلى الحساب: ينزل الفيديو ثم يعمل
+            if (OfferSignInForDrive(v)) return;              // مربوط بـ Google Drive: يكفي الدخول بالحساب
             if (Dialogs.Confirm(this, $"الملف غير موجود:\n{v.Path}\n\nهل تريد تحديد مكانه الجديد؟"))
             {
                 RelocateMissing(v);
@@ -268,6 +269,12 @@ internal sealed partial class MainForm
             _resolveCts?.Cancel();
             StopVlcInBackground();
             _ = PlayUdemyAsync(request, v, start);
+        }
+        else if (localFile == null && PlaysFromDrive(v))
+        {
+            // محاضرة مربوطة بملفها في Google Drive وليست على هذا الجهاز: تعمل من Drive مباشرة
+            StopVlcInBackground();
+            _ = PlayFromDriveAsync(request, v, start);
         }
         else if (v.IsOnline && localFile == null)
         {

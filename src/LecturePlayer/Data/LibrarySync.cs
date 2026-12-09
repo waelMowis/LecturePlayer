@@ -65,6 +65,7 @@ public static class LibrarySync
                 // الحالة هنا أحدث: الموضع منها، لكن ملاحظة أو علامة كُتبت هناك لا تضيع، و«شوهد» من الأحدث في ختمه
                 bool changed = MergeNotesAndMarks(rv, lv, local.Deleted);
                 changed |= MergeWatched(rv, lv);
+                changed |= MergeDriveId(rv, lv);   // ربط Google Drive من هناك لا يضيع
                 if (changed) { lv.Touch(); result.UpdatedVideos++; }
                 continue;
             }
@@ -217,7 +218,7 @@ public static class LibrarySync
                     if (SameFileOtherPath(lg, rv, remoteKeys) is { } same)
                     {
                         if (rv.UpdatedUtc > same.UpdatedUtc) { CopyState(rv, same, local.Deleted); result.UpdatedVideos++; }
-                        else if (MergeNotesAndMarks(rv, same, local.Deleted) | MergeWatched(rv, same)) { same.Touch(); result.UpdatedVideos++; }
+                        else if (MergeNotesAndMarks(rv, same, local.Deleted) | MergeWatched(rv, same) | MergeDriveId(rv, same)) { same.Touch(); result.UpdatedVideos++; }
                         localVideos[key] = same;
                         continue;
                     }
@@ -628,6 +629,14 @@ public static class LibrarySync
         return flipped;
     }
 
+    /// <summary>ربط Google Drive من الجهاز الآخر يصل إلى هنا إن لم يكن الفيديو مربوطًا.</summary>
+    private static bool MergeDriveId(VideoItem from, VideoItem to)
+    {
+        if (to.DriveId != null || from.DriveId == null) return false;
+        to.DriveId = from.DriveId;
+        return true;
+    }
+
     private static void CopyState(VideoItem from, VideoItem to, IDictionary<string, DateTime>? deleted = null)
     {
         to.LastPositionMs = from.LastPositionMs;
@@ -643,6 +652,7 @@ public static class LibrarySync
         to.Bookmarks = to.Bookmarks.OrderBy(b => b.TimeMs).ToList();
         if (from.DurationMs > 0) to.DurationMs = from.DurationMs;
         if (!string.IsNullOrWhiteSpace(from.Title)) to.Title = from.Title;
+        if (from.DriveId != null) to.DriveId = from.DriveId;
         to.UpdatedUtc = from.UpdatedUtc;
     }
 }

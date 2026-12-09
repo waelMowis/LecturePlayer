@@ -65,24 +65,81 @@ public static class GoogleAuth
         CheckClient(DesktopClientId, TestDesktopId != null);
         string verifier = Base64Url(RandomNumberGenerator.GetBytes(48));
         string challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-        string state = Base64Url(RandomNumberGenerator.GetBytes(16));
+        var (code, redirect, _) = await LoopbackAsync(back =>
+        {
+            var query = new Dictionary<string, string>
+            {
+                ["client_id"] = DesktopClientId, ["redirect_uri"] = back, ["response_type"] = "code", ["scope"] = extraScope == null ? Scopes : Scopes + " " + extraScope,
+                ["code_challenge"] = challenge, ["code_challenge_method"] = "S256",
+                ["access_type"] = "offline", ["prompt"] = "consent select_account",
+            };
+            if (extraScope != null) query["include_granted_scopes"] = "true";
+            if (loginHint is { Length: > 0 }) query["login_hint"] = loginHint;
+            return query;
+        }, openBrowser, "تم تسجيل الدخول ✓", ct);
+        var tok = await PostAsync(TokenUrl, new()
+        {
+            ["code"] = code, ["client_id"] = DesktopClientId, ["client_secret"] = DesktopClientSecret,
+            ["redirect_uri"] = redirect, ["grant_type"] = "authorization_code", ["code_verifier"] = verifier,
+        }, ct);
+        return FromToken(tok, device: false);
+    }
 
+    /// <summary>
+    /// نافذة اختيار ملفات Google Drive للكمبيوتر (Google Picker للتطبيقات المكتبية): صفحة Google نفسها في المتصفح، يختار فيها المستخدم
+    /// ملفات (ومجلدات) من Drive — ومنها ما شاركه معه غيره — فيُسمح لـ«مسار» بقراءتها وحدها (drive.file). السماح يخص «مسار» نفسه
+    /// لا هذا الجهاز: الملف المختار يُفتح بعدها على كل أجهزتك، حتى الداخلة بالكود من الهاتف.
+    /// يُرجع معرّفات ما اختير (فارغة = لم يختر شيئًا).
+    /// </summary>
+    public static async Task<List<string>> PickDesktopAsync(Action<string> openBrowser, CancellationToken ct, string? loginHint = null)
+    {
+        if (!DesktopConfigured) throw new AuthException("تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج.");
+        CheckClient(DesktopClientId, TestDesktopId != null);
+        string verifier = Base64Url(RandomNumberGenerator.GetBytes(48));
+        string challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        var (code, redirect, q) = await LoopbackAsync(back =>
+        {
+            // Google: نافذة الاختيار تقبل drive.file وحدها، و prompt=consent و trigger_onepick=true مطلوبان
+            var query = new Dictionary<string, string>
+            {
+                ["client_id"] = DesktopClientId, ["redirect_uri"] = back, ["response_type"] = "code", ["scope"] = DriveFileScope,
+                ["code_challenge"] = challenge, ["code_challenge_method"] = "S256",
+                ["prompt"] = "consent", ["trigger_onepick"] = "true", ["allow_multiple"] = "true", ["allow_folder_selection"] = "true",
+            };
+            if (loginHint is { Length: > 0 }) query["login_hint"] = loginHint;
+            return query;
+        }, openBrowser, "تم اختيار الملفات ✓", ct);
+        // إكمال الإذن عند Google (الرمز نفسه لا يلزم: إذن drive.file يخص «مسار» كله، فرمز الحساب المسجَّل يقرأ الملفات المختارة)
+        try
+        {
+            await PostAsync(TokenUrl, new()
+            {
+                ["code"] = code, ["client_id"] = DesktopClientId, ["client_secret"] = DesktopClientSecret,
+                ["redirect_uri"] = redirect, ["grant_type"] = "authorization_code", ["code_verifier"] = verifier,
+            }, ct);
+        }
+        catch (Exception ex) when (ex is AuthException or HttpRequestException && !ct.IsCancellationRequested) { Log.Info("picker token exchange: " + ex.Message); }
+        return (q.GetValueOrDefault("picked_file_ids") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+    }
+
+    public const string DriveFileScope = "https://www.googleapis.com/auth/drive.file";
+
+    /// <summary>
+    /// يفتح صفحة Google (buildQuery يأخذ عنوان الرد المحلي) وينتظر رد المتصفح على 127.0.0.1. يُرجع الكود وعنوان الرد وكل معاملات الرد.
+    /// </summary>
+    private static async Task<(string Code, string Redirect, Dictionary<string, string> Reply)> LoopbackAsync(
+        Func<string, Dictionary<string, string>> buildQuery, Action<string> openBrowser, string okTitle, CancellationToken ct)
+    {
+        string state = Base64Url(RandomNumberGenerator.GetBytes(16));
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         try
         {
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
             string redirect = $"http://127.0.0.1:{port}";
-            var query = new Dictionary<string, string>
-            {
-                ["client_id"] = DesktopClientId, ["redirect_uri"] = redirect, ["response_type"] = "code", ["scope"] = extraScope == null ? Scopes : Scopes + " " + extraScope,
-                ["code_challenge"] = challenge, ["code_challenge_method"] = "S256", ["state"] = state,
-                ["access_type"] = "offline", ["prompt"] = "consent select_account",
-            };
-            if (extraScope != null) query["include_granted_scopes"] = "true";
-            if (loginHint is { Length: > 0 }) query["login_hint"] = loginHint;
-            string url = AuthorizeUrl + "?" + Form(query);
-            openBrowser(url);
+            var query = buildQuery(redirect);
+            query["state"] = state;
+            openBrowser(AuthorizeUrl + "?" + Form(query));
 
             // رد المتصفح: GET /?code=...&state=... (أو error=access_denied)
             using var reg = ct.Register(() => { try { listener.Stop(); } catch { } });
@@ -102,16 +159,11 @@ public static class GoogleAuth
                     if (!q.ContainsKey("code") && !q.ContainsKey("error")) { await Reply(stream, 404, ""); continue; }   // favicon وغيره
                     bool ok = q.TryGetValue("code", out string? code) && q.GetValueOrDefault("state") == state;
                     await Reply(stream, 200, ok
-                        ? "<h2 style='font-family:Segoe UI'>تم تسجيل الدخول ✓</h2><p style='font-family:Segoe UI'>يمكنك إغلاق هذه الصفحة والعودة إلى «مسار».</p>"
+                        ? $"<h2 style='font-family:Segoe UI'>{okTitle}</h2><p style='font-family:Segoe UI'>يمكنك إغلاق هذه الصفحة والعودة إلى «مسار».</p>"
                         : "<h2 style='font-family:Segoe UI'>لم يكتمل تسجيل الدخول</h2><p style='font-family:Segoe UI'>عد إلى «مسار» وحاول مرة أخرى.</p>");
                     if (!ok)
                         throw new AuthException(q.GetValueOrDefault("error") == "access_denied" ? "رفضت منح الإذن، فلم يكتمل تسجيل الدخول." : "رد غير صحيح من صفحة الدخول.");
-                    var tok = await PostAsync(TokenUrl, new()
-                    {
-                        ["code"] = code!, ["client_id"] = DesktopClientId, ["client_secret"] = DesktopClientSecret,
-                        ["redirect_uri"] = redirect, ["grant_type"] = "authorization_code", ["code_verifier"] = verifier,
-                    }, ct);
-                    return FromToken(tok, device: false);
+                    return (code!, redirect, q);
                 }
             }
         }
