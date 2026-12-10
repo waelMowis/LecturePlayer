@@ -497,7 +497,7 @@ internal sealed partial class MainForm
         private void ExportPreset()
         {
             if (_preset.SelectedItem is not FxPreset p) return;
-            using var dlg = new SaveFileDialog { Filter = "مؤثر مسار (*.masarfx)|*.masarfx", FileName = MakeSafe(p.Name) + ".masarfx", RightToLeft = RightToLeft.Yes };
+            using var dlg = new SaveFileDialog { Filter = "مؤثر مسار (*.masarfx)|*.masarfx", FileName = MakeSafe(p.Name) + ".masarfx" };
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             try
             {
@@ -516,7 +516,7 @@ internal sealed partial class MainForm
 
         private void ImportPreset()
         {
-            using var dlg = new OpenFileDialog { Filter = "مؤثر مسار (*.masarfx)|*.masarfx|كل الملفات|*.*", RightToLeft = RightToLeft.Yes };
+            using var dlg = new OpenFileDialog { Filter = "مؤثر مسار (*.masarfx)|*.masarfx|كل الملفات|*.*" };
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             var p = ImportFile(_host.Afx, dlg.FileName, out string? error);
             if (p == null) { Dialogs.Error(this, error ?? "الملف ليس مؤثرًا من «مسار»"); return; }
