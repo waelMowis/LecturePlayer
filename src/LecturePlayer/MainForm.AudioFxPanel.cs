@@ -17,13 +17,13 @@ internal sealed partial class MainForm
         private readonly MainForm _host;
         private bool _loading;
         private readonly ComboBox _preset = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-        private readonly CheckBox _forCourse = new() { AutoSize = false };
+        private readonly ToggleSwitch _forCourse = new();
         private readonly Label _status = new() { AutoSize = false };
         private readonly PillButton _retry = new("حاول مرة أخرى", PillStyle.Primary);
         private readonly PillButton _save = new("حفظ باسم…"), _delete = new("حذف"), _export = new("تصدير…"), _import = new("استيراد…");
         private readonly FxFader[] _eq = new FxFader[FxParams.EqBands];
         private readonly FxFader _preamp;
-        private readonly CheckBox _mono = new(), _gate = new(), _comp = new(), _deEss = new(), _leveler = new(), _limiter = new(), _micClean = new();
+        private readonly ToggleSwitch _mono = new(), _gate = new(), _comp = new(), _deEss = new(), _leveler = new(), _limiter = new(), _micClean = new();
         private readonly FxFader _balance, _gateDb, _compStrength, _presence, _crossfeed, _sync;
         private readonly ComboBox _hp = new() { DropDownStyle = ComboBoxStyle.DropDownList }, _hum = new() { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox _device = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -32,12 +32,12 @@ internal sealed partial class MainForm
         private readonly System.Windows.Forms.Timer _timer = new() { Interval = 50 };
         private readonly List<Strip> _strips = new();
 
-        internal sealed record Strip(string Key, FxFader Fader, FxMeter? Meter, CheckBox Mute);
+        internal sealed record Strip(string Key, FxFader Fader, FxMeter? Meter, ChipToggle Mute);
 
         internal Strip? StripForTest(string key) => _strips.FirstOrDefault(s => s.Key == key);
         internal ComboBox PresetBoxForTest => _preset;
         internal FxFader[] EqForTest => _eq;
-        internal CheckBox ForCourseForTest => _forCourse;
+        internal ToggleSwitch ForCourseForTest => _forCourse;
         internal string StatusForTest => _status.Text;
 
         public AudioFxForm(MainForm host)
@@ -85,23 +85,67 @@ internal sealed partial class MainForm
         /// <summary>x من اليمين ← x من اليسار داخل عرض w.</summary>
         private static int R(int w, int right, int width) => w - right - width;
 
-        private Panel Card(string title, Rectangle bounds)
+        /// <summary>كارت بحواف مدورة وشريط لون بجانب العنوان، وتلميح صغير على الطرف الآخر.</summary>
+        private Panel Card(string title, Rectangle bounds, string? hint = null)
         {
             var card = new Panel { Bounds = bounds, BackColor = Theme.Panel };
+            card.Paint += (_, e) =>
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Theme.Window);
+                var r = new RectangleF(0.5f, 0.5f, card.Width - 1.5f, card.Height - 1.5f);
+                Modern.FillRound(g, Theme.Panel, r, 10);
+                Modern.DrawRound(g, Theme.Border, r, 10);
+                Modern.FillRound(g, Theme.Accent, new RectangleF(card.Width - 15, 11, 4, 16), 2);
+            };
             card.Controls.Add(new Label
             {
-                Text = title, Bounds = new Rectangle(10, 6, bounds.Width - 20, 24), ForeColor = Theme.Text, BackColor = Theme.Panel,
+                Text = title, Bounds = new Rectangle(10, 7, bounds.Width - 32, 24), ForeColor = Theme.Text, BackColor = Theme.Panel,
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.Yes
             });
+            if (hint != null)
+                card.Controls.Add(new Label
+                {
+                    Text = hint, Bounds = new Rectangle(14, 9, Math.Min(330, bounds.Width / 2), 20), ForeColor = Theme.Muted, BackColor = Theme.Panel,
+                    Font = new Font("Segoe UI", 8.5f), TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes
+                });
             Controls.Add(card);
             return card;
+        }
+
+        /// <summary>قائمة اختيار غامقة مرسومة بالكامل (بدل الأبيض الافتراضي). withHints = تلميح المؤثر بخط باهت في القائمة المفتوحة.</summary>
+        private static void DarkCombo(ComboBox cb, bool withHints = false)
+        {
+            cb.DrawMode = DrawMode.OwnerDrawFixed;
+            cb.FlatStyle = FlatStyle.Flat;
+            cb.BackColor = Theme.Input; cb.ForeColor = Theme.Text;
+            cb.ItemHeight = 24;
+            cb.HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(cb);
+            cb.DrawItem += (_, e) =>
+            {
+                bool edit = (e.State & DrawItemState.ComboBoxEdit) != 0;
+                bool sel = !edit && (e.State & DrawItemState.Selected) != 0;
+                using (var b = new SolidBrush(sel ? Theme.AccentDark : Theme.Input)) e.Graphics.FillRectangle(b, e.Bounds);
+                if (e.Index < 0 || e.Index >= cb.Items.Count) return;
+                var item = cb.Items[e.Index];
+                var box = Rectangle.Inflate(e.Bounds, -8, 0);
+                const TextFormatFlags rtl = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.RightToLeft | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+                TextRenderer.DrawText(e.Graphics, cb.GetItemText(item), cb.Font, box, Theme.Text, rtl | TextFormatFlags.Right);
+                if (withHints && !edit && item is FxPreset p && p.Hint.Length > 0)
+                {
+                    using var small = new Font(cb.Font.FontFamily, 8.5f);
+                    int nameW = TextRenderer.MeasureText(cb.GetItemText(item), cb.Font).Width;
+                    TextRenderer.DrawText(e.Graphics, p.Hint, small, new Rectangle(box.Left, box.Top, Math.Max(0, box.Width - nameW - 16), box.Height), Theme.Muted, rtl | TextFormatFlags.Left);
+                }
+            };
         }
 
         private static T Style<T>(T c) where T : Control
         {
             FormKit.Style(c);
-            if (c is CheckBox ch) { ch.BackColor = Theme.Panel; ch.RightToLeft = RightToLeft.Yes; ch.CheckAlign = ContentAlignment.MiddleRight; ch.TextAlign = ContentAlignment.MiddleRight; }
-            if (c is ComboBox cb) cb.RightToLeft = RightToLeft.Yes;
+            if (c is ToggleSwitch ts) { ts.BackColor = Theme.Panel; ts.Font = new Font("Segoe UI", 9.5f); }
+            if (c is ComboBox cb) { cb.RightToLeft = RightToLeft.Yes; DarkCombo(cb); }
             return c;
         }
 
@@ -109,13 +153,16 @@ internal sealed partial class MainForm
 
         private void BuildHeader()
         {
-            var card = Card("المؤثر", new Rectangle(12, 10, 956, 92));
+            var card = Card("المؤثر", new Rectangle(12, 10, 956, 92), "اختر مؤثرًا جاهزًا، أو عدّل ما تحته واحفظه باسمك");
             int w = card.Width;
-            Style(_preset);
-            _preset.Bounds = new Rectangle(R(w, 10, 290), 34, 290, 28);
-            _preset.DrawMode = DrawMode.Normal;
+            _preset.RightToLeft = RightToLeft.Yes;
+            _preset.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            DarkCombo(_preset, withHints: true);
+            _preset.DropDownWidth = 470;
+            _preset.MaxDropDownItems = 16;
+            _preset.Bounds = new Rectangle(R(w, 24, 290), 34, 290, 28);
             card.Controls.Add(_preset);
-            int x = R(w, 310, 0);
+            int x = R(w, 324, 0);
             foreach (var b in new[] { _save, _delete, _export, _import })
             {
                 b.AutoSizeToText();
@@ -125,7 +172,7 @@ internal sealed partial class MainForm
                 card.Controls.Add(b);
             }
             Style(_forCourse);
-            _forCourse.Bounds = new Rectangle(R(w, 10, 560), 64, 560, 24);
+            _forCourse.Bounds = new Rectangle(R(w, 20, 560), 63, 560, 26);
             card.Controls.Add(_forCourse);
             _status.Bounds = new Rectangle(12, 64, w - 590, 24);
             _status.ForeColor = Theme.Muted; _status.BackColor = Theme.Panel;
@@ -152,7 +199,7 @@ internal sealed partial class MainForm
 
         private void BuildEq()
         {
-            var card = Card("المعادل", new Rectangle(R(980, 12, 500), 110, 500, 340));
+            var card = Card("المعادل", new Rectangle(R(980, 12, 500), 110, 500, 340), "نقر مزدوج على شريط يعيده إلى الصفر");
             int w = card.Width, fw = 42, top = 38, h = 290;
             string[] names = { "60", "170", "310", "600", "1ك", "3ك", "6ك", "12ك", "14ك", "16ك" };
             // من اليسار إلى اليمين: التمهيد ثم الترددات تصاعديًا (اتجاه المعادلات المعتاد)
@@ -160,7 +207,7 @@ internal sealed partial class MainForm
             card.Controls.Add(_preamp);
             for (int i = 0; i < FxParams.EqBands; i++)
             {
-                var f = _eq[i] = new FxFader { Minimum = -12, Maximum = 12, Step = 0.5f, Mark = 0, Caption = names[i], Format = Db };
+                var f = _eq[i] = new FxFader { Minimum = -12, Maximum = 12, Step = 0.5f, Mark = 0, Caption = names[i], Format = Db, FillBelow = Theme.Folder };
                 f.Bounds = new Rectangle(10 + (i + 1) * (fw + 2), top, fw, h);
                 card.Controls.Add(f);
             }
@@ -175,7 +222,7 @@ internal sealed partial class MainForm
             var card = Card("المعالجة", new Rectangle(12, 110, 448, 340));
             int w = card.Width, y = 36, rowH = 27;
             void Row(Control c, int height = 26) { c.Bounds = new Rectangle(10, y, w - 20, height); card.Controls.Add(c); y += rowH; }
-            void Check(CheckBox c, string text) { c.Text = text; Style(c); Row(c, 24); c.CheckedChanged += (_, _) => Changed(true); }
+            void Check(ToggleSwitch c, string text) { c.Text = text; Style(c); Row(c, 26); c.CheckedChanged += (_, _) => Changed(true); }
 
             Check(_mono, "أحادي: الصوت في الأذنين (تسجيل في جهة واحدة)");
             Row(_balance);
@@ -198,8 +245,8 @@ internal sealed partial class MainForm
             Check(_deEss, "تخفيف صفير حرف السين");
             Row(_crossfeed);
             // آخر سطرين جنبًا إلى جنب
-            _leveler.Text = "توحيد المستوى تلقائيًا"; Style(_leveler); _leveler.Bounds = new Rectangle(R(w, 10, 210), y, 210, 26); card.Controls.Add(_leveler);
-            _limiter.Text = "المحدد (يمنع التشويش)"; Style(_limiter); _limiter.Bounds = new Rectangle(R(w, 225, 210), y, 210, 26); card.Controls.Add(_limiter);
+            _leveler.Text = "توحيد المستوى تلقائيًا"; Style(_leveler); _leveler.Bounds = new Rectangle(R(w, 10, 212), y, 212, 26); card.Controls.Add(_leveler);
+            _limiter.Text = "المحدد (يمنع التشويش)"; Style(_limiter); _limiter.Bounds = new Rectangle(R(w, 226, 212), y, 212, 26); card.Controls.Add(_limiter);
             _leveler.CheckedChanged += (_, _) => Changed(true);
             _limiter.CheckedChanged += (_, _) => Changed(true);
             foreach (var f in new[] { _balance, _gateDb, _compStrength, _presence, _crossfeed }) { f.ValueChanged += _ => Changed(false); f.Committed += _ => Changed(true); }
@@ -210,15 +257,25 @@ internal sealed partial class MainForm
         private void BuildMixer()
         {
             var card = Card("الميكسر", new Rectangle(12, 458, 956, 252));
-            int w = card.Width, sw = 92, top = 36, fh = 182;
-            var defs = new (string Key, string Name, bool Meter)[]
+            int w = card.Width, sw = 92, top = 52, fh = 166;
+            var defs = new (string Key, string Name, bool Meter, string Tip)[]
             {
-                ("master", "الصوت العام", true), ("lecture", "المحاضرة", true), ("web", "المنصات (يوديمي)", false),
-                ("ibada", "العبادة والتنبيهات", false), ("mic", "الميكروفون (تسجيل)", true), ("system", "صوت الجهاز (تسجيل)", true)
+                ("master", "العام", true, "الصوت العام للبرنامج (مثل شريط الصوت)"), ("lecture", "المحاضرة", true, "صوت الفيديو أو المحاضرة"),
+                ("web", "المنصات", false, "صوت المنصات مثل يوديمي"), ("ibada", "العبادة", false, "الأذان والأذكار والتنبيهات"),
+                ("mic", "الميكروفون", true, "الميكروفون في تسجيل الشرح (يُطبَّق على الملف عند حفظه)"), ("system", "صوت الجهاز", true, "صوت الجهاز في تسجيل الشرح (يُطبَّق على الملف عند حفظه)")
             };
+            // عنوانا المجموعتين: التشغيل (4 قنوات) وتسجيل الشرح (قناتان)، وخط فاصل بينهما
+            Label Group(string text, int right, int count) => new()
+            {
+                Text = text, Bounds = new Rectangle(R(w, right, count * (sw + 6) - 6), 32, count * (sw + 6) - 6, 18), ForeColor = Theme.Muted, BackColor = Theme.Panel,
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter, RightToLeft = RightToLeft.Yes
+            };
+            card.Controls.Add(Group("التشغيل", 10, 4));
+            card.Controls.Add(Group("تسجيل الشرح", 10 + 4 * (sw + 6), 2));
+            card.Controls.Add(new Panel { BackColor = Theme.Border, Bounds = new Rectangle(R(w, 10 + 4 * (sw + 6) - 4, 1), 34, 1, fh + 50) });
             for (int i = 0; i < defs.Length; i++)
             {
-                var (key, name, hasMeter) = defs[i];
+                var (key, name, hasMeter, tip) = defs[i];
                 int x = R(w, 10 + i * (sw + 6), sw);
                 var fader = new FxFader { Minimum = 0, Maximum = 200, Step = 1, Default = 100, Mark = 100, Caption = name, Format = v => $"{v:0}٪", Fill = key == "master" ? Theme.Folder : Theme.Accent };
                 fader.Bounds = new Rectangle(x + (hasMeter ? 0 : 6), top, hasMeter ? sw - 14 : sw - 12, fh);
@@ -229,8 +286,10 @@ internal sealed partial class MainForm
                     meter = new FxMeter { Bounds = new Rectangle(x + sw - 12, top + 22, 8, fh - 44) };
                     card.Controls.Add(meter);
                 }
-                var mute = Style(new CheckBox { Text = "كتم", Bounds = new Rectangle(x, top + fh + 4, sw, 24) });
+                var mute = new ChipToggle("كتم", false) { Height = 24 };
+                mute.Location = new Point(x + (sw - mute.Width) / 2, top + fh + 6);
                 card.Controls.Add(mute);
+                _host.SetTip(fader, tip);
                 var strip = new Strip(key, fader, meter, mute);
                 _strips.Add(strip);
                 fader.ValueChanged += _ => MixerChanged(strip, save: false);
@@ -279,7 +338,7 @@ internal sealed partial class MainForm
                 int sel = all.FindIndex(p => p.Id == id);
                 _preset.SelectedIndex = sel >= 0 ? sel : 0;
                 _forCourse.Visible = course != null;
-                _forCourse.Text = course != null ? $"استخدم هذا المؤثر لدورة «{course.Name}» دائمًا" : "";
+                _forCourse.Text = course != null ? $"استخدم هذا المؤثر لدورة «{course.Name}»\u200F دائمًا" : "";
                 _forCourse.Checked = course?.AudioPreset != null;
                 LoadParams(_host.EffectiveFx(course));
                 var cur = _preset.SelectedItem as FxPreset;
@@ -318,6 +377,8 @@ internal sealed partial class MainForm
         {
             if (IsDisposed) return;
             _status.Text = _host.FxStatusText();
+            // لون الحالة: أخضر يعمل، برتقالي احتياطي، باهت بلا معالجة
+            _status.ForeColor = _host._fxFallback ? Theme.Folder : _host._fx.Attached ? Theme.Success : Theme.Muted;
             _retry.Visible = _host._fxFallback;
         }
 

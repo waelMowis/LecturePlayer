@@ -31,6 +31,9 @@ internal sealed class FxFader : Control
     public float? Mark { get; init; }
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Color Fill { get; set; } = Theme.Accent;
+    /// <summary>لون التعبئة تحت الخط (خفض في المعادل مثلًا)؛ null = نفس Fill.</summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Color? FillBelow { get; set; }
     public event Action<FxFader>? ValueChanged;
     /// <summary>القيمة تغيّرت بسحب انتهى أو بأمر واحد (للحفظ).</summary>
     public event Action<FxFader>? Committed;
@@ -151,7 +154,7 @@ internal sealed class FxFader : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(BackColor);
         var t = Track;
-        var fill = Enabled ? Fill : Theme.Badge;
+        var fill = !Enabled ? Theme.Badge : FillBelow is Color below && Mark is float mk && _value < mk ? below : Fill;
         Modern.FillRound(g, Theme.Input, t, 3);
         float f = Fraction;
         float mf = Mark is float m && Maximum > Minimum ? (m - Minimum) / (Maximum - Minimum) : 0;
