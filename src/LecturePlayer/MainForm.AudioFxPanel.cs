@@ -245,8 +245,8 @@ internal sealed partial class MainForm
             _micClean.Text = "تنظيف صوت الميكروفون في تسجيل الشرح"; Style(_micClean); _micClean.Bounds = new Rectangle(lx, top + 100, lw, 26);
             var note = new Label
             {
-                Text = "«تأخير السماعة» لسماعات البلوتوث: إن سبق الفمُ الصوتَ فارفعه حتى يتطابقا.\nمستويات الميكروفون وصوت الجهاز تُطبَّق على ملف التسجيل عند حفظه.",
-                Bounds = new Rectangle(lx, top + 132, lw, 60), ForeColor = Theme.Muted, BackColor = Theme.Panel, TextAlign = ContentAlignment.TopRight
+                Text = "سماعة بلوتوث؟ إن سبق الفمُ الصوتَ فارفع «تأخير السماعة».\nالميكروفون وصوت الجهاز يُطبَّقان على ملف التسجيل.",
+                Bounds = new Rectangle(lx, top + 130, lw, 78), ForeColor = Theme.Muted, BackColor = Theme.Panel, TextAlign = ContentAlignment.TopRight
             };
             card.Controls.AddRange(new Control[] { devLabel, _device, _sync, _micClean, note });
             _device.SelectedIndexChanged += (_, _) =>
