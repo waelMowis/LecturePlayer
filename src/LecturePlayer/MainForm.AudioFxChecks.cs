@@ -419,7 +419,7 @@ internal sealed partial class MainForm
             // AX-03 من رابط http (مثل يوتيوب وDrive والبث: نفس المخرج)
             using (var srv = new TestHttpServer())
             {
-                srv.Serve("/fx.wav", stereo, "audio/wav");
+                srv.Serve("fx.wav", stereo, "audio/wav");
                 PlayMedia(new Media(_libVLC, srv.Url("fx.wav"), FromType.FromLocation));
                 Check(Until(() => _mp.IsPlaying, 10_000), "AX-03 http play");
                 Pump(1500);
