@@ -241,6 +241,8 @@ public sealed class FxEngine : IDisposable
     private float _channel = 1f;
     private bool _channelMute;
     private float[] _pullBuf = new float[8192];
+    private short[] _s16 = new short[8192];
+    private volatile bool _firstLogged;
     private int _reopening;
 
     internal PtsQueue Queue => _queue;
@@ -265,8 +267,9 @@ public sealed class FxEngine : IDisposable
             Chain.Configure(rate);
             _queue.Rate = rate;
             _queue.Clear();
-            // "f32l" = float صغير الطرف (اسم "FL32" عند VLC يعني float كبير الطرف من QuickTime فتصل العينات مقلوبة البايتات)
-            mp.SetAudioFormat("f32l", (uint)rate, 2);
+            // S16N هي الصيغة الوحيدة المضمونة في amem (طلب float أعاد بيانات لا تُفسَّر كـ float): نحولها نحن إلى float
+            mp.SetAudioFormat("S16N", (uint)rate, 2);
+            _firstLogged = false;
             mp.SetAudioCallbacks(OnPlay, OnPause, OnResume, OnFlush, OnDrain);
             mp.SetVolumeCallback(OnVolume);
             Attached = true;
@@ -386,8 +389,17 @@ public sealed class FxEngine : IDisposable
         {
             int frames = (int)count;
             if (frames <= 0 || samples == IntPtr.Zero) return;
-            var buf = new float[frames * 2];
-            Marshal.Copy(samples, buf, 0, frames * 2);
+            int n = frames * 2;
+            if (_s16.Length < n) _s16 = new short[n];
+            Marshal.Copy(samples, _s16, 0, n);
+            var buf = new float[n];
+            for (int i = 0; i < n; i++) buf[i] = _s16[i] * (1f / 32768f);
+            if (!_firstLogged)
+            {
+                _firstLogged = true;
+                float pk = 0; foreach (var v in buf) pk = Math.Max(pk, Math.Abs(v));
+                Log.Info($"fx: first block {frames} frames, pts {pts}, peak {pk:0.000}");
+            }
             Chain.Process(buf);
             _queue.Push(buf, frames, pts);
             // ضغط عكسي: لا نسبق السماعة بأكثر من ثانية (حد أقصى للانتظار حتى لا يتعطل VLC)
