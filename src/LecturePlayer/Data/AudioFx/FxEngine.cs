@@ -380,6 +380,8 @@ public sealed class FxEngine : IDisposable
         long? now = Clock();
         long? at = now is long n ? n + (long)((latencyMs + SyncMs) * 1000) : null;
         _queue.Read(span, at);
+        if (_resetChain) { _resetChain = false; Chain.ResetState(); }
+        Chain.Process(span);
         return _pullBuf;
     }
 
@@ -403,7 +405,7 @@ public sealed class FxEngine : IDisposable
                 float pk = 0; foreach (var v in buf) pk = Math.Max(pk, Math.Abs(v));
                 Log.Info($"fx: first block {frames} frames × {ch} ch, pts {pts}, peak {pk:0.000}");
             }
-            Chain.Process(buf);
+            // المعالجة نفسها عند الإخراج (Pull) لا هنا: VLC يسبق السماعة بثانية تقريبًا، فتغيير المؤثر أو المستوى يُسمع فورًا
             _queue.Push(buf, frames, pts);
             // ضغط عكسي: لا نسبق السماعة بأكثر من ثانية (حد أقصى للانتظار حتى لا يتعطل VLC)
             var wait = Stopwatch.StartNew();
@@ -423,7 +425,7 @@ public sealed class FxEngine : IDisposable
         // بداية صوت جديد (فيديو جديد أو بعد إعادة الفتح): لا إيقاف مؤقت عالق من الفيديو السابق ولا بقايا في الطابور
         _paused = false; _pausedAt = 0;
         _queue.Clear();
-        Chain.ResetState();
+        _resetChain = true;
         _firstLogged = false;
         Log.Info($"fx: input {channels} channel(s) at {rate} Hz");
         return 0;
@@ -477,7 +479,8 @@ public sealed class FxEngine : IDisposable
         _paused = false;
     }
 
-    private void OnFlush(IntPtr data, long pts) { _queue.Clear(); Chain.ResetState(); }
+    private void OnFlush(IntPtr data, long pts) { _queue.Clear(); _resetChain = true; }
+    private volatile bool _resetChain;
 
     private void OnDrain(IntPtr data)
     {
