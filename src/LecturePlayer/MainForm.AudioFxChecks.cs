@@ -439,7 +439,8 @@ internal sealed partial class MainForm
             PlayVideo(g, g.Videos[0], 0);
             Check(Until(() => _mp.IsPlaying && _currentVideo == g.Videos[0], 10_000), "AX-06 play");
             Check(_fx.Attached && _fx.Chain.Params.SameAs(FxPresets.Find("night")!.Params.Sanitized()), "AX-06 course preset not applied");
-            Check(Storage.Serialize(_library).Contains("\"AudioPreset\": \"night\"") || Storage.Serialize(_library).Contains("\"AudioPreset\":\"night\""), "AX-06 not saved with the library");
+            var reread = Storage.FromJson(Storage.Serialize(_library), libPath, resolve: false);
+            Check(reread.Courses[0].AudioPreset == "night", "AX-06 not saved with the library");
             var other = new Course { Name = "x" };
             LibrarySync.CopyCourseInfo(c, other);
             Check(other.AudioPreset == "night", "AX-06 merge copy");
