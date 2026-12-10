@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 
 namespace LecturePlayer.UI;
@@ -10,16 +11,25 @@ internal sealed class FxFader : Control
 {
     private float _value;
     private bool _drag;
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float Minimum { get; init; }
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float Maximum { get; init; } = 1;
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float Default { get; init; }
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float Step { get; init; } = 1;
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool Vertical { get; init; } = true;
     /// <summary>الاسم فوق (أو يمين) الشريط.</summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string Caption { get; set; } = "";
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Func<float, string> Format { get; set; } = v => v.ToString("0.#");
     /// <summary>خط عند هذه القيمة (صفر المعادل مثلًا).</summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float? Mark { get; init; }
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Color Fill { get; set; } = Theme.Accent;
     public event Action<FxFader>? ValueChanged;
     /// <summary>القيمة تغيّرت بسحب انتهى أو بأمر واحد (للحفظ).</summary>
@@ -35,6 +45,7 @@ internal sealed class FxFader : Control
         Cursor = Cursors.Hand;
     }
 
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public float Value
     {
         get => _value;
