@@ -340,6 +340,24 @@ internal sealed partial class MainForm
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         string D(double v) => v.ToString("0.0", inv);
 
+        // كل خطوة تُطبع؛ وإن علقت خطوة دقيقة كاملة يُطبع اسمها وينتهي الفحص بدل الانتظار حتى مهلة البناء
+        string step = "start";
+        var stepAt = Stopwatch.StartNew();
+        bool checksDone = false;
+        void S(string name) { step = name; stepAt.Restart(); Console.WriteLine("SMOKE audio fx step: " + name); }
+        new Thread(() =>
+        {
+            while (!checksDone)
+            {
+                Thread.Sleep(1000);
+                if (!checksDone && stepAt.ElapsedMilliseconds > 60_000)
+                {
+                    Console.WriteLine($"SMOKE FAIL: audio fx hung at step «{step}» for {stepAt.ElapsedMilliseconds / 1000} s");
+                    Log.Info($"audio fx checks hung at «{step}»");
+                    Environment.Exit(3);
+                }
+            }
+        }) { IsBackground = true, Name = "fx checks watchdog" }.Start();
         string savedFx = JsonSerializer.Serialize(Afx);
         int savedVolume = _settings.Volume;
         NullFxOutput? outp = null;
@@ -369,6 +387,7 @@ internal sealed partial class MainForm
             SetVolume(100);
             Afx.LectureLevel = 100; Afx.LectureMuted = false;
 
+            S("AX-01");
             // AX-01 مستوى معروف يمر عبر المحرك: نغمة −12 dBFS (RMS −15) مع تمهيد −6 ← −21 dBFS
             Afx.Custom = new FxParams { PreampDb = -6, Limiter = false };
             Afx.PresetId = FxPresets.CustomId;
@@ -379,6 +398,7 @@ internal sealed partial class MainForm
             Console.WriteLine($"SMOKE audio fx: level through engine {D(lvl)} dBFS (want -21), clock {(FxEngine.Clock() != null ? "ok" : "none")}, output {_fx.OutputName}");
             Check(Math.Abs(lvl + 21) <= 1.5, "AX-01 level " + D(lvl));
 
+            S("AX-04");
             // AX-04 التزامن: ساعة VLC متاحة، ومتوسط فرق التوقيت أقل من 40 مللي ثانية، ولا تخطٍّ في التشغيل الثابت
             Check(FxEngine.Clock() != null, "AX-04 libvlc_clock unavailable");
             _fx.Queue.TakeAverageOffsetMs();
@@ -390,6 +410,7 @@ internal sealed partial class MainForm
             Check(Math.Abs(off) < 40, "AX-04 offset " + D(off) + " ms");
             Check(dropped < 4800, "AX-04 dropped " + dropped);
 
+            S("AX-02 pause/seek/rate");
             // AX-02 الإيقاف المؤقت، الاستئناف، القفز، السرعة
             _mp.SetPause(true);
             Check(Until(() => _mp.State == VLCState.Paused, 5000), "AX-02 pause");
@@ -408,6 +429,7 @@ internal sealed partial class MainForm
             SetRate(1f);
             Check(fast > -30, "AX-02 silent at 2x " + D(fast));
 
+            S("AX-02 5.1");
             // AX-02 الفيديو التالي: 5.1 بالقناة الوسطى ← الجهتان متساويتان
             PlayVideo(g, g.Videos[1], 0);
             Check(Until(() => _mp.IsPlaying && _currentVideo == g.Videos[1], 10_000), "AX-02 next video");
@@ -416,6 +438,7 @@ internal sealed partial class MainForm
             Console.WriteLine($"SMOKE audio fx: 5.1 center → L {D(sl)} R {D(sr)}");
             Check(sl > -40 && Math.Abs(sl - sr) <= 1, $"AX-02 5.1 downmix L {D(sl)} R {D(sr)}");
 
+            S("AX-03");
             // AX-03 من رابط http (مثل يوتيوب وDrive والبث: نفس المخرج)
             using (var srv = new TestHttpServer())
             {
@@ -426,6 +449,7 @@ internal sealed partial class MainForm
                 Check(Math.Abs(Rms(0.3) + 21) <= 2, "AX-03 http level " + D(Rms(0.3)));
             }
 
+            S("mono");
             // مؤثر «صوت في جهة واحدة» على ملف يساري (44.1 كيلو يحوّله VLC إلى 48)
             Afx.PresetId = "mono";
             PlayVideo(g, g.Videos[2], 0);
@@ -434,6 +458,7 @@ internal sealed partial class MainForm
             double ml = Rms(0.3, 0), mr = Rms(0.3, 1);
             Check(ml > -40 && Math.Abs(ml - mr) <= 0.5, $"mono preset L {D(ml)} R {D(mr)}");
 
+            S("AX-06");
             // AX-06 مؤثر الدورة: يُطبَّق، ويُحفظ مع المكتبة، وينتقل بالدمج
             c.AudioPreset = "night";
             PlayVideo(g, g.Videos[0], 0);
@@ -452,6 +477,7 @@ internal sealed partial class MainForm
             Check(FxOn && c.AudioPreset == "night" && _fx.Attached, "AX-06 toggle on");
             Check(Until(() => _mp.IsPlaying, 10_000), "AX-06 plays after toggle on");
 
+            S("AX-05");
             // AX-05 فصل جهاز الإخراج: يعود وحده؛ وإن تعذّر: رجوع لـ VLC مع المعادل، والفيديو لم يتوقف
             Check(Until(() => outp != null && outp.ConsumedFrames > 4800, 5000), "AX-05 output running");
             var first = outp!;
@@ -467,6 +493,7 @@ internal sealed partial class MainForm
             RetryFx();
             Check(_fx.Attached && !_fxFallback && Until(() => _mp.IsPlaying, 10_000), "AX-05 retry");
 
+            S("mixer");
             // قناة المحاضرة في الميكسر: 50٪ ← −6 ديسيبل
             Afx.PresetId = FxPresets.CustomId; c.AudioPreset = null;
             Afx.Custom = new FxParams { PreampDb = -6, Limiter = false };
@@ -478,11 +505,14 @@ internal sealed partial class MainForm
             Pump(800);
             double half = Rms(0.3);
             Check(Math.Abs(full - half - 6.02) <= 1, $"mixer lecture 50%: {D(full)} → {D(half)}");
+            S("mixer mute");
             Afx.LectureMuted = true; AudioFxPreview(); Pump(500);
             Check(Rms(0.2) < -70, "mixer lecture mute");
             Afx.LectureMuted = false; Afx.LectureLevel = 100; AudioFxPreview();
 
+            S("AX-10");
             // AX-10 اللوحة: تفتح، تختار مؤثرًا، تعديل المعادل يصير «معدَّلًا» ويُسمع، وربط الدورة يحفظ المؤثر أولًا
+            S("open panel");
             ShowAudioFx();
             var form = _fxForm!;
             Application.DoEvents();
@@ -494,12 +524,14 @@ internal sealed partial class MainForm
             form.EqForTest[5].SetByUser(6);
             Application.DoEvents();
             Check(Afx.PresetId == FxPresets.CustomId && Afx.Custom != null && Afx.Custom.Eq[5] == 6 && _fx.Chain.Params.Eq[5] == 6, "AX-10 eq edit");
+            S("bind course");
             var oldInput = Dialogs.SmokeInput;
             Dialogs.SmokeInput = (_, _) => "مؤثر الفحص";
             try { form.ForCourseForTest.Checked = true; Application.DoEvents(); }
             finally { Dialogs.SmokeInput = oldInput; }
             var mine = Afx.UserPresets.FirstOrDefault(p => p.Name == "مؤثر الفحص");
             Check(mine != null && c.AudioPreset == mine.Id && mine.Params.Eq[5] == 6, "AX-10 bind course saves the edit first");
+            S("mixer strip");
             var strip = form.StripForTest("lecture")!;
             strip.Fader.SetByUser(150);
             Application.DoEvents();
@@ -507,6 +539,7 @@ internal sealed partial class MainForm
             strip.Fader.SetByUser(100);
             Check(form.StatusForTest.StartsWith("المؤثرات تعمل"), "AX-10 status: " + form.StatusForTest);
             SaveSmokeShot(form, "audio-fx-custom");
+            S("AX-10 import");
             // استيراد ملف: صالح يُضاف بقيم سليمة، وتالف يُرفض
             string good = Path.Combine(dir, "جيد.masarfx"), bad = Path.Combine(dir, "تالف.masarfx");
             File.WriteAllText(good, JsonSerializer.Serialize(new FxPreset { Id = "x", Name = "مستورد", Params = new FxParams { PresenceDb = 99, Eq = new[] { 50f } } }));
@@ -518,6 +551,7 @@ internal sealed partial class MainForm
             Application.DoEvents();
             Check(_fxForm == null, "AX-10 form closed");
 
+            S("AX-07");
             // AX-07 ترقية الإعدادات: «توحيد مستوى الصوت» القديم ← «فيديو عام»، وقيم تالفة تُصلح
             var keep = _settings.AudioFx;
             _settings.AudioFx = new AudioFxSettings { UserPresets = null!, Custom = new FxParams { Balance = float.NaN }, PresetId = "custom" };
@@ -533,6 +567,7 @@ internal sealed partial class MainForm
             Check(parsed.AudioFx.PresetId == "speech" && FxParams.Fix(parsed.AudioFx.Custom!.Eq).Length == 10, "AX-07 json");
             _settings.AudioFx = keep;
 
+            S("AX-08");
             // AX-08 العبادة والتنبيهات
             Afx.IbadaLevel = 50;
             Check(IbadaVolume() == 50, "AX-08 level");
@@ -543,6 +578,7 @@ internal sealed partial class MainForm
             Check(IbadaVolume() == 0, "AX-08 mute");
             Afx.IbadaMuted = false; Afx.IbadaLevel = 100;
 
+            S("AX-09");
             // AX-09 ميكسر التسجيل: المرشحات صحيحة ويقبلها ffmpeg المرفق
             Check(RecordingEdit.AudioFilter(100, false, false) == null, "AX-09 neutral");
             Check(RecordingEdit.AudioFilter(100, true, false) == "volume=0", "AX-09 muted");
@@ -562,6 +598,7 @@ internal sealed partial class MainForm
         }
         finally
         {
+            S("restore");
             try { _fxForm?.Close(); } catch { }
             FxEngine.TestOutput = null;
             _settings.AudioFx = JsonSerializer.Deserialize<AudioFxSettings>(savedFx) ?? new AudioFxSettings();
@@ -569,6 +606,7 @@ internal sealed partial class MainForm
             HideBanner("fx");
             ApplyFx(restart: false);
             SetVolume(savedVolume);
+            checksDone = true;
         }
         Check(!_fx.Attached, "engine left attached after the checks");
     }
