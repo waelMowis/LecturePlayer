@@ -588,7 +588,10 @@ internal sealed partial class MainForm
             {
                 string mic = Path.Combine(dir, "mic.wav"), outWav = Path.Combine(dir, "mic-out.wav");
                 WriteFxWav(mic, 48000, 1, 2, 1000, 0.1);
-                var r = ScreenRecorder.RunAsync(ff, $"-hide_banner -v error -y -i \"{mic}\" -filter_complex \"[0:a]{clean}[af0]\" -map \"[af0]\" \"{outWav}\"", 60_000).GetAwaiter().GetResult();
+                // على خيط آخر: الانتظار المتزامن على خيط الواجهة يعلق (الاستكمال يطلب خيط الواجهة نفسه)
+                var run = Task.Run(() => ScreenRecorder.RunAsync(ff, $"-hide_banner -v error -y -i \"{mic}\" -filter_complex \"[0:a]{clean}[af0]\" -map \"[af0]\" \"{outWav}\"", 50_000));
+                Check(Until(() => run.IsCompleted, 55_000), "AX-09 ffmpeg did not finish");
+                var r = run.Result;
                 Check(r.Code == 0 && File.Exists(outWav) && new FileInfo(outWav).Length > 10_000, "AX-09 ffmpeg rejected the filter: " + r.Err);
             }
             else Console.WriteLine("SMOKE audio fx: ffmpeg not found, AX-09 ffmpeg run skipped");
