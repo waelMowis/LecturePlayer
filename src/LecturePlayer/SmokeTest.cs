@@ -853,6 +853,12 @@ internal static class SmokeTest
         Check(LecturePlayer.Data.FileCache.Exists(f), "cache: remembered");
         LecturePlayer.Data.FileCache.Forget(f);
         Check(!LecturePlayer.Data.FileCache.Exists(f), "cache: forget");
+        // الحفظ يسأل الذاكرة فقط ولا ينتظر القرص أبدًا: ما لم يُفحص يُفحص في الخلفية
+        string g = Path.Combine(root, "cache2.mp4");
+        File.WriteAllText(g, "x");
+        Check(LecturePlayer.Data.FileCache.Known(g) == null, "cache: known never waits for the disk");
+        for (int i = 0; i < 300 && !LecturePlayer.Data.FileCache.Idle; i++) Thread.Sleep(10);
+        Check(LecturePlayer.Data.FileCache.Known(g) == true, "cache: known after background check");
         Directory.Delete(Path.GetDirectoryName(root)!, true);
     }
 
