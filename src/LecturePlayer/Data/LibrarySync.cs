@@ -569,6 +569,7 @@ public static class LibrarySync
         to.Deadline = from.Deadline;
         to.StudyDays = from.StudyDays.ToList();
         to.Rate = from.Rate;
+        to.AudioPreset = from.AudioPreset;
         to.TopicId = from.TopicId;
         to.PlaceId = from.PlaceId;
         to.SourceFolder = from.SourceFolder;

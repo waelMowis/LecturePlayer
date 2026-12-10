@@ -75,6 +75,7 @@ internal sealed partial class MainForm : Form
     private readonly GlyphButton _btnNext = MakeButton(Glyphs.Next);
     private readonly GlyphButton _btnStop = MakeButton(Glyphs.Stop);
     private readonly GlyphButton _btnMute = MakeButton(Glyphs.Volume);
+    private readonly GlyphButton _btnFx = MakeButton(Glyphs.Equalizer);
     private readonly GlyphButton _btnFullscreen = MakeButton(Glyphs.FullScreen);
     private readonly GlyphButton _btnPlaylist = MakeButton(Glyphs.List);
     private readonly GlyphButton _btnMini = MakeButton(Glyphs.MiniPlayer);
@@ -140,6 +141,7 @@ internal sealed partial class MainForm : Form
         _pendingExternal = openFiles is { Count: > 0 } ? openFiles : null;
         _settings = Storage.LoadSettings();
         HealLessonLibrarySettings();
+        MigrateAudioSettings();   // قبل VLC: «توحيد مستوى الصوت» القديم صار مؤثرًا
         Boot.Mark("settings");
         YtDlp.CookiesBrowser = _settings.OnlineCookiesBrowser;
 
@@ -173,6 +175,7 @@ internal sealed partial class MainForm : Form
         WireEvents();
         WirePlayerEvents();
         ApplySettings();
+        InitAudioFx();
         InitAdvancedMode();
 
         // البرنامج بيفتح فاضي وتختار المكتبة (إلا لو فتحت ملف مكتبة بالدبل كليك، أو اخترت «افتح آخر مكتبة» من الإعدادات)
@@ -428,6 +431,7 @@ internal sealed partial class MainForm : Form
         SetTip(_btnNext, "الفيديو التالي (PageDown)");
         SetTip(_btnStop, "إيقاف");
         SetTip(_btnMute, "كتم الصوت (M)");
+        SetTip(_btnFx, "الصوت والمؤثرات والميكسر (E)\nShift+E: تشغيل المؤثرات أو إيقافها");
         SetTip(_btnFullscreen, "ملء الشاشة (F11 أو نقر مزدوج)");
         SetTip(_btnPlaylist, "إظهار / إخفاء المكتبة (F6)");
         SetTip(_btnMini, "المشغل الصغير (P)");
@@ -515,7 +519,7 @@ internal sealed partial class MainForm : Form
         _volumeBar.Height = 24;
         _volumeBar.Margin = new Padding(0, 10, 8, 4);
 
-        right.Controls.AddRange(new Control[] { speedLabel, _speedCombo, _btnRepeat, _btnMute, _volumeBar, _btnPlaylist, _btnMini, _btnFullscreen });
+        right.Controls.AddRange(new Control[] { speedLabel, _speedCombo, _btnRepeat, _btnMute, _volumeBar, _btnFx, _btnPlaylist, _btnMini, _btnFullscreen });
         SetupQualityChip(right);
 
         _nowPlayingLabel.Dock = DockStyle.Fill;
@@ -895,14 +899,9 @@ internal sealed partial class MainForm : Form
         var tracks = SubMenu("الترجمة والصوت");
         tracks.DropDownOpening += (_, _) => BuildTracksMenu(tracks);
         tracks.DropDownItems.Add(new ToolStripMenuItem("…"));
-        var normalize = Item("توحيد مستوى الصوت (بعد إعادة تشغيل البرنامج)", () => { });
-        normalize.Checked = _settings.NormalizeAudio;
-        normalize.Click += (_, _) =>
-        {
-            _settings.NormalizeAudio = !_settings.NormalizeAudio;
-            normalize.Checked = _settings.NormalizeAudio;
-            ShowStatus("سيُطبَّق في المرة القادمة التي تفتح فيها البرنامج", 5);
-        };
+        // «توحيد مستوى الصوت» القديم (normvol بعد إعادة التشغيل) صار مؤثرًا يعمل فورًا داخل «الصوت والمؤثرات»
+        var normalize = Item("الصوت والمؤثرات والميكسر…", ShowAudioFx, display: "E");
+        var fxToggle = Item("تشغيل المؤثرات الصوتية", ToggleFx, display: "Shift+E");
         var hwdec = Item("فك الفيديو بكارت الشاشة (أخف على الأجهزة الضعيفة، وقد يشوّه الصورة عند الإيقاف)", () => { });
         hwdec.Checked = _settings.HardwareDecoding;
         hwdec.Click += (_, _) =>
@@ -926,7 +925,7 @@ internal sealed partial class MainForm : Form
             Item("أبطأ", () => ChangeRate(-1), display: "X"),
             Item("السرعة العادية", () => SetRate(1f), display: "Z"),
             new ToolStripSeparator(),
-            tracks, normalize, hwdec, skip,
+            tracks, normalize, fxToggle, hwdec, skip,
             new ToolStripSeparator(),
             _autoNextItem, _continueGroupsItem, _resumeItem,
             SubMenu("التكرار بعد انتهاء الفيديو", BuildRepeatMenuItems()),
@@ -935,6 +934,7 @@ internal sealed partial class MainForm : Form
         play.DropDownOpening += (_, _) =>
         {
             skip.Checked = _settings.SkipSilence;
+            fxToggle.Checked = FxOn;
             sleep.Text = _sleepAtUtc is { } at ? $"مؤقت النوم ({Math.Max(1, (int)Math.Ceiling((at - DateTime.UtcNow).TotalMinutes))} د)" : "مؤقت النوم";
         };
 
@@ -1090,6 +1090,7 @@ internal sealed partial class MainForm : Form
         _btnFwd.Click += (_, _) => SeekBy(10_000);
         _btnBack.Click += (_, _) => SeekBy(-10_000);
         _btnMute.Click += (_, _) => ToggleMute();
+        _btnFx.Click += (_, _) => ShowAudioFx();
         _btnFullscreen.Click += (_, _) => ToggleFullscreen();
         _btnPlaylist.Click += (_, _) => ToggleSidePanel();
         _btnMini.Click += (_, _) => ToggleMiniMode();
@@ -1399,6 +1400,8 @@ internal sealed partial class MainForm : Form
             case Keys.R: AddReviewBookmark(); return true;
             case Keys.L: SetRepeatMode(RepeatMode == 1 ? 0 : 1, announce: true); return true;
             case Keys.Shift | Keys.S: ToggleSkipSilence(); return true;
+            case Keys.E: ShowAudioFx(); return true;
+            case Keys.Shift | Keys.E: ToggleFx(); return true;
             case Keys.Control | Keys.Z: UndoLast(); return true;
             case Keys.Control | Keys.Y: RedoLast(); return true;
             case Keys.C: ChangeRate(+1); return true;

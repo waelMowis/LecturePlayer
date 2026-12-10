@@ -248,8 +248,26 @@ internal sealed class UdemyPane : Panel
     public void SeekTo(long ms) => Run($"v.currentTime = {Sec(ms)};");
     public void SeekBy(long ms) => Run($"v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 0.5, v.currentTime + {Sec(ms)}));");
     public void SetRate(float rate) => Run($"v.playbackRate = {rate.ToString("0.###", CultureInfo.InvariantCulture)};");
-    /// <summary>0..200 زي «مسار» (المتصفح أقصاه 100%).</summary>
-    public void SetVolume(int volume) => Run($"v.volume = {Math.Clamp(volume / 100.0, 0, 1).ToString("0.###", CultureInfo.InvariantCulture)};");
+    /// <summary>0..200 مثل «مسار»: بلا مؤثرات أقصاه 100٪ (حد المتصفح)، ومع المؤثرات حتى 200٪ عبر Web Audio.</summary>
+    public void SetVolume(int volume)
+    {
+        _lastVolume = volume;
+        Run(Data.AudioFx.WebFx.Call(volume / 100.0 * _fxChannel, _fxJson));
+    }
+
+    private int _lastVolume = -1;
+    private string _fxJson = "null";
+    private double _fxChannel = 1;
+    internal string FxJsonForTest => _fxJson;
+
+    /// <summary>مؤثر الصوت (JSON من WebFx، أو "null") ومستوى قناة المنصات في الميكسر (0..2).</summary>
+    public void SetAudioFx(string fxJson, double channel)
+    {
+        if (_fxJson == fxJson && Math.Abs(_fxChannel - channel) < 1e-6) return;
+        _fxJson = fxJson;
+        _fxChannel = channel;
+        if (_lastVolume >= 0 && _pendingVolume < 0) SetVolume(_lastVolume);
+    }
     public void SetMuted(bool muted) => Run($"v.muted = {(muted ? "true" : "false")};");
 
     private static string Sec(long ms) => (ms / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);

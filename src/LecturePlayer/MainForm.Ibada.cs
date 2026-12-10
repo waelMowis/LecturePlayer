@@ -454,13 +454,14 @@ internal sealed partial class MainForm
         {
             if (file == null)
             {
-                using var ms = new MemoryStream(ChimeWav());
+                if (IbadaVolume() == 0) return;   // قناة العبادة مكتومة في الميكسر
+                using var ms = new MemoryStream(ChimeWav(IbadaVolume() / 100.0));
                 using var sp = new System.Media.SoundPlayer(ms);
                 sp.Play();
                 return;
             }
             StopIbadaSound();
-            _ibadaSound = new MediaPlayer(_libVLC);
+            _ibadaSound = new MediaPlayer(_libVLC) { Volume = IbadaVolume() };
             using var media = new Media(_libVLC, file, FromType.FromPath);
             _ibadaSound.Play(media);
         }
@@ -476,8 +477,10 @@ internal sealed partial class MainForm
     }
 
     /// <summary>نغمة هادئة من نغمتين تتلاشيان (تُولَّد في الذاكرة، بلا ملفات).</summary>
-    internal static byte[] ChimeWav()
+    /// <summary>نغمة التذكير؛ gain = مستوى قناة العبادة في الميكسر (0..2، والتضخيم محدود كي لا يتشوه).</summary>
+    internal static byte[] ChimeWav(double gain = 1)
     {
+        double amp = 9000 * Math.Clamp(gain, 0, 3.6);
         const int rate = 22050;
         double[] freqs = { 659.25, 880.0 };
         int per = (int)(rate * 0.9);
@@ -493,7 +496,7 @@ internal sealed partial class MainForm
                 {
                     double t = (double)i / rate;
                     double env = Math.Min(1, t * 40) * Math.Exp(-3.2 * t);
-                    bw.Write((short)(Math.Sin(2 * Math.PI * freqs[n] * t) * 9000 * env));
+                    bw.Write((short)Math.Clamp(Math.Sin(2 * Math.PI * freqs[n] * t) * amp * env, short.MinValue, short.MaxValue));
                 }
         }
         return ms.ToArray();

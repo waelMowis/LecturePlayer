@@ -57,11 +57,12 @@ internal sealed partial class MainForm
     private void OnPlaying()
     {
         _mp.SetRate(_activeRate);
-        _mp.Volume = _settings.Volume;
+        ApplyLectureVolume();
         _mp.Mute = _muted;
         UpdatePlayButton();
         AttachTranscriptSubtitle();
         PrepareSilence();
+        ApplyFxResume();
         ApplyDeferredSeek();
     }
 
@@ -253,6 +254,9 @@ internal sealed partial class MainForm
 
         // سرعة الكورس (كل كورس بيفتكر سرعته)
         ApplyRateSilently(_library.FindCourseOf(g)?.Rate ?? _settings.Rate);
+        // مؤثر الصوت الخاص بالدورة (أو العام): الفيديو الجديد يُفتح بعدها فلا حاجة لإعادة فتح
+        ApplyFx(restart: false);
+        _fxForm?.RefreshAll();
 
         long start = startAtMs ?? (
             _settings.ResumePosition && !v.Watched && v.LastPositionMs > 3000 &&
@@ -710,7 +714,7 @@ internal sealed partial class MainForm
     {
         volume = Math.Clamp(volume, 0, MaxVolume);
         _settings.Volume = volume;
-        _mp.Volume = volume;
+        ApplyLectureVolume();
         if (_muted && volume > 0) { _muted = false; _mp.Mute = false; _udemyPane?.SetMuted(false); }
         _udemyPane?.SetVolume(volume);
         if (!_volumeBar.IsDragging) _volumeBar.Value = volume / (double)MaxVolume;
