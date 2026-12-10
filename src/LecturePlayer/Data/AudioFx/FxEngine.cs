@@ -267,10 +267,12 @@ public sealed class FxEngine : IDisposable
             Chain.Configure(rate);
             _queue.Rate = rate;
             _queue.Clear();
-            // S16N هي الصيغة الوحيدة المضمونة في amem (طلب float أعاد بيانات لا تُفسَّر كـ float): نحولها نحن إلى float
-            mp.SetAudioFormat("S16N", (uint)rate, 2);
             _firstLogged = false;
+            _inChannels = 2;
             mp.SetAudioCallbacks(OnPlay, OnPause, OnResume, OnFlush, OnDrain);
+            // amem في VLC 3 يعطي S16N فقط. نأخذ عدد القنوات الأصلي ونمزجه نحن إلى ستيريو
+            // (مزج VLC البسيط إلى قناتين يُسقط القناة الوسطى في 5.1 وهي غالبًا صوت الكلام)
+            mp.SetAudioFormatCallback(OnSetup, OnCleanup);
             mp.SetVolumeCallback(OnVolume);
             Attached = true;
             Log.Info($"fx: engine on ({_out?.Name}, {rate} Hz, clock {(Clock() != null ? "ok" : "none")})");
@@ -389,16 +391,17 @@ public sealed class FxEngine : IDisposable
         {
             int frames = (int)count;
             if (frames <= 0 || samples == IntPtr.Zero) return;
-            int n = frames * 2;
+            int ch = _inChannels;
+            int n = frames * ch;
             if (_s16.Length < n) _s16 = new short[n];
             Marshal.Copy(samples, _s16, 0, n);
-            var buf = new float[n];
-            for (int i = 0; i < n; i++) buf[i] = _s16[i] * (1f / 32768f);
+            var buf = new float[frames * 2];
+            Downmix(_s16, ch, frames, buf);
             if (!_firstLogged)
             {
                 _firstLogged = true;
                 float pk = 0; foreach (var v in buf) pk = Math.Max(pk, Math.Abs(v));
-                Log.Info($"fx: first block {frames} frames, pts {pts}, peak {pk:0.000}");
+                Log.Info($"fx: first block {frames} frames × {ch} ch, pts {pts}, peak {pk:0.000}");
             }
             Chain.Process(buf);
             _queue.Push(buf, frames, pts);
@@ -407,6 +410,56 @@ public sealed class FxEngine : IDisposable
             while (Attached && _out != null && _queue.BufferedMs > 1000 && wait.ElapsedMilliseconds < 3000) Thread.Sleep(10);
         }
         catch (Exception ex) { Log.Error("fx play", ex); }
+    }
+
+    private volatile int _inChannels = 2;
+
+    private int OnSetup(ref IntPtr opaque, ref IntPtr format, ref uint rate, ref uint channels)
+    {
+        // format يبقى "S16N" (الصيغة الوحيدة في amem)، والتردد تردد جهاز الإخراج (VLC يعيد التشكيل)
+        rate = (uint)SampleRate;
+        if (channels < 1 || channels > 8) channels = 2;
+        _inChannels = (int)channels;
+        Log.Info($"fx: input {channels} channel(s) at {rate} Hz");
+        return 0;
+    }
+
+    private void OnCleanup(IntPtr opaque) { }
+
+    private const float Q = 1f / 32768f, H = 0.70710677f;
+
+    /// <summary>
+    /// من ترتيب VLC الداخلي إلى ستيريو: 1 = C، 2 = L R، 3 = L R LFE، 4 = L R RL RR، 5 = L R RL RR C، 6 = L R RL RR C LFE،
+    /// 7 = L R ML MR RC C LFE، 8 = L R ML MR RL RR C LFE. القناة الوسطى والمحيطة بـ −3 ديسيبل، وLFE لا تُستعمل.
+    /// </summary>
+    internal static void Downmix(ReadOnlySpan<short> src, int ch, int frames, Span<float> dst)
+    {
+        switch (ch)
+        {
+            case 1:
+                for (int i = 0; i < frames; i++) dst[i * 2] = dst[i * 2 + 1] = src[i] * Q;
+                return;
+            case 2:
+                for (int i = 0; i < frames * 2; i++) dst[i] = src[i] * Q;
+                return;
+            case 3:
+                for (int i = 0; i < frames; i++) { dst[i * 2] = src[i * 3] * Q; dst[i * 2 + 1] = src[i * 3 + 1] * Q; }
+                return;
+        }
+        // 4..8: يسار/يمين + محيط (أزواج) + وسط + خلفي أوسط
+        int c = ch switch { 5 or 6 => 4, 7 or 8 => ch - 2, _ => -1 };
+        int rc = ch == 7 ? 4 : -1;
+        float k = H;   // مثل مزج ويندوز تقريبًا؛ المحدد في آخر السلسلة يمنع التشبع
+        int pairs = ch == 8 ? 2 : 1;
+        for (int i = 0; i < frames; i++)
+        {
+            int b = i * ch;
+            float l = src[b], r = src[b + 1];
+            for (int p = 0; p < pairs; p++) { l += H * src[b + 2 + p * 2]; r += H * src[b + 3 + p * 2]; }
+            if (c >= 0) { float cv = H * src[b + c]; l += cv; r += cv; }
+            if (rc >= 0) { float v = 0.5f * src[b + rc]; l += v; r += v; }
+            dst[i * 2] = l * k * Q; dst[i * 2 + 1] = r * k * Q;
+        }
     }
 
     private void OnPause(IntPtr data, long pts) { _paused = true; _pausedAt = pts > 0 ? pts : Clock() ?? 0; }

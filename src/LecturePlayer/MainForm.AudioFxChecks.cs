@@ -313,6 +313,17 @@ internal sealed partial class MainForm
         Check(FxPresets.BuiltIn.Count == 13 && FxPresets.BuiltIn.Select(p => p.Id).Distinct().Count() == 13, "13 unique presets");
         Check(FxPresets.BuiltIn[0].Params.IsNeutral && FxPresets.BuiltIn.Skip(1).All(p => !p.Params.IsNeutral), "only «original» is neutral");
         Check(WebFx.Json(null) == "null" && WebFx.Json(FxPresets.BuiltIn[0].Params) == "null" && WebFx.Json(FxPresets.Find("speech")!.Params).Contains("\"hp\":80"), "web fx json");
+        // مزج القنوات إلى ستيريو: الوسطى في الجهتين، وLFE لا تُستعمل، والستيريو كما هو
+        {
+            var six = new short[] { 0, 0, 0, 0, 16384, 16384 };
+            var o = new float[2];
+            FxEngine.Downmix(six, 6, 1, o);
+            Check(Math.Abs(o[0] - o[1]) < 1e-6 && Math.Abs(o[0] - 0.25f) < 0.01f, $"downmix 5.1 center {o[0]} {o[1]}");
+            FxEngine.Downmix(new short[] { 16384, -16384 }, 2, 1, o);
+            Check(o[0] == 0.5f && o[1] == -0.5f, "downmix stereo");
+            FxEngine.Downmix(new short[] { 8192 }, 1, 1, o);
+            Check(o[0] == 0.25f && o[1] == 0.25f, "downmix mono");
+        }
         Console.WriteLine("SMOKE audio fx math: ok (AU-01..12)");
     }
 
