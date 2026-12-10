@@ -247,7 +247,8 @@ public static class RecordingEdit
     /// audio = (ملف، تأخير عن بداية الصورة بالثواني).
     /// </summary>
     public static async Task ComposeAsync(string ffmpeg, string screen, string? camera, Scene scene, Corner corner, double camSize,
-        IReadOnlyList<(string File, double Offset)> audio, string encoderArgs, string outFile, bool camInScreen = true)
+        IReadOnlyList<(string File, double Offset)> audio, string encoderArgs, string outFile, bool camInScreen = true,
+        IReadOnlyList<string?>? audioFilters = null)
     {
         var args = new StringBuilder("-hide_banner -v error -y ");
         var inputs = new List<string> { screen };
@@ -281,10 +282,18 @@ public static class RecordingEdit
         }
         int a0 = inputs.Count;
         string? amap = null;
-        if (audio.Count == 1) amap = $"{a0}:a";
+        // ميكسر التسجيل: مرشحات لكل مصدر (مستوى الميكروفون وتنظيفه، مستوى صوت الجهاز) قبل الدمج
+        var labels = new List<string>();
+        for (int i = 0; i < audio.Count; i++)
+        {
+            string? f = audioFilters != null && i < audioFilters.Count ? audioFilters[i] : null;
+            if (string.IsNullOrWhiteSpace(f)) labels.Add($"[{a0 + i}:a]");
+            else { fc.Add($"[{a0 + i}:a]{f}[af{i}]"); labels.Add($"[af{i}]"); }
+        }
+        if (audio.Count == 1) amap = labels[0] == $"[{a0}:a]" ? $"{a0}:a" : labels[0];
         else if (audio.Count > 1)
         {
-            fc.Add(string.Concat(Enumerable.Range(0, audio.Count).Select(i => $"[{a0 + i}:a]")) + $"amix=inputs={audio.Count}:duration=longest:normalize=0[a]");
+            fc.Add(string.Concat(labels) + $"amix=inputs={audio.Count}:duration=longest:normalize=0[a]");
             amap = "[a]";
         }
         if (fc.Count > 0) args.Append($"-filter_complex {Q(string.Join(";", fc))} ");
@@ -294,6 +303,20 @@ public static class RecordingEdit
         args.Append($"-shortest -movflags +faststart {Q(outFile)}");
         var r = await ScreenRecorder.RunAsync(ffmpeg, args.ToString(), 3_600_000);
         if (r.Code != 0 || !File.Exists(outFile)) throw new InvalidOperationException("تعذّر تجهيز الفيديو: " + r.Err.Split('\n').FirstOrDefault(l => l.Trim().Length > 0));
+    }
+
+    /// <summary>
+    /// مرشح ffmpeg لمصدر صوت في التسجيل: المستوى (0..200٪)، وللميكروفون تنظيف اختياري
+    /// (قطع المنخفض، تقليل الضوضاء الثابتة، ضاغط خفيف، ومحدد). null = كما هو.
+    /// </summary>
+    public static string? AudioFilter(int levelPercent, bool muted, bool clean)
+    {
+        if (muted) return "volume=0";
+        var parts = new List<string>();
+        if (clean) parts.AddRange(new[] { "highpass=f=80", "afftdn=nf=-25", "acompressor=threshold=0.1:ratio=3:attack=5:release=150:makeup=2" });
+        if (levelPercent != 100) parts.Add("volume=" + F(Math.Clamp(levelPercent, 0, 200) / 100.0));
+        if (clean || levelPercent > 100) parts.Add("alimiter=limit=0.95");
+        return parts.Count == 0 ? null : string.Join(",", parts);
     }
 
     static string Pos(Corner c) => c switch

@@ -415,6 +415,10 @@ public sealed class Course
     /// <summary>سرعة التشغيل الخاصة بالكورس ده (null = السرعة العامة).</summary>
     public float? Rate { get; set; }
 
+    /// <summary>مؤثر الصوت الخاص بالدورة (معرّف من FxPresets أو «مؤثراتي»؛ null = المؤثر العام).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AudioPreset { get; set; }
+
     /// <summary>الموضوع اللي الكورس تحته (null = برا أي موضوع).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TopicId { get; set; }
@@ -949,6 +953,9 @@ public sealed class AppSettings
 
     /// <summary>توحيد مستوى الصوت (فلتر normvol في VLC) — بيتطبق بعد إعادة التشغيل.</summary>
     public bool NormalizeAudio { get; set; }
+
+    /// <summary>الصوت والمؤثرات والميكسر (منذ 4.3.149 بدل normvol).</summary>
+    public LecturePlayer.Data.AudioFx.AudioFxSettings AudioFx { get; set; } = new();
 
     /// <summary>
     /// فك الفيديو بكارت الشاشة (d3d11va). مطفأ افتراضيًا منذ 4.3.137: مع بعض كروت الشاشة تتشوّه الصورة

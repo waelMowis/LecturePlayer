@@ -28,6 +28,10 @@ jobs:
         run: npm install --no-save --no-audit --no-fund playwright@1.50.1
       - name: سيناريوهات الدفاتر
         run: node tests/notebooks/scenarios.mjs
+      - name: مؤثرات الصوت في صفحات المنصات (Web Audio)
+        env:
+          PLAYWRIGHT_PATH: ${{ github.workspace }}/tests/notebooks/node_modules/playwright
+        run: node tests/audiofx/webfx.mjs
 
   build:
     runs-on: windows-latest

@@ -217,6 +217,7 @@ internal sealed partial class MainForm
         RunRecordingChecks();
         RunReliabilityChecks();
         RunStressAndPlaybackChecks();
+        RunAudioFxChecks();
         Console.WriteLine("SMOKE perf summary (max per step): " + Data.Perf.Summary());
         // حدود الإنتاج لكل خطوة تعمل على الواجهة (على أكبر مكتبة في الفحص: 5000 فيديو)
         foreach (var (step, limit) in new[] { ("open library", 3000L), ("build courses tree", 1500L), ("save library", 1000L), ("home", 1000L), ("open session", 1500L), ("lessons view", 1000L), ("build books tree", 1000L) })
