@@ -420,6 +420,11 @@ public sealed class FxEngine : IDisposable
         rate = (uint)SampleRate;
         if (channels < 1 || channels > 8) channels = 2;
         _inChannels = (int)channels;
+        // بداية صوت جديد (فيديو جديد أو بعد إعادة الفتح): لا إيقاف مؤقت عالق من الفيديو السابق ولا بقايا في الطابور
+        _paused = false; _pausedAt = 0;
+        _queue.Clear();
+        Chain.ResetState();
+        _firstLogged = false;
         Log.Info($"fx: input {channels} channel(s) at {rate} Hz");
         return 0;
     }
