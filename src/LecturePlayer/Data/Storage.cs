@@ -380,14 +380,14 @@ public static class Storage
         string baseDir = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
         foreach (var a in lib.AllGroups.SelectMany(g => g.Attachments))
         {
-            if (a.IsLink || !FileCache.Exists(a.Target)) continue;
+            if (a.IsLink || FileCache.Known(a.Target) != true) continue;
             string rel = Path.GetRelativePath(baseDir, a.Target);
             a.RelativePath = Path.IsPathRooted(rel) ? null : rel;
         }
         foreach (var v in lib.AllVideos)
         {
             if (v.IsOnline) { v.RelativePath = null; continue; }
-            if (!FileCache.Exists(v.LocalPath)) continue; // ملف مش موجود على الجهاز ده: نسيب المسار النسبي زي ما هو
+            if (FileCache.Known(v.LocalPath) != true) continue; // ملف مش موجود على الجهاز ده (أو لم يُفحص بعد): نسيب المسار النسبي زي ما هو، بلا انتظار القرص
             string rel = Path.GetRelativePath(baseDir, v.LocalPath);
             // المسار النسبي مفيد بس لو الفيديو جنب ملف القائمة (مش في درايف تاني)
             v.RelativePath = Path.IsPathRooted(rel) ? null : rel;
@@ -396,7 +396,7 @@ public static class Storage
         {
             if (b.IsOnline) { b.RelativePath = null; continue; }
             string local = string.IsNullOrEmpty(b.LocalPath) ? b.Path : b.LocalPath;
-            if (!FileCache.Exists(local)) continue;
+            if (FileCache.Known(local) != true) continue;
             string rel = Path.GetRelativePath(baseDir, local);
             b.RelativePath = Path.IsPathRooted(rel) ? null : rel;
         }
@@ -564,7 +564,12 @@ public static class Storage
                 // الملف مفتوح للحظة عند غيرنا (مزامنة Drive أو OneDrive، أو مكافح الفيروسات): نعيد بدل أن يفشل الحفظ
                 for (int attempt = 0; ; attempt++)
                 {
-                    try { File.Move(tmp, path, overwrite: true); return; }
+                    try
+                    {
+                        File.Move(tmp, path, overwrite: true);
+                        if (attempt > 0) Log.Info($"write: {Path.GetFileName(path)} was busy (OneDrive or Drive sync), saved after {attempt} retries");
+                        return;
+                    }
                     catch (Exception ex) when (attempt < 24 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp))
                     {
                         Interlocked.Increment(ref WriteRetries);

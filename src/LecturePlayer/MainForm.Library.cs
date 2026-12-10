@@ -420,7 +420,7 @@ internal sealed partial class MainForm
         lock (Storage.LibraryWriteLock)
         try
         {
-            MergeExternalChanges(); // لو الملف اتغير من جهاز تاني، ندمج الأول عشان منمسحش شغله
+            using (Data.Perf.Step("merge check")) MergeExternalChanges(); // لو الملف اتغير من جهاز تاني، ندمج الأول عشان منمسحش شغله
             // الملف تغيّر ولم يُقرأ بعد (جهاز آخر ما زال يرفعه): لا نكتب فوقه؛ نعيد المحاولة، وبعد دقيقة نكتب حالتنا
             if (_mergeReadFailed && ++_mergeReadFailures <= 6) { error = "ملف المكتبة يُحدَّث الآن من جهاز آخر"; return false; }
             _mergeReadFailures = 0;
@@ -434,7 +434,8 @@ internal sealed partial class MainForm
                 foreach (string key in _deletedKeys)
                     if (!_library.Deleted.ContainsKey(key)) { _library.Deleted[key] = DateTime.UtcNow; _library.Kept.Remove(key); }
             }
-            Storage.SaveLibrary(_libraryPath, _library);
+            // خطوات مسمّاة: إذا طال الحفظ يقول السجل أين (الدمج، أم الكتابة على قرص OneDrive)
+            using (Data.Perf.Step("write file")) Storage.SaveLibrary(_libraryPath, _library);
             RememberLibraryStamp(_libraryPath);
             _dirty = false;
             _positionDirty = false;
