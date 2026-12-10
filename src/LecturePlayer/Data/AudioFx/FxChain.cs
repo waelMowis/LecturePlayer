@@ -103,6 +103,8 @@ public sealed class FxChain
     private readonly float[] _eqCur = new float[FxParams.EqBands];
     private float _preCur;
     private double _compEnv, _compGr;
+    // قيم الضاغط والبوابة الحالية: تقترب من الهدف تدريجيًا (تغيير المؤثر أثناء التشغيل بلا قفزة في المستوى)
+    private float _mkCur, _mkPrev, _thrCur, _slopeCur = 1f / 3, _gThrCur, _gRngCur = 12;
     private readonly Biquad _presence = new();
     private float _presCur;
     private readonly Biquad _deL = new();
@@ -191,6 +193,7 @@ public sealed class FxChain
         {
             for (int i = 0; i < FxParams.EqBands; i++) _eqCur[i] = float.NaN;
             _preCur = p.PreampDb; _presCur = float.NaN; _cfCur = p.Crossfeed; _balance = p.Balance;
+            _mkCur = _mkPrev = p.CompMakeupDb; _thrCur = p.CompThresholdDb; _slopeCur = 1f / p.CompRatio; _gThrCur = p.GateDb; _gRngCur = p.GateRangeDb;
             UpdateEq(jump: true);
         }
     }
@@ -221,6 +224,13 @@ public sealed class FxChain
         if (_cfCur != cf) _cfCur = jump ? cf : _cfCur + Math.Clamp(cf - _cfCur, -0.05f, 0.05f);
         float bal = _p.Balance;
         if (_balance != bal) _balance = jump ? bal : _balance + Math.Clamp(bal - _balance, -0.05f, 0.05f);
+        static float Step(float cur, float target, float max, bool jump) => jump || float.IsNaN(cur) ? target : cur + Math.Clamp(target - cur, -max, max);
+        _mkPrev = _mkCur;
+        _mkCur = Step(_mkCur, _p.CompMakeupDb, 0.5f, jump);
+        _thrCur = Step(_thrCur, _p.CompThresholdDb, 1f, jump);
+        _slopeCur = Step(_slopeCur, 1f / _p.CompRatio, 0.02f, jump);
+        if (_p.GateDb < 0) _gThrCur = Step(_gThrCur, _p.GateDb, 1f, jump);
+        _gRngCur = Step(_gRngCur, _p.GateRangeDb, 1f, jump);
     }
 
     private static double Coef(double ms, int rate) => Math.Exp(-1.0 / Math.Max(1e-3, ms * 0.001 * rate));
@@ -244,9 +254,9 @@ public sealed class FxChain
 
         int rate = _rate;
         double gateAtt = Coef(1, rate), gateRel = Coef(100, rate), gateOpen = Coef(2, rate), gateClose = Coef(120, rate);
-        double gateThr = Lin(_p.GateDb), gateFloor = Lin(-_p.GateRangeDb), gateHoldS = 0.08 * rate;
+        double gateThr = _gThrCur < 0 ? Lin(_gThrCur) : 1, gateFloor = Lin(-_gRngCur), gateHoldS = 0.08 * rate;
         double compRel = Coef(_p.CompReleaseMs, rate), compAtt = Coef(_p.CompAttackMs, rate), compGrRel = Coef(_p.CompReleaseMs * 0.5, rate);
-        double cT = _p.CompThresholdDb, cR = _p.CompRatio, cMake = _p.CompMakeupDb, knee = 6;
+        double cT = _thrCur, slope = _slopeCur, mk0 = _mkPrev, mkD = _mkCur - _mkPrev, knee = 6;
         double deRel = Coef(60, rate), deThr = Lin(-30);
         double levCoef = Coef(400, rate), levStep = 3.0 / rate;
         double volCoef = Coef(20, rate);
@@ -312,11 +322,11 @@ public sealed class FxChain
                 _compEnv = pk > _compEnv ? pk : compRel * _compEnv + (1 - compRel) * pk;
                 double lvl = Db(_compEnv), over = lvl - cT, gr;
                 if (2 * over < -knee) gr = 0;
-                else if (2 * Math.Abs(over) <= knee) gr = (1 / cR - 1) * (over + knee / 2) * (over + knee / 2) / (2 * knee);
-                else gr = (1 / cR - 1) * over;
+                else if (2 * Math.Abs(over) <= knee) gr = (slope - 1) * (over + knee / 2) * (over + knee / 2) / (2 * knee);
+                else gr = (slope - 1) * over;
                 _compGr = gr < _compGr ? compAtt * _compGr + (1 - compAtt) * gr : compGrRel * _compGr + (1 - compGrRel) * gr;
                 if (-_compGr > maxRed) maxRed = -_compGr;
-                double gg = 1 + (Lin(_compGr + cMake) - 1) * c;
+                double gg = 1 + (Lin(_compGr + mk0 + mkD * (n + 1) / frames) - 1) * c;
                 l *= gg; r *= gg;
             }
 
