@@ -265,7 +265,8 @@ public sealed class FxEngine : IDisposable
             Chain.Configure(rate);
             _queue.Rate = rate;
             _queue.Clear();
-            mp.SetAudioFormat("FL32", (uint)rate, 2);
+            // "f32l" = float صغير الطرف (اسم "FL32" عند VLC يعني float كبير الطرف من QuickTime فتصل العينات مقلوبة البايتات)
+            mp.SetAudioFormat("f32l", (uint)rate, 2);
             mp.SetAudioCallbacks(OnPlay, OnPause, OnResume, OnFlush, OnDrain);
             mp.SetVolumeCallback(OnVolume);
             Attached = true;
