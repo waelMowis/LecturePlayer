@@ -27,7 +27,7 @@ internal sealed partial class QuranPage : Panel
     private readonly PillButton _scroll = new("▶  تمرير تلقائي"), _slower = new("−"), _faster = new("+"), _goMark = new("🔖"), _theme = new("");
     private readonly FlowLayoutPanel _bar1, _bar2;
     private readonly Panel _footBar;
-    private readonly Label _speed = new(), _foot = new(), _empty = new();
+    private readonly Label _speed = new(), _foot = new(), _empty = new(), _pageLabel = new() { Text = "صفحة", AutoSize = false, Size = new Size(44, 34), TextAlign = ContentAlignment.MiddleCenter };
     private int _page = 1, _suraShown = 1;
     private DateTime _openedUtc = DateTime.UtcNow;
     private bool _ready, _settingUi, _scrolling;
@@ -50,15 +50,16 @@ internal sealed partial class QuranPage : Panel
         _h = h;
         BackColor = Theme.Window;
         RightToLeft = RightToLeft.Yes;
-        var bar = _bar1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Window, Padding = new Padding(0, 4, 0, 0) };
+        // الصفحة RightToLeft، فـ LeftToRight هنا يرتّب الأزرار من اليمين (RightToLeft كان يعكسها إلى اليسار)
+        var bar = _bar1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Theme.Window, Padding = new Padding(0, 4, 0, 0) };
         FormKit.Style(_sura); _sura.Size = new Size(190, 34);
         FormKit.Style(_pageBox); _pageBox.Size = new Size(90, 34);
         var sep = new Panel { Width = 18, Height = 30, BackColor = Theme.Window };
-        bar.Controls.AddRange(new Control[] { _sura, _pageBox, _next, _prev, sep, _modePage, _modeSura });
+        bar.Controls.AddRange(new Control[] { _sura, _prev, _next, new Panel { Width = 10, Height = 30, BackColor = Theme.Window }, _pageLabel, _pageBox, sep, _modePage, _modeSura });
 
-        var bar2 = _bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Window };
+        var bar2 = _bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Theme.Window };
         _speed.AutoSize = false; _speed.Size = new Size(110, 32); _speed.TextAlign = ContentAlignment.MiddleCenter; _speed.ForeColor = Theme.Muted;
-        bar2.Controls.AddRange(new Control[] { _scroll, _slower, _speed, _faster, new Panel { Width = 18, Height = 30, BackColor = Theme.Window }, _theme, _muallim, _goMark });
+        bar2.Controls.AddRange(new Control[] { _muallim, _theme, _goMark, new Panel { Width = 18, Height = 30, BackColor = Theme.Window }, _scroll, _slower, _speed, _faster });
 
         _foot.Dock = DockStyle.Fill; _foot.ForeColor = Theme.Muted; _foot.Font = new Font("Segoe UI", 8.5f); _foot.TextAlign = ContentAlignment.MiddleRight;
         _foot.Text = Quran.Attribution + "  اضغط آية لتضع عليها «وقفت هنا».";
@@ -68,7 +69,7 @@ internal sealed partial class QuranPage : Panel
         _empty.Dock = DockStyle.Fill; _empty.ForeColor = Theme.Muted; _empty.TextAlign = ContentAlignment.MiddleCenter; _empty.Visible = false;
         _empty.Text = "لم يُضمَّن نص المصحف في هذا الإصدار.";
         BuildMuallimBar();
-        Controls.Add(_web); Controls.Add(_empty); Controls.Add(footBar); Controls.Add(_mBar); Controls.Add(bar2); Controls.Add(bar);
+        Controls.Add(_web); Controls.Add(_empty); Controls.Add(footBar); Controls.Add(bar2); Controls.Add(bar);
         _theme.Click += (_, _) => ToggleTheme();
         ApplyTheme();
 
@@ -211,10 +212,10 @@ internal sealed partial class QuranPage : Panel
         _next.Enabled = SuraMode ? _suraShown < q.Suras.Count : page < q.PageCount;
         var log = _h.Log();
         _shown = ayahs.Select(x => (x.Sura, x.Aya)).ToHashSet();
+        if (!MuallimActive) ResetMuallimRange(ayahs);
         string? playId = PlayingAyah is { } pl && _shown.Contains(pl) ? $"a{pl.Sura}_{pl.Aya}" : null;
         HtmlForTest = BuildHtml(q, ayahs, sura > 0 ? null : page, log?.MarkSura ?? 0, log?.MarkAya ?? 0,
-            markSura is int s && markAya is int a ? $"a{s}_{a}" : playId, sura > 0 ? q : null, Light, playId);
-        if (!MuallimActive) ResetMuallimRange(ayahs);
+            markSura is int s && markAya is int a ? $"a{s}_{a}" : playId, sura > 0 ? q : null, Light, playId, _mOn ? PlayerJson() : null);
         if (_scrolling) SetScrolling(false);
         UpdateBars();
         Navigate();
@@ -300,7 +301,10 @@ internal sealed partial class QuranPage : Panel
                 }
                 Exec($"masarMark('a{s}_{a}')");
                 UpdateBars();
-                if (MuallimActive || _mBar.Visible) MuallimStartAt(s, a);
+                if (_mOn) MuallimStartAt(s, a);
+                break;
+            case "m" when parts.Length >= 2:
+                HandleMuallimMessage(parts);
                 break;
             case "page" when parts.Length == 2 && int.TryParse(parts[1], out int p):
                 if (p != _page)
@@ -323,7 +327,7 @@ internal sealed partial class QuranPage : Panel
     /// <param name="light">لون الصفحة الفاتح (ورق المصحف) بدل الغامق.</param>
     /// <param name="playing">الآية التي يقرؤها «المصحف المعلم» الآن (تُظلَّل).</param>
     internal static string BuildHtml(Quran q, IReadOnlyList<Quran.Ayah> ayahs, int? page, int markSura, int markAya, string? target, Quran? pagesOf,
-        bool light = false, string? playing = null)
+        bool light = false, string? playing = null, string? player = null)
     {
         var sb = new StringBuilder();
         sb.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"").Append(light ? " class=\"light\"" : "").Append("><head><meta charset=\"utf-8\"><style>")
@@ -337,6 +341,7 @@ internal sealed partial class QuranPage : Panel
           .Append(".play{background:var(--play) !important;border-radius:6px}")
           .Append(".n{color:var(--gold);font-size:.8em}.pg{text-align:center;color:var(--muted);font-size:14px;font-family:'Segoe UI',sans-serif;margin:14px 0}")
           .Append(".pb{text-align:center;color:var(--muted);font-size:13px;font-family:'Segoe UI',sans-serif;border-top:1px dashed var(--rule);margin:16px 0 6px;padding-top:4px}")
+          .Append(PlayerCss)
           .Append("</style></head><body>");
         int lastPage = 0;
         foreach (var a in ayahs)
@@ -361,7 +366,9 @@ internal sealed partial class QuranPage : Panel
               .Append(ArabicDigits(a.Aya)).Append("﴾</span> ");
         }
         if (page is int pg) sb.Append("<div class=\"pg\">").Append(pg).Append("</div>");
-        sb.Append("<script>").Append(Script).Append(target != null ? $"masarGo('{target}');" : "").Append("</script></body></html>");
+        sb.Append("<div id=\"mplayer\"></div><script>").Append(Script).Append(PlayerScript)
+          .Append("/*player*/").Append(player != null ? $"masarPlayer({player});" : "").Append("/*player*/")
+          .Append(target != null ? $"masarGo('{target}');" : "").Append("</script></body></html>");
         return sb.ToString();
     }
 
@@ -420,12 +427,11 @@ internal sealed partial class QuranPage : Panel
     {
         var c = ReaderTheme.For(Light);
         _theme.Text = ReaderTheme.ToggleText(Light);
-        BackColor = _bar1.BackColor = _bar2.BackColor = _footBar.BackColor = _mBar.BackColor = c.Back;
+        BackColor = _bar1.BackColor = _bar2.BackColor = _footBar.BackColor = c.Back;
         foreach (Control x in _bar1.Controls) if (x is Panel) x.BackColor = c.Back;
         foreach (Control x in _bar2.Controls) if (x is Panel) x.BackColor = c.Back;
-        _speed.BackColor = _foot.BackColor = _empty.BackColor = _mStatus.BackColor = c.Back;
-        foreach (var l in _mBar.Controls.OfType<Label>()) { l.BackColor = c.Back; l.ForeColor = c.Muted; }
-        _speed.ForeColor = _foot.ForeColor = _empty.ForeColor = c.Muted;
+        _speed.BackColor = _foot.BackColor = _empty.BackColor = _pageLabel.BackColor = c.Back;
+        _speed.ForeColor = _foot.ForeColor = _empty.ForeColor = _pageLabel.ForeColor = c.Muted;
         try { _web.DefaultBackgroundColor = Light ? ReaderTheme.Light.Card : Color.FromArgb(27, 27, 29); } catch { }
         Invalidate(true);
     }
