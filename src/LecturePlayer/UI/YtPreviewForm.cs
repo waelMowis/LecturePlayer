@@ -77,7 +77,7 @@ internal sealed class YtPreviewForm : Form
         ShowInTaskbar = false;
         MinimizeBox = false;
         KeyPreview = true;
-        MinimumSize = new Size(640, 420);
+        MinimumSize = new Size(LogicalToDeviceUnits(860), LogicalToDeviceUnits(480));   // كل الأزرار و«إلى: …» في سطر واحد
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
 
         _bar.Height = LogicalToDeviceUnits(86);
@@ -308,7 +308,9 @@ internal sealed class YtPreviewForm : Form
             b.Location = new Point(l, y);
             l += b.Width + gap;
         }
-        _dest.SetBounds(l + gap, y, Math.Max(0, x - gap - (l + gap)), h);
+        int room = x - gap - (l + gap);
+        _dest.SetBounds(l + gap, y, Math.Max(0, room), h);
+        _dest.Visible = room >= LogicalToDeviceUnits(120);   // ضيق جدًا: المكان في تلميح زر «أضف»
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -332,9 +334,12 @@ internal sealed class YtPreviewForm : Form
         if (Owner is { } o)
         {
             // 70% من البرنامج وفي وسطه (16:9 تقريبًا)
-            int w = Math.Max(MinimumSize.Width, (int)(o.Width * 0.7));
+            var area = Screen.FromControl(o).WorkingArea;
+            int w = Math.Min(area.Width, Math.Max(MinimumSize.Width, (int)(o.Width * 0.7)));
             int hh = Math.Max(MinimumSize.Height, Math.Min((int)(o.Height * 0.8), w * 9 / 16 + _bar.Height + LogicalToDeviceUnits(40)));
-            Bounds = new Rectangle(o.Left + (o.Width - w) / 2, o.Top + (o.Height - hh) / 2, w, hh);
+            int left = Math.Clamp(o.Left + (o.Width - w) / 2, area.Left, Math.Max(area.Left, area.Right - w));
+            int top = Math.Clamp(o.Top + (o.Height - hh) / 2, area.Top, Math.Max(area.Top, area.Bottom - hh));
+            Bounds = new Rectangle(left, top, w, hh);
         }
     }
 
