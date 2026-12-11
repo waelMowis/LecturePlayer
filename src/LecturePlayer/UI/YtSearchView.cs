@@ -158,6 +158,13 @@ internal sealed class YtSearchView : UserControl
         return int.TryParse(r, out int n) ? n : -1;
     }
 
+    /// <summary>للفحص: يشغّل سطر JavaScript في الصفحة ويرجع نتيجته نصًا.</summary>
+    internal async Task<string> EvalForTestAsync(string js)
+    {
+        if (_web.CoreWebView2 == null) return "";
+        return UdemyWeb.Unwrap(await _web.CoreWebView2.ExecuteScriptAsync(js)) ?? "";
+    }
+
     /// <summary>للفحص: نص الصفحة الظاهر.</summary>
     internal async Task<string> TextAsync()
     {
