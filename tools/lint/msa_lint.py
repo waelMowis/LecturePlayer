@@ -94,7 +94,7 @@ for f in glob.glob(os.path.join(ROOT, '**', '*.cs'), recursive=True):
 for f in glob.glob(os.path.join(ROOT, 'Reader', '*.js')):
     for t in js_literals(open(f, encoding='utf-8').read()):
         for w in bad(t): problems.append((os.path.relpath(f, ROOT), w, t))
-for f in glob.glob(os.path.join(ROOT, 'Reader', '*.html')) + glob.glob(os.path.join(ROOT, 'Help', '*.html')):
+for f in glob.glob(os.path.join(ROOT, 'Reader', '*.html')) + glob.glob(os.path.join(ROOT, 'Help', '*.html')) + glob.glob(os.path.join(ROOT, 'UI', 'Web', '*.html')):
     for t in html_text(open(f, encoding='utf-8').read()):
         if 'Help' in f: t = re.sub(r'«[^»]*»', '', t)  # أسماء محفوظة بين «» (مثل رف «ملفات الكورسات» وأعمدة نوشن)
         for w in bad(t): problems.append((os.path.relpath(f, ROOT), w, t))

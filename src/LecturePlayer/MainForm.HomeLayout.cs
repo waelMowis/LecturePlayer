@@ -166,6 +166,7 @@ internal sealed partial class MainForm
     {
         var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
         m.Items.Add(MenuItem("📁  مجلد فيديوهات (دورة)…", ImportCourseDialog));
+        m.Items.Add(MenuItem("🔎  بحث في يوتيوب…", () => ShowYtSearch()));
         m.Items.Add(MenuItem("🔗  رابط يوتيوب أو قائمة تشغيل…", () => AddUrlsDialog(null)));
         m.Items.Add(SubMenuOf("🎓  دورة من منصة",
             MenuItem("يوديمي (بحسابك)…", () => UdemyImport()),

@@ -707,8 +707,10 @@ public static partial class YtDlp
     private static List<string> WithExtra(List<string> args, string[] extra)
     {
         // الإضافات قبل الرابط (آخر حاجة في الأوامر)
+        // قبل «--» إن وُجد: ما بعده يُقرأ روابط لا خيارات (كانت الإضافات تقع بعده فتُعامَل روابط وتفشل الطرق البديلة كلها)
         var r = new List<string>(args);
-        r.InsertRange(Math.Max(0, r.Count - 1), extra);
+        int at = r.LastIndexOf("--");
+        r.InsertRange(at >= 0 ? at : Math.Max(0, r.Count - 1), extra);
         return r;
     }
 

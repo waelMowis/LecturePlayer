@@ -235,7 +235,7 @@ internal partial class MainForm
         using var __perf = Data.Perf.Step("open tab");
         if (i < 0 || i >= _tabs.Count) return;
         var t = _tabs[i];
-        if (IbadaShown || PlanShown) HideIbadaView();
+        if (IbadaShown || PlanShown || YtSearchShown) HideIbadaView();
         if (i == _activeTab && CurrentItemTab()?.Same(t) == true) return;
         if (_activeTab >= 0) CaptureTab(_activeTab);
         bool saved = _sessionId != null;   // داخل جلسة: موضع الجلسة (لكل مجموعة موضعها)

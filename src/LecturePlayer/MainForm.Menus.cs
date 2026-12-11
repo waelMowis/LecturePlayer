@@ -75,6 +75,7 @@ internal sealed partial class MainForm
                 string? path = PickFolder(this, "اختر مجلد الدورة (أو المجلد الذي يحتوي على عدة دورات)" + (where != null ? " — سيوضع في " + target.Label : ""));
                 if (path != null) ShowAddFolderDialog(path, place == null ? topic : null, place, useSelection: false);
             }, where == null ? "Ctrl+I" : null),
+            MenuItem("🔎  بحث في يوتيوب…", () => ShowYtSearch(where), where == null ? "Ctrl+Shift+Y" : null),
             MenuItem("🔗  من يوتيوب (فيديو أو قائمة تشغيل)…", () => AddUrlsDialog(null, where), where == null ? "Ctrl+U" : null),
             Sep(),
             MenuItem("🎓  من يوديمي (بحسابك)…", () => UdemyImport(null, target)),
@@ -240,6 +241,7 @@ internal sealed partial class MainForm
         items.Add(MenuItem("➕  محاضرة جديدة فارغة…", () => AddGroup(course: c)));
         items.Add(SubMenuOf("➕  إضافة إلى الدورة",
             MenuItem("📁  مجلد محاضرات من الجهاز…", () => ImportIntoCourseDialog(c)),
+            MenuItem("🔎  ابحث في يوتيوب وأضف هنا…", () => ShowYtSearch(c)),
             MenuItem("🔗  فيديوهات أو قائمة من يوتيوب…", () => AddUrlsDialog(null, c))));
         items.Add(MenuItem("➕  دورة جديدة بعدها…", () => AddCourse(after: c)));
         if (CourseRefreshItem(c) is { } r) items.Add(r);
@@ -304,6 +306,7 @@ internal sealed partial class MainForm
         items.Add(Sep());
         items.Add(MenuItem("➕  فيديوهات من الجهاز…", () => AddVideosDialog(g)));
         items.Add(MenuItem("➕  فيديوهات من يوتيوب…", () => AddUrlsDialog(null, g)));
+        items.Add(MenuItem("➕  فيديوهات من بحث يوتيوب…", () => ShowYtSearch(g)));
         items.Add(MenuItem("➕  مرفقات (PDF، شرائح، كود)…", () => AddAttachmentFiles(g)));
         items.Add(MenuItem("➕  محاضرة جديدة بعدها…", () => AddGroup(after: g)));
         if (BoardOf(g) == null) items.Add(MenuItem("➕  سبورة لهذه المحاضرة (اشرح/لخّص بالرسم)…", () => OpenLectureBoard(g)));

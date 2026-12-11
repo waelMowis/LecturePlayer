@@ -26,6 +26,7 @@ internal sealed partial class MainForm
     {
         // «عبادتي» فقط تختفي (HideIbadaView يخفي التقويم أيضًا)
         if (_ibadaView is { Visible: true } iv) { iv.Visible = false; ControlChromeVisible = _ibadaChromeWas; }
+        HideYtSearchView();
         var v = EnsureCalendarView();
         _planOpen = true;
         if (!v.Visible)
@@ -54,6 +55,7 @@ internal sealed partial class MainForm
     /// <summary>يخفي التقويم (فتح محتوى آخر). تبويبه يبقى في الشريط للرجوع إليه.</summary>
     internal void HidePlanView()
     {
+        HideYtSearchView();   // «بحث في يوتيوب» مثلها: يختفي عند فتح أي محتوى أو شاشة أخرى
         if (_calView is not { Visible: true } v) return;
         v.Visible = false;
         ControlChromeVisible = _planChromeWas;

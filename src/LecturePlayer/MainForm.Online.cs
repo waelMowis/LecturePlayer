@@ -57,6 +57,7 @@ internal sealed partial class MainForm
             Item("الخروج من حساب يوديمي", UdemySignOut),
             Item("إزالة دخول Moodle المحفوظ", MoodleSignOut));
         return SubMenu("إنترنت",
+            Item("🔎  بحث في يوتيوب…", () => ShowYtSearch(), Keys.Control | Keys.Shift | Keys.Y),
             Item("إضافة رابط فيديو أو قائمة تشغيل…", () => AddUrlsDialog(null), Keys.Control | Keys.U),
             Item("لصق رابط من الحافظة", PasteUrls, display: "Ctrl+V"),
             new ToolStripSeparator(),
@@ -366,7 +367,7 @@ internal sealed partial class MainForm
             return c;
         }
 
-        public (Course Course, LectureGroup Group) Place(OnlineListing listing, string url)
+        public (Course Course, LectureGroup Group) Place(OnlineListing listing, string? url)
         {
             Course course;
             if (_course != null) course = _course;
