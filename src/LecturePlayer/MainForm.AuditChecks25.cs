@@ -160,13 +160,47 @@ internal sealed partial class MainForm
                     return null;
                 });
 
-                A("RD-07", "المصحف المعلم: تغيير «كرّر كل آية» أثناء التشغيل يُطبَّق فورًا (الآية تُعاد)، والأزرار العلوية من اليمين", () =>
+                A("RD-08", "شريط المصحف الجديد داخل الصفحة: السورة والصفحة والعرض والفاتح/الغامق تعمل منه، واللوحة الجانبية تُفتح وتُغلق، و«من/إلى» تقبلان رقمًا مكتوبًا", () =>
+                {
+                    var page = _quranPage;
+                    if (page == null) return "لا صفحة";
+                    _settings.Ibada.QuranMode = "page";
+                    ShowIbada("quran");
+                    page.Go(1);
+                    if (!page.HtmlForTest.Contains("/*bar*/masarBar({") || !page.HtmlForTest.Contains("<body class=\"hasbar\">")) return "الشريط ليس في الصفحة";
+                    if (page.HtmlForTest.Contains("<b>")) return "وسم <b> في الصفحة";
+                    page.NavForTest("next");
+                    if (page.PageForTest != 2) return "التالية: " + page.PageForTest;
+                    page.NavForTest("page:5");
+                    if (page.PageForTest != 5 || !page.BarJsonForTest.Contains("\"page\":5")) return "رقم الصفحة المكتوب: " + page.PageForTest;
+                    page.NavForTest("sura:2");
+                    if (page.SuraForTest != 2) return "اختيار السورة: " + page.SuraForTest;
+                    page.NavForTest("mode:sura");
+                    if (_settings.Ibada.QuranMode != "sura" || !page.BarJsonForTest.Contains("\"mode\":\"sura\"")) return "العرض";
+                    page.NavForTest("mode:page");
+                    bool light = page.LightForTest;
+                    page.NavForTest("theme");
+                    if (page.LightForTest == light || !page.BarJsonForTest.Contains("\"light\":" + (!light ? "true" : "false"))) return "الفاتح/الغامق من الشريط";
+                    page.NavForTest("theme");
+                    page.NavForTest("muallim");
+                    if (!page.MuallimBarVisibleForTest || !page.BarJsonForTest.Contains("\"muallim\":true") || !page.HtmlForTest.Contains("/*player*/masarPlayer({")) return "اللوحة الجانبية لم تُفتح";
+                    page.Go(1);
+                    page.MuallimMessageForTest("m:to:4");
+                    page.MuallimMessageForTest("m:from:3");
+                    if (page.MuallimRangeForTest != (1, 3, 4)) return "من/إلى المكتوبة: " + page.MuallimRangeForTest;
+                    page.MuallimMessageForTest("m:to:99");
+                    if (page.MuallimRangeForTest != (1, 3, 7)) return "«إلى» أكبر من آيات السورة: " + page.MuallimRangeForTest;
+                    page.MuallimMessageForTest("m:close");
+                    if (page.MuallimBarVisibleForTest || !page.HtmlForTest.Contains("/*player*/masarPlayer(null);")) return "اللوحة لم تُغلق";
+                    return null;
+                });
+
+                A("RD-07", "المصحف المعلم: تغيير «كرّر كل آية» أثناء التشغيل يُطبَّق فورًا (الآية تُعاد)", () =>
                 {
                     var page = _quranPage;
                     if (page == null) return "لا صفحة";
                     ShowIbada("quran");
-                    var (sura, prev, next) = page.TopButtonsForTest;
-                    if (!(sura.Left > prev.Left && prev.Left > next.Left)) return $"ترتيب الشريط العلوي ليس من اليمين: السورة {sura.Left}، السابقة {prev.Left}، التالية {next.Left}";
+                    page.Go(1);
                     page.ShowMuallimBarForTest(true);
                     page.MuallimStartAtForTest(1, 2);
                     int n = fake.Played.Count;

@@ -12,7 +12,7 @@ internal sealed class IbadaView : Panel
 {
     private readonly AppSettings _settings;
     private readonly Func<DateTime> _nowUtc;
-    private readonly Panel _header = new() { Dock = DockStyle.Top, BackColor = Theme.Panel, Padding = new Padding(24, 12, 24, 12) };
+    private readonly HeaderLine _header = new() { Dock = DockStyle.Top, BackColor = Theme.Panel };
     private readonly FlowLayoutPanel _nav = new() { Dock = DockStyle.Right, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Panel, Padding = new Padding(10, 14, 10, 10) };
     private readonly Panel _body = new() { Dock = DockStyle.Fill, BackColor = Theme.Window, Padding = new Padding(18, 14, 18, 14) };
     private readonly Dictionary<string, (NavButton Button, Control Page, Action? OnShow)> _pages = new();
@@ -119,24 +119,57 @@ internal sealed class IbadaView : Panel
         _pages[key].OnShow?.Invoke();
     }
 
+    /// <summary>شريط الصلاة القادمة: سطر واحد منخفض (الصلاة ووقتها، والعدّ التنازلي، ثم التاريخ والمدينة).</summary>
     private void BuildHeader()
     {
-        _header.Height = LogicalToDeviceUnits(118);
-        _nextName.Dock = DockStyle.Right; _nextName.AutoSize = false; _nextName.Width = LogicalToDeviceUnits(520);
-        _nextName.Font = new Font("Segoe UI", 22f, FontStyle.Bold); _nextName.TextAlign = ContentAlignment.BottomRight; _nextName.ForeColor = Color.White;
-        _countdown.Font = new Font("Segoe UI", 15f); _countdown.ForeColor = Theme.Success; _countdown.TextAlign = ContentAlignment.TopRight;
-        _date.Font = new Font("Segoe UI", 12f); _date.TextAlign = ContentAlignment.BottomLeft; _date.ForeColor = Theme.Text;
-        _place.TextAlign = ContentAlignment.TopLeft; _place.ForeColor = Theme.Muted; _place.AutoEllipsis = true;
-        var right = new Panel { Dock = DockStyle.Right, Width = LogicalToDeviceUnits(560), BackColor = Theme.Panel };
-        _nextName.Dock = DockStyle.Top; _nextName.Height = LogicalToDeviceUnits(52);
-        _countdown.Dock = DockStyle.Fill;
-        right.Controls.Add(_countdown); right.Controls.Add(_nextName);
-        var left = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
-        _date.Dock = DockStyle.Top; _date.Height = LogicalToDeviceUnits(52);
-        _place.Dock = DockStyle.Fill;
-        left.Controls.Add(_place); left.Controls.Add(_date);
-        _header.Controls.Add(left);
-        _header.Controls.Add(right);
+        _header.Height = LogicalToDeviceUnits(48);
+        _header.Parts = () => new (string, Font, Color)[]
+        {
+            (_nextName.Text, HeaderLine.Big, Color.White),
+            (_countdown.Text, HeaderLine.Mid, Theme.Success),
+            (_date.Text, HeaderLine.Small, Theme.Text),
+            (_place.Text, HeaderLine.Small, Theme.Muted),
+        };
+    }
+
+    /// <summary>يرسم أجزاء السطر من اليمين إلى اليسار بفواصل خفيفة؛ وما لا يتسع (المدينة أولًا) يُختصر بـ «…».</summary>
+    private sealed class HeaderLine : Control
+    {
+        internal static readonly Font Big = new("Segoe UI", 14f, FontStyle.Bold), Mid = new("Segoe UI", 12f), Small = new("Segoe UI", 10.5f);
+        public Func<(string Text, Font Font, Color Color)[]>? Parts;
+
+        public HeaderLine()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(BackColor);
+            if (Parts == null) return;
+            const TextFormatFlags f = TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.EndEllipsis;
+            int pad = LogicalToDeviceUnits(24), gap = LogicalToDeviceUnits(14), x = Width - pad;
+            bool first = true;
+            foreach (var (text, font, color) in Parts())
+            {
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                if (!first)
+                {
+                    var dot = TextRenderer.MeasureText(e.Graphics, "·", Small, Size.Empty, TextFormatFlags.NoPadding);
+                    x -= gap;
+                    if (x - dot.Width < pad) break;
+                    TextRenderer.DrawText(e.Graphics, "·", Small, new Rectangle(x - dot.Width, 0, dot.Width, Height), Theme.Muted, f);
+                    x -= dot.Width + gap;
+                }
+                first = false;
+                int w = TextRenderer.MeasureText(e.Graphics, text, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+                int room = x - pad;
+                if (room < LogicalToDeviceUnits(40)) break;
+                w = Math.Min(w, room);
+                TextRenderer.DrawText(e.Graphics, text, font, new Rectangle(x - w, 0, w, Height), color, f);
+                x -= w;
+            }
+        }
     }
 
     // =====================================================================
@@ -285,11 +318,12 @@ internal sealed class IbadaView : Panel
             _countdown.Text = "اختر مدينتك لتظهر مواقيت الصلاة";
             _date.Text = PrayerTimes.GregorianText(DateOnly.FromDateTime(DateTime.Now));
             _place.Text = "";
+            _header.Invalidate();
             return;
         }
         var now = NowAtPlace();
         var date = DateOnly.FromDateTime(now);
-        _date.Text = PrayerTimes.GregorianText(date) + "   ·   " + PrayerTimes.HijriText(date, s.HijriAdjust);
+        _date.Text = PrayerTimes.GregorianText(date) + "  ·  " + PrayerTimes.HijriText(date, s.HijriAdjust);
         _place.Text = s.Place.Label;
         if (NextPrayer(s, now) is { } n)
         {
@@ -297,6 +331,7 @@ internal sealed class IbadaView : Panel
             _nextName.Text = $"{PrayerTimes.Names[(int)n.Prayer]}{(n.Tomorrow ? " (غدًا)" : "")}  {Clock(n.At)}";
             _countdown.Text = "بعد " + (left.TotalHours >= 1 ? $"{(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00}" : $"{left.Minutes:00}:{left.Seconds:00}");
         }
+        _header.Invalidate();
     }
 
     public void RefreshPrayer()

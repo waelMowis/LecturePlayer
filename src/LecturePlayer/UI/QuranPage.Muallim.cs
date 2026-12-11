@@ -19,7 +19,6 @@ internal interface IQuranAudio
 /// </summary>
 internal sealed partial class QuranPage
 {
-    private readonly PillButton _muallim = new("🎧  المصحف المعلم");
     internal static readonly int[] RepeatValues = { 1, 3, 5, 10, 20 }, LoopValues = { 1, 3, 5, 0 }, RateValues = { 75, 100, 125 };
     private static readonly double[] PauseFactors = { 0, 0.5, 1 };
 
@@ -45,13 +44,9 @@ internal sealed partial class QuranPage
     internal int RepeatDoneForTest => _plan?.RepeatDone ?? -1;
     internal void ShowMuallimBarForTest(bool on) => SetMuallimBar(on);
     internal string PlayerJsonForTest => PlayerJson();
-    internal (FlowLayoutPanel Top, FlowLayoutPanel Second) BarsForTest => (_bar1, _bar2);
-    internal (Control Sura, Control Prev, Control Next) TopButtonsForTest => (_sura, _prev, _next);
 
     private void BuildMuallimBar()
     {
-        _muallim.Visible = _h.Audio != null;
-        _muallim.Click += (_, _) => SetMuallimBar(!_mOn);
         _pauseTimer.Tick += (_, _) => { _pauseTimer.Stop(); _waiting = false; AfterAyah(_pauseGen); };
     }
 
@@ -66,10 +61,10 @@ internal sealed partial class QuranPage
         if (_h.Audio == null) on = false;
         if (on == _mOn) return;
         _mOn = on;
-        _muallim.Style = on ? PillStyle.Primary : PillStyle.Ghost;
         if (!on) StopMuallim(quiet: true);
         _mStatus = "";
         PushPlayer();
+        UpdateBars();
     }
 
     // =====================================================================
@@ -108,12 +103,7 @@ internal sealed partial class QuranPage
     {
         string json = _mOn ? PlayerJson() : "null";
         Exec($"masarPlayer({json})");
-        const string marker = "/*player*/";
-        int i = HtmlForTest.IndexOf(marker, StringComparison.Ordinal);
-        if (i < 0) return;
-        int j = HtmlForTest.IndexOf(marker, i + marker.Length, StringComparison.Ordinal);
-        if (j < 0) return;
-        HtmlForTest = HtmlForTest[..(i + marker.Length)] + $"masarPlayer({json});" + HtmlForTest[j..];
+        HtmlForTest = ReplaceMarked(HtmlForTest, "/*player*/", $"masarPlayer({json});");
     }
 
     /// <summary>رسائل المشغّل: «m:play»، «m:prev»، «m:next»، «m:repeat:ن»، «m:loop:ن»، «m:pause:ن»، «m:from:ن»، «m:to:ن»، «m:download».</summary>
@@ -148,6 +138,7 @@ internal sealed partial class QuranPage
             case "hide" when arg is 0 or 1:
                 S.MuallimHide = arg == 1; _h.SaveSettings();
                 break;
+            case "close": SetMuallimBar(false); return;
             case "from" when arg >= 1: SetRange(_mSura, arg, Math.Max(_mTo, arg), restart: true); break;
             case "to" when arg >= 1: SetRange(_mSura, Math.Min(_mFrom, arg), arg, restart: true); break;
             case "download": DownloadSura(); break;
@@ -187,7 +178,7 @@ internal sealed partial class QuranPage
     private void StartMuallim(int startAya)
     {
         if (_h.Audio == null || _h.Quran() == null) return;
-        if (!_mOn) { _mOn = true; _muallim.Style = PillStyle.Primary; }
+        if (!_mOn) { _mOn = true; UpdateBars(); }
         var ayahs = Enumerable.Range(_mFrom, _mTo - _mFrom + 1).Select(a => (_mSura, a)).ToList();
         StopMuallim(quiet: true);
         _plan = new MuallimPlan(ayahs, RepeatSetting, LoopSetting, S.MuallimCumulative);
@@ -376,38 +367,48 @@ internal sealed partial class QuranPage
     // =====================================================================
 
     private const string PlayerCss =
-        "#mplayer{position:fixed;left:0;right:0;bottom:0;z-index:9;font-family:'Segoe UI',Tahoma,sans-serif;direction:rtl;display:none;line-height:1.4;text-align:right}" +
-        "#mplayer.on{display:block}" +
-        ".mp{background:#2b2620;color:#f3ecdc;padding:12px 22px 10px;box-shadow:0 -6px 18px rgba(0,0,0,.25)}" +
-        ".mp-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}" +
-        ".mp-who{display:flex;gap:12px;align-items:center}.mp-av{width:44px;height:44px;border-radius:50%;background:#8c621e;display:grid;place-items:center;font-size:20px}" +
-        ".mp-who strong{display:block;font-size:15px}.mp-who small{color:#c9bda3;font-size:12px}" +
-        ".mp-tr{display:flex;align-items:center;gap:16px}" +
-        ".mp-big{width:58px;height:58px;border-radius:50%;background:#d9a441;color:#2b2620;border:0;font-size:22px;cursor:pointer}.mp-big:hover{background:#e8b552}" +
-        ".mp-sm{background:#3d362d;color:#f3ecdc;border:0;border-radius:20px;padding:8px 14px;font:13px 'Segoe UI',sans-serif;cursor:pointer}.mp-sm:hover{background:#4d4539}.mp-sm:disabled{opacity:.5;cursor:default}" +
-        ".mp-now{text-align:left}.mp-now strong{font-size:16px;display:block}.mp-now span{font-size:12px;color:#c9bda3}" +
-        ".mp-dots{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.mp-dot{width:11px;height:11px;border-radius:50%;background:#5a5144}.mp-dot.f{background:#d9a441}" +
-        ".mp-hifz{margin-top:10px;background:#352f27;border:1px solid #4a4236;border-radius:12px;padding:10px 14px}" +
-        ".mp-hifz h4{margin:0 0 8px;font-size:13px;color:#e8c77a;font-weight:600}" +
-        ".mp-grid{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13px;color:#c9bda3}" +
-        ".mp-opt{display:flex;align-items:center;gap:8px;white-space:nowrap}" +
-        ".mp-seg{display:flex;background:#2b2620;border-radius:20px;padding:3px}.mp-seg button{background:transparent;border:0;color:#e9dfc8;padding:5px 11px;border-radius:16px;font:13px 'Segoe UI',sans-serif;cursor:pointer}" +
-        ".mp-seg button.on{background:#d9a441;color:#2b2620;font-weight:600}" +
-        ".mp-num{display:inline-flex;align-items:center;background:#2b2620;border-radius:16px;padding:2px}.mp-num button{background:transparent;border:0;color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:15px}.mp-num button:hover{background:#4d4539}" +
-        ".mp-num strong{min-width:30px;text-align:center;color:#fff}" +
-        ".mp-foot{display:flex;align-items:center;gap:12px;margin-top:8px}.mp-credit{flex:1;font-size:11px;color:#9c917c}" +
-        "body.mp-pad{padding-bottom:calc(60vh + 230px)}" +
-        "body.mhide .a{filter:blur(7px);transition:filter .2s}body.mhide .a:hover{filter:none}";
+        "#mplayer{display:none;position:fixed;top:0;right:0;bottom:0;width:372px;z-index:9;overflow-y:auto;box-sizing:border-box;padding:14px 14px 18px;" +
+        "background:var(--ui,#1f1f23);border-left:1px solid var(--uiline,#34343a);box-shadow:-6px 0 18px rgba(0,0,0,.18);" +
+        "font:13.5px 'Segoe UI',Tahoma,sans-serif;color:var(--uitext,#ececec);direction:rtl;text-align:right;line-height:1.45}" +
+        "body.hasbar #mplayer{top:56px}#mplayer.on{display:block}body.mp-pad{padding-right:372px}" +
+        "#mplayer .ic{flex:none}" +
+        ".mp-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}" +
+        ".mp-av{width:40px;height:40px;border-radius:12px;background:var(--accsoft);color:var(--acc);display:grid;place-items:center}" +
+        ".mp-head div{flex:1}.mp-head strong{display:block;font-size:15px}.mp-head small{color:var(--uimuted);font-size:12px}" +
+        ".mp-x{background:transparent;border:0;color:var(--uimuted);width:32px;height:32px;border-radius:8px;cursor:pointer;display:grid;place-items:center}.mp-x:hover{background:var(--btnh);color:var(--uitext)}" +
+        ".mp-card{background:var(--ui2);border:1px solid var(--uiline);border-radius:14px;padding:12px 14px;margin-bottom:10px}" +
+        ".mp-card h4{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--acc);display:flex;align-items:center;gap:6px}" +
+        ".mp-now{text-align:center}.mp-sura{color:var(--uimuted);font-size:12.5px}.mp-aya{font-size:22px;font-weight:700;margin:2px 0}.mp-aya small{font-size:13px;font-weight:400;color:var(--uimuted)}" +
+        ".mp-line{min-height:20px;font-size:12.5px;color:var(--uimuted)}" +
+        ".mp-dots{display:flex;gap:6px;justify-content:center;margin:6px 0 2px;min-height:10px}.mp-dot{width:9px;height:9px;border-radius:50%;background:var(--uiline)}.mp-dot.f{background:var(--acc)}" +
+        ".mp-tr{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}" +
+        ".mp-big{width:56px;height:56px;border-radius:50%;background:var(--acc);color:var(--accfg);border:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.2)}.mp-big:hover{filter:brightness(1.08)}" +
+        ".mp-sk{width:40px;height:40px;border-radius:50%;background:var(--btn);border:1px solid var(--uiline);color:var(--uitext);cursor:pointer;display:grid;place-items:center}.mp-sk:hover{background:var(--btnh)}" +
+        ".mp-f{margin-bottom:10px}.mp-f:last-child{margin-bottom:0}.mp-f label{display:block;font-size:12.5px;color:var(--uimuted);margin-bottom:5px}" +
+        ".mp-seg{display:flex;background:var(--btn);border:1px solid var(--uiline);border-radius:10px;padding:3px;gap:2px}" +
+        ".mp-seg button{flex:1;background:transparent;border:0;color:var(--uitext);padding:6px 4px;border-radius:7px;font:13px 'Segoe UI',sans-serif;cursor:pointer;white-space:nowrap}" +
+        ".mp-seg button:hover{background:var(--btnh)}.mp-seg button.on{background:var(--acc);color:var(--accfg);font-weight:600}" +
+        ".mp-range{display:flex;align-items:center;gap:8px}.mp-range span{color:var(--uimuted);font-size:12.5px}" +
+        ".mp-num{flex:1;display:flex;align-items:center;background:var(--btn);border:1px solid var(--uiline);border-radius:10px;height:34px;overflow:hidden}" +
+        ".mp-num button{width:32px;height:100%;background:transparent;border:0;color:var(--uitext);cursor:pointer;display:grid;place-items:center}.mp-num button:hover{background:var(--btnh)}" +
+        ".mp-num input{flex:1;min-width:0;width:40px;height:100%;border:0;background:transparent;color:var(--uitext);text-align:center;font:600 14px 'Segoe UI',sans-serif;outline:none}" +
+        ".mp-num input:focus{background:var(--accsoft)}" +
+        ".mp-note{font-size:12px;color:var(--uimuted);margin-top:6px}" +
+        ".mp-dl{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--btn);border:1px solid var(--uiline);color:var(--uitext);border-radius:10px;height:38px;font:13px 'Segoe UI',sans-serif;cursor:pointer}.mp-dl:hover{background:var(--btnh)}.mp-dl:disabled{opacity:.5;cursor:default}" +
+        ".mp-credit{font-size:11px;color:var(--uimuted);margin-top:10px;line-height:1.6}" +
+        "body.mhide #mq .a{filter:blur(7px);transition:filter .2s}body.mhide #mq .a:hover{filter:none}";
 
-    /// <summary>يرسم المشغّل من حالته (JSON من C#) ويرسل ضغطاته «m:…».</summary>
+    /// <summary>يرسم اللوحة الجانبية من حالتها (JSON من C#) ويرسل ضغطاتها «m:…». خانتا «من/إلى» تقبلان الكتابة من لوحة المفاتيح.</summary>
     private const string PlayerScript = """
         function masarPlayer(s) {
           const box = document.getElementById('mplayer'); if (!box) return;
           if (!s) { box.className = ''; box.innerHTML = ''; document.body.classList.remove('mp-pad', 'mhide'); return; }
           box.className = 'on'; document.body.classList.add('mp-pad'); document.body.classList.toggle('mhide', !!s.hide);
-          const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+          const act = document.activeElement, typing = act && act.classList && act.classList.contains('mp-in') && box.contains(act) ? { k: act.dataset.k, v: act.value, a: act.selectionStart, b: act.selectionEnd } : null;
           const seg = (key, items, cur) => '<div class="mp-seg">' + items.map(([v, t]) => `<button data-m="${key}:${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-          const num = (key, v, min, max) => `<span class="mp-num"><button data-m="${key}:${Math.max(min, v - 1)}" title="أقل">−</button><strong>${ar(v)}</strong><button data-m="${key}:${Math.min(max, v + 1)}" title="أكثر">+</button></span>`;
+          const num = (key, v, max) => `<div class="mp-num"><button data-m="${key}:${Math.min(max, v + 1)}" title="أكثر">${ico('plus', 15)}</button>`
+            + `<input class="mp-in" data-k="${key}" data-max="${max}" type="text" inputmode="numeric" value="${v}" title="اكتب رقم الآية ثم Enter">`
+            + `<button data-m="${key}:${Math.max(1, v - 1)}" title="أقل">${ico('minus', 15)}</button></div>`;
           let dots = ''; if (s.playing && !s.link && s.rep > 1) for (let i = 0; i < s.rep; i++) dots += `<span class="mp-dot${i <= s.repDone ? ' f' : ''}"></span>`;
           const loopTxt = s.playing && s.loop !== 1 ? ` · المقطع: المرة ${ar(s.loopNow)}${s.loop ? ' من ' + ar(s.loop) : ''}` : '';
           const line = s.status ? s.status
@@ -415,24 +416,43 @@ internal sealed partial class QuranPage
             : !s.playing ? 'اضغط ▶ أو اضغط أي آية لتبدأ منها'
             : s.link ? `🔗 ربط: من الآية ${ar(s.link.split('-')[0])} إلى ${ar(s.link.split('-')[1])}${loopTxt}`
             : (s.rep > 1 ? `الآية: المرة ${ar(s.repDone + 1)} من ${ar(s.rep)}` : 'استمع ثم ردّد بعد الشيخ') + loopTxt;
-          box.innerHTML = `<div class="mp"><div class="mp-row">
-            <div class="mp-who"><div class="mp-av">🎧</div><div><strong>المصحف المعلم</strong><small>الشيخ محمود خليل الحصري</small></div></div>
-            <div class="mp-tr"><button class="mp-sm" data-m="prev">→ الآية السابقة</button>
-              <button class="mp-big" data-m="play" title="${s.playing ? 'إيقاف' : 'تشغيل'}">${s.playing ? '⏸' : '▶'}</button>
-              <button class="mp-sm" data-m="next">الآية التالية ←</button></div>
-            <div class="mp-now"><strong>${s.sura} · الآية ${ar(s.aya)} من ${ar(s.of)}</strong><span>${line}</span><div class="mp-dots">${dots}</div></div>
-          </div>
-          <div class="mp-hifz"><h4>📘 الحفظ</h4><div class="mp-grid">
-            <div class="mp-opt">المقطع: من الآية ${num('from', s.from, 1, s.max)} إلى ${num('to', s.to, 1, s.max)}</div>
-            <div class="mp-opt">كرّر كل آية ${seg('repeat', [[1, 'مرة'], [3, '٣'], [5, '٥'], [10, '١٠'], [20, '٢٠']], s.repeat)}</div>
-            <div class="mp-opt">ثم كرّر المقطع ${seg('loop', [[1, 'مرة'], [3, '٣'], [5, '٥'], [0, 'دائمًا']], s.loop)}</div>
-            <div class="mp-opt">الطريقة ${seg('mode', [[0, 'آية آية'], [1, 'ربط تراكمي']], s.mode)}</div>
-            <div class="mp-opt">وقت الترديد ${seg('pause', [[0, 'كالتسجيل'], [1, 'أطول'], [2, 'أطول كثيرًا']], s.pause)}</div>
-            <div class="mp-opt">سرعة التلاوة ${seg('rate', [[75, 'أبطأ'], [100, 'عادية'], [125, 'أسرع']], s.rate)}</div>
-            <div class="mp-opt">اختبر حفظك ${seg('hide', [[0, 'النص ظاهر'], [1, 'أخفِ النص']], s.hide)}</div>
-          </div></div>
-          <div class="mp-foot"><span class="mp-credit">${s.credit}${s.hide ? ' — النص مخفي: مرّر الفأرة على آية لتظهر.' : ''}${s.mode ? ' — الربط التراكمي: بعد كل آية جديدة تُقرأ الآيات من أول المقطع حتى هي.' : ''}</span>
-            <button class="mp-sm" data-m="download" ${s.downloading ? 'disabled' : ''}>⬇ حمّل السورة للاستماع بلا إنترنت</button></div></div>`;
+          box.innerHTML = `
+            <div class="mp-head"><span class="mp-av">${ico('head', 22)}</span><div><strong>المصحف المعلم</strong><small>الشيخ محمود خليل الحصري</small></div>
+              <button class="mp-x" data-m="close" title="إغلاق">${ico('close', 18)}</button></div>
+            <div class="mp-card mp-now">
+              <div class="mp-sura">سورة ${s.sura}</div>
+              <div class="mp-aya">الآية ${ar(s.aya)} <small>من ${ar(s.of)}</small></div>
+              <div class="mp-line">${line}</div><div class="mp-dots">${dots}</div>
+              <div class="mp-tr">
+                <button class="mp-sk" data-m="prev" title="الآية السابقة">${ico('right', 20)}</button>
+                <button class="mp-big" data-m="play" title="${s.playing ? 'إيقاف' : 'تشغيل'}">${ico(s.playing ? 'pause' : 'play', 24)}</button>
+                <button class="mp-sk" data-m="next" title="الآية التالية">${ico('left', 20)}</button>
+              </div>
+            </div>
+            <div class="mp-card"><h4>📘 الحفظ</h4>
+              <div class="mp-f"><label>المقطع</label><div class="mp-range"><span>من</span>${num('from', s.from, s.max)}<span>إلى</span>${num('to', s.to, s.max)}</div></div>
+              <div class="mp-f"><label>كرّر كل آية</label>${seg('repeat', [[1, 'مرة'], [3, '٣'], [5, '٥'], [10, '١٠'], [20, '٢٠']], s.repeat)}</div>
+              <div class="mp-f"><label>ثم كرّر المقطع</label>${seg('loop', [[1, 'مرة'], [3, '٣'], [5, '٥'], [0, 'دائمًا']], s.loop)}</div>
+              <div class="mp-f"><label>الطريقة</label>${seg('mode', [[0, 'آية آية'], [1, 'ربط تراكمي']], s.mode)}
+                ${s.mode ? '<div class="mp-note">بعد كل آية جديدة تُقرأ الآيات من أول المقطع حتى هي.</div>' : ''}</div>
+            </div>
+            <div class="mp-card"><h4>🎙 الاستماع</h4>
+              <div class="mp-f"><label>وقت الترديد بعد الآية</label>${seg('pause', [[0, 'كالتسجيل'], [1, 'أطول'], [2, 'أطول كثيرًا']], s.pause)}</div>
+              <div class="mp-f"><label>سرعة التلاوة</label>${seg('rate', [[75, 'أبطأ'], [100, 'عادية'], [125, 'أسرع']], s.rate)}</div>
+            </div>
+            <div class="mp-card"><h4>✅ اختبر حفظك</h4>${seg('hide', [[0, 'النص ظاهر'], [1, 'أخفِ النص']], s.hide)}
+              ${s.hide ? '<div class="mp-note">النص مخفي: مرّر الفأرة على آية لتظهر.</div>' : ''}</div>
+            <button class="mp-dl" data-m="download" ${s.downloading ? 'disabled' : ''}>${ico('save', 16)}حمّل السورة للاستماع بلا إنترنت</button>
+            <div class="mp-credit">${s.credit}</div>`;
+          box.querySelectorAll('.mp-in').forEach(inp => {
+            const send = () => { const v = parseInt(String(inp.value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10);
+              const cur = inp.dataset.k === 'from' ? s.from : s.to;
+              if (v >= 1) post('m:' + inp.dataset.k + ':' + Math.min(v, +inp.dataset.max)); else inp.value = cur; };
+            inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = inp.dataset.k === 'from' ? s.from : s.to; inp.blur(); } });
+            inp.addEventListener('change', send);
+            inp.addEventListener('focus', () => inp.select());
+          });
+          if (typing) { const inp = box.querySelector(`.mp-in[data-k="${typing.k}"]`); if (inp) { inp.value = typing.v; inp.focus(); try { inp.setSelectionRange(typing.a, typing.b); } catch (e) {} } }
         }
         document.addEventListener('click', e => { const b = e.target.closest('#mplayer [data-m]'); if (b) { e.stopPropagation(); if (!b.disabled) post('m:' + b.dataset.m); } }, true);
         """;
