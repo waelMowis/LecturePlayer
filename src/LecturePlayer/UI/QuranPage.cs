@@ -13,9 +13,10 @@ namespace LecturePlayer.UI;
 /// - «وقفت هنا»: الضغط على آية يضع عليها علامة تُحفظ في سجل المتابعة فتتزامن، وتُفتح عليها على أي جهاز.
 /// - الورد: البقاء على الصفحة مدة القراءة ثم الانتقال إلى التالية (أو بلوغها بالتمرير في عرض السورة) يُحسب صفحة.
 /// </summary>
-internal sealed class QuranPage : Panel
+internal sealed partial class QuranPage : Panel
 {
-    public sealed record Host(Func<Quran?> Quran, Func<IbadaLog?> Log, Action Save, string Device, Func<DateOnly> Today, Func<int> ReadSeconds, Func<IbadaSettings> Settings, Action SaveSettings);
+    public sealed record Host(Func<Quran?> Quran, Func<IbadaLog?> Log, Action Save, string Device, Func<DateOnly> Today, Func<int> ReadSeconds, Func<IbadaSettings> Settings, Action SaveSettings,
+        IQuranAudio? Audio = null);
 
     private readonly Host _h;
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(27, 27, 29) };
@@ -23,7 +24,9 @@ internal sealed class QuranPage : Panel
     private readonly NumberBox _pageBox = new() { Minimum = 1, Maximum = 604, Value = 1 };
     private readonly PillButton _prev = new("‹ السابقة"), _next = new("التالية ›"), _site = new("اقرأها على surahquran.com");
     private readonly PillButton _modePage = new("بالصفحات"), _modeSura = new("السورة كاملة");
-    private readonly PillButton _scroll = new("▶  تمرير تلقائي"), _slower = new("−"), _faster = new("+"), _goMark = new("🔖");
+    private readonly PillButton _scroll = new("▶  تمرير تلقائي"), _slower = new("−"), _faster = new("+"), _goMark = new("🔖"), _theme = new("");
+    private readonly FlowLayoutPanel _bar1, _bar2;
+    private readonly Panel _footBar;
     private readonly Label _speed = new(), _foot = new(), _empty = new();
     private int _page = 1, _suraShown = 1;
     private DateTime _openedUtc = DateTime.UtcNow;
@@ -47,24 +50,27 @@ internal sealed class QuranPage : Panel
         _h = h;
         BackColor = Theme.Window;
         RightToLeft = RightToLeft.Yes;
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Window, Padding = new Padding(0, 4, 0, 0) };
+        var bar = _bar1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Window, Padding = new Padding(0, 4, 0, 0) };
         FormKit.Style(_sura); _sura.Size = new Size(190, 34);
         FormKit.Style(_pageBox); _pageBox.Size = new Size(90, 34);
         var sep = new Panel { Width = 18, Height = 30, BackColor = Theme.Window };
         bar.Controls.AddRange(new Control[] { _sura, _pageBox, _next, _prev, sep, _modePage, _modeSura });
 
-        var bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Window };
+        var bar2 = _bar2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Theme.Window };
         _speed.AutoSize = false; _speed.Size = new Size(110, 32); _speed.TextAlign = ContentAlignment.MiddleCenter; _speed.ForeColor = Theme.Muted;
-        bar2.Controls.AddRange(new Control[] { _scroll, _slower, _speed, _faster, new Panel { Width = 18, Height = 30, BackColor = Theme.Window }, _goMark });
+        bar2.Controls.AddRange(new Control[] { _scroll, _slower, _speed, _faster, new Panel { Width = 18, Height = 30, BackColor = Theme.Window }, _theme, _muallim, _goMark });
 
         _foot.Dock = DockStyle.Fill; _foot.ForeColor = Theme.Muted; _foot.Font = new Font("Segoe UI", 8.5f); _foot.TextAlign = ContentAlignment.MiddleRight;
         _foot.Text = Quran.Attribution + "  اضغط آية لتضع عليها «وقفت هنا».";
-        var footBar = new Panel { Dock = DockStyle.Bottom, Height = 40, BackColor = Theme.Window };
+        var footBar = _footBar = new Panel { Dock = DockStyle.Bottom, Height = 40, BackColor = Theme.Window };
         _site.Dock = DockStyle.Left;
         footBar.Controls.Add(_foot); footBar.Controls.Add(_site);
         _empty.Dock = DockStyle.Fill; _empty.ForeColor = Theme.Muted; _empty.TextAlign = ContentAlignment.MiddleCenter; _empty.Visible = false;
         _empty.Text = "لم يُضمَّن نص المصحف في هذا الإصدار.";
-        Controls.Add(_web); Controls.Add(_empty); Controls.Add(footBar); Controls.Add(bar2); Controls.Add(bar);
+        BuildMuallimBar();
+        Controls.Add(_web); Controls.Add(_empty); Controls.Add(footBar); Controls.Add(_mBar); Controls.Add(bar2); Controls.Add(bar);
+        _theme.Click += (_, _) => ToggleTheme();
+        ApplyTheme();
 
         _prev.Click += (_, _) => { if (SuraMode) GoSura(_suraShown - 1); else Go(_page - 1); };
         _next.Click += (_, _) => { if (SuraMode) GoSura(_suraShown + 1); else Go(_page + 1); };
@@ -86,6 +92,7 @@ internal sealed class QuranPage : Panel
     /// <summary>عند ظهور الصفحة: يجهّز القارئ ويفتح على علامة «وقفت هنا» إن وُجدت، وإلا آخر صفحة.</summary>
     public async void OnShown()
     {
+        ApplyTheme();
         var q = _h.Quran();
         _empty.Visible = q == null;
         _web.Visible = q != null;
@@ -203,8 +210,11 @@ internal sealed class QuranPage : Panel
         _prev.Enabled = SuraMode ? _suraShown > 1 : page > 1;
         _next.Enabled = SuraMode ? _suraShown < q.Suras.Count : page < q.PageCount;
         var log = _h.Log();
+        _shown = ayahs.Select(x => (x.Sura, x.Aya)).ToHashSet();
+        string? playId = PlayingAyah is { } pl && _shown.Contains(pl) ? $"a{pl.Sura}_{pl.Aya}" : null;
         HtmlForTest = BuildHtml(q, ayahs, sura > 0 ? null : page, log?.MarkSura ?? 0, log?.MarkAya ?? 0,
-            markSura is int s && markAya is int a ? $"a{s}_{a}" : null, sura > 0 ? q : null);
+            markSura is int s && markAya is int a ? $"a{s}_{a}" : playId, sura > 0 ? q : null, Light, playId);
+        if (!MuallimActive) ResetMuallimRange(ayahs);
         if (_scrolling) SetScrolling(false);
         UpdateBars();
         Navigate();
@@ -290,6 +300,7 @@ internal sealed class QuranPage : Panel
                 }
                 Exec($"masarMark('a{s}_{a}')");
                 UpdateBars();
+                if (MuallimActive || _mBar.Visible) MuallimStartAt(s, a);
                 break;
             case "page" when parts.Length == 2 && int.TryParse(parts[1], out int p):
                 if (p != _page)
@@ -309,17 +320,23 @@ internal sealed class QuranPage : Panel
     /// الصفحة: الآيات كما في النص (مع ترميز HTML فقط) ورقم كل آية بعدها، وعنوان السورة عند بدايتها،
     /// وفي عرض السورة فاصل عند كل صفحة. والآية ذات العلامة مميَّزة، والصفحة تمرّر إلى الهدف عند فتحها.
     /// </summary>
-    internal static string BuildHtml(Quran q, IReadOnlyList<Quran.Ayah> ayahs, int? page, int markSura, int markAya, string? target, Quran? pagesOf)
+    /// <param name="light">لون الصفحة الفاتح (ورق المصحف) بدل الغامق.</param>
+    /// <param name="playing">الآية التي يقرؤها «المصحف المعلم» الآن (تُظلَّل).</param>
+    internal static string BuildHtml(Quran q, IReadOnlyList<Quran.Ayah> ayahs, int? page, int markSura, int markAya, string? target, Quran? pagesOf,
+        bool light = false, string? playing = null)
     {
         var sb = new StringBuilder();
-        sb.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><style>")
+        sb.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"").Append(light ? " class=\"light\"" : "").Append("><head><meta charset=\"utf-8\"><style>")
           .Append(FontCss())
-          .Append("body{background:#1b1b1d;color:#e6e6e6;margin:0 auto;max-width:980px;padding:22px 34px 60vh;font-family:'AmiriQuranMasar','Amiri Quran','Traditional Arabic',serif;font-size:30px;line-height:2.2;text-align:justify}")
-          .Append(".sura{margin:18px 0 8px;text-align:center;font-size:24px;color:#c9b47a;border-top:1px solid #444;border-bottom:1px solid #444;padding:2px 0}")
+          .Append(ThemeCss())
+          .Append("body{background:var(--bg);color:var(--fg);margin:0 auto;max-width:980px;padding:22px 34px 60vh;font-family:'AmiriQuranMasar','Amiri Quran','Traditional Arabic',serif;font-size:30px;line-height:2.2;text-align:justify}")
+          .Append("html{background:var(--bg)}")
+          .Append(".sura{margin:18px 0 8px;text-align:center;font-size:24px;color:var(--gold);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:2px 0}")
           .Append(".basmala{text-align:center;margin:6px 0 10px;font-size:1.05em}")
-          .Append(".a{cursor:pointer;border-radius:6px}.a:hover{background:#2a2f38}.bm{background:#2f4a33 !important;box-shadow:0 0 0 2px #4c7a52}")
-          .Append(".n{color:#c9b47a;font-size:.8em}.pg{text-align:center;color:#888;font-size:14px;font-family:'Segoe UI',sans-serif;margin:14px 0}")
-          .Append(".pb{text-align:center;color:#777;font-size:13px;font-family:'Segoe UI',sans-serif;border-top:1px dashed #3a3a3a;margin:16px 0 6px;padding-top:4px}")
+          .Append(".a{cursor:pointer;border-radius:6px}.a:hover{background:var(--hover)}.bm{background:var(--mark) !important;box-shadow:0 0 0 2px var(--ring)}")
+          .Append(".play{background:var(--play) !important;border-radius:6px}")
+          .Append(".n{color:var(--gold);font-size:.8em}.pg{text-align:center;color:var(--muted);font-size:14px;font-family:'Segoe UI',sans-serif;margin:14px 0}")
+          .Append(".pb{text-align:center;color:var(--muted);font-size:13px;font-family:'Segoe UI',sans-serif;border-top:1px dashed var(--rule);margin:16px 0 6px;padding-top:4px}")
           .Append("</style></head><body>");
         int lastPage = 0;
         foreach (var a in ayahs)
@@ -337,7 +354,8 @@ internal sealed class QuranPage : Panel
                 var (has, rest) = Quran.SplitBasmala(text);
                 if (has) { sb.Append("<div class=\"basmala\">").Append(WebUtility.HtmlEncode(Quran.Basmala)).Append("</div>"); text = rest; }
             }
-            sb.Append("<span class=\"a").Append(bm ? " bm" : "").Append("\" id=\"a").Append(a.Sura).Append('_').Append(a.Aya)
+            bool pl = playing == $"a{a.Sura}_{a.Aya}";
+            sb.Append("<span class=\"a").Append(bm ? " bm" : "").Append(pl ? " play" : "").Append("\" id=\"a").Append(a.Sura).Append('_').Append(a.Aya)
               .Append("\" data-s=\"").Append(a.Sura).Append("\" data-a=\"").Append(a.Aya).Append("\">")
               .Append(WebUtility.HtmlEncode(text)).Append("</span> <span class=\"n\">﴿")
               .Append(ArabicDigits(a.Aya)).Append("﴾</span> ");
@@ -356,6 +374,8 @@ internal sealed class QuranPage : Panel
         document.addEventListener('click', e => { const a = e.target.closest('.a'); if (a) post('mark:' + a.dataset.s + ':' + a.dataset.a); });
         function masarMark(id) { document.querySelectorAll('.bm').forEach(x => x.classList.remove('bm')); const el = document.getElementById(id); if (el) el.classList.add('bm'); }
         function masarGo(id) { const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'center' }); } }
+        function masarPlay(id) { document.querySelectorAll('.play').forEach(x => x.classList.remove('play')); const el = id && document.getElementById(id); if (el) { el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+        function masarTheme(light) { document.documentElement.classList.toggle('light', !!light); }
         let speed = 0, raf = 0, last = 0, acc = 0;
         function step(t) { if (!speed) return; if (last) { acc += speed * (t - last) / 1000; const d = Math.floor(acc); if (d >= 1) { acc -= d; window.scrollBy(0, d); } }
           last = t; const se = document.scrollingElement; if (se.scrollTop + window.innerHeight >= se.scrollHeight - 2) { masarStop(); post('stopped'); return; } raf = requestAnimationFrame(step); }
@@ -368,6 +388,47 @@ internal sealed class QuranPage : Panel
         window.addEventListener('scroll', () => { const p = topPage(); if (p && p !== shownPage) { if (shownPage) post('page:' + p); shownPage = p; } }, { passive: true });
         window.addEventListener('load', () => { shownPage = topPage(); });
         """;
+
+    /// <summary>ألوان الصفحة متغيرات CSS: الغامق افتراضيًا، والفاتح مع الصنف «light» (فيتبدل اللون دون إعادة تحميل الصفحة).</summary>
+    private static string ThemeCss()
+    {
+        static string Vars(ReaderTheme.Colors c) =>
+            $"--bg:{ReaderTheme.Css(c.Card)};--fg:{ReaderTheme.Css(c.Text)};--gold:{ReaderTheme.Css(c.Gold)};--rule:{ReaderTheme.Css(c.Rule)};" +
+            $"--hover:{ReaderTheme.Css(c.Hover)};--mark:{ReaderTheme.Css(c.Mark)};--ring:{ReaderTheme.Css(c.MarkRing)};--play:{ReaderTheme.Css(c.Play)};--muted:{ReaderTheme.Css(c.Muted)}";
+        var dark = ReaderTheme.Dark with { Card = Color.FromArgb(27, 27, 29), Text = Color.FromArgb(230, 230, 230), Muted = Color.FromArgb(136, 136, 136) };
+        return ":root{" + Vars(dark) + "}html.light{" + Vars(ReaderTheme.Light) + "}";
+    }
+
+    private bool Light => _h.Settings().ReaderLight;
+    internal bool LightForTest => Light;
+    internal void ToggleThemeForTest() => ToggleTheme();
+
+    private void ToggleTheme()
+    {
+        _h.Settings().ReaderLight = !Light;
+        _h.SaveSettings();
+        ApplyTheme();
+        Exec($"masarTheme({(Light ? "true" : "false")})");
+        var q = _h.Quran();
+        if (q != null && HtmlForTest.Length > 0)
+            HtmlForTest = HtmlForTest.Replace("<html lang=\"ar\" dir=\"rtl\" class=\"light\">", "<html lang=\"ar\" dir=\"rtl\">")
+                                     .Replace("<html lang=\"ar\" dir=\"rtl\">", Light ? "<html lang=\"ar\" dir=\"rtl\" class=\"light\">" : "<html lang=\"ar\" dir=\"rtl\">");
+    }
+
+    /// <summary>ألوان الأشرطة حول الصفحة وخلفية WebView2 حسب «فاتح/غامق».</summary>
+    private void ApplyTheme()
+    {
+        var c = ReaderTheme.For(Light);
+        _theme.Text = ReaderTheme.ToggleText(Light);
+        BackColor = _bar1.BackColor = _bar2.BackColor = _footBar.BackColor = _mBar.BackColor = c.Back;
+        foreach (Control x in _bar1.Controls) if (x is Panel) x.BackColor = c.Back;
+        foreach (Control x in _bar2.Controls) if (x is Panel) x.BackColor = c.Back;
+        _speed.BackColor = _foot.BackColor = _empty.BackColor = _mStatus.BackColor = c.Back;
+        foreach (var l in _mBar.Controls.OfType<Label>()) { l.BackColor = c.Back; l.ForeColor = c.Muted; }
+        _speed.ForeColor = _foot.ForeColor = _empty.ForeColor = c.Muted;
+        try { _web.DefaultBackgroundColor = Light ? ReaderTheme.Light.Card : Color.FromArgb(27, 27, 29); } catch { }
+        Invalidate(true);
+    }
 
     internal static string ArabicDigits(int n) => new(n.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => (char)('٠' + (c - '0'))).ToArray());
 

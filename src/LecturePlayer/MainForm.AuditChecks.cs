@@ -354,6 +354,7 @@ internal sealed partial class MainForm
             RunIbadaViewChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunPerfChecks(A);
             RunIbadaTextChecks(A);
+            RunReaderChecks(A);
             RunTopBarChecks(A);
             RunOpenCloseChecks(A, dir);
             RunPlanChecks(A, dir);

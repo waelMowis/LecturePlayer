@@ -1,0 +1,178 @@
+using LecturePlayer.Data;
+using LecturePlayer.UI;
+
+namespace LecturePlayer;
+
+/// <summary>
+/// فحوص 4.3.150 (RD-01..RD-06): الأذكار تظهر كاملة بلا قصّ على أي حجم، وزر «فاتح/غامق» للأذكار والمصحف،
+/// و«المصحف المعلم» (ترتيب التكرار، وحفظ الآيات على الجهاز، والتشغيل والتظليل والتوقف).
+/// </summary>
+internal sealed partial class MainForm
+{
+    private sealed class FakeQuranAudio : IQuranAudio
+    {
+        public readonly List<string> Played = new();
+        public int Stops;
+        public Action<bool>? Ended;
+        public void Play(string file, Action<bool> ended) { Played.Add(Path.GetFileName(file)); Ended = ended; }
+        public void Stop() => Stops++;
+    }
+
+    private void RunReaderChecks(Action<string, string, Func<string?>> A)
+    {
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
+
+        A("RD-01", "الأذكار الستون تظهر كاملة بلا قصّ (أصبحنا وأصبح الملك لله، وآية الكرسي، وآخر البقرة) في نافذة صغيرة وكبيرة", () =>
+        {
+            if (AdhkarBook.Current.Categories.Count == 0) return "لا أذكار مضمّنة";
+            var progress = new Dictionary<string, (DateOnly Day, AdhkarProgress P)>();
+            foreach (var size in new[] { new Size(640, 380), new Size(900, 560), new Size(1600, 900) })
+            {
+                using var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), Size = size };
+                var page = new AdhkarPage(() => AdhkarBook.Current, () => new DateOnly(2026, 12, 11), progress) { Dock = DockStyle.Fill };
+                host.Controls.Add(page);
+                host.Show();
+                Application.DoEvents();
+                try
+                {
+                    if (page.FirstClippedForTest() is string why) return $"{size.Width}×{size.Height}: {why}";
+                }
+                finally { host.Close(); }
+            }
+            return null;
+        });
+
+        A("RD-02", "زر «فاتح/غامق»: يبدّل ألوان الأذكار والمصحف معًا ويُحفظ في الإعدادات", () =>
+        {
+            bool old = _settings.Ibada.ReaderLight;
+            try
+            {
+                _settings.Ibada.ReaderLight = false;
+                var progress = new Dictionary<string, (DateOnly Day, AdhkarProgress P)>();
+                using var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), Size = new Size(900, 560) };
+                var page = new AdhkarPage(() => AdhkarBook.Current, () => new DateOnly(2026, 12, 11), progress, () => _settings.Ibada, () => { }) { Dock = DockStyle.Fill };
+                host.Controls.Add(page);
+                host.Show();
+                if (page.CardColorForTest != ReaderTheme.Dark.Card) return "الغامق ليس لون الكارت المعتاد";
+                page.ToggleThemeForTest();
+                if (!_settings.Ibada.ReaderLight) return "لم يُحفظ الاختيار";
+                if (page.CardColorForTest != ReaderTheme.Light.Card || page.CardColorForTest.GetBrightness() < 0.8f) return "الكارت لم يصر فاتحًا";
+                host.Close();
+                var q = Quran.Current;
+                if (q == null) return "لا مصحف مضمّن";
+                string light = QuranPage.BuildHtml(q, q.Page(1), 1, 0, 0, null, null, light: true);
+                string dark = QuranPage.BuildHtml(q, q.Page(1), 1, 0, 0, null, null);
+                if (!light.Contains("<html lang=\"ar\" dir=\"rtl\" class=\"light\">") || dark.Contains("class=\"light\"")) return "صنف الصفحة الفاتحة";
+                if (!dark.Contains("html.light{--bg:" + ReaderTheme.Css(ReaderTheme.Light.Card))) return "ألوان الفاتح في CSS";
+                if (_quranPage is { } qp && qp.LightForTest != _settings.Ibada.ReaderLight) return "المصحف لا يقرأ الاختيار نفسه";
+                return null;
+            }
+            finally { _settings.Ibada.ReaderLight = old; }
+        });
+
+        A("RD-03", "المصحف المعلم: تكرار كل آية ثم التالية، وتكرار المقطع، و«بلا توقف» يعود لأوله", () =>
+        {
+            var ayahs = new List<(int, int)> { (1, 1), (1, 2) };
+            var p = new MuallimPlan(ayahs, repeat: 3, loop: 1);
+            var seq = new List<string> { $"{p.Current.Aya}" };
+            while (p.Advance()) seq.Add($"{p.Current.Aya}");
+            if (string.Join(",", seq) != "1,1,1,2,2,2") return "التكرار: " + string.Join(",", seq);
+            p = new MuallimPlan(ayahs, 1, 2);
+            seq = new() { $"{p.Current.Aya}" };
+            while (p.Advance()) seq.Add($"{p.Current.Aya}");
+            if (string.Join(",", seq) != "1,2,1,2") return "تكرار المقطع: " + string.Join(",", seq);
+            p = new MuallimPlan(ayahs, 1, 0);
+            for (int i = 0; i < 50; i++) if (!p.Advance()) return "«بلا توقف» توقف";
+            p.JumpTo(1);
+            return p.Current == (1, 2) && p.RepeatDone == 0 && p.IndexOf(1, 2) == 1 && p.IndexOf(2, 1) == -1 ? null : "الانتقال إلى آية";
+        });
+
+        string dir = Path.Combine(Path.GetTempPath(), "masar-muallim-" + Guid.NewGuid().ToString("N"));
+        var oldDir = MuallimAudio.CacheDirForTest; var oldFetch = MuallimAudio.FetchForTest;
+        int fetches = 0;
+        var mp3 = new byte[2048]; mp3[0] = (byte)'I'; mp3[1] = (byte)'D'; mp3[2] = (byte)'3';
+        try
+        {
+            MuallimAudio.CacheDirForTest = dir;
+            MuallimAudio.FetchForTest = async (s, a, ct) => { Interlocked.Increment(ref fetches); await Task.Delay(5, ct); return s == 99 ? "<html>not found</html>"u8.ToArray() : mp3; };
+
+            A("RD-04", "صوت الآية: رابط EveryAyah للحصري المعلم، ويُحفظ على الجهاز فلا يُنزَّل مرتين، ويُرفض ما ليس ملف صوت", () =>
+            {
+                if (MuallimAudio.Url(2, 255) != "https://everyayah.com/data/Husary_Muallim_128kbps/002255.mp3") return "الرابط: " + MuallimAudio.Url(2, 255);
+                var t = MuallimAudio.GetAsync(1, 3);
+                if (!Until(() => t.IsCompleted, 5000) || t.IsFaulted) return "لم يُنزَّل: " + t.Exception?.InnerException?.Message;
+                if (!MuallimAudio.Has(1, 3) || File.Exists(MuallimAudio.PathOf(1, 3) + ".part")) return "لم يُحفظ";
+                int before = fetches;
+                var again = MuallimAudio.GetAsync(1, 3);
+                if (!again.IsCompleted || fetches != before) return "نُزّل مرة ثانية";
+                var bad = MuallimAudio.GetAsync(99, 1);
+                Until(() => bad.IsCompleted, 5000);
+                if (!bad.IsFaulted || MuallimAudio.Has(99, 1)) return "حُفظت صفحة خطأ على أنها صوت";
+                return MuallimAudio.LooksLikeMp3(new byte[] { 0xFF, 0xFB }.Concat(new byte[1000]).ToArray()) ? null : "إطار MP3 بلا ID3";
+            });
+
+            var oldAudio = QuranAudioForTest;
+            var oldIb = (_settings.Ibada.MuallimRepeat, _settings.Ibada.MuallimPause, _settings.Ibada.MuallimLoop, _settings.Ibada.QuranMode);
+            var fake = new FakeQuranAudio();
+            try
+            {
+                QuranAudioForTest = fake;
+                A("RD-05", "المصحف المعلم: يبدأ من أول الصفحة، والآية الجارية مظلّلة، ثم التالية، والضغط على آية يبدأ منها", () =>
+                {
+                    if (Quran.Current == null) return "لا مصحف مضمّن";
+                    _settings.Ibada.QuranMode = "page";
+                    ShowIbada("quran");
+                    var page = _quranPage;
+                    if (page == null || !IbadaShown) return "لم تُفتح";
+                    page.Go(1);
+                    page.ShowMuallimBarForTest(true);
+                    if (!page.MuallimBarVisibleForTest) return "الشريط لم يظهر";
+                    if (page.MuallimRangeForTest != (1, 1, 7)) return "المقطع الافتراضي: " + page.MuallimRangeForTest;
+                    page.StartMuallim();
+                    if (!Until(() => fake.Played.Count == 1, 5000)) return "لم تبدأ التلاوة";
+                    if (fake.Played[0] != "001001.mp3") return "أول آية: " + fake.Played[0];
+                    if (!page.HtmlForTest.Contains("class=\"a play\" id=\"a1_1\"") && !page.HtmlForTest.Contains("class=\"a bm play\" id=\"a1_1\"")) return "الآية الجارية غير مظلّلة";
+                    page.AyahEndedForTest(true);
+                    page.AfterPauseForTest();
+                    if (!Until(() => fake.Played.Count == 2, 5000) || fake.Played[1] != "001002.mp3") return "لم تنتقل للتالية: " + string.Join(",", fake.Played);
+                    page.MuallimStartAtForTest(1, 5);
+                    if (!Until(() => fake.Played.Count == 3, 5000) || fake.Played[2] != "001005.mp3") return "الضغط على آية: " + string.Join(",", fake.Played);
+                    if (page.PlayingForTest != (1, 5)) return "الآية الجارية: " + page.PlayingForTest;
+                    return null;
+                });
+
+                A("RD-06", "المصحف المعلم يقف عند إخفاء «عبادتي» وعند الأذان، وعند آخر المقطع", () =>
+                {
+                    var page = _quranPage;
+                    if (page == null) return "لا صفحة";
+                    if (!page.MuallimActiveForTest) { ShowIbada("quran"); page.MuallimStartAtForTest(1, 6); Until(() => page.MuallimActiveForTest, 2000); }
+                    int stops = fake.Stops;
+                    HideIbadaView();
+                    if (page.MuallimActiveForTest || fake.Stops <= stops) return "لم تقف عند الإخفاء";
+                    ShowIbada("quran");
+                    page.MuallimStartAtForTest(1, 7);
+                    if (!Until(() => fake.Played.LastOrDefault() == "001007.mp3", 5000)) return "لم تبدأ من الآية 7";
+                    page.AyahEndedForTest(true);
+                    page.AfterPauseForTest();
+                    if (page.MuallimActiveForTest) return "لم تقف عند آخر المقطع";
+                    if (!page.MuallimStatusForTest.Contains("انتهى")) return "رسالة النهاية: " + page.MuallimStatusForTest;
+                    page.MuallimStartAtForTest(1, 1);
+                    StopQuranAudio();
+                    return page.MuallimActiveForTest ? "لم تقف عند الأذان" : null;
+                });
+            }
+            finally
+            {
+                _quranPage?.ShowMuallimBarForTest(false);
+                HideIbadaView(); Application.DoEvents();
+                QuranAudioForTest = oldAudio;
+                (_settings.Ibada.MuallimRepeat, _settings.Ibada.MuallimPause, _settings.Ibada.MuallimLoop, _settings.Ibada.QuranMode) = oldIb;
+            }
+        }
+        finally
+        {
+            MuallimAudio.CacheDirForTest = oldDir; MuallimAudio.FetchForTest = oldFetch;
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+}

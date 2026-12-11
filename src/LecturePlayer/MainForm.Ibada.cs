@@ -73,6 +73,7 @@ internal sealed partial class MainForm
     {
         HidePlanView();   // «خطتي» مثل «عبادتي»: يختفي عند فتح أي محتوى
         if (_ibadaView is not { Visible: true } v) return;
+        StopQuranAudio();
         v.Visible = false;
         ControlChromeVisible = _ibadaChromeWas;
         RefreshTabStrip();
@@ -417,6 +418,7 @@ internal sealed partial class MainForm
         string name = PrayerTimes.Names[(int)p];
         bool quiet = IbadaQuiet;
         _ibadaPausedVideo = false;
+        StopQuranAudio();   // تلاوة المصحف المعلم تقف عند الأذان
         // التبويب يومض حتى يُلتفت إليه (حتى على شاشة الفصل: الوميض بصري صامت)
         if (s.FlashAtAdhan) { _ibadaAlert = (p, at); RefreshTabStrip(); }
         if (!quiet && s.PauseAtAdhan && PlayingNow)
