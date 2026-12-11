@@ -457,7 +457,8 @@ body.is-mobile .mobile-note { display: block; }
   "use strict";
   var REPO = "waelMowis/LecturePlayer";
   var FALLBACK = "https://github.com/" + REPO + "/releases/latest";
-  var FORM_URL = "https://formsubmit.co/ajax/wael@waelmohamed.com";
+  var FORM_URL = "https://api.web3forms.com/submit";
+  var FORM_KEY = "WEB3FORMS_KEY"; // مفتاح Web3Forms العام (يصل إلى wael@waelmohamed.com)
 
   document.getElementById("yr").textContent = new Date().getFullYear();
 
@@ -539,20 +540,23 @@ body.is-mobile .mobile-note { display: block; }
     if (f.get("_honey")) { return; }
     var type = f.get("type") || "رسالة";
     var data = {
-      "الاسم": f.get("name"), email: f.get("email"), "النوع": type,
+      email: f.get("email"), "النوع": type,
       "الإصدار": f.get("version") || "—", "الصفة": f.get("role") || "—", "الرسالة": f.get("message"),
-      _subject: "مسار — " + type + " من " + f.get("name"), _template: "table", _captcha: "false"
+      access_key: FORM_KEY, subject: "مسار — " + type + " من " + f.get("name"), from_name: "صفحة مسار",
+      name: f.get("name"), replyto: f.get("email")
     };
+    var ac = "AbortController" in window ? new AbortController() : null;
+    var timer = ac && setTimeout(function () { ac.abort(); }, 20000);
     send.disabled = true; send.textContent = "جارٍ الإرسال…";
-    fetch(FORM_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok || String(j.success) !== "true") { throw new Error(j.message || r.status); } }); })
+    fetch(FORM_URL, { method: "POST", signal: ac ? ac.signal : undefined, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.success !== true) { throw new Error(j.message || r.status); } }); })
       .then(function () {
         form.reset(); status.textContent = "وصلت رسالتك، شكرًا لك. سنرد عليك على بريدك قريبًا."; status.classList.add("ok");
       })
       .catch(function () {
         status.innerHTML = 'تعذّر الإرسال الآن. راسلنا مباشرة على <a href="mailto:wael@waelmohamed.com">wael@waelmohamed.com</a>.'; status.classList.add("err");
       })
-      .then(function () { send.disabled = false; send.textContent = "أرسل الرسالة"; });
+      .then(function () { if (timer) { clearTimeout(timer); } send.disabled = false; send.textContent = "أرسل الرسالة"; });
   });
 })();
 </script>
