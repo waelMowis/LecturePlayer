@@ -63,6 +63,16 @@ public sealed class IbadaSettings
     /// <summary>سرعة التمرير التلقائي في المصحف (نقطة في الثانية).</summary>
     public int QuranScrollSpeed { get; set; } = 24;
 
+    /// <summary>لون شاشتي القراءة (الأذكار والمصحف): فاتح بدل الغامق.</summary>
+    public bool ReaderLight { get; set; }
+
+    /// <summary>المصحف المعلم: تكرار كل آية (1، 3، 5، 10).</summary>
+    public int MuallimRepeat { get; set; } = 1;
+    /// <summary>المصحف المعلم: وقت ترديد إضافي فوق سكتة التسجيل (0 كما في التسجيل، 1 نصف مدة الآية، 2 مثلها).</summary>
+    public int MuallimPause { get; set; }
+    /// <summary>المصحف المعلم: تكرار المقطع كله (1، 3، 0 = بلا حد).</summary>
+    public int MuallimLoop { get; set; } = 1;
+
     public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
 
     public PrayerTimes.Day? Today(DateTime nowAtPlace) => Place == null ? null : For(DateOnly.FromDateTime(nowAtPlace));
