@@ -306,7 +306,7 @@ internal sealed partial class MainForm
         items.Add(Sep());
         items.Add(MenuItem("➕  فيديوهات من الجهاز…", () => AddVideosDialog(g)));
         items.Add(MenuItem("➕  فيديوهات من يوتيوب…", () => AddUrlsDialog(null, g)));
-        items.Add(MenuItem("🔎  ابحث في يوتيوب وأضف هنا…", () => ShowYtSearch(g)));
+        items.Add(MenuItem("➕  فيديوهات من بحث يوتيوب…", () => ShowYtSearch(g)));
         items.Add(MenuItem("➕  مرفقات (PDF، شرائح، كود)…", () => AddAttachmentFiles(g)));
         items.Add(MenuItem("➕  محاضرة جديدة بعدها…", () => AddGroup(after: g)));
         if (BoardOf(g) == null) items.Add(MenuItem("➕  سبورة لهذه المحاضرة (اشرح/لخّص بالرسم)…", () => OpenLectureBoard(g)));
