@@ -21,10 +21,10 @@ internal partial class MainForm
         var top = _menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
         Check(top.Take(10).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الدفاتر", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
         var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
-        Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر") && bar.IndexOf(_boardQuick) == bar.Count - 3 && bar.IndexOf(_notebookQuick) == bar.Count - 2 && bar.IndexOf(_lessonQuick) == bar.Count - 1,
-            "quick board, notebook and lesson buttons after the menus");
+        Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر") && bar.IndexOf(_boardQuick) == bar.Count - 4 && bar.IndexOf(_notebookQuick) == bar.Count - 3 && bar.IndexOf(_lessonQuick) == bar.Count - 2 && bar.IndexOf(_ytQuick) == bar.Count - 1,
+            "quick board, notebook, lesson and YouTube buttons after the menus");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
-        var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _lessonMenu && i != _lessonQuick).ToList();
+        var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _lessonMenu && i != _lessonQuick && i != _ytQuick).ToList();
         foreach (var m in others) m.ShowDropDown();
         foreach (var m in others) m.HideDropDown();
         var stray = others.SelectMany(m => All(m.DropDownItems)).Where(i => (i.Text!.Contains("سبورة") || i.Text.Contains("دفتر")) && !i.Text.StartsWith("تراجع") && !i.Text.StartsWith("إعادة")).Select(i => i.Text).ToList();

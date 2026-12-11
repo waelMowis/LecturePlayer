@@ -839,6 +839,7 @@ internal sealed partial class MainForm : Form
                 new ToolStripSeparator(),
                 Item("دورة من مجلد…", ImportCourseDialog, Keys.Control | Keys.I),
                 Item("دورة من يوتيوب…", () => AddUrlsDialog(null), display: "Ctrl+U"),
+                Item("بحث في يوتيوب وإضافة…", () => ShowYtSearch(), display: "Ctrl+Shift+Y"),
                 SubMenu("دورة من منصة",
                     Item("🎓  يوديمي (بحسابك)…", () => UdemyImport()),
                     Item("🎓  مهارة تك أو أي موقع Moodle…", () => MoodleImport()),
@@ -1031,7 +1032,10 @@ internal sealed partial class MainForm : Form
         _lessonQuick = new ToolStripMenuItem("📘  شرح حصة") { ForeColor = Theme.Text, Margin = new Padding(4, 0, 0, 0) };
         _lessonQuick.Click += (_, _) => NewLessonDialog();
         ApplyLessonQuick();
-        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _notebookMenu, _lessonMenu, play, view, tools, help, _boardQuick, _notebookQuick, _lessonQuick });
+        // «🔎 يوتيوب» بعدها: يفتح البحث في يوتيوب (تبويبه يظهر في شريط التبويبات حتى تغلقه بـ ✕)
+        _ytQuick = new ToolStripMenuItem("🔎  يوتيوب") { ForeColor = Theme.Text, ToolTipText = "ابحث في يوتيوب وأضف الفيديوهات أو القوائم إلى مكتبتك (Ctrl+Shift+Y) — وأغلقه من ✕ على تبويبه فتُمسح النتائج من الذاكرة", Margin = new Padding(4, 0, 0, 0) };
+        _ytQuick.Click += (_, _) => ShowYtSearch();
+        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _notebookMenu, _lessonMenu, play, view, tools, help, _boardQuick, _notebookQuick, _lessonQuick, _ytQuick });
         BuildTopBar();
     }
 

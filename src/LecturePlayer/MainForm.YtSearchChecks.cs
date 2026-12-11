@@ -4,7 +4,7 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحوص «بحث في يوتيوب» (YS-01..YS-08): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
+/// فحوص «بحث في يوتيوب» (YS-01..YS-09): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
 /// بلا تكرار، القائمة كلها مربوطة برابطها، بلا إنترنت، والاختفاء عند فتح شاشة أخرى. بلا شبكة: نتائج جاهزة.
 /// </summary>
 internal sealed partial class MainForm
@@ -197,12 +197,55 @@ internal sealed partial class MainForm
                 HideYtSearchView();
                 return ControlChromeVisible == chrome ? null : "عناصر التحكم بعد الإخفاء";
             });
+
+            A("YS-09", "تبويب «🔎 يوتيوب» بزر ✕ وزر في شريط القوائم وأمر في «المكتبة»، والإغلاق يمسح النتائج ويغلق المتصفح (خاص بلا ذاكرة على القرص) ويحذف الصفحة", () =>
+            {
+                if (_ytQuick is not { Available: true } q || !q.Text!.Contains("يوتيوب")) return "لا زر «يوتيوب» في شريط القوائم";
+                var lib = _menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "المكتبة");
+                static IEnumerable<ToolStripMenuItem> Flat(ToolStripItemCollection c) =>
+                    c.OfType<ToolStripMenuItem>().SelectMany(i => new[] { i }.Concat(Flat(i.DropDownItems)));
+                if (!Flat(lib.DropDownItems).Any(i => i.Text!.Contains("بحث في يوتيوب") && i.ShortcutKeyDisplayString == "Ctrl+Shift+Y")) return "لا أمر «بحث في يوتيوب» في «المكتبة»";
+                q.PerformClick();
+                if (!YtSearchShown || _tabStrip is not { } ts) return "الزر لم يفتح البحث";
+                if (ts.YtRectForTest.IsEmpty || ts.YtCloseRectForTest.IsEmpty || !ts.YtActive) return "لا تبويب نشط بزر إغلاق";
+                var view = _ytView!;
+                if (!Until(() => view.PageReady, 45_000)) return "الصفحة لم تجهز";
+                if (!view.InPrivateForTest) return "المتصفح ليس خاصًا (ذاكرته تبقى على القرص)";
+                Until(() => false, 800);
+                SaveSmokeShot(this, "ytsearch-tab");
+                // تبويب فيديو يُفتح: البحث يختفي ويبقى تبويبه غير نشط
+                ShowIbada("quran");
+                if (YtSearchShown || ts.YtRectForTest.IsEmpty || ts.YtActive) return "بعد «عبادتي»: التبويب اختفى أو بقي نشطًا";
+                Until(() => false, 500);
+                SaveSmokeShot(this, "ytsearch-tab-behind");
+                HideIbadaView();
+                // نقرة على التبويب تعيده بحالته
+                var r = ts.YtRectForTest;
+                var up = typeof(Control).GetMethod("OnMouseUp", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                up.Invoke(ts, new object[] { new MouseEventArgs(MouseButtons.Left, 1, r.Right - 10, r.Top + r.Height / 2, 0) });
+                if (!YtSearchShown || _ytQuery != "LINQ" || _ytView != view) return "النقر على التبويب لم يعده بحالته";
+                // ✕
+                var x = ts.YtCloseRectForTest;
+                up.Invoke(ts, new object[] { new MouseEventArgs(MouseButtons.Left, 1, x.Left + x.Width / 2, x.Top + x.Height / 2, 0) });
+                if (YtSearchShown || _ytView != null || !view.IsDisposed) return "✕ لم يغلق المتصفح";
+                if (!ts.YtRectForTest.IsEmpty) return "بقي التبويب بعد ✕";
+                Until(() => false, 300);
+                SaveSmokeShot(this, "ytsearch-closed");
+                if (_ytHits.Count > 0 || _ytQuery != "" || _ytPl != null || _ytPlList != null) return "بقيت النتائج في الذاكرة";
+                if (!Until(() => !Directory.Exists(YtSearchView.PageDir), 4000)) return "بقي مجلد الصفحة";
+                // يُفتح ثانية نظيفًا
+                ShowYtSearch();
+                if (!YtSearchShown || _ytView == null || _ytView == view || _ytQuery != "") return "الفتح بعد الإغلاق ليس نظيفًا";
+                if (!Until(() => _ytView!.PageReady, 45_000)) return "الصفحة لم تجهز بعد الإغلاق";
+                CloseYtSearch();
+                return _ytOpen ? "بقي مفتوحًا" : null;
+            });
         }
         finally
         {
             YtDlp.SmokeSearch = oldSearch;
             YtDlp.SmokeListing = oldListing;
-            HideYtSearchView();
+            if (_ytOpen) CloseYtSearch();
             _settings.YtRecent.Clear(); _settings.YtRecent.AddRange(oldRecent);
             _library.Courses.Remove(course);
             _library.Courses.RemoveAll(c => c.TopicId == topic.Id);

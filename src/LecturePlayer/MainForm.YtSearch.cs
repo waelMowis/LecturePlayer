@@ -13,8 +13,13 @@ namespace LecturePlayer;
 internal sealed partial class MainForm
 {
     private YtSearchView? _ytView;
+    private ToolStripMenuItem _ytQuick = null!;
     private bool _ytChromeWas;
     internal bool YtSearchShown => _ytView is { Visible: true };
+    /// <summary>تبويب «🔎 يوتيوب» ظاهر في شريط التبويبات (من الفتح حتى ✕).</summary>
+    private bool _ytOpen;
+    private bool _ytTreeHooked;
+    internal bool YtOpenForTest => _ytOpen;
     internal YtSearchView? YtViewForTest => _ytView;
 
     /// <summary>مكان الإضافة: موضوع أو مصدر أو دورة أو محاضرة، وnull = المكتبة.</summary>
@@ -54,6 +59,7 @@ internal sealed partial class MainForm
     {
         HideIbadaView();   // «عبادتي» و«خطتي» تختفيان (وتبقى تبويباتهما)
         HideBanner("ytpreview");
+        _ytOpen = true;
         var v = EnsureYtView();
         _ytTreeDest = NormalizeDest(dest ?? _tree.SelectedNode?.Tag);
         if (dest != null || !_ytDestChosen) { _ytDest = _ytTreeDest; _ytDestNewCourse = false; }
@@ -69,6 +75,7 @@ internal sealed partial class MainForm
         _ = v.EnsureAsync();
         PushYt();
         v.FocusSearch();
+        RefreshTabStrip();
     }
 
     /// <summary>اختار المستخدم مكانًا من «أضف إلى» فلا يتغيّر بفتح الشاشة ثانية (يتغيّر بتحديد غيره في الشجرة).</summary>
@@ -79,6 +86,34 @@ internal sealed partial class MainForm
         if (_ytView is not { Visible: true } v) return;
         v.Visible = false;
         ControlChromeVisible = _ytChromeWas;
+        RefreshTabStrip();
+    }
+
+    /// <summary>
+    /// ✕ على تبويب «يوتيوب»: يُغلق البحث كله ولا يبقى منه شيء في الذاكرة أو على القرص —
+    /// النتائج والقائمة المفتوحة تُمسح، والمتصفح الداخلي يُغلق (بصوره وذاكرته)، ومجلد الصفحة يُحذف.
+    /// ما أُضيف إلى المكتبة يبقى طبعًا، والوجهة الأخيرة (قائمة «أماكن حديثة») تبقى في الإعدادات.
+    /// </summary>
+    internal void CloseYtSearch()
+    {
+        bool was = YtSearchShown;
+        _ytOpen = false;
+        HideYtSearchView();
+        _ytReq++; _ytPlReq++;   // أي بحث جارٍ تُهمل نتيجته
+        _ytHits.Clear();
+        _ytQuery = ""; _ytMore = _ytLoading = _ytOffline = false; _ytError = null;
+        _ytPl = null; _ytPlList = null; _ytPlError = null;
+        _ytDestChosen = false; _ytDestNewCourse = false;
+        HideBanner("ytpreview");
+        if (_ytView is { } v)
+        {
+            _ytView = null;
+            _videoArea.Controls.Remove(v);
+            try { v.Dispose(); } catch (Exception ex) { Log.Info("yt search dispose: " + ex.Message); }
+        }
+        YtSearchView.DeletePageDir();
+        RefreshTabStrip();
+        if (was && !IsActive && !ReaderShown && !PresentationShown) GoHome();
     }
 
     private YtSearchView EnsureYtView()
@@ -87,6 +122,9 @@ internal sealed partial class MainForm
         var v = new YtSearchView { Dock = DockStyle.Fill, Visible = false };
         v.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnYtMessage(msg)); };
         _videoArea.Controls.Add(v);
+        _ytView = v;
+        if (_ytTreeHooked) return v;
+        _ytTreeHooked = true;
         _tree.AfterSelect += (_, e) =>
         {
             // تحديد في الشجرة والشاشة ظاهرة: يصير هو مكان الإضافة (كما في التصميم: «المحدد»)
@@ -96,7 +134,6 @@ internal sealed partial class MainForm
             _ytTreeDest = d; _ytDest = d; _ytDestNewCourse = false; _ytDestChosen = false;
             PushYt();
         };
-        _ytView = v;
         return v;
     }
 
