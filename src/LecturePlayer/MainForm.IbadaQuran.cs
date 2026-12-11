@@ -35,9 +35,9 @@ internal sealed partial class MainForm
 
         public QuranAudio(MainForm f) => _f = f;
 
-        public void Play(string file, Action<bool> ended)
+        public void Play(string file, double rate, Action<bool> ended)
         {
-            if (QuranAudioForTest != null) { QuranAudioForTest.Play(file, ended); return; }
+            if (QuranAudioForTest != null) { QuranAudioForTest.Play(file, rate, ended); return; }
             Stop();
             if (_f.PlayingNow) _f.PausePlayback();
             int token = ++_token;
@@ -54,7 +54,8 @@ internal sealed partial class MainForm
             mp.EncounteredError += (_, _) => Done(false);
             _mp = mp;
             using var media = new Media(_f._libVLC, file, FromType.FromPath);
-            if (!mp.Play(media)) Done(false);
+            if (!mp.Play(media)) { Done(false); return; }
+            if (Math.Abs(rate - 1) > 0.01) mp.SetRate((float)rate);
         }
 
         public void Stop()

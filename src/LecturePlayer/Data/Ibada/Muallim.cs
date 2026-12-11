@@ -70,48 +70,95 @@ public static class MuallimAudio
 }
 
 /// <summary>
-/// ترتيب التشغيل في «المصحف المعلم» (بلا صوت ولا واجهة، فيُفحص وحده): آيات المقطع بالترتيب،
-/// وكل آية تُكرَّر <see cref="Repeat"/> مرة، والمقطع كله <see cref="Loop"/> مرة (0 = بلا حد).
+/// ترتيب التشغيل في «المصحف المعلم» (بلا صوت ولا واجهة، فيُفحص وحده): قائمة خطوات تُبنى من المقطع.
+/// - «آية آية»: كل آية تُكرَّر <see cref="Repeat"/> مرة متتالية ثم التي بعدها.
+/// - «ربط تراكمي»: كل آية جديدة تُكرَّر، ثم يُقرأ من أول المقطع حتى هذه الآية مرة واحدة لربطها بما قبلها.
+/// والمقطع كله يُعاد <see cref="Loop"/> مرة (0 = بلا حد). تغيير التكرار أو الطريقة أثناء التلاوة يُطبَّق من الآية الجارية.
 /// </summary>
 public sealed class MuallimPlan
 {
+    /// <summary>خطوة: رقم الآية في المقطع، ورقم المرة من عددها، ورقم «الربط» (0 = آية جديدة).</summary>
+    public readonly record struct Step(int Index, int Rep, int Of, int Link);
+
     public IReadOnlyList<(int Sura, int Aya)> Ayahs { get; }
     public int Repeat { get; private set; }
     public int Loop { get; private set; }
-
-    /// <summary>تغيير التكرار أثناء التشغيل: يُطبَّق على الآية الجارية فورًا.</summary>
-    public void SetRepeat(int repeat) => Repeat = Math.Max(1, repeat);
-    public void SetLoop(int loop) => Loop = Math.Max(0, loop);
-    public int Index { get; private set; }
-    public int RepeatDone { get; private set; }
+    public bool Cumulative { get; private set; }
     public int LoopDone { get; private set; }
+    private List<Step> _steps = new();
+    private int _pos;
 
-    public MuallimPlan(IReadOnlyList<(int Sura, int Aya)> ayahs, int repeat, int loop)
+    public MuallimPlan(IReadOnlyList<(int Sura, int Aya)> ayahs, int repeat, int loop, bool cumulative = false)
     {
         if (ayahs.Count == 0) throw new ArgumentException("مقطع فارغ", nameof(ayahs));
         Ayahs = ayahs;
         Repeat = Math.Max(1, repeat);
         Loop = Math.Max(0, loop);
+        Cumulative = cumulative;
+        Build();
     }
 
+    private void Build()
+    {
+        _steps = new List<Step>();
+        for (int k = 0; k < Ayahs.Count; k++)
+        {
+            for (int r = 0; r < Repeat; r++) _steps.Add(new Step(k, r, Repeat, 0));
+            // الربط: من أول المقطع حتى الآية الجديدة (بعد الآية الثانية فأكثر)
+            if (Cumulative && k > 0)
+                for (int j = 0; j <= k; j++) _steps.Add(new Step(j, 0, 1, k));
+        }
+    }
+
+    public IReadOnlyList<Step> Steps => _steps;
+    public Step CurrentStep => _steps[_pos];
+    public int Index => CurrentStep.Index;
+    public int RepeatDone => CurrentStep.Rep;
+    /// <summary>في خطوة ربط: آخر آية يُربط حتى هي (رقمها في المقطع)، وإلا -1.</summary>
+    public int LinkUntil => CurrentStep.Link > 0 ? CurrentStep.Link : -1;
     public (int Sura, int Aya) Current => Ayahs[Index];
 
-    /// <summary>بعد انتهاء الآية (ووقت ترديدها): التكرار التالي، أو الآية التالية، أو أول المقطع من جديد. false = انتهى.</summary>
+    /// <summary>بعد انتهاء الآية (ووقت ترديدها): الخطوة التالية، أو أول المقطع من جديد. false = انتهى.</summary>
     public bool Advance()
     {
-        if (++RepeatDone < Repeat) return true;
-        RepeatDone = 0;
-        if (++Index < Ayahs.Count) return true;
+        if (++_pos < _steps.Count) return true;
         LoopDone++;
-        if (Loop == 0 || LoopDone < Loop) { Index = 0; return true; }
-        Index = Ayahs.Count - 1;
+        if (Loop == 0 || LoopDone < Loop) { _pos = 0; return true; }
+        _pos = _steps.Count - 1;
         return false;
     }
 
+    /// <summary>ينتقل إلى أول قراءة لآية (لا إلى خطوة ربط).</summary>
     public void JumpTo(int index)
     {
-        Index = Math.Clamp(index, 0, Ayahs.Count - 1);
-        RepeatDone = 0;
+        index = Math.Clamp(index, 0, Ayahs.Count - 1);
+        _pos = Math.Max(0, _steps.FindIndex(s => s.Index == index && s.Link == 0));
+    }
+
+    /// <summary>تغيير التكرار أثناء التشغيل: يُطبَّق على الآية الجارية فورًا (تكمل عدّها بالعدد الجديد).</summary>
+    public void SetRepeat(int repeat)
+    {
+        var cur = CurrentStep;
+        Repeat = Math.Max(1, repeat);
+        Rebuild(cur);
+    }
+
+    public void SetLoop(int loop) => Loop = Math.Max(0, loop);
+
+    public void SetCumulative(bool on)
+    {
+        if (on == Cumulative) return;
+        var cur = CurrentStep;
+        Cumulative = on;
+        Rebuild(cur with { Link = 0 });
+    }
+
+    private void Rebuild(Step cur)
+    {
+        Build();
+        int i = _steps.FindIndex(s => s.Index == cur.Index && s.Link == cur.Link && s.Rep == Math.Min(cur.Rep, s.Of - 1));
+        if (i < 0) i = _steps.FindIndex(s => s.Index == cur.Index && s.Link == 0);
+        _pos = Math.Max(0, i);
     }
 
     public int IndexOf(int sura, int aya)

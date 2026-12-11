@@ -72,6 +72,12 @@ public sealed class IbadaSettings
     public int MuallimPause { get; set; }
     /// <summary>المصحف المعلم: تكرار المقطع كله (1، 3، 0 = بلا حد).</summary>
     public int MuallimLoop { get; set; } = 1;
+    /// <summary>المصحف المعلم: «ربط تراكمي» (بعد كل آية جديدة يُقرأ من أول المقطع حتى هي) بدل «آية آية».</summary>
+    public bool MuallimCumulative { get; set; }
+    /// <summary>المصحف المعلم: سرعة التلاوة بالمئة (75، 100، 125).</summary>
+    public int MuallimRate { get; set; } = 100;
+    /// <summary>المصحف المعلم: «اختبر حفظك» يخفي نص الآيات (يظهر بمرور الفأرة).</summary>
+    public bool MuallimHide { get; set; }
 
     public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
 

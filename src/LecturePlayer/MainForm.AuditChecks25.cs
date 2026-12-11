@@ -14,7 +14,8 @@ internal sealed partial class MainForm
         public readonly List<string> Played = new();
         public int Stops;
         public Action<bool>? Ended;
-        public void Play(string file, Action<bool> ended) { Played.Add(Path.GetFileName(file)); Ended = ended; }
+        public double Rate = 1;
+        public void Play(string file, double rate, Action<bool> ended) { Played.Add(Path.GetFileName(file)); Rate = rate; Ended = ended; }
         public void Stop() => Stops++;
     }
 
@@ -70,7 +71,7 @@ internal sealed partial class MainForm
             finally { _settings.Ibada.ReaderLight = old; }
         });
 
-        A("RD-03", "المصحف المعلم: تكرار كل آية ثم التالية، وتكرار المقطع، و«بلا توقف» يعود لأوله", () =>
+        A("RD-03", "المصحف المعلم: تكرار كل آية ثم التالية، وتكرار المقطع، و«بلا توقف» يعود لأوله، والربط التراكمي، وتغيير التكرار أثناء التلاوة", () =>
         {
             var ayahs = new List<(int, int)> { (1, 1), (1, 2) };
             var p = new MuallimPlan(ayahs, repeat: 3, loop: 1);
@@ -84,7 +85,22 @@ internal sealed partial class MainForm
             p = new MuallimPlan(ayahs, 1, 0);
             for (int i = 0; i < 50; i++) if (!p.Advance()) return "«بلا توقف» توقف";
             p.JumpTo(1);
-            return p.Current == (1, 2) && p.RepeatDone == 0 && p.IndexOf(1, 2) == 1 && p.IndexOf(2, 1) == -1 ? null : "الانتقال إلى آية";
+            if (!(p.Current == (1, 2) && p.RepeatDone == 0 && p.IndexOf(1, 2) == 1 && p.IndexOf(2, 1) == -1)) return "الانتقال إلى آية";
+            // الربط التراكمي: كل آية مرتين، ثم من أول المقطع حتى هي
+            p = new MuallimPlan(new List<(int, int)> { (1, 1), (1, 2), (1, 3) }, 2, 1, cumulative: true);
+            seq = new() { $"{p.Current.Aya}" };
+            while (p.Advance()) seq.Add($"{p.Current.Aya}");
+            if (string.Join(",", seq) != "1,1,2,2,1,2,3,3,1,2,3") return "الربط التراكمي: " + string.Join(",", seq);
+            // تغيير التكرار أثناء التلاوة: الآية الجارية تُعاد فورًا
+            p = new MuallimPlan(ayahs, 1, 1);
+            p.SetRepeat(3);
+            seq = new() { $"{p.Current.Aya}" };
+            while (p.Advance()) seq.Add($"{p.Current.Aya}");
+            if (string.Join(",", seq) != "1,1,1,2,2,2") return "تغيير التكرار أثناء التلاوة: " + string.Join(",", seq);
+            p = new MuallimPlan(ayahs, 3, 1);
+            p.Advance(); p.SetRepeat(1);   // في المرة الثانية، ثم صار «مرة»: ينتقل للتالية
+            p.Advance();
+            return p.Current == (1, 2) ? null : "تقليل التكرار: " + p.Current;
         });
 
         string dir = Path.Combine(Path.GetTempPath(), "masar-muallim-" + Guid.NewGuid().ToString("N"));
@@ -113,6 +129,7 @@ internal sealed partial class MainForm
 
             var oldAudio = QuranAudioForTest;
             var oldIb = (_settings.Ibada.MuallimRepeat, _settings.Ibada.MuallimPause, _settings.Ibada.MuallimLoop, _settings.Ibada.QuranMode);
+            var oldIb2 = (_settings.Ibada.MuallimCumulative, _settings.Ibada.MuallimRate, _settings.Ibada.MuallimHide);
             var fake = new FakeQuranAudio();
             try
             {
@@ -164,6 +181,14 @@ internal sealed partial class MainForm
                     page.MuallimMessageForTest("m:repeat:1");
                     page.AyahEndedForTest(true); page.AfterPauseForTest();
                     if (!Until(() => fake.Played.Count == n + 2, 5000) || fake.Played[^1] != "001003.mp3") return "لم تنتقل بعد التكرار: " + string.Join(",", fake.Played.Skip(n));
+                    page.MuallimMessageForTest("m:rate:75");
+                    page.AyahEndedForTest(true); page.AfterPauseForTest();
+                    if (!Until(() => fake.Played.Count == n + 3, 5000) || Math.Abs(fake.Rate - 0.75) > 0.01) return "السرعة: " + fake.Rate;
+                    page.MuallimMessageForTest("m:hide:1");
+                    if (!page.HtmlForTest.Contains("\"hide\":1")) return "اختبر حفظك";
+                    page.MuallimMessageForTest("m:mode:1");
+                    if (!_settings.Ibada.MuallimCumulative) return "الطريقة لم تُحفظ";
+                    page.MuallimMessageForTest("m:mode:0"); page.MuallimMessageForTest("m:hide:0"); page.MuallimMessageForTest("m:rate:100");
                     page.MuallimMessageForTest("m:play");
                     return page.MuallimActiveForTest ? "▶/⏸ لم يوقف" : null;
                 });
@@ -194,6 +219,7 @@ internal sealed partial class MainForm
                 HideIbadaView(); Application.DoEvents();
                 QuranAudioForTest = oldAudio;
                 (_settings.Ibada.MuallimRepeat, _settings.Ibada.MuallimPause, _settings.Ibada.MuallimLoop, _settings.Ibada.QuranMode) = oldIb;
+                (_settings.Ibada.MuallimCumulative, _settings.Ibada.MuallimRate, _settings.Ibada.MuallimHide) = oldIb2;
             }
         }
         finally

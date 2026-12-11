@@ -7,7 +7,8 @@ namespace LecturePlayer.UI;
 /// <summary>تشغيل صوت آية (يوفّره البرنامج بمشغّل VLC منفصل عن مشغّل المحاضرات). ended(true) = انتهت، ended(false) = تعذّر تشغيلها.</summary>
 internal interface IQuranAudio
 {
-    void Play(string file, Action<bool> ended);
+    /// <param name="rate">سرعة التلاوة (1 = العادية).</param>
+    void Play(string file, double rate, Action<bool> ended);
     void Stop();
 }
 
@@ -19,7 +20,7 @@ internal interface IQuranAudio
 internal sealed partial class QuranPage
 {
     private readonly PillButton _muallim = new("🎧  المصحف المعلم");
-    internal static readonly int[] RepeatValues = { 1, 3, 5, 10 }, LoopValues = { 1, 3, 0 };
+    internal static readonly int[] RepeatValues = { 1, 3, 5, 10, 20 }, LoopValues = { 1, 3, 5, 0 }, RateValues = { 75, 100, 125 };
     private static readonly double[] PauseFactors = { 0, 0.5, 1 };
 
     private HashSet<(int, int)> _shown = new();
@@ -58,6 +59,7 @@ internal sealed partial class QuranPage
     private int RepeatSetting => RepeatValues.Contains(S.MuallimRepeat) ? S.MuallimRepeat : 3;
     private int LoopSetting => LoopValues.Contains(S.MuallimLoop) ? S.MuallimLoop : 1;
     private int PauseSetting => Math.Clamp(S.MuallimPause, 0, PauseFactors.Length - 1);
+    private int RateSetting => RateValues.Contains(S.MuallimRate) ? S.MuallimRate : 100;
 
     private void SetMuallimBar(bool on)
     {
@@ -90,6 +92,9 @@ internal sealed partial class QuranPage
             ["rep"] = _plan?.Repeat ?? RepeatSetting,
             ["repDone"] = _plan?.RepeatDone ?? 0,
             ["repeat"] = RepeatSetting, ["loop"] = LoopSetting, ["pause"] = PauseSetting,
+            ["mode"] = S.MuallimCumulative ? 1 : 0, ["rate"] = RateSetting, ["hide"] = S.MuallimHide ? 1 : 0,
+            ["link"] = _plan is { LinkUntil: >= 0 } lp ? $"{lp.Ayahs[0].Aya}-{lp.Ayahs[lp.LinkUntil].Aya}" : "",
+            ["loopNow"] = _plan == null ? 0 : _plan.LoopDone + 1,
             ["waiting"] = _waiting,
             ["status"] = _mStatus,
             ["downloading"] = _downloading,
@@ -131,6 +136,17 @@ internal sealed partial class QuranPage
                 break;
             case "pause" when arg >= 0 && arg < PauseFactors.Length:
                 S.MuallimPause = arg; _h.SaveSettings();
+                break;
+            case "mode" when arg is 0 or 1:
+                S.MuallimCumulative = arg == 1; _h.SaveSettings();
+                _plan?.SetCumulative(arg == 1);
+                Data.Log.Info("muallim mode " + (arg == 1 ? "cumulative" : "aya"));
+                break;
+            case "rate" when RateValues.Contains(arg):
+                S.MuallimRate = arg; _h.SaveSettings();   // من الآية التالية
+                break;
+            case "hide" when arg is 0 or 1:
+                S.MuallimHide = arg == 1; _h.SaveSettings();
                 break;
             case "from" when arg >= 1: SetRange(_mSura, arg, Math.Max(_mTo, arg), restart: true); break;
             case "to" when arg >= 1: SetRange(_mSura, Math.Min(_mFrom, arg), arg, restart: true); break;
@@ -174,10 +190,10 @@ internal sealed partial class QuranPage
         if (!_mOn) { _mOn = true; _muallim.Style = PillStyle.Primary; }
         var ayahs = Enumerable.Range(_mFrom, _mTo - _mFrom + 1).Select(a => (_mSura, a)).ToList();
         StopMuallim(quiet: true);
-        _plan = new MuallimPlan(ayahs, RepeatSetting, LoopSetting);
+        _plan = new MuallimPlan(ayahs, RepeatSetting, LoopSetting, S.MuallimCumulative);
         _plan.JumpTo(Math.Max(0, startAya - _mFrom));
         if (_scrolling) SetScrolling(false);
-        Data.Log.Info($"muallim start {_mSura}:{startAya} ({_mFrom}-{_mTo}) repeat {_plan.Repeat} loop {_plan.Loop} pause {PauseSetting}");
+        Data.Log.Info($"muallim start {_mSura}:{startAya} ({_mFrom}-{_mTo}) repeat {_plan.Repeat} loop {_plan.Loop} pause {PauseSetting} cumulative {_plan.Cumulative} rate {RateSetting}");
         PlayCurrent();
     }
 
@@ -265,7 +281,7 @@ internal sealed partial class QuranPage
         PushPlayer();
         Prefetch();
         _ayahClock.Restart();
-        try { _h.Audio.Play(path, ok => OnAyahEnded(gen, ok)); }
+        try { _h.Audio.Play(path, RateSetting / 100.0, ok => OnAyahEnded(gen, ok)); }
         catch (Exception ex) { Data.Log.Error("muallim play", ex); OnAyahEnded(gen, false); }
     }
 
@@ -362,53 +378,61 @@ internal sealed partial class QuranPage
     private const string PlayerCss =
         "#mplayer{position:fixed;left:0;right:0;bottom:0;z-index:9;font-family:'Segoe UI',Tahoma,sans-serif;direction:rtl;display:none;line-height:1.4;text-align:right}" +
         "#mplayer.on{display:block}" +
-        ".mp{background:#2b2620;color:#f3ecdc;padding:12px 22px;box-shadow:0 -6px 18px rgba(0,0,0,.25)}" +
+        ".mp{background:#2b2620;color:#f3ecdc;padding:12px 22px 10px;box-shadow:0 -6px 18px rgba(0,0,0,.25)}" +
         ".mp-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}" +
         ".mp-who{display:flex;gap:12px;align-items:center}.mp-av{width:44px;height:44px;border-radius:50%;background:#8c621e;display:grid;place-items:center;font-size:20px}" +
         ".mp-who b{display:block;font-size:15px}.mp-who small{color:#c9bda3;font-size:12px}" +
         ".mp-tr{display:flex;align-items:center;gap:16px}" +
-        ".mp-big{width:58px;height:58px;border-radius:50%;background:#d9a441;color:#2b2620;border:0;font-size:22px;cursor:pointer}" +
-        ".mp-big:hover{background:#e8b552}" +
-        ".mp-sm{background:#3d362d;color:#f3ecdc;border:0;border-radius:20px;padding:9px 14px;font:13px 'Segoe UI',sans-serif;cursor:pointer}.mp-sm:hover{background:#4d4539}.mp-sm:disabled{opacity:.5;cursor:default}" +
+        ".mp-big{width:58px;height:58px;border-radius:50%;background:#d9a441;color:#2b2620;border:0;font-size:22px;cursor:pointer}.mp-big:hover{background:#e8b552}" +
+        ".mp-sm{background:#3d362d;color:#f3ecdc;border:0;border-radius:20px;padding:8px 14px;font:13px 'Segoe UI',sans-serif;cursor:pointer}.mp-sm:hover{background:#4d4539}.mp-sm:disabled{opacity:.5;cursor:default}" +
         ".mp-now{text-align:left}.mp-now b{font-size:16px;display:block}.mp-now span{font-size:12px;color:#c9bda3}" +
         ".mp-dots{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.mp-dot{width:11px;height:11px;border-radius:50%;background:#5a5144}.mp-dot.f{background:#d9a441}" +
-        ".mp-opts{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;border-top:1px solid #443c32;margin-top:10px;padding-top:10px;font-size:13px;color:#c9bda3}" +
-        ".mp-opt{display:flex;align-items:center;gap:8px}" +
-        ".mp-seg{display:flex;background:#3d362d;border-radius:20px;padding:3px}.mp-seg button{background:transparent;border:0;color:#e9dfc8;padding:5px 12px;border-radius:16px;font:13px 'Segoe UI',sans-serif;cursor:pointer}" +
+        ".mp-hifz{margin-top:10px;background:#352f27;border:1px solid #4a4236;border-radius:12px;padding:10px 14px}" +
+        ".mp-hifz h4{margin:0 0 8px;font-size:13px;color:#e8c77a;font-weight:600}" +
+        ".mp-grid{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13px;color:#c9bda3}" +
+        ".mp-opt{display:flex;align-items:center;gap:8px;white-space:nowrap}" +
+        ".mp-seg{display:flex;background:#2b2620;border-radius:20px;padding:3px}.mp-seg button{background:transparent;border:0;color:#e9dfc8;padding:5px 11px;border-radius:16px;font:13px 'Segoe UI',sans-serif;cursor:pointer}" +
         ".mp-seg button.on{background:#d9a441;color:#2b2620;font-weight:600}" +
-        ".mp-num{display:inline-flex;align-items:center;background:#3d362d;border-radius:16px;padding:2px}.mp-num button{background:transparent;border:0;color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:15px}.mp-num button:hover{background:#4d4539}" +
+        ".mp-num{display:inline-flex;align-items:center;background:#2b2620;border-radius:16px;padding:2px}.mp-num button{background:transparent;border:0;color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:15px}.mp-num button:hover{background:#4d4539}" +
         ".mp-num b{min-width:30px;text-align:center;color:#fff}" +
-        ".mp-gap{flex:1}.mp-credit{font-size:11px;color:#9c917c;margin-top:6px}" +
-        "body.mp-pad{padding-bottom:calc(60vh + 170px)}";
+        ".mp-foot{display:flex;align-items:center;gap:12px;margin-top:8px}.mp-credit{flex:1;font-size:11px;color:#9c917c}" +
+        "body.mp-pad{padding-bottom:calc(60vh + 230px)}" +
+        "body.mhide .a{filter:blur(7px);transition:filter .2s}body.mhide .a:hover{filter:none}";
 
     /// <summary>يرسم المشغّل من حالته (JSON من C#) ويرسل ضغطاته «m:…».</summary>
     private const string PlayerScript = """
         function masarPlayer(s) {
           const box = document.getElementById('mplayer'); if (!box) return;
-          if (!s) { box.className = ''; box.innerHTML = ''; document.body.classList.remove('mp-pad'); return; }
-          box.className = 'on'; document.body.classList.add('mp-pad');
+          if (!s) { box.className = ''; box.innerHTML = ''; document.body.classList.remove('mp-pad', 'mhide'); return; }
+          box.className = 'on'; document.body.classList.add('mp-pad'); document.body.classList.toggle('mhide', !!s.hide);
           const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
           const seg = (key, items, cur) => '<div class="mp-seg">' + items.map(([v, t]) => `<button data-m="${key}:${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('') + '</div>';
           const num = (key, v, min, max) => `<span class="mp-num"><button data-m="${key}:${Math.max(min, v - 1)}" title="أقل">−</button><b>${ar(v)}</b><button data-m="${key}:${Math.min(max, v + 1)}" title="أكثر">+</button></span>`;
-          let dots = ''; if (s.rep > 1) for (let i = 0; i < s.rep; i++) dots += `<span class="mp-dot${s.playing && i <= s.repDone ? ' f' : ''}"></span>`;
+          let dots = ''; if (s.playing && !s.link && s.rep > 1) for (let i = 0; i < s.rep; i++) dots += `<span class="mp-dot${i <= s.repDone ? ' f' : ''}"></span>`;
+          const loopTxt = s.playing && s.loop !== 1 ? ` · المقطع: المرة ${ar(s.loopNow)}${s.loop ? ' من ' + ar(s.loop) : ''}` : '';
           const line = s.status ? s.status
             : s.waiting ? '🗣 ردّد بعد الشيخ…'
-            : s.playing ? (s.rep > 1 ? `المرة ${ar(s.repDone + 1)} من ${ar(s.rep)}` : 'استمع ثم ردّد بعد الشيخ')
-            : 'اضغط ▶ أو اضغط أي آية لتبدأ منها';
+            : !s.playing ? 'اضغط ▶ أو اضغط أي آية لتبدأ منها'
+            : s.link ? `🔗 ربط: من الآية ${ar(s.link.split('-')[0])} إلى ${ar(s.link.split('-')[1])}${loopTxt}`
+            : (s.rep > 1 ? `الآية: المرة ${ar(s.repDone + 1)} من ${ar(s.rep)}` : 'استمع ثم ردّد بعد الشيخ') + loopTxt;
           box.innerHTML = `<div class="mp"><div class="mp-row">
             <div class="mp-who"><div class="mp-av">🎧</div><div><b>المصحف المعلم</b><small>الشيخ محمود خليل الحصري</small></div></div>
             <div class="mp-tr"><button class="mp-sm" data-m="prev">→ الآية السابقة</button>
               <button class="mp-big" data-m="play" title="${s.playing ? 'إيقاف' : 'تشغيل'}">${s.playing ? '⏸' : '▶'}</button>
               <button class="mp-sm" data-m="next">الآية التالية ←</button></div>
             <div class="mp-now"><b>${s.sura} · الآية ${ar(s.aya)} من ${ar(s.of)}</b><span>${line}</span><div class="mp-dots">${dots}</div></div>
-          </div><div class="mp-opts">
-            <div class="mp-opt">من الآية ${num('from', s.from, 1, s.max)} إلى ${num('to', s.to, 1, s.max)}</div>
-            <div class="mp-opt">كرّر كل آية ${seg('repeat', [[1, 'مرة'], [3, '٣'], [5, '٥'], [10, '١٠']], s.repeat)}</div>
-            <div class="mp-opt">كرّر المقطع ${seg('loop', [[1, 'مرة'], [3, '٣'], [0, 'دائمًا']], s.loop)}</div>
+          </div>
+          <div class="mp-hifz"><h4>📘 الحفظ</h4><div class="mp-grid">
+            <div class="mp-opt">المقطع: من الآية ${num('from', s.from, 1, s.max)} إلى ${num('to', s.to, 1, s.max)}</div>
+            <div class="mp-opt">كرّر كل آية ${seg('repeat', [[1, 'مرة'], [3, '٣'], [5, '٥'], [10, '١٠'], [20, '٢٠']], s.repeat)}</div>
+            <div class="mp-opt">ثم كرّر المقطع ${seg('loop', [[1, 'مرة'], [3, '٣'], [5, '٥'], [0, 'دائمًا']], s.loop)}</div>
+            <div class="mp-opt">الطريقة ${seg('mode', [[0, 'آية آية'], [1, 'ربط تراكمي']], s.mode)}</div>
             <div class="mp-opt">وقت الترديد ${seg('pause', [[0, 'كالتسجيل'], [1, 'أطول'], [2, 'أطول كثيرًا']], s.pause)}</div>
-            <span class="mp-gap"></span>
-            <button class="mp-sm" data-m="download" ${s.downloading ? 'disabled' : ''}>⬇ حمّل السورة للاستماع بلا إنترنت</button>
-          </div><div class="mp-credit">${s.credit}</div></div>`;
+            <div class="mp-opt">سرعة التلاوة ${seg('rate', [[75, 'أبطأ'], [100, 'عادية'], [125, 'أسرع']], s.rate)}</div>
+            <div class="mp-opt">اختبر حفظك ${seg('hide', [[0, 'النص ظاهر'], [1, 'أخفِ النص']], s.hide)}</div>
+          </div></div>
+          <div class="mp-foot"><span class="mp-credit">${s.credit}${s.hide ? ' — النص مخفي: مرّر الفأرة على آية لتظهر.' : ''}${s.mode ? ' — الربط التراكمي: بعد كل آية جديدة تُقرأ الآيات من أول المقطع حتى هي.' : ''}</span>
+            <button class="mp-sm" data-m="download" ${s.downloading ? 'disabled' : ''}>⬇ حمّل السورة للاستماع بلا إنترنت</button></div></div>`;
         }
         document.addEventListener('click', e => { const b = e.target.closest('#mplayer [data-m]'); if (b) { e.stopPropagation(); if (!b.disabled) post('m:' + b.dataset.m); } }, true);
         """;
