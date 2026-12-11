@@ -43,6 +43,8 @@ internal partial class MainForm
         _tabStrip.PinMenu += ShowIbadaPinMenu;
         _tabStrip.ExtraClicked += () => ShowPlan();
         _tabStrip.ExtraClosed += ClosePlan;
+        _tabStrip.YtClicked += () => ShowYtSearch();
+        _tabStrip.YtClosed += CloseYtSearch;
         _tabStrip.StripMenu += ShowStripMenu;
         _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك — زر الفأرة الأيمن: تصغير التبويب أو إخفاؤه";
         _videoCard.Controls.Add(_tabStrip);
@@ -198,7 +200,7 @@ internal partial class MainForm
             if (t.Kind == WorkTab.LiveKind) tip += t.Stream == "radio" ? "  ›  راديو مباشر" : "  ›  بث مباشر";
             if (i < 9) tip += $"   (Ctrl+{i + 1})";
             // «عبادتي» أو «خطتي» ظاهرة: لا يبدو تبويب الفيديو المختفي خلفها نشطًا
-            items.Add(new TabStrip.Item(TabGlyph(t), t.Title ?? "", tip, i == _activeTab && !IbadaShown && !PlanShown));
+            items.Add(new TabStrip.Item(TabGlyph(t), t.Title ?? "", tip, i == _activeTab && !IbadaShown && !PlanShown && !YtSearchShown));
         }
         var s = ActiveSession;
         _tabStrip.SessionActive = s != null;
@@ -216,6 +218,8 @@ internal partial class MainForm
         _tabStrip.PinFlash = IbadaAlerting;
         _tabStrip.ExtraText = _planOpen ? "📅  خطتي" : "";
         _tabStrip.ExtraActive = PlanShown;
+        _tabStrip.YtText = _ytOpen ? "🔎  يوتيوب" : "";
+        _tabStrip.YtActive = YtSearchShown;
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
         UpdateTabStripVisible();

@@ -12,8 +12,8 @@ internal sealed class TabStrip : Control
 
     private List<Item> _items = new();
     private readonly List<(Rectangle Tab, Rectangle Close)> _rects = new();
-    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect, _extraRect, _extraClose;
-    private bool _hoverPin, _hoverExtra, _hoverExtraClose;
+    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect, _extraRect, _extraClose, _ytRect, _ytClose;
+    private bool _hoverPin, _hoverExtra, _hoverExtraClose, _hoverYt, _hoverYtClose;
 
     /// <summary>تبويب «خطتي» (التقويم): أول التبويبات من اليمين، يُغلق بـ ✕. فارغ = مغلق.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -25,6 +25,17 @@ internal sealed class TabStrip : Control
     internal Rectangle ExtraRectForTest => _extraRect;
     internal Rectangle ExtraCloseRectForTest => _extraClose;
     internal static readonly Color ExtraAccent = Color.FromArgb(124, 92, 196);
+
+    /// <summary>تبويب «بحث في يوتيوب»: بعد «خطتي» من اليمين، يُغلق بـ ✕ (والإغلاق يفرّغ الشاشة). فارغ = مغلق.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string YtText { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool YtActive { get; set; }
+    public event Action? YtClicked;
+    public event Action? YtClosed;
+    internal Rectangle YtRectForTest => _ytRect;
+    internal Rectangle YtCloseRectForTest => _ytClose;
+    internal static readonly Color YtAccent = Color.FromArgb(229, 57, 53);
 
     /// <summary>تبويب «عبادتي» المثبّت في أقصى يسار الشريط (لا يُغلق). فارغ = لا يظهر.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -148,6 +159,15 @@ internal sealed class TabStrip : Control
             _extraClose = new Rectangle(_extraRect.Left + S(6), _extraRect.Top + (h - S(18)) / 2, S(18), S(18));
             right = _extraRect.Left - S(4);
         }
+        // «بحث في يوتيوب» بعده
+        _ytRect = _ytClose = Rectangle.Empty;
+        if (YtText.Length > 0)
+        {
+            int yw = Math.Clamp(TextRenderer.MeasureText(YtText, Font).Width + S(48), S(110), S(200));
+            _ytRect = new Rectangle(right - yw, y, yw, h);
+            _ytClose = new Rectangle(_ytRect.Left + S(6), _ytRect.Top + (h - S(18)) / 2, S(18), S(18));
+            right = _ytRect.Left - S(4);
+        }
         int left = (!_actionRect.IsEmpty ? _actionRect.Right : !_sessionRect.IsEmpty ? _sessionRect.Right : _pinRect.IsEmpty ? 0 : _pinRect.Right) + S(10);
         int moreW = S(46);
         int avail = right - left;
@@ -232,27 +252,8 @@ internal sealed class TabStrip : Control
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft);
         }
 
-        if (!_extraRect.IsEmpty)
-        {
-            using (var path = Round(_extraRect, S(8)))
-            using (var fill = new SolidBrush(ExtraActive ? Theme.Panel : _hoverExtra ? Theme.PanelLight : Theme.Back))
-            {
-                g.FillPath(fill, path);
-                if (ExtraActive)
-                {
-                    using var pen = new Pen(Theme.Border);
-                    g.DrawPath(pen, path);
-                    using var acc = new SolidBrush(ExtraAccent);
-                    g.FillRectangle(acc, _extraRect.Left + S(8), _extraRect.Bottom - S(3), _extraRect.Width - S(16), S(3));
-                }
-            }
-            var tr = new Rectangle(_extraClose.Right + S(4), _extraRect.Top, _extraRect.Right - _extraClose.Right - S(10), _extraRect.Height);
-            TextRenderer.DrawText(g, ExtraText, Font, tr, ExtraActive ? Color.White : Theme.Text,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
-            // زر الإغلاق ظاهر دائمًا: إغلاق التقويم كان غير واضح
-            if (_hoverExtraClose) using (var b = new SolidBrush(Theme.Danger)) g.FillEllipse(b, _extraClose);
-            TextRenderer.DrawText(g, "✕", Font, _extraClose, _hoverExtraClose ? Color.White : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        }
+        DrawExtraTab(g, _extraRect, _extraClose, ExtraText, ExtraActive, _hoverExtra, _hoverExtraClose, ExtraAccent);
+        DrawExtraTab(g, _ytRect, _ytClose, YtText, YtActive, _hoverYt, _hoverYtClose, YtAccent);
 
         for (int i = 0; i < _rects.Count && i < _items.Count; i++)
         {
@@ -309,6 +310,30 @@ internal sealed class TabStrip : Control
         return -1;
     }
 
+    /// <summary>تبويب خاص يُغلق بـ ✕ («خطتي» و«بحث في يوتيوب»): خط ملوّن أسفله وهو ظاهر.</summary>
+    private void DrawExtraTab(Graphics g, Rectangle rect, Rectangle close, string text, bool active, bool hover, bool hoverClose, Color accent)
+    {
+        if (rect.IsEmpty) return;
+        using (var path = Round(rect, S(8)))
+        using (var fill = new SolidBrush(active ? Theme.Panel : hover ? Theme.PanelLight : Theme.Back))
+        {
+            g.FillPath(fill, path);
+            if (active)
+            {
+                using var pen = new Pen(Theme.Border);
+                g.DrawPath(pen, path);
+                using var acc = new SolidBrush(accent);
+                g.FillRectangle(acc, rect.Left + S(8), rect.Bottom - S(3), rect.Width - S(16), S(3));
+            }
+        }
+        var tr = new Rectangle(close.Right + S(4), rect.Top, rect.Right - close.Right - S(10), rect.Height);
+        TextRenderer.DrawText(g, text, Font, tr, active ? Color.White : Theme.Text,
+            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
+        // زر الإغلاق ظاهر دائمًا: إغلاق التقويم كان غير واضح
+        if (hoverClose) using (var b = new SolidBrush(Theme.Danger)) g.FillEllipse(b, close);
+        TextRenderer.DrawText(g, "✕", Font, close, hoverClose ? Color.White : Theme.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+
     protected override void OnResize(EventArgs e) { base.OnResize(e); Layout2(); }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -320,21 +345,23 @@ internal sealed class TabStrip : Control
         bool ha = !_actionRect.IsEmpty && _actionRect.Contains(e.Location);
         bool hp = !_pinRect.IsEmpty && _pinRect.Contains(e.Location);
         bool hx = !_extraRect.IsEmpty && _extraRect.Contains(e.Location), hxc = hx && _extraClose.Contains(e.Location);
-        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin || hx != _hoverExtra || hxc != _hoverExtraClose)
+        bool hy = !_ytRect.IsEmpty && _ytRect.Contains(e.Location), hyc = hy && _ytClose.Contains(e.Location);
+        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin || hx != _hoverExtra || hxc != _hoverExtraClose || hy != _hoverYt || hyc != _hoverYtClose)
         {
-            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp; _hoverExtra = hx; _hoverExtraClose = hxc;
+            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp; _hoverExtra = hx; _hoverExtraClose = hxc; _hoverYt = hy; _hoverYtClose = hyc;
             Invalidate();
         }
         string tip = h >= 0 && h < _items.Count ? (hc ? "إغلاق التبويب (Ctrl+W)" : _items[h].Tip) : hs ? SessionTip : ha ? ActionTip : hp ? PinTip
-            : hxc ? "إغلاق «خطتي»" : hx ? "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم" : "";
+            : hxc ? "إغلاق «خطتي»" : hx ? "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم"
+            : hyc ? "إغلاق البحث في يوتيوب (تُمسح النتائج والصور من الذاكرة)" : hy ? "بحث في يوتيوب (Ctrl+Shift+Y)" : "";
         if (tip != _lastTip) { _lastTip = tip; _tip.SetToolTip(this, tip); }
-        Cursor = h >= 0 || hs || hm || ha || hp || hx ? Cursors.Hand : Cursors.Default;
+        Cursor = h >= 0 || hs || hm || ha || hp || hx || hy ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = _hoverExtra = _hoverExtraClose = false;
+        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = _hoverExtra = _hoverExtraClose = _hoverYt = _hoverYtClose = false;
         Invalidate();
     }
 
@@ -351,6 +378,12 @@ internal sealed class TabStrip : Control
         {
             if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _extraClose.Contains(e.Location))) ExtraClosed?.Invoke();
             else if (e.Button == MouseButtons.Left) ExtraClicked?.Invoke();
+            return;
+        }
+        if (!_ytRect.IsEmpty && _ytRect.Contains(e.Location))
+        {
+            if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _ytClose.Contains(e.Location))) YtClosed?.Invoke();
+            else if (e.Button == MouseButtons.Left) YtClicked?.Invoke();
             return;
         }
         if (!_sessionRect.IsEmpty && _sessionRect.Contains(e.Location)) { SessionClicked?.Invoke(PointToScreen(new Point(_sessionRect.Left, _sessionRect.Bottom))); return; }

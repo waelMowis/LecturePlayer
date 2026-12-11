@@ -33,6 +33,18 @@ internal sealed class YtSearchView : UserControl
 
     public static string PageDir => Path.Combine(Storage.AppDataDir, "ytsearch");
 
+    /// <summary>يحذف مجلد الصفحة عند إغلاق البحث (يُكتب ثانية عند الفتح). المتصفح قد يمسك الملف لحظة: محاولة ثانية بعد قليل.</summary>
+    public static void DeletePageDir()
+    {
+        static bool Try() { try { if (Directory.Exists(PageDir)) Directory.Delete(PageDir, true); return true; } catch { return false; } }
+        if (Try()) return;
+        int gen = _pageGen;   // فُتح البحث ثانية قبل المحاولة الثانية؟ لا تحذف الصفحة الجديدة
+        _ = Task.Delay(1500).ContinueWith(_ => { if (gen == _pageGen && !Try()) Log.Info("ytsearch: page folder still in use, kept"); });
+    }
+
+    /// <summary>InPrivate: لا ذاكرة على القرص (للفحص).</summary>
+    internal bool InPrivateForTest => _web.CoreWebView2?.Profile.IsInPrivateModeEnabled ?? false;
+
     /// <summary>يجهّز WebView2 ويفتح الصفحة (مرة واحدة).</summary>
     public async Task EnsureAsync()
     {
@@ -41,8 +53,17 @@ internal sealed class YtSearchView : UserControl
         try
         {
             string file = WritePage();
-            await UdemyWeb.InitAsync(_web);
+            // متصفح «خاص» (InPrivate) ببروفايل مستقل: صور النتائج وذاكرته في الذاكرة فقط،
+            // فلا يبقى منها شيء على القرص بعد الإغلاق، ولا تختلط بجلسة يوديمي
+            var env = await UdemyWeb.EnvironmentAsync();
+            var opts = env.CreateCoreWebView2ControllerOptions();
+            opts.ProfileName = "ytsearch";
+            opts.IsInPrivateModeEnabled = true;
+            await _web.EnsureCoreWebView2Async(env, opts);
             var s = _web.CoreWebView2.Settings;
+            s.AreDevToolsEnabled = false;
+            s.IsStatusBarEnabled = false;
+            s.AreBrowserAcceleratorKeysEnabled = false;
             s.AreDefaultContextMenusEnabled = false;   // لا «إعادة تحميل» ولا «رجوع» من قائمة المتصفح
             s.IsZoomControlEnabled = false;
             _web.CoreWebView2.WebMessageReceived += (_, e) =>
@@ -71,8 +92,11 @@ internal sealed class YtSearchView : UserControl
     }
 
     /// <summary>يكتب الصفحة وخطها في بيانات البرنامج (يُحدَّثان مع كل إصدار).</summary>
+    private static volatile int _pageGen;
+
     internal static string WritePage()
     {
+        _pageGen++;
         Directory.CreateDirectory(PageDir);
         string html = Path.Combine(PageDir, "ytsearch.html");
         CopyResource("ytsearch.html", html);
