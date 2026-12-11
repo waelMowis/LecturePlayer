@@ -7,7 +7,7 @@ namespace LecturePlayer;
 
 /// <summary>
 /// «🔎 بحث في يوتيوب» داخل مسار: شاشة تملأ مساحة العرض (مثل «عبادتي»)، والشجرة بجانبها.
-/// البحث بأداة يوتيوب نفسها (بلا مفتاح)، والمعاينة تشغيل مؤقت خارج المكتبة، والإضافة بقواعد «إضافة رابط» نفسها:
+/// البحث بأداة يوتيوب نفسها (بلا مفتاح)، والمعاينة شاشة منبثقة بمشغّل مستقل خارج المكتبة، والإضافة بقواعد «إضافة رابط» نفسها:
 /// إلى محاضرة أو دورة أو موضوع أو المكتبة. المضاف يُحفظ رابطًا في المكتبة فيتزامن ويُتابَع تقدّمه كأي محاضرة.
 /// </summary>
 internal sealed partial class MainForm
@@ -58,7 +58,6 @@ internal sealed partial class MainForm
     internal void ShowYtSearch(object? dest = null)
     {
         HideIbadaView();   // «عبادتي» و«خطتي» تختفيان (وتبقى تبويباتهما)
-        HideBanner("ytpreview");
         _ytOpen = true;
         var v = EnsureYtView();
         _ytTreeDest = NormalizeDest(dest ?? _tree.SelectedNode?.Tag);
@@ -104,7 +103,7 @@ internal sealed partial class MainForm
         _ytQuery = ""; _ytMore = _ytLoading = _ytOffline = false; _ytError = null;
         _ytPl = null; _ytPlList = null; _ytPlError = null;
         _ytDestChosen = false; _ytDestNewCourse = false;
-        HideBanner("ytpreview");
+        _ytPreview?.Close();
         if (_ytView is { } v)
         {
             _ytView = null;
@@ -341,7 +340,7 @@ internal sealed partial class MainForm
                 break;
             case "more": _ = YtSearchAsync(more: true); break;
             case "preview":
-                YtPreview(S("url"), S("title"), m.TryGetProperty("ms", out var ms) && ms.ValueKind == JsonValueKind.Number ? ms.GetInt64() : 0);
+                YtPreview(S("url"), S("title"));
                 break;
             case "play": YtPlayFromLibrary(S("url")); break;
             case "open":
@@ -544,28 +543,55 @@ internal sealed partial class MainForm
     }
 
     // =====================================================================
-    //  المعاينة والتشغيل
+    //  المعاينة: شاشة منبثقة بمشغّل مستقل (لا تمس المشغّل الرئيسي ولا المكتبة)
     // =====================================================================
 
-    /// <summary>تشغيل مؤقت خارج المكتبة (لا يُحفظ ولا يُسجَّل)، والرجوع إلى النتائج من الشريط أعلى الفيديو.</summary>
-    private void YtPreview(string url, string title, long ms)
+    private YtPreviewForm? _ytPreview;
+    internal YtPreviewForm? YtPreviewForTest => _ytPreview;
+
+    private void YtPreview(string url, string title)
     {
         if (!MediaFiles.IsUrl(url)) return;
-        var item = _tempItems.FirstOrDefault(v => v.Path == url);
-        if (item == null)
+        if (PlayingNow) PausePlayback();
+        if (_ytPreview is not { IsDisposed: false } f)
         {
-            item = new VideoItem { Path = url, Title = string.IsNullOrWhiteSpace(title) ? url : title, DurationMs = ms };
-            _tempItems.Add(item);
+            f = new YtPreviewForm(_libVLC,
+                (u, ct) => ResolveWithAutoUpdateAsync(u, YtDlp.StreamMode.Muxed, ct, () => _ytPreview is { IsDisposed: false }, 720),
+                YtPreviewPipe);
+            f.AddClicked += p =>
+            {
+                YtAddVideos(new List<string> { p.Url });
+                YtPreviewSetAdd(p);
+            };
+            f.DownloadClicked += p =>
+            {
+                p.PausePreview();
+                if (YtDownloadSeamForTest != null) YtDownloadSeamForTest(p.Url, null);
+                else OpenDownloadDialog(p.Url);
+            };
+            f.FormClosed += (_, _) => { if (_ytPreview == f) _ytPreview = null; };
+            _ytPreview = f;
         }
-        _ytQuietSelect = true;
-        try { _tree.SelectedNode = null; }
-        finally { _ytQuietSelect = false; }
-        _tempGroup.Videos.Clear();
-        _tempGroup.Videos.Add(item);
-        PlayVideo(_tempGroup, item);
-        UpdateTempWhere();
-        if (_currentVideo == item)
-            ShowBanner("معاينة من بحث يوتيوب — لم يُضف إلى المكتبة", BannerKind.Info, "↩  رجوع إلى النتائج", () => ShowYtSearch(), seconds: 0, key: "ytpreview");
+        f.Load(url, title);
+        YtPreviewSetAdd(f);
+        if (!f.Visible) f.Show(this); else f.Activate();
+        Log.Info("yt preview: " + url);
+    }
+
+    /// <summary>زر الإضافة في المعاينة ومكانها: وجهة البحث، أو دورة الفيديو إن كان في المكتبة.</summary>
+    private void YtPreviewSetAdd(YtPreviewForm f)
+    {
+        if (Moodle.YouTubeIdIn(f.Url) is { } id && YtLibraryIndex().TryGetValue(id, out var v))
+            f.SetAdd(true, _library.FindCourseOf(v)?.Name ?? "مكتبتك");
+        else
+            f.SetAdd(false, YtDestShort());
+    }
+
+    /// <summary>الطريقة المضمونة: أداة يوتيوب تسحب ملفًا واحدًا (صورة وصوت) والمشغّل يعرضه وهو يُسحب.</summary>
+    private static string? YtPreviewPipe(string url)
+    {
+        try { return StreamProxy.Shared.RegisterPipe(() => YtDlp.StartPipe(url, "18/b[ext=mp4][height<=720]/b"), "video/mp4"); }
+        catch (Exception ex) { Log.Error("yt preview pipe", ex); return null; }
     }
 
     private void YtPlayFromLibrary(string url)
@@ -704,16 +730,5 @@ internal sealed partial class MainForm
         if (todo.Count == 0) { PushYt(toast: vids.Count == 1 ? "منزّل على جهازك بالفعل ✓" : "كلها منزّلة على جهازك بالفعل ✓"); return; }
         if (YtDownloadSeamForTest != null) { YtDownloadSeamForTest(null, todo); return; }
         DownloadFromLibrary(todo, playlistTitle ?? (todo.Count == 1 ? todo[0].Title : _library.FindCourseOf(todo[0])?.Name ?? "يوتيوب"));
-    }
-
-    /// <summary>معاينة يريد صاحبها إبقاءها: المحاضرة التي تذهب إليها (بالوجهة المختارة في البحث، وإلا المحدد في الشجرة).</summary>
-    private LectureGroup? YtGroupForPreview(VideoItem v)
-    {
-        if (_ytView == null) { _ytDest = NormalizeDest(_tree.SelectedNode?.Tag); _ytDestNewCourse = false; }
-        var (tag, newName) = YtTargetTag(false);
-        var st = new UrlTarget(this, tag, newName);
-        var (_, group) = st.Place(new OnlineListing(null, false, new List<OnlineEntry> { new(v.Path, v.Title, v.DurationMs) }), null);
-        RememberYtDest();
-        return group;
     }
 }

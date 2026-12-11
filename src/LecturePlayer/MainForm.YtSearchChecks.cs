@@ -41,7 +41,6 @@ internal sealed partial class MainForm
             var now = new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc);
             if (YtDlp.AgoText(now.AddDays(-400), now) != "منذ سنة" || YtDlp.AgoText(now.AddDays(-240), now) != "منذ 8 أشهر" || YtDlp.AgoText(now.AddDays(-60), now) != "منذ شهرين") return "التاريخ";
             if (YtTotalText((9 * 60 + 12) * 60_000L) != "9 ساعات و12 دقيقة" || YtTotalText(60 * 60_000L) != "ساعة") return "المدة الكلية: " + YtTotalText((9 * 60 + 12) * 60_000L);
-            if (TempWhereText("https://www.youtube.com/watch?v=aaaaaaaaaa1") != "🔎  معاينة من يوتيوب") return "زر المعاينة";
             if (!YtLooksOffline("ERROR: [youtube:search_url] Unable to download API page: <urlopen error [Errno 11001] getaddrinfo failed>")) return "رسالة بلا إنترنت";
             return null;
         });
@@ -166,22 +165,62 @@ internal sealed partial class MainForm
                 finally { fail = null; }
             });
 
-            A("YS-07", "معاينة النتيجة تشغيل مؤقت خارج المكتبة، و«أضفه» من زرها يضعه في وجهة البحث", () =>
+            A("YS-07", "المعاينة شاشة منبثقة بمشغّل مستقل: تعمل دون أن تمس المشغّل الرئيسي أو المكتبة، و«أضف إلى» فيها يضيف إلى وجهة البحث، و✕ و Esc يغلقانها ويحرران المشغّل", () =>
             {
-                // بلا تشغيل فعلي من الإنترنت: مقطع مؤقت يقف مكان المعاينة
-                var v = new VideoItem { Path = "https://www.youtube.com/watch?v=fffffffff01", Title = "معاينة", DurationMs = 1000 };
-                _tempItems.Add(v); _tempGroup.Videos.Clear(); _tempGroup.Videos.Add(v);
+                string? formats = SmokeTest.RepoPath(Path.Combine("tests", "formats"));
+                if (formats == null) return "tests/formats غير موجود";
+                string file = Path.Combine(formats, "h264-aac.mp4");
+                YtPreviewForm.SmokeResolve = _ => Task.FromResult(new OnlineStream(file, null, null, null, 0));
+                var got = new List<string?>();
+                YtDownloadSeamForTest = (du, _) => got.Add(du);
                 var (oldV, oldG) = (_currentVideo, _currentGroup);
-                _currentVideo = v; _currentGroup = _tempGroup;
                 try
                 {
-                    if (!IsTemp(v)) return "ليست مؤقتة";
                     _ytDest = course; _ytDestNewCourse = false;
-                    var g = YtGroupForPreview(v);
-                    if (g == null || _library.FindCourseOf(g) != course || g.Name != UrlTarget.SinglesLecture) return "مكان المعاينة: " + g?.Name;
+                    const string u = "https://www.youtube.com/watch?v=ccccccccc07";
+                    OnYtMessage("""{"t":"preview","url":"https://www.youtube.com/watch?v=ccccccccc07","title":"معاينة LINQ","ms":10000}""");
+                    var f = _ytPreview;
+                    if (f is not { Visible: true }) return "لم تظهر شاشة المعاينة";
+                    if (f.Owner != this) return "ليست فوق البرنامج";
+                    if (!Until(() => f.PlayingForTest, 15_000)) return "لم تعمل المعاينة: " + f.OverlayTextForTest;
+                    if (_currentVideo != oldV || _tempItems.Any(x => x.Path == u)) return "مسّت المشغّل الرئيسي";
+                    if (_library.AllVideos.Any(x => x.Path == u)) return "أُضيفت إلى المكتبة وحدها";
+                    if (!f.AddTextForTest.Contains("إلى: " + course.Name) || !f.AddTextForTest.StartsWith("＋")) return "زر الإضافة: " + f.AddTextForTest;
+                    Until(() => false, 700);
+                    SaveSmokeShot(f, "ytsearch-preview");
+                    // نزّله: شاشة التنزيل بالرابط، والمعاينة تقف
+                    var dl = typeof(YtPreviewForm).GetField("_dl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(f) as PillButton;
+                    dl!.PerformClick();
+                    if (got.Count != 1 || got[0] != u) return "«نزّله» لم يفتح التنزيل بالرابط";
+                    // أضف
+                    var add = typeof(YtPreviewForm).GetField("_add", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(f) as PillButton;
+                    add!.PerformClick();
+                    if (!course.Groups.SelectMany(g => g.Videos).Any(x => x.Path == u)) return "«أضف» لم يضفه إلى الدورة";
+                    if (!f.AddTextForTest.Contains("في مكتبتك")) return "بعد الإضافة: " + f.AddTextForTest;
+                    // Esc يغلق ويحرر
+                    var mp = f.PlayerForTest;
+                    f.Activate();
+                    var key = typeof(YtPreviewForm).GetMethod("ProcessCmdKey", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                    var m = new Message();
+                    key.Invoke(f, new object[] { m, Keys.Escape });
+                    if (!Until(() => f.IsDisposed, 10_000)) return "Esc لم يغلقها";
+                    if (_ytPreview != null) return "بقيت مرجعًا بعد الإغلاق";
+                    // فتحها ثانية ثم إغلاق البحث كله يغلقها
+                    OnYtMessage("""{"t":"preview","url":"https://www.youtube.com/watch?v=ccccccccc07","title":"معاينة LINQ","ms":10000}""");
+                    var f2 = _ytPreview;
+                    if (f2 == null || f2 == f) return "لم تُفتح ثانية";
+                    if (!f2.AddTextForTest.Contains("في مكتبتك")) return "الموجود في المكتبة: " + f2.AddTextForTest;
+                    f2.Close();
+                    if (!Until(() => f2.IsDisposed, 10_000)) return "✕ لم يغلقها";
                     return null;
                 }
-                finally { _currentVideo = oldV; _currentGroup = oldG; _tempItems.Remove(v); _tempGroup.Videos.Clear(); }
+                finally
+                {
+                    YtPreviewForm.SmokeResolve = null; YtDownloadSeamForTest = null;
+                    _ytPreview?.Close();
+                    Until(() => _ytPreview == null, 5000);
+                    foreach (var g in course.Groups) g.Videos.RemoveAll(x => x.Path == "https://www.youtube.com/watch?v=ccccccccc07");
+                }
             });
 
             A("YS-08", "الشاشة تختفي عند فتح «عبادتي» وتعود عناصر التحكم كما كانت، وتعود بحالتها عند فتحها ثانية", () =>

@@ -238,7 +238,7 @@ internal sealed partial class MainForm
         UpdateBookmarkButton();
         HideBanner("live");
         HideBanner("resume");
-        HideBanner("ytpreview");
+        _ytPreview?.Close();   // تشغيل في المشغّل الرئيسي: معاينة يوتيوب تُغلق (لا صوتان معًا)
         _liveNowPlaying = null;
         _directTriedFor = null;
 
