@@ -76,8 +76,12 @@ public static class MuallimAudio
 public sealed class MuallimPlan
 {
     public IReadOnlyList<(int Sura, int Aya)> Ayahs { get; }
-    public int Repeat { get; }
-    public int Loop { get; }
+    public int Repeat { get; private set; }
+    public int Loop { get; private set; }
+
+    /// <summary>تغيير التكرار أثناء التشغيل: يُطبَّق على الآية الجارية فورًا.</summary>
+    public void SetRepeat(int repeat) => Repeat = Math.Max(1, repeat);
+    public void SetLoop(int loop) => Loop = Math.Max(0, loop);
     public int Index { get; private set; }
     public int RepeatDone { get; private set; }
     public int LoopDone { get; private set; }

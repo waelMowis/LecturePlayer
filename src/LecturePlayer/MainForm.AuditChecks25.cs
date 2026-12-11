@@ -121,12 +121,14 @@ internal sealed partial class MainForm
                 {
                     if (Quran.Current == null) return "لا مصحف مضمّن";
                     _settings.Ibada.QuranMode = "page";
+                    _settings.Ibada.MuallimRepeat = 1; _settings.Ibada.MuallimPause = 0; _settings.Ibada.MuallimLoop = 1;
                     ShowIbada("quran");
                     var page = _quranPage;
                     if (page == null || !IbadaShown) return "لم تُفتح";
                     page.Go(1);
                     page.ShowMuallimBarForTest(true);
-                    if (!page.MuallimBarVisibleForTest) return "الشريط لم يظهر";
+                    if (!page.MuallimBarVisibleForTest) return "المشغّل لم يظهر";
+                    if (!page.HtmlForTest.Contains("/*player*/masarPlayer({")) return "المشغّل ليس في الصفحة";
                     if (page.MuallimRangeForTest != (1, 1, 7)) return "المقطع الافتراضي: " + page.MuallimRangeForTest;
                     page.StartMuallim();
                     if (!Until(() => fake.Played.Count == 1, 5000)) return "لم تبدأ التلاوة";
@@ -139,6 +141,31 @@ internal sealed partial class MainForm
                     if (!Until(() => fake.Played.Count == 3, 5000) || fake.Played[2] != "001005.mp3") return "الضغط على آية: " + string.Join(",", fake.Played);
                     if (page.PlayingForTest != (1, 5)) return "الآية الجارية: " + page.PlayingForTest;
                     return null;
+                });
+
+                A("RD-07", "المصحف المعلم: تغيير «كرّر كل آية» أثناء التشغيل يُطبَّق فورًا (الآية تُعاد)، والأزرار العلوية من اليمين", () =>
+                {
+                    var page = _quranPage;
+                    if (page == null) return "لا صفحة";
+                    ShowIbada("quran");
+                    var (sura, prev, next) = page.TopButtonsForTest;
+                    if (!(sura.Left > prev.Left && prev.Left > next.Left)) return $"ترتيب الشريط العلوي ليس من اليمين: السورة {sura.Left}، السابقة {prev.Left}، التالية {next.Left}";
+                    page.ShowMuallimBarForTest(true);
+                    page.MuallimStartAtForTest(1, 2);
+                    int n = fake.Played.Count;
+                    if (!Until(() => fake.Played.Count == n + 1 || fake.Played.LastOrDefault() == "001002.mp3", 5000)) return "لم تبدأ";
+                    n = fake.Played.Count;
+                    page.MuallimMessageForTest("m:repeat:3");
+                    if (_settings.Ibada.MuallimRepeat != 3) return "لم يُحفظ الاختيار";
+                    if (!page.PlayerJsonForTest.Contains("\"repeat\":3")) return "المشغّل لا يعرض الاختيار";
+                    page.AyahEndedForTest(true); page.AfterPauseForTest();
+                    if (!Until(() => fake.Played.Count == n + 1, 5000) || fake.Played[^1] != "001002.mp3") return "الآية لم تُعد بعد تغيير التكرار: " + string.Join(",", fake.Played.Skip(n));
+                    if (page.RepeatDoneForTest != 1) return "رقم المرة: " + page.RepeatDoneForTest;
+                    page.MuallimMessageForTest("m:repeat:1");
+                    page.AyahEndedForTest(true); page.AfterPauseForTest();
+                    if (!Until(() => fake.Played.Count == n + 2, 5000) || fake.Played[^1] != "001003.mp3") return "لم تنتقل بعد التكرار: " + string.Join(",", fake.Played.Skip(n));
+                    page.MuallimMessageForTest("m:play");
+                    return page.MuallimActiveForTest ? "▶/⏸ لم يوقف" : null;
                 });
 
                 A("RD-06", "المصحف المعلم يقف عند إخفاء «عبادتي» وعند الأذان، وعند آخر المقطع", () =>

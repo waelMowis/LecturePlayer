@@ -66,8 +66,8 @@ public sealed class IbadaSettings
     /// <summary>لون شاشتي القراءة (الأذكار والمصحف): فاتح بدل الغامق.</summary>
     public bool ReaderLight { get; set; }
 
-    /// <summary>المصحف المعلم: تكرار كل آية (1، 3، 5، 10).</summary>
-    public int MuallimRepeat { get; set; } = 1;
+    /// <summary>المصحف المعلم: تكرار كل آية (1، 3، 5، 10)؛ 3 افتراضيًا لأن الغرض الحفظ بالترديد.</summary>
+    public int MuallimRepeat { get; set; } = 3;
     /// <summary>المصحف المعلم: وقت ترديد إضافي فوق سكتة التسجيل (0 كما في التسجيل، 1 نصف مدة الآية، 2 مثلها).</summary>
     public int MuallimPause { get; set; }
     /// <summary>المصحف المعلم: تكرار المقطع كله (1، 3، 0 = بلا حد).</summary>
