@@ -68,8 +68,8 @@ public sealed class IbadaSettings
 
     /// <summary>المصحف المعلم: تكرار كل آية (1، 3، 5، 10).</summary>
     public int MuallimRepeat { get; set; } = 1;
-    /// <summary>المصحف المعلم: وقت الترديد بعد القارئ بنسبة طول الآية (0 بدون، 1 بقدرها، 2 ضعفها).</summary>
-    public int MuallimPause { get; set; } = 1;
+    /// <summary>المصحف المعلم: وقت ترديد إضافي فوق سكتة التسجيل (0 كما في التسجيل، 1 نصف مدة الآية، 2 مثلها).</summary>
+    public int MuallimPause { get; set; }
     /// <summary>المصحف المعلم: تكرار المقطع كله (1، 3، 0 = بلا حد).</summary>
     public int MuallimLoop { get; set; } = 1;
 

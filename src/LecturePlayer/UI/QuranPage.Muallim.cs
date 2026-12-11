@@ -11,7 +11,7 @@ internal interface IQuranAudio
 }
 
 /// <summary>
-/// «المصحف المعلم» داخل صفحة المصحف: الشيخ الحصري يقرأ الآية، ثم وقت لترديدها بعدها، ثم التالية.
+/// «المصحف المعلم» داخل صفحة المصحف: الشيخ الحصري يقرأ الآية ويسكت لترديدها (السكتة في التسجيل نفسه)، ثم التالية.
 /// تكرار كل آية، وتكرار المقطع، والآية الجارية مظلَّلة والصفحة تتبعها، والضغط على آية يبدأ منها.
 /// </summary>
 internal sealed partial class QuranPage
@@ -23,6 +23,7 @@ internal sealed partial class QuranPage
     private readonly SelectBox _mRepeat = new(), _mPause = new(), _mLoop = new();
     private readonly Label _mStatus = new() { AutoSize = false, Size = new Size(520, 30), TextAlign = ContentAlignment.MiddleRight };
     private static readonly int[] RepeatValues = { 1, 3, 5, 10 }, PauseValues = { 0, 1, 2 }, LoopValues = { 1, 3, 0 };
+    private static readonly double[] PauseFactors = { 0, 0.5, 1 };
 
     private HashSet<(int, int)> _shown = new();
     private int _mSura = 1;
@@ -53,7 +54,7 @@ internal sealed partial class QuranPage
         foreach (var (box, items, w) in new[]
         {
             (_mRepeat, new[] { "كل آية مرة", "كل آية 3 مرات", "كل آية 5 مرات", "كل آية 10 مرات" }, 150),
-            (_mPause, new[] { "بلا وقت للترديد", "وقت للترديد بقدر الآية", "وقت للترديد ضعف الآية" }, 200),
+            (_mPause, new[] { "وقت الترديد كما في التسجيل", "وقت ترديد أطول", "وقت ترديد أطول كثيرًا" }, 210),
             (_mLoop, new[] { "المقطع مرة", "المقطع 3 مرات", "المقطع بلا توقف" }, 150),
         })
         {
@@ -241,10 +242,11 @@ internal sealed partial class QuranPage
             try { File.Delete(MuallimAudio.PathOf(s, a)); } catch { }   // قد يكون الملف تالفًا: يُنزَّل من جديد في المرة القادمة
             return;
         }
-        double factor = PauseValues[Math.Max(0, _mPause.SelectedIndex)];
+        // تسجيل الحصري المعلم فيه سكتة للترديد بعد كل مقطع؛ «أطول» يضيف فوقها نصف مدة الآية أو مثلها (حتى 30 ثانية)
+        double factor = PauseFactors[Math.Max(0, _mPause.SelectedIndex)];
         var elapsed = _ayahClock.Elapsed;
         _ayahClock.Reset();
-        int wait = (int)Math.Min(60_000, elapsed.TotalMilliseconds * factor);
+        int wait = (int)Math.Min(30_000, elapsed.TotalMilliseconds * factor);
         if (wait < 200) { AfterAyah(gen); return; }
         _mStatus.Text = "🗣  ردّد الآية…";
         _pauseGen = gen;
