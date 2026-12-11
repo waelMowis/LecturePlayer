@@ -46,10 +46,10 @@ public static partial class YtDlp
         int skip, CancellationToken ct)
     {
         string url = SearchUrl(query, playlists, sort, duration);
-        int from = skip + 1, to = skip + SearchPageSize;
-        if (SmokeSearch != null) return await SmokeSearch(url, from, to);
+        int first = skip + 1, last = skip + SearchPageSize;
+        if (SmokeSearch != null) return await SmokeSearch(url, first, last);
 
-        var args = new List<string> { "--flat-playlist", "-J", "--playlist-items", $"{from}:{to}",
+        var args = new List<string> { "--flat-playlist", "-J", "--playlist-items", $"{first}:{last}",
                                       "--extractor-args", "youtubetab:approximate_date" };
         args.AddRange(CommonArgs());
         AddTarget(args, url);

@@ -55,9 +55,9 @@ internal sealed partial class MainForm
         var oldListing = YtDlp.SmokeListing;
         var searched = new List<string>();
         Exception? fail = null;
-        YtDlp.SmokeSearch = (u, from, to) =>
+        YtDlp.SmokeSearch = (u, first, last) =>
         {
-            searched.Add($"{u}|{from}:{to}");
+            searched.Add($"{u}|{first}:{last}");
             if (fail != null) return Task.FromException<List<YtHit>>(fail);
             var all = YtDlp.ParseSearch(sample);
             return Task.FromResult(u.Contains("EgIQAw", StringComparison.Ordinal) ? all.Where(x => x.IsPlaylist).ToList() : all.Where(x => !x.IsPlaylist).ToList());
