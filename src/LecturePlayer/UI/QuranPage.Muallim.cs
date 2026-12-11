@@ -381,11 +381,11 @@ internal sealed partial class QuranPage
         ".mp{background:#2b2620;color:#f3ecdc;padding:12px 22px 10px;box-shadow:0 -6px 18px rgba(0,0,0,.25)}" +
         ".mp-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}" +
         ".mp-who{display:flex;gap:12px;align-items:center}.mp-av{width:44px;height:44px;border-radius:50%;background:#8c621e;display:grid;place-items:center;font-size:20px}" +
-        ".mp-who b{display:block;font-size:15px}.mp-who small{color:#c9bda3;font-size:12px}" +
+        ".mp-who strong{display:block;font-size:15px}.mp-who small{color:#c9bda3;font-size:12px}" +
         ".mp-tr{display:flex;align-items:center;gap:16px}" +
         ".mp-big{width:58px;height:58px;border-radius:50%;background:#d9a441;color:#2b2620;border:0;font-size:22px;cursor:pointer}.mp-big:hover{background:#e8b552}" +
         ".mp-sm{background:#3d362d;color:#f3ecdc;border:0;border-radius:20px;padding:8px 14px;font:13px 'Segoe UI',sans-serif;cursor:pointer}.mp-sm:hover{background:#4d4539}.mp-sm:disabled{opacity:.5;cursor:default}" +
-        ".mp-now{text-align:left}.mp-now b{font-size:16px;display:block}.mp-now span{font-size:12px;color:#c9bda3}" +
+        ".mp-now{text-align:left}.mp-now strong{font-size:16px;display:block}.mp-now span{font-size:12px;color:#c9bda3}" +
         ".mp-dots{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.mp-dot{width:11px;height:11px;border-radius:50%;background:#5a5144}.mp-dot.f{background:#d9a441}" +
         ".mp-hifz{margin-top:10px;background:#352f27;border:1px solid #4a4236;border-radius:12px;padding:10px 14px}" +
         ".mp-hifz h4{margin:0 0 8px;font-size:13px;color:#e8c77a;font-weight:600}" +
@@ -394,7 +394,7 @@ internal sealed partial class QuranPage
         ".mp-seg{display:flex;background:#2b2620;border-radius:20px;padding:3px}.mp-seg button{background:transparent;border:0;color:#e9dfc8;padding:5px 11px;border-radius:16px;font:13px 'Segoe UI',sans-serif;cursor:pointer}" +
         ".mp-seg button.on{background:#d9a441;color:#2b2620;font-weight:600}" +
         ".mp-num{display:inline-flex;align-items:center;background:#2b2620;border-radius:16px;padding:2px}.mp-num button{background:transparent;border:0;color:#fff;width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:15px}.mp-num button:hover{background:#4d4539}" +
-        ".mp-num b{min-width:30px;text-align:center;color:#fff}" +
+        ".mp-num strong{min-width:30px;text-align:center;color:#fff}" +
         ".mp-foot{display:flex;align-items:center;gap:12px;margin-top:8px}.mp-credit{flex:1;font-size:11px;color:#9c917c}" +
         "body.mp-pad{padding-bottom:calc(60vh + 230px)}" +
         "body.mhide .a{filter:blur(7px);transition:filter .2s}body.mhide .a:hover{filter:none}";
@@ -407,7 +407,7 @@ internal sealed partial class QuranPage
           box.className = 'on'; document.body.classList.add('mp-pad'); document.body.classList.toggle('mhide', !!s.hide);
           const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
           const seg = (key, items, cur) => '<div class="mp-seg">' + items.map(([v, t]) => `<button data-m="${key}:${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-          const num = (key, v, min, max) => `<span class="mp-num"><button data-m="${key}:${Math.max(min, v - 1)}" title="أقل">−</button><b>${ar(v)}</b><button data-m="${key}:${Math.min(max, v + 1)}" title="أكثر">+</button></span>`;
+          const num = (key, v, min, max) => `<span class="mp-num"><button data-m="${key}:${Math.max(min, v - 1)}" title="أقل">−</button><strong>${ar(v)}</strong><button data-m="${key}:${Math.min(max, v + 1)}" title="أكثر">+</button></span>`;
           let dots = ''; if (s.playing && !s.link && s.rep > 1) for (let i = 0; i < s.rep; i++) dots += `<span class="mp-dot${i <= s.repDone ? ' f' : ''}"></span>`;
           const loopTxt = s.playing && s.loop !== 1 ? ` · المقطع: المرة ${ar(s.loopNow)}${s.loop ? ' من ' + ar(s.loop) : ''}` : '';
           const line = s.status ? s.status
@@ -416,11 +416,11 @@ internal sealed partial class QuranPage
             : s.link ? `🔗 ربط: من الآية ${ar(s.link.split('-')[0])} إلى ${ar(s.link.split('-')[1])}${loopTxt}`
             : (s.rep > 1 ? `الآية: المرة ${ar(s.repDone + 1)} من ${ar(s.rep)}` : 'استمع ثم ردّد بعد الشيخ') + loopTxt;
           box.innerHTML = `<div class="mp"><div class="mp-row">
-            <div class="mp-who"><div class="mp-av">🎧</div><div><b>المصحف المعلم</b><small>الشيخ محمود خليل الحصري</small></div></div>
+            <div class="mp-who"><div class="mp-av">🎧</div><div><strong>المصحف المعلم</strong><small>الشيخ محمود خليل الحصري</small></div></div>
             <div class="mp-tr"><button class="mp-sm" data-m="prev">→ الآية السابقة</button>
               <button class="mp-big" data-m="play" title="${s.playing ? 'إيقاف' : 'تشغيل'}">${s.playing ? '⏸' : '▶'}</button>
               <button class="mp-sm" data-m="next">الآية التالية ←</button></div>
-            <div class="mp-now"><b>${s.sura} · الآية ${ar(s.aya)} من ${ar(s.of)}</b><span>${line}</span><div class="mp-dots">${dots}</div></div>
+            <div class="mp-now"><strong>${s.sura} · الآية ${ar(s.aya)} من ${ar(s.of)}</strong><span>${line}</span><div class="mp-dots">${dots}</div></div>
           </div>
           <div class="mp-hifz"><h4>📘 الحفظ</h4><div class="mp-grid">
             <div class="mp-opt">المقطع: من الآية ${num('from', s.from, 1, s.max)} إلى ${num('to', s.to, 1, s.max)}</div>
