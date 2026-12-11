@@ -28,9 +28,12 @@ internal sealed class YtPreviewForm : Form
     private readonly SeekBar _seek = new();
     private readonly Label _time = new() { AutoSize = false, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleCenter, RightToLeft = RightToLeft.No };
     private readonly PillButton _play = new("⏸");
-    private readonly PillButton _back = new("↺ 10");
-    private readonly PillButton _fwd = new("10 ↻");
-    private readonly PillButton _add = new("➕  أضف", PillStyle.Primary);
+    private readonly PillButton _back = new("⏪  10");
+    private readonly PillButton _fwd = new("10  ⏩");
+    private readonly PillButton _add = new("＋  أضف", PillStyle.Primary);
+    /// <summary>مكان الإضافة بجوار زرها: «إلى: …» (نص عربي كامل الاتجاه، يُختصر بـ«…» والكامل في التلميح).</summary>
+    private readonly Label _dest = new() { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight, RightToLeft = RightToLeft.Yes };
+    private readonly ToolTip _tip = new();
     private readonly PillButton _dl = new("⬇  نزّله…");
     private readonly PillButton _close = new("✕  إغلاق");
     private readonly Timer _tick = new() { Interval = 250 };
@@ -46,7 +49,7 @@ internal sealed class YtPreviewForm : Form
 
     internal bool PlayingForTest => _mp.IsPlaying;
     internal string OverlayTextForTest => _overlay.Visible ? _overlay.Text : "";
-    internal string AddTextForTest => _add.Text;
+    internal string AddTextForTest => _add.Text + " | " + _dest.Text;
     internal bool ReleasedForTest => _released;
     internal MediaPlayer PlayerForTest => _mp;
 
@@ -75,6 +78,7 @@ internal sealed class YtPreviewForm : Form
         foreach (var b in new[] { _play, _back, _fwd, _add, _dl, _close }) _bar.Controls.Add(b);
         _bar.Controls.Add(_seek);
         _bar.Controls.Add(_time);
+        _bar.Controls.Add(_dest);
         _bar.Resize += (_, _) => LayoutBar();
         Controls.Add(_overlay);
         Controls.Add(_view);
@@ -95,7 +99,7 @@ internal sealed class YtPreviewForm : Form
         _mp.EndReached += (_, _) => Ui(() => _play.Text = "▶");
         _mp.EncounteredError += (_, _) => Ui(OnVlcError);
 
-        var tip = new ToolTip();
+        var tip = _tip;
         tip.SetToolTip(_play, "تشغيل / إيقاف مؤقت (مسافة)");
         tip.SetToolTip(_back, "رجوع 10 ثوانٍ (←)");
         tip.SetToolTip(_fwd, "تقديم 10 ثوانٍ (→)");
@@ -105,12 +109,11 @@ internal sealed class YtPreviewForm : Form
     }
 
     /// <summary>يعرض فيديو (أو فيديو آخر في الشاشة نفسها إن كانت مفتوحة).</summary>
-    public void Load(string url, string title, string addText)
+    public void Load(string url, string title)
     {
         Url = url;
         VideoTitle = string.IsNullOrWhiteSpace(title) ? url : title;
         Text = "معاينة من يوتيوب — " + VideoTitle;
-        SetAddText(addText, enabled: true);
         _triedPipe = false;
         _cts.Cancel();
         _cts = new CancellationTokenSource();
@@ -122,11 +125,15 @@ internal sealed class YtPreviewForm : Form
         _ = StartAsync(url, _cts.Token);
     }
 
-    public void SetAddText(string text, bool enabled)
+    /// <summary>زر الإضافة ومكانها: لم يُضف بعد ← «＋ أضف» و«إلى: X»، وفي المكتبة ← «✓ في مكتبتك» و«في: X».</summary>
+    public void SetAdd(bool inLibrary, string where)
     {
-        _add.Text = text;
-        _add.Enabled = enabled;
-        _add.Style = enabled ? PillStyle.Primary : PillStyle.Subtle;
+        _add.Text = inLibrary ? "✓  في مكتبتك" : "＋  أضف";
+        _add.Enabled = !inLibrary;
+        _add.Style = inLibrary ? PillStyle.Subtle : PillStyle.Primary;
+        _dest.Text = (inLibrary ? "في: " : "إلى: ") + where;
+        _tip.SetToolTip(_dest, _dest.Text);
+        _tip.SetToolTip(_add, inLibrary ? "موجود في مكتبتك: " + where : "أضفه إلى «" + where + "» (يتغيّر من «إلى» أسفل شاشة البحث)");
         LayoutBar();
     }
 
@@ -211,26 +218,29 @@ internal sealed class YtPreviewForm : Form
 
     private void LayoutBar()
     {
-        int pad = LogicalToDeviceUnits(10), h = LogicalToDeviceUnits(32), w = _bar.ClientSize.Width;
-        _seek.SetBounds(pad, LogicalToDeviceUnits(6), Math.Max(10, w - 2 * pad), LogicalToDeviceUnits(24));
+        int pad = LogicalToDeviceUnits(10), gap = LogicalToDeviceUnits(6), h = LogicalToDeviceUnits(32), w = _bar.ClientSize.Width;
+        // السطر الأول: شريط التقديم، والوقت في طرفه الأيمن
+        int tw = LogicalToDeviceUnits(118);
+        _time.SetBounds(w - pad - tw, LogicalToDeviceUnits(6), tw, LogicalToDeviceUnits(24));
+        _seek.SetBounds(pad, LogicalToDeviceUnits(6), Math.Max(10, _time.Left - gap - pad), LogicalToDeviceUnits(24));
+        // السطر الثاني يمينًا: ⏪ ⏸ ⏩ (بترتيب المشغّل المعتاد) — ويسارًا: إغلاق، نزّله، أضف، ثم «إلى: …»
         int y = LogicalToDeviceUnits(42);
-        // من اليمين: التشغيل والتقديم والوقت — ومن اليسار: الإغلاق ثم التنزيل ثم الإضافة
         int x = w - pad;
-        foreach (var b in new[] { _play, _back, _fwd })
+        foreach (var b in new[] { _fwd, _play, _back })
         {
             b.Height = h;
             x -= b.Width;
             b.Location = new Point(x, y);
-            x -= LogicalToDeviceUnits(6);
+            x -= gap;
         }
-        _time.SetBounds(x - LogicalToDeviceUnits(130), y, LogicalToDeviceUnits(130), h);
         int l = pad;
         foreach (var b in new[] { _close, _dl, _add })
         {
             b.Height = h;
             b.Location = new Point(l, y);
-            l += b.Width + LogicalToDeviceUnits(6);
+            l += b.Width + gap;
         }
+        _dest.SetBounds(l + gap, y, Math.Max(0, x - gap - (l + gap)), h);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -289,6 +299,7 @@ internal sealed class YtPreviewForm : Form
         if (disposing)
         {
             _tick.Dispose();
+            _tip.Dispose();
             _cts.Cancel();
             _view.MediaPlayer = null;
             _mp.Dispose();

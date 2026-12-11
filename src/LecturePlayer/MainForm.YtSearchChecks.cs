@@ -185,7 +185,7 @@ internal sealed partial class MainForm
                     if (!Until(() => f.PlayingForTest, 15_000)) return "لم تعمل المعاينة: " + f.OverlayTextForTest;
                     if (_currentVideo != oldV || _tempItems.Any(x => x.Path == u)) return "مسّت المشغّل الرئيسي";
                     if (_library.AllVideos.Any(x => x.Path == u)) return "أُضيفت إلى المكتبة وحدها";
-                    if (!f.AddTextForTest.Contains(course.Name)) return "زر الإضافة: " + f.AddTextForTest;
+                    if (!f.AddTextForTest.Contains("إلى: " + course.Name) || !f.AddTextForTest.StartsWith("＋")) return "زر الإضافة: " + f.AddTextForTest;
                     Until(() => false, 700);
                     SaveSmokeShot(f, "ytsearch-preview");
                     // نزّله: شاشة التنزيل بالرابط، والمعاينة تقف

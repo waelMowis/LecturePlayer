@@ -572,19 +572,19 @@ internal sealed partial class MainForm
             f.FormClosed += (_, _) => { if (_ytPreview == f) _ytPreview = null; };
             _ytPreview = f;
         }
-        f.Load(url, title, "");
+        f.Load(url, title);
         YtPreviewSetAdd(f);
         if (!f.Visible) f.Show(this); else f.Activate();
         Log.Info("yt preview: " + url);
     }
 
-    /// <summary>زر الإضافة في المعاينة: «أضف إلى «المكان»»، أو «✓ في مكتبتك» إن كان فيها.</summary>
+    /// <summary>زر الإضافة في المعاينة ومكانها: وجهة البحث، أو دورة الفيديو إن كان في المكتبة.</summary>
     private void YtPreviewSetAdd(YtPreviewForm f)
     {
-        bool have = Moodle.YouTubeIdIn(f.Url) is { } id && YtLibraryIndex().ContainsKey(id);
-        string d = YtDestShort();
-        if (d.Length > 30) d = d[..29] + "…";
-        f.SetAddText(have ? "✓  في مكتبتك" : "➕  أضف إلى «" + d + "»", enabled: !have);
+        if (Moodle.YouTubeIdIn(f.Url) is { } id && YtLibraryIndex().TryGetValue(id, out var v))
+            f.SetAdd(true, _library.FindCourseOf(v)?.Name ?? "مكتبتك");
+        else
+            f.SetAdd(false, YtDestShort());
     }
 
     /// <summary>الطريقة المضمونة: أداة يوتيوب تسحب ملفًا واحدًا (صورة وصوت) والمشغّل يعرضه وهو يُسحب.</summary>
