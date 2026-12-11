@@ -557,7 +557,7 @@ internal sealed partial class MainForm
         {
             f = new YtPreviewForm(_libVLC,
                 (u, ct) => ResolveWithAutoUpdateAsync(u, YtDlp.StreamMode.Muxed, ct, () => _ytPreview is { IsDisposed: false }, 720),
-                YtPreviewPipe);
+                YtPreviewPipe, _mp.Volume > 0 ? _mp.Volume : 80);
             f.AddClicked += p =>
             {
                 YtAddVideos(new List<string> { p.Url });

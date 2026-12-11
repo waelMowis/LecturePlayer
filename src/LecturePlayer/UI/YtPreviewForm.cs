@@ -1,6 +1,7 @@
 using LecturePlayer.Data;
 using LibVLCSharp.Shared;
 using LibVLCSharp.WinForms;
+using System.Runtime.InteropServices;
 using Timer = System.Windows.Forms.Timer;
 
 namespace LecturePlayer.UI;
@@ -36,6 +37,8 @@ internal sealed class YtPreviewForm : Form
     private readonly ToolTip _tip = new();
     private readonly PillButton _dl = new("⬇  نزّله…");
     private readonly PillButton _close = new("✕  إغلاق");
+    private readonly PillButton _mute = new("🔊");
+    private readonly SeekBar _vol = new();
     private readonly Timer _tick = new() { Interval = 250 };
     private CancellationTokenSource _cts = new();
     private Media? _media;
@@ -53,7 +56,8 @@ internal sealed class YtPreviewForm : Form
     internal bool ReleasedForTest => _released;
     internal MediaPlayer PlayerForTest => _mp;
 
-    public YtPreviewForm(LibVLC libVLC, Func<string, CancellationToken, Task<OnlineStream?>> resolve, Func<string, string?> pipe)
+    /// <param name="volume">مستوى الصوت عند الفتح (مستوى المشغّل الرئيسي)، وتغييره هنا لا يغيّر المشغّل الرئيسي.</param>
+    public YtPreviewForm(LibVLC libVLC, Func<string, CancellationToken, Task<OnlineStream?>> resolve, Func<string, string?> pipe, int volume = 80)
     {
         _libVLC = libVLC;
         _resolve = resolve;
@@ -65,7 +69,10 @@ internal sealed class YtPreviewForm : Form
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
         Font = new Font("Segoe UI", 9.5f);
-        RightToLeft = RightToLeft.Yes;
+        // الشاشة نفسها من اليسار لليمين: شباك VLC داخل مساحة الفيديو يُعكس مكانه في الاتجاه العربي فتظهر الصورة سوداء
+        // (النصوص العربية تأخذ اتجاهها من عناصرها: «إلى: …» ورسالة التجهيز)
+        RightToLeft = RightToLeft.No;
+        _view.RightToLeft = RightToLeft.No;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = false;
@@ -75,7 +82,11 @@ internal sealed class YtPreviewForm : Form
 
         _bar.Height = LogicalToDeviceUnits(86);
         _seek.BackColor = Theme.Panel;
-        foreach (var b in new[] { _play, _back, _fwd, _add, _dl, _close }) _bar.Controls.Add(b);
+        foreach (var b in new[] { _play, _back, _fwd, _add, _dl, _close, _mute }) _bar.Controls.Add(b);
+        _vol.BackColor = Theme.Panel;
+        _vol.Value = Math.Clamp(volume, 0, 100) / 100.0;
+        _mp.Volume = Math.Clamp(volume, 0, 100);
+        _bar.Controls.Add(_vol);
         _bar.Controls.Add(_seek);
         _bar.Controls.Add(_time);
         _bar.Controls.Add(_dest);
@@ -92,9 +103,14 @@ internal sealed class YtPreviewForm : Form
         _add.Click += (_, _) => AddClicked?.Invoke(this);
         _dl.Click += (_, _) => DownloadClicked?.Invoke(this);
         _seek.ValueCommitted += (_, v) => { if (_mp.Length > 0) _mp.Time = (long)(v * _mp.Length); };
+        _vol.Scrubbing += (_, v) => SetVolume(v);
+        _vol.ValueCommitted += (_, v) => SetVolume(v);
+        _mute.Click += (_, _) => { _mp.Mute = !_mp.Mute; UpdateMute(); };
+        _view.Resize += (_, _) => FitVlc();
         _tick.Tick += (_, _) => UpdateTime();
 
-        _mp.Playing += (_, _) => Ui(() => { _overlay.Visible = false; _play.Text = "⏸"; });
+        _mp.Playing += (_, _) => Ui(() => { _overlay.Visible = false; _play.Text = "⏸"; FitVlc(); _mp.Volume = (int)Math.Round(_vol.Value * 100); });
+        _mp.Vout += (_, _) => Ui(FitVlc);
         _mp.Paused += (_, _) => Ui(() => _play.Text = "▶");
         _mp.EndReached += (_, _) => Ui(() => _play.Text = "▶");
         _mp.EncounteredError += (_, _) => Ui(OnVlcError);
@@ -105,6 +121,8 @@ internal sealed class YtPreviewForm : Form
         tip.SetToolTip(_fwd, "تقديم 10 ثوانٍ (→)");
         tip.SetToolTip(_close, "إغلاق المعاينة (Esc)");
         tip.SetToolTip(_dl, "نزّله على جهازك (تختار الجودة أو MP3)");
+        tip.SetToolTip(_mute, "كتم الصوت (M)");
+        tip.SetToolTip(_vol, "مستوى الصوت (↑ ↓)");
         LayoutBar();
     }
 
@@ -194,6 +212,46 @@ internal sealed class YtPreviewForm : Form
         _overlay.BringToFront();
     }
 
+    private void SetVolume(double v)
+    {
+        _mp.Volume = (int)Math.Round(Math.Clamp(v, 0, 1) * 100);
+        if (_mp.Mute && v > 0) _mp.Mute = false;
+        UpdateMute();
+    }
+
+    private void UpdateMute() => _mute.Text = _mp.Mute || _vol.Value <= 0.001 ? "🔇" : "🔊";
+
+    internal int VolumeForTest => _mp.Volume;
+
+    /// <summary>للفحص: متوسط إضاءة مساحة الفيديو كما تظهر على الشاشة (0 = سوداء تمامًا).</summary>
+    internal double VideoBrightnessForTest()
+    {
+        var r = _view.RectangleToScreen(_view.ClientRectangle);
+        using var bmp = new Bitmap(r.Width, r.Height);
+        using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+        double sum = 0; int n = 0;
+        for (int y = 0; y < bmp.Height; y += 8)
+            for (int x = 0; x < bmp.Width; x += 8) { var c = bmp.GetPixel(x, y); sum += (c.R + c.G + c.B) / 3.0; n++; }
+        return n == 0 ? 0 : sum / n;
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    /// <summary>شباك VLC داخل مساحة الفيديو يغطيها بالضبط (كما في المشغّل الرئيسي).</summary>
+    private void FitVlc()
+    {
+        if (!_view.IsHandleCreated || IsDisposed) return;
+        int w = _view.ClientSize.Width, h = _view.ClientSize.Height;
+        if (w <= 0 || h <= 0) return;
+        try
+        {
+            for (IntPtr c = GetWindow(_view.Handle, 5 /*GW_CHILD*/); c != IntPtr.Zero; c = GetWindow(c, 2 /*GW_HWNDNEXT*/))
+                SetWindowPos(c, IntPtr.Zero, 0, 0, w, h, 0x0004 | 0x0010 | 0x0200 | 0x4000);
+        }
+        catch { }
+    }
+
     public void PausePreview() { if (_mp.IsPlaying) _mp.SetPause(true); }
 
     private void TogglePause()
@@ -233,6 +291,15 @@ internal sealed class YtPreviewForm : Form
             b.Location = new Point(x, y);
             x -= gap;
         }
+        // الصوت يسار التحكم: 🔊 ثم شريط المستوى
+        x -= LogicalToDeviceUnits(6);
+        int vw = LogicalToDeviceUnits(90);
+        _vol.SetBounds(x - vw, y + (h - LogicalToDeviceUnits(24)) / 2, vw, LogicalToDeviceUnits(24));
+        x -= vw + gap;
+        _mute.Height = h;
+        x -= _mute.Width;
+        _mute.Location = new Point(x, y);
+        x -= gap;
         int l = pad;
         foreach (var b in new[] { _close, _dl, _add })
         {
@@ -251,6 +318,9 @@ internal sealed class YtPreviewForm : Form
             case Keys.Space: TogglePause(); return true;
             case Keys.Left: SeekBy(-5_000); return true;
             case Keys.Right: SeekBy(5_000); return true;
+            case Keys.Up: _vol.Value = Math.Min(1, _vol.Value + 0.05); SetVolume(_vol.Value); return true;
+            case Keys.Down: _vol.Value = Math.Max(0, _vol.Value - 0.05); SetVolume(_vol.Value); return true;
+            case Keys.M: _mp.Mute = !_mp.Mute; UpdateMute(); return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }

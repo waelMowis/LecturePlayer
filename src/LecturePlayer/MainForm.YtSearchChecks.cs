@@ -183,6 +183,12 @@ internal sealed partial class MainForm
                     if (f is not { Visible: true }) return "لم تظهر شاشة المعاينة";
                     if (f.Owner != this) return "ليست فوق البرنامج";
                     if (!Until(() => f.PlayingForTest, 15_000)) return "لم تعمل المعاينة: " + f.OverlayTextForTest;
+                    // الصورة تظهر فعلًا على الشاشة (لا مساحة سوداء): إيقاف مؤقت على أول إطار ثم قياس ما يُعرض
+                    f.PausePreview();
+                    Until(() => false, 900);
+                    double light = f.VideoBrightnessForTest();
+                    if (light < 12) return $"الصورة سوداء على الشاشة (إضاءة {light:0.0})";
+                    if (f.VolumeForTest <= 0) return "الصوت صفر";
                     if (_currentVideo != oldV || _tempItems.Any(x => x.Path == u)) return "مسّت المشغّل الرئيسي";
                     if (_library.AllVideos.Any(x => x.Path == u)) return "أُضيفت إلى المكتبة وحدها";
                     if (!f.AddTextForTest.Contains("إلى: " + course.Name) || !f.AddTextForTest.StartsWith("＋")) return "زر الإضافة: " + f.AddTextForTest;
