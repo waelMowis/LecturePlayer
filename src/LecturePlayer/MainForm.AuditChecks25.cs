@@ -182,6 +182,7 @@ internal sealed partial class MainForm
                     page.NavForTest("theme");
                     if (page.LightForTest == light || !page.BarJsonForTest.Contains("\"light\":" + (!light ? "true" : "false"))) return "الفاتح/الغامق من الشريط";
                     page.NavForTest("theme");
+                    page.ShowMuallimBarForTest(false);   // الفحص السابق تركها مفتوحة: الزر يبدّل
                     page.NavForTest("muallim");
                     if (!page.MuallimBarVisibleForTest || !page.BarJsonForTest.Contains("\"muallim\":true") || !page.HtmlForTest.Contains("/*player*/masarPlayer({")) return "اللوحة الجانبية لم تُفتح";
                     page.Go(1);
