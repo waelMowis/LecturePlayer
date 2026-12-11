@@ -356,17 +356,28 @@ internal sealed partial class MainForm
             {
                 var urls = Urls();
                 string key = S("key");
+                bool dl = m.TryGetProperty("dl", out var dv) && dv.ValueKind == JsonValueKind.True;
                 if (urls.Count == 0) break;
-                if (key.Length > 0) YtChooseDest(key, () => YtAddVideos(urls));
-                else YtAddVideos(urls);
+                if (key.Length > 0) YtChooseDest(key, () => YtAddVideos(urls, download: dl));
+                else YtAddVideos(urls, download: dl);
                 break;
             }
             case "addpl":
             {
                 string url = S("url"), key = S("key");
+                bool dl = m.TryGetProperty("dl", out var dv) && dv.ValueKind == JsonValueKind.True;
                 var subset = m.TryGetProperty("urls", out _) ? Urls() : null;
-                void Go() => _ = YtAddPlaylistAsync(url, subset);
+                void Go() => _ = YtAddPlaylistAsync(url, subset, dl);
                 if (key.Length > 0) YtChooseDest(key, Go); else Go();
+                break;
+            }
+            case "dlonly":
+            {
+                // تنزيل دون إضافة: شاشة «تنزيل من يوتيوب» نفسها (الجودة، MP3، المجلد)، والقائمة كلها إن كانت قائمة
+                string url = S("url");
+                if (!MediaFiles.IsUrl(url)) break;
+                if (YtDownloadSeamForTest != null) { YtDownloadSeamForTest(url, null); break; }
+                OpenDownloadDialog(url);
                 break;
             }
         }
@@ -584,7 +595,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>فيديوهات من النتائج (أو بعض فيديوهات قائمة) ← الوجهة. playlistTitle: محاضرة جديدة باسم القائمة.</summary>
-    private void YtAddVideos(List<string> urls, string? playlistTitle = null, string? playlistUrl = null)
+    private void YtAddVideos(List<string> urls, string? playlistTitle = null, string? playlistUrl = null, bool download = false)
     {
         var entries = new List<OnlineEntry>();
         foreach (string u in urls)
@@ -594,10 +605,10 @@ internal sealed partial class MainForm
             if (hit is { IsPlaylist: true }) continue;
             entries.Add(pe ?? (hit != null ? new OnlineEntry(hit.Url, hit.Title, hit.DurationMs) : new OnlineEntry(u, u, 0)));
         }
-        YtAddEntries(entries, playlistTitle, playlistUrl);
+        YtAddEntries(entries, playlistTitle, playlistUrl, download);
     }
 
-    private async Task YtAddPlaylistAsync(string url, List<string>? subset)
+    private async Task YtAddPlaylistAsync(string url, List<string>? subset, bool download = false)
     {
         if (!MediaFiles.IsUrl(url) || _ytBusyAdding) return;
         var list = _ytPl?.Url == url ? _ytPlList : null;
@@ -618,14 +629,21 @@ internal sealed partial class MainForm
         }
         string title = list.Title ?? _ytHits.FirstOrDefault(h => h.Url == url)?.Title ?? "قائمة تشغيل";
         var entries = subset == null ? list.Entries : list.Entries.Where(e => subset.Contains(e.Url)).ToList();
-        if (subset == null) YtAddEntries(entries, title, url);   // القائمة كلها: مربوطة برابطها فيجلب «تحديث» الجديد
-        else YtAddEntries(entries, title, null);
+        if (subset == null) YtAddEntries(entries, title, url, download);   // القائمة كلها: مربوطة برابطها فيجلب «تحديث» الجديد
+        else YtAddEntries(entries, title, null, download);
     }
 
     /// <summary>القلب: ينشئ المكان (بقواعد «إضافة رابط») ويضيف ما ليس فيه، ثم يبلّغ الصفحة.</summary>
-    internal void YtAddEntries(List<OnlineEntry> entries, string? playlistTitle, string? playlistUrl)
+    internal void YtAddEntries(List<OnlineEntry> entries, string? playlistTitle, string? playlistUrl, bool download = false)
     {
         if (entries.Count == 0 || !EnsureOwnLibrary()) return;
+        if (download)
+        {
+            // «أضف ونزّل»: الإضافة أولًا (أو الموجود في المكتبة كما هو)، ثم تنزيل فيديوهاتها إلى المكتبة
+            YtAddEntries(entries, playlistTitle, playlistUrl);
+            YtDownloadEntries(entries, playlistTitle);
+            return;
+        }
         // وجهة حُذفت بعد اختيارها: المحدد في الشجرة، وإلا المكتبة
         if (_ytDest != null && NormalizeDest(_ytDest) == null) { _ytDest = NormalizeDest(_tree.SelectedNode?.Tag); _ytDestNewCourse = false; }
 
@@ -667,6 +685,25 @@ internal sealed partial class MainForm
         ShowStatus(toast, 4);
         Log.Info($"yt add: {added.Count} video(s) → {course.Id}/{group.Id}");
         PushYt(toast: toast, added: entries.Select(e => e.Url));
+    }
+
+    /// <summary>للفحص: بدل شاشة التنزيل (الرابط أو فيديوهات المكتبة).</summary>
+    internal Action<string?, List<VideoItem>?>? YtDownloadSeamForTest;
+
+    /// <summary>
+    /// فيديوهات هذه النتائج في المكتبة ← شاشة التنزيل المعتادة بها (كما من قائمة المحاضرة): تُنزَّل إلى المكتبة
+    /// فتعمل دون إنترنت، وما نُزّل من قبل لا يُعاد.
+    /// </summary>
+    private void YtDownloadEntries(List<OnlineEntry> entries, string? playlistTitle)
+    {
+        var index = YtLibraryIndex();
+        var vids = entries.Select(e => Moodle.YouTubeIdIn(e.Url) is { } id && index.TryGetValue(id, out var v) ? v : null)
+            .OfType<VideoItem>().Distinct().ToList();
+        if (vids.Count == 0) return;
+        var todo = vids.Where(v => v.IsDownloadable && !IsDownloaded(v)).ToList();
+        if (todo.Count == 0) { PushYt(toast: vids.Count == 1 ? "منزّل على جهازك بالفعل ✓" : "كلها منزّلة على جهازك بالفعل ✓"); return; }
+        if (YtDownloadSeamForTest != null) { YtDownloadSeamForTest(null, todo); return; }
+        DownloadFromLibrary(todo, playlistTitle ?? (todo.Count == 1 ? todo[0].Title : _library.FindCourseOf(todo[0])?.Name ?? "يوتيوب"));
     }
 
     /// <summary>معاينة يريد صاحبها إبقاءها: المحاضرة التي تذهب إليها (بالوجهة المختارة في البحث، وإلا المحدد في الشجرة).</summary>

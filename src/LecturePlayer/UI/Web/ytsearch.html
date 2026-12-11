@@ -230,8 +230,20 @@ function openMenu(anchor, items, onPick) {
 }
 function closeMenu() { $('menu').classList.remove('show'); menuFor = null; }
 
-function destMenu(anchor, onPick) {
-  openMenu(anchor, [{ head:'أضف إلى' }].concat(S.menu.map(x => x.key === '-' ? { sep:true } : x.key === '#' ? { head:x.label } : x)), onPick);
+function destMenu(anchor, onPick, extra) {
+  openMenu(anchor, [{ head:'أضف إلى' }].concat(S.menu.map(x => x.key === '-' ? { sep:true } : x.key === '#' ? { head:x.label } : x), extra || []), onPick);
+}
+// «أضف ▾» في صف: الأماكن، ثم التنزيل على الجهاز (مع الإضافة إلى «إلى» أو دونها)
+function rowMenu(anchor, it) {
+  const pl = it.kind === 'playlist';
+  const extra = [{ sep:true }, { head:'التنزيل على جهازك' },
+    { key:'dl', label:'⬇  أضف إلى «' + S.dest + '» ونزّل' + (pl ? 'ها' : 'ه') + '…' },
+    { key:'dlonly', label:'⬇  نزّل' + (pl ? 'ها' : 'ه') + ' فقط دون إضافة إلى المكتبة…' }];
+  destMenu(anchor, x => {
+    if (x.key === 'dlonly') post({ t:'dlonly', url:it.url });
+    else if (x.key === 'dl') post(pl ? { t:'addpl', url:it.url, dl:true } : { t:'add', urls:[it.url], dl:true });
+    else post(pl ? { t:'addpl', url:it.url, key:x.key } : { t:'add', urls:[it.url], key:x.key });
+  }, extra);
 }
 
 function search(fresh) {
@@ -274,7 +286,7 @@ $('res').addEventListener('click', e => {
     case 'preview': post({ t:'preview', url:it.url, title:it.title, ms:it.ms }); break;
     case 'play': post({ t:'play', url:it.url }); break;
     case 'open': post({ t:'open', url:it.url, title:it.title, channel:it.channel, thumb:it.thumb }); break;
-    case 'menu': destMenu(b, x => post({ t:it.kind === 'playlist' ? 'addpl' : 'add', urls:it.kind === 'playlist' ? undefined : [it.url], url:it.kind === 'playlist' ? it.url : undefined, key:x.key })); break;
+    case 'menu': rowMenu(b, it); break;
     case 'more': S.loading = true; render(); post({ t:'more' }); break;
     case 'retry': search(false); break;
     case 'back': post({ t:'back' }); break;

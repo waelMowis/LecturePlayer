@@ -4,7 +4,7 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحوص «بحث في يوتيوب» (YS-01..YS-09): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
+/// فحوص «بحث في يوتيوب» (YS-01..YS-10): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
 /// بلا تكرار، القائمة كلها مربوطة برابطها، بلا إنترنت، والاختفاء عند فتح شاشة أخرى. بلا شبكة: نتائج جاهزة.
 /// </summary>
 internal sealed partial class MainForm
@@ -239,6 +239,50 @@ internal sealed partial class MainForm
                 if (!Until(() => _ytView!.PageReady, 45_000)) return "الصفحة لم تجهز بعد الإغلاق";
                 CloseYtSearch();
                 return _ytOpen ? "بقي مفتوحًا" : null;
+            });
+
+            A("YS-10", "«أضف ▾» في النتيجة فيها التنزيل: «أضف ونزّل» يضيف إلى «إلى» ثم يفتح التنزيل بفيديو المكتبة، و«نزّل فقط» يفتحه بالرابط دون إضافة", () =>
+            {
+                var got = new List<(string? Url, List<VideoItem>? Vids)>();
+                YtDownloadSeamForTest = (u, vs) => got.Add((u, vs));
+                try
+                {
+                    ShowYtSearch(course);
+                    _ytDest = course; _ytDestNewCourse = false;
+                    var view = _ytView!;
+                    if (!Until(() => view.PageReady, 45_000)) return "الصفحة لم تجهز";
+                    OnYtMessage("""{"t":"search","q":"LINQ","kind":"video","dur":"any","sort":"rel"}""");
+                    if (!Until(() => !_ytLoading && _ytHits.Count == 2, 5000)) return "النتائج: " + _ytHits.Count;
+                    // القائمة نفسها في الصفحة
+                    var mt = view.EvalForTestAsync("rowMenu(document.querySelector('.it'), { kind:'video', url:'https://www.youtube.com/watch?v=bbbbbbbbbb2' }); document.getElementById('menu').innerText");
+                    if (!Until(() => mt.IsCompleted, 5000) || !mt.Result.Contains("أضف إلى «") || !mt.Result.Contains("ونزّله") || !mt.Result.Contains("نزّله فقط")) return "قائمة «أضف»: " + (mt.IsCompleted ? mt.Result : "");
+                    Until(() => false, 400);
+                    SaveSmokeShot(this, "ytsearch-add-download-menu");
+                    var cl = view.EvalForTestAsync("closeMenu(); 'ok'");
+                    Until(() => cl.IsCompleted, 3000);
+
+                    // أضف ونزّل: فيديو ليس في المكتبة يُضاف إلى الدورة ثم يُنزَّل
+                    foreach (var c in _library.Courses) foreach (var gg in c.Groups) gg.Videos.RemoveAll(v => Moodle.YouTubeIdIn(v.Path) == "bbbbbbbbbb2");
+                    OnYtMessage("""{"t":"add","urls":["https://www.youtube.com/watch?v=bbbbbbbbbb2"],"dl":true}""");
+                    var inCourse = course.Groups.SelectMany(x => x.Videos).FirstOrDefault(v => Moodle.YouTubeIdIn(v.Path) == "bbbbbbbbbb2");
+                    if (inCourse == null) return "لم يُضف إلى الدورة";
+                    if (got.Count != 1 || got[0].Url != null || got[0].Vids is not { Count: 1 } vs || vs[0] != inCourse) return "التنزيل لم يُفتح بفيديو المكتبة";
+                    // موجود من قبل: لا يتكرر في المكتبة، والتنزيل يُفتح ثانية
+                    OnYtMessage("""{"t":"add","urls":["https://www.youtube.com/watch?v=bbbbbbbbbb2"],"dl":true}""");
+                    if (course.Groups.SelectMany(x => x.Videos).Count(v => Moodle.YouTubeIdIn(v.Path) == "bbbbbbbbbb2") != 1) return "تكرّر في المكتبة";
+                    if (got.Count != 2) return "الموجود لم يُنزَّل";
+                    // نزّل فقط: الرابط وحده، والمكتبة لا تتغير
+                    int before = _library.AllVideos.Count();
+                    OnYtMessage("""{"t":"dlonly","url":"https://www.youtube.com/playlist?list=PLlinq"}""");
+                    if (got.Count != 3 || got[2].Url != "https://www.youtube.com/playlist?list=PLlinq" || got[2].Vids != null) return "«نزّل فقط» لم يفتح التنزيل بالرابط";
+                    if (_library.AllVideos.Count() != before) return "«نزّل فقط» غيّر المكتبة";
+                    // قائمة كاملة: تُضاف محاضرة ثم تُنزَّل فيديوهاتها
+                    OnYtMessage("""{"t":"addpl","url":"https://www.youtube.com/playlist?list=PLlinq","dl":true}""");
+                    if (!Until(() => got.Count == 4, 5000)) return "القائمة لم تُنزَّل";
+                    if (got[3].Vids is not { Count: 3 } pv || pv.Any(v => _library.FindGroupOf(v) == null)) return "فيديوهات القائمة: " + got[3].Vids?.Count;
+                    return null;
+                }
+                finally { YtDownloadSeamForTest = null; if (_ytOpen) CloseYtSearch(); }
             });
         }
         finally
