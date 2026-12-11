@@ -47,6 +47,8 @@ button:disabled{opacity:.45;cursor:default}
 .th .cnt b{font-size:17px}
 .th .prog{position:absolute;bottom:0;inset-inline:0;height:3px;background:rgba(255,255,255,.25)}
 .th .prog u{display:block;height:100%;background:var(--red)}
+.it .th{cursor:pointer}
+.it .th:not(.pl):hover::before{content:"▶";position:absolute;inset:0;z-index:1;display:grid;place-content:center;background:rgba(0,0,0,.35);color:#fff;font-size:26px}
 .meta h4{margin:0 0 3px;font-size:14.5px;font-weight:500;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;unicode-bidi:plaintext;text-align:right}
 .meta div{color:var(--mu);font-size:12.5px}
 .have{color:var(--ok)!important;font-size:12px!important;margin-top:3px}
@@ -186,7 +188,7 @@ function renderPlaylist() {
   else if (p.error) body = '<div class="empty"><b>تعذّر فتح القائمة</b><span>' + esc(p.error) + '</span></div>';
   else body = '<div class="rows">' + p.entries.map((e, i) => {
     const on = sel.has(e.url);
-    return '<div class="r" data-a="sel" data-i="' + i + '"><button class="cb' + (on ? ' on' : '') + (e.have ? ' off' : '') + '" type="button" data-a="sel" data-i="' + i + '" aria-label="تحديد">' + (on ? CHECK : '') + '</button><span class="n">' + (i + 1) +
+    return '<div class="r" data-a="sel" data-i="' + i + '" title="انقر مرتين للمعاينة"><button class="cb' + (on ? ' on' : '') + (e.have ? ' off' : '') + '" type="button" data-a="sel" data-i="' + i + '" aria-label="تحديد">' + (on ? CHECK : '') + '</button><span class="n">' + (i + 1) +
       '</span><span class="t">' + esc(e.title) + (e.have ? '<small>✓ في مكتبتك</small>' : '') + '</span><span class="d">' + time(e.ms) + '</span></div>'; }).join('') + '</div>';
   r.innerHTML = head + body;
   r.className = 'res pl';
@@ -277,7 +279,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menuFo
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
 
 $('res').addEventListener('click', e => {
-  const b = e.target.closest('[data-a]'); if (!b) { closeMenu(); return; }
+  const b = e.target.closest('[data-a]');
+  if (!b) {
+    closeMenu();
+    // الصورة المصغّرة: معاينة الفيديو (أو تشغيله من المكتبة)، وفتح القائمة
+    const th = e.target.closest('.it .th'), r = th && th.closest('.it'), it = r && S.items[+r.dataset.i];
+    if (it) post(it.kind === 'playlist' ? { t:'open', url:it.url, title:it.title, channel:it.channel, thumb:it.thumb }
+      : it.have ? { t:'play', url:it.url } : { t:'preview', url:it.url, title:it.title, ms:it.ms });
+    return;
+  }
   e.stopPropagation();
   if (b.dataset.a !== 'menu') closeMenu();
   const i = +b.dataset.i, it = current()[i];
@@ -292,7 +302,12 @@ $('res').addEventListener('click', e => {
     case 'back': post({ t:'back' }); break;
   }
 });
-$('res').addEventListener('dblclick', e => { const r = e.target.closest('.it'); if (r && !e.target.closest('button')) { const it = S.items[+r.dataset.i]; if (it && it.kind !== 'playlist') post(it.have ? { t:'play', url:it.url } : { t:'preview', url:it.url, title:it.title, ms:it.ms }); } });
+// نقرتان على نتيجة أو على فيديو في القائمة المفتوحة: معاينة (أو تشغيل من المكتبة إن كان فيها)
+$('res').addEventListener('dblclick', e => {
+  const r = e.target.closest('.it, .rows .r'); if (!r || e.target.closest('button')) return;
+  const it = current()[+r.dataset.i]; if (!it || it.kind === 'playlist') return;
+  post(it.have ? { t:'play', url:it.url } : { t:'preview', url:it.url, title:it.title, ms:it.ms });
+});
 $('res').addEventListener('dragstart', e => {
   const r = e.target.closest('.it'); if (!r) return;
   const it = S.items[+r.dataset.i]; if (!it) return;

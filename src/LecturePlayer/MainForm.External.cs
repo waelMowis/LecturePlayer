@@ -46,7 +46,6 @@ internal sealed partial class MainForm
     /// <summary>نص زر المكان: «📂 اسم المجلد» (والمسار الكامل في التلميح).</summary>
     internal static string TempWhereText(string path)
     {
-        if (MediaFiles.IsUrl(path)) return "🔎  معاينة من يوتيوب";   // معاينة من «بحث في يوتيوب»
         string dir = Path.GetDirectoryName(path) ?? "";
         string name = dir.Length <= 3 ? dir : Path.GetFileName(dir.TrimEnd('\\'));
         if (name.Length > 22) name = name[..21] + "…";
@@ -67,9 +66,7 @@ internal sealed partial class MainForm
         {
             string path = _tempWhereFor = _currentVideo.Path;
             _btnTempWhere.Text = TempWhereText(path);
-            SetTip(_btnTempWhere, MediaFiles.IsUrl(path)
-                ? "معاينة من بحث يوتيوب، ولم تُضف إلى المكتبة.\n\nانقر: ارجع إلى النتائج، أو أضفها إلى المكتبة"
-                : "يعمل مؤقتًا من خارج المكتبة:\n" + path + "\n\nانقر: افتح مكانه، أو انسخ المسار، أو أضفه إلى المكتبة");
+            SetTip(_btnTempWhere, "يعمل مؤقتًا من خارج المكتبة:\n" + path + "\n\nانقر: افتح مكانه، أو انسخ المسار، أو أضفه إلى المكتبة");
         }
         if (!show) _tempWhereFor = null;
         if (_btnTempWhere.Visible != show) _btnTempWhere.Visible = show;
@@ -79,17 +76,6 @@ internal sealed partial class MainForm
     {
         if (!TempPlaying || _currentVideo is not { } v) return;
         var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
-        if (v.IsOnline)
-        {
-            menu.Items.Add(new ToolStripMenuItem(v.Title) { Enabled = false });
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(new ToolStripMenuItem("↩  رجوع إلى نتائج البحث", null, (_, _) => ShowYtSearch()));
-            menu.Items.Add(new ToolStripMenuItem("➕  أضفه إلى «" + YtDestShort() + "»", null, (_, _) => KeepTempInLibrary(ask: false)));
-            menu.Items.Add(new ToolStripMenuItem("🌐  افتحه في المتصفح", null, (_, _) => OpenInBrowser(v.Path)));
-            menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
-            menu.Show(_btnTempWhere, new Point(0, -menu.GetPreferredSize(Size.Empty).Height - 4));
-            return;
-        }
         menu.Items.Add(new ToolStripMenuItem(v.Path) { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("📂  افتح مكانه في المستكشف", null, (_, _) => OpenInExplorer(v.Path)));
@@ -222,11 +208,11 @@ internal sealed partial class MainForm
     /// علامة أو ملاحظة على مقطع مؤقت: تُحفظ لملفات المكتبة فقط، فيُعرض إضافته إليها (بموافقة المستخدم لا تلقائيًا).
     /// true = المعروض الآن من المكتبة ويمكن إكمال ما طُلب.
     /// </summary>
-    private bool KeepTempInLibrary(bool ask = true)
+    private bool KeepTempInLibrary()
     {
         var v = _currentVideo;
         if (v == null || !IsTemp(v)) return v != null;
-        if (ask && !Dialogs.Confirm(this,
+        if (!Dialogs.Confirm(this,
                 "هذا المقطع يعمل مؤقتًا وليس في مكتبتك، والعلامات والملاحظات تُحفظ لملفات المكتبة فقط.\n\nهل تريد إضافته إلى المكتبة؟", "تشغيل مؤقت"))
             return false;
         long at = IsActive ? Math.Max(0, _mp.Time) : v.LastPositionMs;
@@ -237,20 +223,17 @@ internal sealed partial class MainForm
         _tempGroup.Videos.Remove(v);
 
         // المكتبة التي فُتحت للتو قد تحوي الملف نفسه: يعمل منها
-        if (_library.AllVideos.FirstOrDefault(x => Same(x.Path, v.Path) || (v.IsOnline && x.IsOnline && Moodle.YouTubeIdIn(x.Path) is { } xid && xid == Moodle.YouTubeIdIn(v.Path))) is { } known
-            && _library.FindGroupOf(known) is { } kg)
+        if (_library.AllVideos.FirstOrDefault(x => Same(x.Path, v.Path)) is { } known && _library.FindGroupOf(known) is { } kg)
         {
             SelectItem(known);
             if (_currentVideo != known) PlayVideo(kg, known, at);
             return _currentVideo == known;
         }
 
-        string dir = v.IsOnline ? "" : Path.GetDirectoryName(v.Path) ?? "";
+        string dir = Path.GetDirectoryName(v.Path) ?? "";
         Checkpoint("إضافة فيديوهات");
-        // معاينة من «بحث في يوتيوب»: إلى المكان المختار هناك (وإلا المحدد في الشجرة)
-        // ملف: محاضرة فيها ملفات من المجلد نفسه؟ يُضاف بجوارها، وإلا دورة جديدة باسم المجلد
-        LectureGroup? target = v.IsOnline ? YtGroupForPreview(v)
-            : _library.AllGroups.FirstOrDefault(g => g.Videos.Any(x => Same(Path.GetDirectoryName(x.Path) ?? "", dir)));
+        // محاضرة فيها ملفات من المجلد نفسه؟ يُضاف بجوارها، وإلا دورة جديدة باسم المجلد
+        LectureGroup? target = _library.AllGroups.FirstOrDefault(g => g.Videos.Any(x => Same(Path.GetDirectoryName(x.Path) ?? "", dir)));
         if (target == null)
         {
             string name = new DirectoryInfo(dir).Name.TrimEnd('\\', ':');
