@@ -221,7 +221,8 @@ internal sealed class YtPreviewForm : Form
 
     private void UpdateMute() => _mute.Text = _mp.Mute || _vol.Value <= 0.001 ? "🔇" : "🔊";
 
-    internal int VolumeForTest => _mp.Volume;
+    /// <summary>للفحص: مستوى الصوت المختار (0..100). صوت VLC نفسه يرجع -1 على جهاز بلا كارت صوت.</summary>
+    internal int VolumeForTest => (int)Math.Round(_vol.Value * 100);
 
     /// <summary>للفحص: متوسط إضاءة مساحة الفيديو كما تظهر على الشاشة (0 = سوداء تمامًا).</summary>
     internal double VideoBrightnessForTest()
