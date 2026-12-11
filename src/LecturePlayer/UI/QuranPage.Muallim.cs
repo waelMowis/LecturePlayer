@@ -263,7 +263,8 @@ internal sealed partial class QuranPage
     }
 
     internal void AyahEndedForTest(bool ok) => OnAyahEnded(_gen, ok);
-    internal void AfterPauseForTest() { _pauseTimer.Stop(); AfterAyah(_gen); }
+    /// <summary>للفحص: ينهي وقت الترديد الجاري الآن (إن كان قصيرًا فقد انتقل بالفعل، فلا يُنتقل مرتين).</summary>
+    internal void AfterPauseForTest() { if (!_pauseTimer.Enabled) return; _pauseTimer.Stop(); AfterAyah(_gen); }
 
     /// <summary>الصفحة تتبع الآية الجارية: تُظلَّل إن كانت معروضة، وإلا تُفتح صفحتها (أو سورتها) ثم تُظلَّل.</summary>
     private void FollowAyah(int sura, int aya)
