@@ -238,6 +238,7 @@ internal sealed partial class MainForm
         UpdateBookmarkButton();
         HideBanner("live");
         HideBanner("resume");
+        HideBanner("ytpreview");
         _liveNowPlaying = null;
         _directTriedFor = null;
 

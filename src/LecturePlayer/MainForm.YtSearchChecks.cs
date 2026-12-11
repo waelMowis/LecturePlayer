@@ -1,0 +1,214 @@
+using LecturePlayer.Data;
+using LecturePlayer.UI;
+
+namespace LecturePlayer;
+
+/// <summary>
+/// فحوص «بحث في يوتيوب» (YS-01..YS-08): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
+/// بلا تكرار، القائمة كلها مربوطة برابطها، بلا إنترنت، والاختفاء عند فتح شاشة أخرى. بلا شبكة: نتائج جاهزة.
+/// </summary>
+internal sealed partial class MainForm
+{
+    private void RunYtSearchChecks(Action<string, string, Func<string?>> A)
+    {
+        static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
+
+        const string sample = """
+            {"_type":"playlist","id":"linq","entries":[
+             {"_type":"url","ie_key":"Youtube","id":"aaaaaaaaaa1","url":"https://www.youtube.com/watch?v=aaaaaaaaaa1","title":"شرح LINQ بالتفصيل","duration":2538.0,"channel":"قناة برمجة","view_count":120000,"timestamp":1733000000},
+             {"_type":"url","ie_key":"Youtube","id":"bbbbbbbbbb2","url":"https://www.youtube.com/shorts/bbbbbbbbbb2","title":"LINQ في دقيقة","duration":59},
+             {"_type":"url","ie_key":"YoutubeTab","id":"PLlinq","url":"https://www.youtube.com/playlist?list=PLlinq","title":"كورس LINQ كامل","thumbnails":[{"url":"https://i.ytimg.com/a.jpg"},{"url":"https://i.ytimg.com/b.jpg"}]},
+             {"_type":"url","ie_key":"YoutubeTab","id":"UCabc","url":"https://www.youtube.com/channel/UCabc","title":"قناة"},
+             {"_type":"url","ie_key":"Youtube","id":"ccccccccccc","url":"https://www.youtube.com/watch?v=ccccccccccc","title":"بث قادم","live_status":"is_upcoming"},
+             null]}
+            """;
+
+        A("YS-01", "البحث في يوتيوب: مرشّحات الموقع (النوع والترتيب والمدة)، وقراءة النتائج بلا قنوات ولا بث قادم، ونصوص المشاهدات والتاريخ والمدة", () =>
+        {
+            if (YtDlp.SearchFilter(false, YtDlp.SearchSort.Relevance, YtDlp.SearchDuration.Any) != "EgIQAQ==") return "فيديوهات";
+            if (YtDlp.SearchFilter(true, YtDlp.SearchSort.Relevance, YtDlp.SearchDuration.Long) != "EgIQAw==") return "قوائم (المدة لا تخصّها)";
+            if (YtDlp.SearchFilter(false, YtDlp.SearchSort.Date, YtDlp.SearchDuration.Any) != "CAISAhAB") return "الأحدث";
+            if (YtDlp.SearchFilter(false, YtDlp.SearchSort.Relevance, YtDlp.SearchDuration.Long) != "EgQQARgC") return "أكثر من 20 دقيقة";
+            string url = YtDlp.SearchUrl("شرح LINQ & C#", false, YtDlp.SearchSort.Relevance, YtDlp.SearchDuration.Any);
+            if (!url.StartsWith("https://www.youtube.com/results?search_query=", StringComparison.Ordinal) || url.Contains(' ') || url.Contains("& ") || !url.EndsWith("&sp=EgIQAQ%3D%3D", StringComparison.Ordinal)) return "الرابط: " + url;
+            var hits = YtDlp.ParseSearch(sample);
+            if (hits.Count != 3) return "عدد النتائج: " + hits.Count;
+            var h = hits[0];
+            if (h.IsPlaylist || h.DurationMs != 2_538_000 || h.Views != 120000 || h.Channel != "قناة برمجة" || h.Uploaded == null || h.Thumb != "https://i.ytimg.com/vi/aaaaaaaaaa1/mqdefault.jpg") return "الفيديو الأول: " + h;
+            if (!hits[1].Url.Contains("/shorts/", StringComparison.Ordinal)) return "المقطع القصير";
+            if (!hits[2].IsPlaylist || hits[2].Thumb != "https://i.ytimg.com/b.jpg") return "القائمة: " + hits[2];
+            if (YtDlp.ViewsText(120000) != "120 ألف مشاهدة" || YtDlp.ViewsText(1_100_000) != "1.1 مليون مشاهدة" || YtDlp.ViewsText(null) != "") return "المشاهدات";
+            var now = new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc);
+            if (YtDlp.AgoText(now.AddDays(-400), now) != "منذ سنة" || YtDlp.AgoText(now.AddDays(-240), now) != "منذ 8 أشهر" || YtDlp.AgoText(now.AddDays(-60), now) != "منذ شهرين") return "التاريخ";
+            if (YtTotalText((9 * 60 + 12) * 60_000L) != "9 ساعات و12 دقيقة" || YtTotalText(60 * 60_000L) != "ساعة") return "المدة الكلية: " + YtTotalText((9 * 60 + 12) * 60_000L);
+            if (TempWhereText("https://www.youtube.com/watch?v=aaaaaaaaaa1") != "🔎  معاينة من يوتيوب") return "زر المعاينة";
+            if (!YtLooksOffline("ERROR: [youtube:search_url] Unable to download API page: <urlopen error [Errno 11001] getaddrinfo failed>")) return "رسالة بلا إنترنت";
+            return null;
+        });
+
+        // مكتبة الفحص: موضوع فيه دورة فيها محاضرة
+        var topic = new Topic { Name = "فحص بحث يوتيوب" };
+        var course = new Course { Name = "C# Advanced — فحص", TopicId = topic.Id };
+        var lec = new LectureGroup { Name = "المحاضرة 1" };
+        course.Groups.Add(lec);
+        var oldSearch = YtDlp.SmokeSearch;
+        var oldListing = YtDlp.SmokeListing;
+        var searched = new List<string>();
+        Exception? fail = null;
+        YtDlp.SmokeSearch = (u, from, to) =>
+        {
+            searched.Add($"{u}|{from}:{to}");
+            if (fail != null) return Task.FromException<List<YtHit>>(fail);
+            var all = YtDlp.ParseSearch(sample);
+            return Task.FromResult(u.Contains("EgIQAw", StringComparison.Ordinal) ? all.Where(x => x.IsPlaylist).ToList() : all.Where(x => !x.IsPlaylist).ToList());
+        };
+        YtDlp.SmokeListing = u => Task.FromResult(new OnlineListing("كورس LINQ كامل", true, new List<OnlineEntry>
+        {
+            new("https://www.youtube.com/watch?v=ddddddddd01", "مقدمة ولماذا LINQ", 760_000),
+            new("https://www.youtube.com/watch?v=ddddddddd02", "Query syntax و Method syntax", 1_265_000),
+            new("https://www.youtube.com/watch?v=ddddddddd03", "Filtering و Projection", 1_102_000),
+        }));
+        var oldRecent = _settings.YtRecent.ToList();
+        try
+        {
+            _library.Topics.Add(topic);
+            _library.Courses.Add(course);
+            RebuildTree();
+
+            A("YS-02", "شاشة «بحث في يوتيوب» تفتح في مساحة العرض والوجهة دورة القائمة، والبحث يعرض النتائج في الصفحة", () =>
+            {
+                ShowYtSearch(course);
+                if (!YtSearchShown) return "لم تظهر";
+                if (!ReferenceEquals(_ytDest, course)) return "الوجهة ليست الدورة";
+                if (!Until(() => _ytView!.PageReady, 20000)) return "الصفحة لم تجهز";
+                OnYtMessage("""{"t":"search","q":"شرح LINQ","kind":"video","dur":"any","sort":"rel"}""");
+                if (!Until(() => !_ytLoading && _ytHits.Count == 2, 5000)) return "النتائج: " + _ytHits.Count;
+                if (searched.Count == 0 || !searched[^1].EndsWith("|1:20", StringComparison.Ordinal)) return "الصفحة الأولى: " + string.Join(",", searched);
+                var t = _ytView!.RowCountAsync();
+                if (!Until(() => t.IsCompleted, 5000) || t.Result != 2) return "صفوف الصفحة: " + (t.IsCompleted ? t.Result : -2);
+                var txt = _ytView.TextAsync();
+                if (!Until(() => txt.IsCompleted, 5000) || !txt.Result.Contains("شرح LINQ بالتفصيل") || !txt.Result.Contains("120 ألف مشاهدة") || !txt.Result.Contains(course.Name)) return "نص الصفحة: " + (txt.IsCompleted ? txt.Result[..Math.Min(200, txt.Result.Length)] : "");
+                OnYtMessage("""{"t":"more"}""");
+                if (!Until(() => !_ytLoading, 5000) || !searched[^1].EndsWith("|3:22", StringComparison.Ordinal) || _ytHits.Count != 2) return "تحميل المزيد: " + searched[^1] + " / " + _ytHits.Count;
+                return null;
+            });
+
+            A("YS-03", "إضافة فيديو من النتائج إلى الدورة: يدخل محاضرة «الفيديوهات» بعنوانه ومدته، ولا يتكرر، ويظهر «موجود في مكتبتك»", () =>
+            {
+                _ytDest = course; _ytDestNewCourse = false;
+                OnYtMessage("""{"t":"add","urls":["https://www.youtube.com/watch?v=aaaaaaaaaa1"]}""");
+                var g = course.Groups.FirstOrDefault(x => x.Name == UrlTarget.SinglesLecture);
+                if (g == null || g.Videos.Count != 1) return "لم تُنشأ «الفيديوهات» أو عدد الفيديوهات " + g?.Videos.Count;
+                var v = g.Videos[0];
+                if (v.Title != "شرح LINQ بالتفصيل" || v.DurationMs != 2_538_000 || !v.IsOnline) return "الفيديو: " + v.Title + " " + v.DurationMs;
+                OnYtMessage("""{"t":"add","urls":["https://www.youtube.com/watch?v=aaaaaaaaaa1"]}""");
+                if (g.Videos.Count != 1) return "تكرّر";
+                if (!_ytView!.LastSentForTest.Contains("موجود في «" + course.Name + "»")) return "لا علامة «موجود»";
+                v.DurationMs = 1000_000; v.LastPositionMs = 620_000;
+                PushYt();
+                if (!_ytView.LastSentForTest.Contains("شاهدت 62%")) return "نسبة المشاهدة";
+                if (_settings.YtRecent.FirstOrDefault() != "c:" + course.Id) return "آخر الأماكن";
+                return null;
+            });
+
+            A("YS-04", "«دورة جديدة باسم الفيديو» تُنشأ في موضوع الدورة، و«المكتبة» تجمع الفيديوهات في دورة «فيديوهات من يوتيوب» واحدة", () =>
+            {
+                _ytTreeDest = course;
+                YtChooseDest("newcourse", null);
+                if (!_ytDestNewCourse || !YtDestShort().Contains(topic.Name)) return "الوجهة: " + YtDestShort();
+                OnYtMessage("""{"t":"add","urls":["https://www.youtube.com/shorts/bbbbbbbbbb2"]}""");
+                var nc = _library.Courses.FirstOrDefault(c => c.Name == "LINQ في دقيقة");
+                if (nc == null || _library.TopicOf(nc) != topic || nc.AllVideos.Count() != 1) return "الدورة الجديدة";
+                _library.Courses.Remove(nc);
+
+                YtChooseDest("sel", null);
+                if (_ytDestNewCourse || !ReferenceEquals(_ytDest, course)) return "«المحدد» لم يرجع";
+                _ytDest = null;
+                foreach (string id in new[] { "eeeeeeeee01", "eeeeeeeee02" })
+                    YtAddEntries(new List<OnlineEntry> { new("https://www.youtube.com/watch?v=" + id, "فيديو " + id, 1000) }, null, null);
+                var lib = _library.Courses.Where(c => c.Name == YtLibraryCourse && _library.TopicOf(c) == null).ToList();
+                try { return lib.Count == 1 && lib[0].AllVideos.Count() == 2 ? null : $"دورات المكتبة {lib.Count}، فيديوهاتها {lib.FirstOrDefault()?.AllVideos.Count()}"; }
+                finally { foreach (var c in lib) _library.Courses.Remove(c); _ytDest = course; }
+            });
+
+            A("YS-05", "قائمة تشغيل: تُفتح بفيديوهاتها ومدتها، و«أضف القائمة كلها» محاضرة باسمها مربوطة برابطها، وبعضها محاضرة بلا ربط", () =>
+            {
+                OnYtMessage("""{"t":"search","q":"كورس LINQ","kind":"playlist","dur":"any","sort":"rel"}""");
+                if (!Until(() => !_ytLoading && _ytHits.Count == 1 && _ytHits[0].IsPlaylist, 5000)) return "نتائج القوائم: " + _ytHits.Count;
+                if (searched[^1].Contains("EgQ", StringComparison.Ordinal)) return "مرشّح المدة على القوائم";
+                OnYtMessage("""{"t":"open","url":"https://www.youtube.com/playlist?list=PLlinq"}""");
+                if (!Until(() => _ytPlList != null, 5000)) return "لم تُفتح";
+                if (!_ytView!.LastSentForTest.Contains("\"view\":\"playlist\"") || !_ytView.LastSentForTest.Contains(YtTotalText(760_000 + 1_265_000 + 1_102_000))) return "عرض القائمة";
+                OnYtMessage("""{"t":"addpl","url":"https://www.youtube.com/playlist?list=PLlinq","urls":["https://www.youtube.com/watch?v=ddddddddd02"]}""");
+                if (!Until(() => course.Groups.Any(g => g.Name == "كورس LINQ كامل"), 3000)) return "بعضها لم يُضف";
+                var part = course.Groups.First(g => g.Name == "كورس LINQ كامل");
+                if (part.Videos.Count != 1 || part.SourceUrl != null) return "بعضها: " + part.Videos.Count + " ربط=" + part.SourceUrl;
+                course.Groups.Remove(part);
+                OnYtMessage("""{"t":"addpl","url":"https://www.youtube.com/playlist?list=PLlinq"}""");
+                if (!Until(() => course.Groups.Any(g => g.Name == "كورس LINQ كامل"), 3000)) return "القائمة لم تُضف";
+                var whole = course.Groups.First(g => g.Name == "كورس LINQ كامل");
+                if (whole.Videos.Count != 3 || whole.SourceUrl != "https://www.youtube.com/playlist?list=PLlinq") return "القائمة: " + whole.Videos.Count + " ربط=" + whole.SourceUrl;
+                OnYtMessage("""{"t":"back"}""");
+                return _ytPl == null && _ytView.LastSentForTest.Contains("\"view\":\"results\"") ? null : "الرجوع إلى النتائج";
+            });
+
+            A("YS-06", "بلا إنترنت: الصفحة تقول «البحث يحتاج اتصالًا بالإنترنت» بدل رسالة الأداة", () =>
+            {
+                fail = new InvalidOperationException("ERROR: [youtube:search_url] Unable to download API page: <urlopen error [Errno 11001] getaddrinfo failed>");
+                try
+                {
+                    OnYtMessage("""{"t":"search","q":"LINQ","kind":"video","dur":"any","sort":"rel"}""");
+                    if (!Until(() => !_ytLoading, 5000) || !_ytOffline) return "لم تُعرف حالة بلا إنترنت";
+                    string? text = null;
+                    if (!Until(() => { var t = _ytView!.TextAsync(); Until(() => t.IsCompleted, 2000); text = t.IsCompleted ? t.Result : ""; return text.Contains("البحث يحتاج اتصالًا بالإنترنت"); }, 6000)) return "نص الصفحة: " + text;
+                    return null;
+                }
+                finally { fail = null; }
+            });
+
+            A("YS-07", "معاينة النتيجة تشغيل مؤقت خارج المكتبة، و«أضفه» من زرها يضعه في وجهة البحث", () =>
+            {
+                // بلا تشغيل فعلي من الإنترنت: مقطع مؤقت يقف مكان المعاينة
+                var v = new VideoItem { Path = "https://www.youtube.com/watch?v=fffffffff01", Title = "معاينة", DurationMs = 1000 };
+                _tempItems.Add(v); _tempGroup.Videos.Clear(); _tempGroup.Videos.Add(v);
+                var (oldV, oldG) = (_currentVideo, _currentGroup);
+                _currentVideo = v; _currentGroup = _tempGroup;
+                try
+                {
+                    if (!IsTemp(v)) return "ليست مؤقتة";
+                    _ytDest = course; _ytDestNewCourse = false;
+                    var g = YtGroupForPreview(v);
+                    if (g == null || _library.FindCourseOf(g) != course || g.Name != UrlTarget.SinglesLecture) return "مكان المعاينة: " + g?.Name;
+                    return null;
+                }
+                finally { _currentVideo = oldV; _currentGroup = oldG; _tempItems.Remove(v); _tempGroup.Videos.Clear(); }
+            });
+
+            A("YS-08", "الشاشة تختفي عند فتح «عبادتي» وتعود عناصر التحكم كما كانت، وتعود بحالتها عند فتحها ثانية", () =>
+            {
+                bool chrome = _ytChromeWas;
+                ShowIbada("quran");
+                if (YtSearchShown) return "بقيت ظاهرة فوق «عبادتي»";
+                if (ControlChromeVisible) return "عناصر التحكم ظاهرة فوق «عبادتي»";
+                HideIbadaView();
+                if (ControlChromeVisible != chrome) return "عناصر التحكم لم تعد كما كانت";
+                ShowYtSearch();
+                if (!YtSearchShown || _ytQuery != "LINQ") return "لم تعد بحالتها";
+                HideYtSearchView();
+                return ControlChromeVisible == chrome ? null : "عناصر التحكم بعد الإخفاء";
+            });
+        }
+        finally
+        {
+            YtDlp.SmokeSearch = oldSearch;
+            YtDlp.SmokeListing = oldListing;
+            HideYtSearchView();
+            _settings.YtRecent.Clear(); _settings.YtRecent.AddRange(oldRecent);
+            _library.Courses.Remove(course);
+            _library.Courses.RemoveAll(c => c.TopicId == topic.Id);
+            _library.Topics.Remove(topic);
+            _ytDest = null; _ytTreeDest = null; _ytDestChosen = false;
+            RebuildTree();
+        }
+    }
+}

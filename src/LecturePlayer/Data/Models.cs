@@ -1035,6 +1035,8 @@ public sealed class AppSettings
 
     /// <summary>لو الرابط فيه فيديو وقائمة تشغيل مع بعض: هات القائمة كلها.</summary>
     public bool WholePlaylist { get; set; } = true;
+    /// <summary>آخر أماكن الإضافة من «بحث في يوتيوب» (g:/c:/p:/t:معرّف، أو lib).</summary>
+    public List<string> YtRecent { get; set; } = new();
 
     // ---------- تتبع المذاكرة (المرحلة 2) ----------
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>

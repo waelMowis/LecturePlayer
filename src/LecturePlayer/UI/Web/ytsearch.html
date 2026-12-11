@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>بحث يوتيوب</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+:root{color-scheme:dark;--win:#111112;--bg:#1b1b1d;--pn:#202022;--pl:#303034;--bd:#36363a;--tx:#cccccc;--mu:#9d9d9d;--ac:#0078d4;--acd:#0e3e68;--ok:#89d185;--red:#f14c4c;--in:#18181a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--pn);color:var(--tx);font:13.5px/1.45 "Readex Pro",Tahoma,sans-serif;overflow:hidden;user-select:none}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.pane{display:flex;flex-direction:column;height:100%;position:relative}
+.ph{padding:12px 14px 0;border-bottom:1px solid var(--bd);flex:none}
+.srow{display:flex;gap:8px;align-items:center}
+.sbox{flex:1;display:flex;align-items:center;gap:8px;background:var(--in);border:1px solid var(--bd);border-radius:6px;height:38px;padding-inline:10px;color:#fff;font-size:15px}
+.sbox:focus-within{border-color:var(--ac)}
+.sbox svg{flex:none}
+.sbox input{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit;height:100%;user-select:text}
+.sbox input::placeholder{color:#77777d}
+.btn{height:38px;border-radius:6px;border:1px solid var(--bd);background:var(--pl);color:#fff;padding-inline:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover:not(:disabled){background:#3a3a3f}
+.btn.pri{background:var(--ac);border-color:var(--ac)}
+.btn.pri:hover:not(:disabled){background:#1a86dc}
+.btn.sm{height:30px;padding-inline:10px;font-size:13px}
+.tabs{display:flex;gap:4px;margin-top:10px;align-items:flex-end;flex-wrap:wrap}
+.tab{padding:8px 14px;color:var(--mu);border:0;border-bottom:2px solid transparent;background:none}
+.tab:hover{color:#fff}
+.tab.on{color:#fff;border-color:var(--ac)}
+.filt{margin-inline-start:auto;display:flex;gap:6px;padding-bottom:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);border-radius:14px;padding:2px 10px;font-size:12.5px;color:var(--tx);background:none}
+.chip:hover{border-color:#5a5a60}
+.res{padding:6px 8px;display:flex;flex-direction:column;gap:2px;flex:1;overflow-y:auto}
+.res::-webkit-scrollbar{width:10px}.res::-webkit-scrollbar-thumb{background:#3a3a3f;border-radius:5px;border:2px solid var(--pn)}
+.it{display:grid;grid-template-columns:22px 168px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border-radius:6px}
+.it:hover{background:var(--pl)}
+.it.chk{background:rgba(0,120,212,.13)}
+.cb{width:18px;height:18px;border:1.5px solid #6a6a70;border-radius:4px;display:grid;place-items:center;background:none;padding:0}
+.cb.on{background:var(--ac);border-color:var(--ac)}
+.cb.off{visibility:hidden}
+.th{position:relative;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#2c2c34,#151519)}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.th i{position:absolute;inset-inline-end:6px;bottom:6px;background:rgba(0,0,0,.82);color:#fff;font-style:normal;font-size:11.5px;padding:1px 5px;border-radius:3px;direction:ltr}
+.th.pl::after{content:"";position:absolute;inset-block:0;inset-inline-end:0;width:42%;background:rgba(0,0,0,.72)}
+.th .cnt{position:absolute;inset-block:0;inset-inline-end:0;width:42%;z-index:1;display:grid;place-content:center;text-align:center;color:#fff;font-size:12px;line-height:1.3}
+.th .cnt b{font-size:17px}
+.th .prog{position:absolute;bottom:0;inset-inline:0;height:3px;background:rgba(255,255,255,.25)}
+.th .prog u{display:block;height:100%;background:var(--red)}
+.meta h4{margin:0 0 3px;font-size:14.5px;font-weight:500;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;unicode-bidi:plaintext;text-align:right}
+.meta div{color:var(--mu);font-size:12.5px}
+.have{color:var(--ok)!important;font-size:12px!important;margin-top:3px}
+.acts{display:flex;gap:6px}
+.it .add{background:var(--pl);border-color:var(--bd)}
+.it:hover .add{background:var(--ac);border-color:var(--ac)}
+.it .add .dd{display:none}
+.it:hover .add .dd{display:inline}
+.foot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--bd);background:#1c1c1e;flex-wrap:wrap;flex:none}
+.foot .dest{display:flex;align-items:center;gap:6px;color:var(--mu)}
+.foot .dest button{color:#fff;font-weight:500;background:var(--in);border:1px solid var(--bd);border-radius:6px;padding:4px 10px;max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.foot .dest button:hover{border-color:var(--ac)}
+.foot .grow{flex:1}
+.menu{position:absolute;width:300px;background:#262628;border:1px solid #46464a;border-radius:8px;box-shadow:0 14px 34px rgba(0,0,0,.6);padding:6px;z-index:3;display:none}
+.menu.show{display:block}
+.menu div{padding:6px 10px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-align:right;color:var(--tx)}
+.menu div.k{cursor:pointer}
+.menu div.k:hover{background:var(--pl);color:#fff}
+.menu .h{color:var(--mu);font-size:12px;padding-block:4px 2px}
+.menu div.on,.menu div.on:hover{background:var(--ac);color:#fff}
+.menu hr{border:0;border-top:1px solid #3a3a3e;margin:5px 2px}
+.toast{position:absolute;bottom:62px;inset-inline-start:200px;background:#2d3b2d;border:1px solid #4d7a4a;color:#dff5dc;border-radius:6px;padding:7px 12px;font-size:13px;z-index:2;display:none;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast.show{display:block}
+.toast.err{background:#3b2d2d;border-color:#7a4a4a;color:#f5dcdc}
+.empty{flex:1;display:grid;place-content:center;text-align:center;color:var(--mu);padding:30px;gap:10px}
+.empty b{color:#fff;font-size:16px;font-weight:500}
+.more{align-self:center;margin:10px 0 14px}
+.spin{width:26px;height:26px;border:3px solid #3a3a3f;border-top-color:var(--ac);border-radius:50%;margin:0 auto;animation:r 0.9s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.plhead{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--bd);flex:none}
+.plhead .th{width:150px;flex:none}
+.plhead .meta{flex:1}
+.rows{flex:1;overflow-y:auto}
+.rows div.r{display:grid;grid-template-columns:22px 28px minmax(0,1fr) 54px;gap:8px;align-items:center;padding:6px 14px;border-bottom:1px solid #29292c;font-size:13px}
+.rows div.r:hover{background:#29292c}
+.rows .n{color:var(--mu);text-align:center}
+.rows .t{unicode-bidi:plaintext;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rows .t small{color:var(--ok);margin-inline-start:6px}
+.rows .d{color:var(--mu);direction:ltr;text-align:left}
+.back{background:none;border:0;color:var(--mu);padding:0 0 0 6px;font-size:13px}
+.back:hover{color:#fff}
+.it[draggable=true]{cursor:grab}
+</style>
+</head>
+<body>
+<div class="pane" id="pane">
+ <div class="ph" id="ph">
+  <form class="srow" id="sf">
+   <label class="sbox"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9d9d9d" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" autocomplete="off" placeholder="ابحث في يوتيوب عن درس أو دورة…"></label>
+   <button class="btn pri" type="submit" id="go">بحث</button>
+  </form>
+  <div class="tabs">
+   <button class="tab on" type="button" data-kind="video">فيديوهات</button><button class="tab" type="button" data-kind="playlist">قوائم تشغيل</button>
+   <span class="filt"><button class="chip" type="button" id="cdur">المدة: أي مدة</button><button class="chip" type="button" id="csort">الترتيب: الأنسب</button></span>
+  </div>
+ </div>
+ <div class="res" id="res"></div>
+ <div class="foot" id="foot">
+  <span id="cnt">محدد: 0</span>
+  <span class="dest">إلى: <button type="button" id="dest">المكتبة ▾</button></span>
+  <span class="grow"></span>
+  <button class="btn" type="button" id="clr">إلغاء التحديد</button>
+  <button class="btn pri" type="button" id="addsel">أضف المحدد (0)</button>
+ </div>
+ <div class="menu" id="menu"></div>
+ <div class="toast" id="toast"></div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const post = m => { try { window.chrome.webview.postMessage(JSON.stringify(m)); } catch (e) { (window.__sent = window.__sent || []).push(m); } };
+const CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>';
+const DURS = [['any','أي مدة'],['short','أقل من 4 دقائق'],['medium','من 4 إلى 20 دقيقة'],['long','أكثر من 20 دقيقة']];
+const SORTS = [['rel','الأنسب'],['date','الأحدث'],['views','الأكثر مشاهدة']];
+
+let S = { view:'results', q:'', kind:'video', dur:'any', sort:'rel', items:[], more:false, loading:false, error:null, offline:false, dest:'المكتبة', menu:[], pl:null };
+const sel = new Set();
+let menuFor = null, toastTimer = 0;
+
+const time = ms => { let s = Math.round((ms||0)/1000); if (!s) return ''; const h = Math.floor(s/3600), m = Math.floor(s%3600/60); s %= 60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(s).padStart(2,'0'); };
+const label = (list, k) => (list.find(x => x[0] === k) || list[0])[1];
+
+function thumb(it, extra) {
+  return '<div class="th' + (it.kind === 'playlist' ? ' pl' : '') + '">' + (it.thumb ? '<img alt="" loading="lazy" src="' + esc(it.thumb) + '" onerror="this.remove()">' : '') +
+    (it.kind === 'playlist' ? '<span class="cnt">' + (it.count ? '<b>' + esc(it.count) + '</b>فيديو' : 'قائمة<br>تشغيل') + '</span>' : (it.ms ? '<i>' + time(it.ms) + '</i>' : '')) +
+    (it.have && it.have.pct > 0 ? '<span class="prog"><u style="width:' + Math.min(100, it.have.pct) + '%"></u></span>' : '') + (extra || '') + '</div>';
+}
+
+function row(it, i) {
+  const on = sel.has(it.url), pl = it.kind === 'playlist';
+  const sub = [it.channel, it.views, it.ago].filter(Boolean).map(esc).join(' · ');
+  let acts;
+  if (pl) acts = '<button class="btn sm" type="button" data-a="open" data-i="' + i + '">افتح</button><button class="btn sm add" type="button" data-a="menu" data-i="' + i + '">أضف<span class="dd"> ▾</span></button>';
+  else if (it.have) acts = '<button class="btn sm" type="button" data-a="play" data-i="' + i + '">▶ ' + (it.have.pct > 0 && !it.have.watched ? 'متابعة' : 'تشغيل') + '</button>';
+  else acts = '<button class="btn sm" type="button" data-a="preview" data-i="' + i + '">▶ معاينة</button><button class="btn sm add" type="button" data-a="menu" data-i="' + i + '">أضف<span class="dd"> ▾</span></button>';
+  return '<div class="it' + (on ? ' chk' : '') + '" draggable="true" data-i="' + i + '">' +
+    '<button class="cb' + (on ? ' on' : '') + (it.have || pl ? ' off' : '') + '" type="button" data-a="sel" data-i="' + i + '" aria-label="تحديد">' + (on ? CHECK : '') + '</button>' +
+    thumb(it) +
+    '<div class="meta"><h4 title="' + esc(it.title) + '">' + esc(it.title) + '</h4><div>' + sub + '</div>' +
+    (it.have ? '<div class="have">✓ ' + esc(it.have.text) + '</div>' : '') + '</div>' +
+    '<div class="acts">' + acts + '</div></div>';
+}
+
+function render() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.kind === S.kind));
+  $('cdur').textContent = 'المدة: ' + label(DURS, S.dur);
+  $('cdur').style.display = S.kind === 'video' ? '' : 'none';
+  $('csort').textContent = 'الترتيب: ' + label(SORTS, S.sort);
+  $('dest').textContent = S.dest + ' ▾';
+  $('dest').title = S.dest;
+  if (S.view === 'playlist' && S.pl) renderPlaylist(); else renderResults();
+  foot();
+}
+
+function renderResults() {
+  $('ph').style.display = '';
+  const r = $('res'); r.className = 'res';
+  if (S.offline) r.innerHTML = '<div class="empty"><b>البحث يحتاج اتصالًا بالإنترنت</b><span>ما أضفته من قبل يبقى في الشجرة. اتصل بالإنترنت ثم ابحث مرة أخرى.</span><span><button class="btn" type="button" data-a="retry">حاول مرة أخرى</button></span></div>';
+  else if (S.error && !S.items.length) r.innerHTML = '<div class="empty"><b>تعذّر البحث</b><span>' + esc(S.error) + '</span><span><button class="btn" type="button" data-a="retry">حاول مرة أخرى</button></span></div>';
+  else if (S.loading && !S.items.length) r.innerHTML = '<div class="empty"><div class="spin"></div><span>جارٍ البحث في يوتيوب…</span></div>';
+  else if (!S.items.length) r.innerHTML = S.q ? '<div class="empty"><b>لا نتائج</b><span>جرّب كلمات أخرى أو غيّر المدة.</span></div>'
+    : '<div class="empty"><b>ابحث في يوتيوب من داخل مسار</b><span>اكتب موضوع الدرس، ثم عاين النتيجة أو أضفها إلى دورتك مباشرة.<br>تستطيع أيضًا سحب أي نتيجة وإفلاتها على دورة أو محاضرة في الشجرة.</span></div>';
+  else r.innerHTML = S.items.map(row).join('') +
+    (S.loading ? '<div class="more"><div class="spin"></div></div>' : S.more ? '<button class="btn more" type="button" data-a="more">تحميل المزيد</button>' : '');
+}
+
+function renderPlaylist() {
+  const p = S.pl;
+  $('ph').style.display = 'none';
+  const r = $('res'); r.className = 'res';
+  const head = '<div class="plhead"><button class="back" type="button" data-a="back" title="رجوع إلى النتائج">→ النتائج</button>' + thumb({ kind:'playlist', thumb:p.thumb, count:p.entries ? p.entries.length : 0 }) +
+    '<div class="meta"><h4>' + esc(p.title) + '</h4><div>' + [p.channel, p.entries ? p.entries.length + ' فيديو' : '', p.total].filter(Boolean).map(esc).join(' · ') + '</div></div></div>';
+  let body;
+  if (p.loading) body = '<div class="empty"><div class="spin"></div><span>جارٍ جلب فيديوهات القائمة…</span></div>';
+  else if (p.error) body = '<div class="empty"><b>تعذّر فتح القائمة</b><span>' + esc(p.error) + '</span></div>';
+  else body = '<div class="rows">' + p.entries.map((e, i) => {
+    const on = sel.has(e.url);
+    return '<div class="r" data-a="sel" data-i="' + i + '"><button class="cb' + (on ? ' on' : '') + (e.have ? ' off' : '') + '" type="button" data-a="sel" data-i="' + i + '" aria-label="تحديد">' + (on ? CHECK : '') + '</button><span class="n">' + (i + 1) +
+      '</span><span class="t">' + esc(e.title) + (e.have ? '<small>✓ في مكتبتك</small>' : '') + '</span><span class="d">' + time(e.ms) + '</span></div>'; }).join('') + '</div>';
+  r.innerHTML = head + body;
+  r.className = 'res pl';
+}
+
+function foot() {
+  const n = sel.size, pl = S.view === 'playlist' && S.pl;
+  $('cnt').textContent = 'محدد: ' + n;
+  $('addsel').textContent = 'أضف المحدد (' + n + ')';
+  $('addsel').disabled = n === 0;
+  $('clr').disabled = n === 0;
+  $('addsel').className = 'btn' + (pl ? '' : ' pri');
+  let all = $('addall');
+  if (pl && !all) { all = document.createElement('button'); all.id = 'addall'; all.type = 'button'; all.className = 'btn pri'; all.textContent = 'أضف القائمة كلها'; $('foot').appendChild(all); }
+  if (!pl && all) { all.remove(); all = null; }
+  if (all) all.disabled = !!(S.pl.loading || S.pl.error);
+  $('cnt').style.display = pl ? 'none' : '';
+  $('clr').style.display = pl ? 'none' : '';
+}
+
+function current() { return S.view === 'playlist' && S.pl ? S.pl.entries || [] : S.items; }
+
+function toggle(i) {
+  const it = current()[i];
+  if (!it || it.have || it.kind === 'playlist') return;
+  if (sel.has(it.url)) sel.delete(it.url); else sel.add(it.url);
+  render();
+}
+
+function openMenu(anchor, items, onPick) {
+  const m = $('menu');
+  m.innerHTML = items.map((x, i) => x.sep ? '<hr>' : x.head ? '<div class="h">' + esc(x.head) + '</div>' :
+    '<div class="k' + (x.on ? ' on' : '') + '" data-k="' + i + '" title="' + esc(x.label) + '">' + esc(x.label) + '</div>').join('');
+  m.classList.add('show');
+  const pr = $('pane').getBoundingClientRect(), b = anchor.getBoundingClientRect();
+  let left = b.left - pr.left, top = b.bottom - pr.top + 4;
+  left = Math.max(8, Math.min(left, pr.width - m.offsetWidth - 8));
+  if (top + m.offsetHeight > pr.height - 8) top = Math.max(8, b.top - pr.top - m.offsetHeight - 4);
+  m.style.left = left + 'px'; m.style.top = top + 'px';
+  menuFor = { items, onPick };
+}
+function closeMenu() { $('menu').classList.remove('show'); menuFor = null; }
+
+function destMenu(anchor, onPick) {
+  openMenu(anchor, [{ head:'أضف إلى' }].concat(S.menu.map(x => x.key === '-' ? { sep:true } : x.key === '#' ? { head:x.label } : x)), onPick);
+}
+
+function search(fresh) {
+  const q = $('q').value.trim();
+  if (!q) { $('q').focus(); return; }
+  if (fresh) { S.items = []; sel.clear(); }
+  S.q = q; S.view = 'results'; S.pl = null; S.loading = true; S.error = null; S.offline = false;
+  render();
+  post({ t:'search', q, kind:S.kind, dur:S.dur, sort:S.sort });
+}
+
+$('sf').addEventListener('submit', e => { e.preventDefault(); search(true); });
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { if (S.kind === t.dataset.kind) return; S.kind = t.dataset.kind; if ($('q').value.trim()) search(true); else render(); }));
+$('cdur').addEventListener('click', e => { e.stopPropagation(); openMenu(e.currentTarget, DURS.map(d => ({ key:d[0], label:d[1], on:d[0] === S.dur })), x => { S.dur = x.key; if ($('q').value.trim()) search(true); else render(); }); });
+$('csort').addEventListener('click', e => { e.stopPropagation(); openMenu(e.currentTarget, SORTS.map(d => ({ key:d[0], label:d[1], on:d[0] === S.sort })), x => { S.sort = x.key; if ($('q').value.trim()) search(true); else render(); }); });
+$('dest').addEventListener('click', e => { e.stopPropagation(); destMenu(e.currentTarget, x => post({ t:'dest', key:x.key })); });
+$('clr').addEventListener('click', () => { sel.clear(); render(); });
+$('addsel').addEventListener('click', () => {
+  if (!sel.size) return;
+  const urls = current().filter(x => sel.has(x.url)).map(x => x.url);
+  if (S.view === 'playlist' && S.pl) post({ t:'addpl', url:S.pl.url, urls }); else post({ t:'add', urls });
+});
+$('foot').addEventListener('click', e => { if (e.target.id === 'addall' && S.pl) post({ t:'addpl', url:S.pl.url }); });
+
+$('menu').addEventListener('click', e => {
+  const k = e.target.closest('[data-k]'); if (!k || !menuFor) return;
+  const f = menuFor; closeMenu(); f.onPick(f.items[+k.dataset.k]);
+});
+document.addEventListener('click', e => { if (menuFor && !e.target.closest('#menu')) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menuFor) closeMenu(); else if (S.view === 'playlist') post({ t:'back' }); } });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
+
+$('res').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) { closeMenu(); return; }
+  e.stopPropagation();
+  if (b.dataset.a !== 'menu') closeMenu();
+  const i = +b.dataset.i, it = current()[i];
+  switch (b.dataset.a) {
+    case 'sel': toggle(i); break;
+    case 'preview': post({ t:'preview', url:it.url, title:it.title, ms:it.ms }); break;
+    case 'play': post({ t:'play', url:it.url }); break;
+    case 'open': post({ t:'open', url:it.url, title:it.title, channel:it.channel, thumb:it.thumb }); break;
+    case 'menu': destMenu(b, x => post({ t:it.kind === 'playlist' ? 'addpl' : 'add', urls:it.kind === 'playlist' ? undefined : [it.url], url:it.kind === 'playlist' ? it.url : undefined, key:x.key })); break;
+    case 'more': S.loading = true; render(); post({ t:'more' }); break;
+    case 'retry': search(false); break;
+    case 'back': post({ t:'back' }); break;
+  }
+});
+$('res').addEventListener('dblclick', e => { const r = e.target.closest('.it'); if (r && !e.target.closest('button')) { const it = S.items[+r.dataset.i]; if (it && it.kind !== 'playlist') post(it.have ? { t:'play', url:it.url } : { t:'preview', url:it.url, title:it.title, ms:it.ms }); } });
+$('res').addEventListener('dragstart', e => {
+  const r = e.target.closest('.it'); if (!r) return;
+  const it = S.items[+r.dataset.i]; if (!it) return;
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('text/uri-list', it.url);
+  e.dataTransfer.setData('text/plain', it.url);
+});
+
+// ---------- من مسار ----------
+window.masarYt = data => {
+  if (data.reset) { sel.clear(); closeMenu(); }
+  Object.assign(S, data.state || {});
+  if (data.state && 'q' in data.state && document.activeElement !== $('q')) $('q').value = S.q;
+  if (data.added) for (const u of data.added) sel.delete(u);
+  render();
+  if (data.toast) {
+    const t = $('toast'); t.textContent = data.toast; t.title = data.toast; t.className = 'toast show' + (data.err ? ' err' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', 4500);
+  }
+  if (data.focus) $('q').focus();
+};
+window.masarYtCount = () => document.querySelectorAll('.it').length + document.querySelectorAll('.rows .r').length;
+render();
+post({ t:'ready' });
+}
+</script>
+</body>
+</html>
