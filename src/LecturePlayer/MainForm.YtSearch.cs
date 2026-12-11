@@ -353,15 +353,15 @@ internal sealed partial class MainForm
                 var course = _ytTreeDest switch { Course c => c, LectureGroup g => _library.FindCourseOf(g), _ => null };
                 if (course == null) return;
                 _ytQuietSelect = true;
-                LectureGroup? g;
-                try { g = AddGroup(course: course); }
+                LectureGroup? ng;
+                try { ng = AddGroup(course: course); }
                 finally { _ytQuietSelect = false; }
-                if (g != null) { _ytTreeDest = g; Set(g, false); }
+                if (ng != null) { _ytTreeDest = ng; Set(ng, false); }
                 break;
             }
             case "pick": ShowYtPickMenu(d => Set(d, false)); break;
             default:
-                if (key.StartsWith("r:", StringComparison.Ordinal) && YtFromKey(key[2..], out bool ok) is var d && ok) Set(d, false);
+                if (key.StartsWith("r:", StringComparison.Ordinal) && YtFromKey(key[2..], out bool ok) is var rd && ok) Set(rd, false);
                 break;
         }
     }
