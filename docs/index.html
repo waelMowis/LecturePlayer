@@ -3,31 +3,519 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مسار — Masar</title>
+<title>مسار — Masar | مكتبة فيديوهاتك وكتبك وحصصك</title>
+<meta name="description" content="«مسار» برنامج مجاني لويندوز: مكتبة لفيديوهاتك وكتبك وحصصك تكمل من حيث توقفت، مع سبورة ودفاتر وأدوات للمعلم ومزامنة عبر Google Drive.">
+<meta name="theme-color" content="#0b0d12">
+<meta property="og:title" content="مسار — Masar">
+<meta property="og:description" content="مكتبة فيديوهاتك وكتبك وحصصك، تكمل من حيث توقفت. مجاني لويندوز.">
+<meta property="og:image" content="https://waelmowis.github.io/LecturePlayer/assets/logo.png">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preload" href="assets/ReadexPro.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  body { font-family: "Segoe UI", Tahoma, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.8; color: #1f2937; }
-  h1 { color: #0f3d6e; }
-  .en { direction: ltr; text-align: left; border-top: 2px solid #e5e7eb; margin-top: 2.5rem; padding-top: 1rem; }
+@font-face { font-family: "Readex Pro"; src: url("assets/ReadexPro.woff2") format("woff2"); font-weight: 160 700; font-display: swap; }
+:root {
+  --bg: #0b0d12; --bg2: #11141b; --card: #151922; --card2: #1b2030; --line: #252b3a;
+  --text: #e8ecf3; --muted: #9aa3b5; --accent: #2f8cff; --accent2: #0078d4; --ok: #7ad48a;
+  --radius: 18px; --max: 1160px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Readex Pro", "Segoe UI", Tahoma, sans-serif; font-weight: 300; line-height: 1.85; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; display: block; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+h1, h2, h3 { font-weight: 600; line-height: 1.35; margin: 0; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); }
+.eyebrow { color: var(--accent); font-weight: 500; font-size: .95rem; letter-spacing: .02em; margin-bottom: 10px; }
+.lead { color: var(--muted); font-size: 1.1rem; max-width: 680px; }
+section { padding: 96px 0; }
+.sec-head { margin-bottom: 44px; }
+.sec-head.center { text-align: center; }
+.sec-head.center .lead { margin: 12px auto 0; }
+
+/* شريط علوي */
+.nav { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(160%) blur(14px); background: rgba(11,13,18,.72); border-bottom: 1px solid rgba(255,255,255,.06); }
+.nav .wrap { display: flex; align-items: center; gap: 28px; height: 66px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; font-size: 1.2rem; }
+.brand:hover { text-decoration: none; }
+.brand img { width: 34px; height: 34px; }
+.nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; margin-inline-start: auto; }
+.nav ul a { color: var(--muted); font-size: .95rem; }
+.nav ul a:hover { color: var(--text); text-decoration: none; }
+.nav .btn { padding: 9px 18px; font-size: .95rem; }
+
+/* أزرار */
+.btn { display: inline-flex; align-items: center; gap: 10px; border: 0; cursor: pointer; font: inherit; font-weight: 500; border-radius: 12px; padding: 14px 26px; transition: transform .15s, box-shadow .2s, background .2s; }
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn-primary { background: linear-gradient(180deg, #3b95ff, #0a6fe0); color: #fff; box-shadow: 0 10px 30px -8px rgba(47,140,255,.6), inset 0 1px 0 rgba(255,255,255,.25); }
+.btn-primary:hover { box-shadow: 0 14px 38px -8px rgba(47,140,255,.75), inset 0 1px 0 rgba(255,255,255,.25); }
+.btn-ghost { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid rgba(255,255,255,.1); }
+.btn-lg { padding: 18px 34px; font-size: 1.15rem; border-radius: 14px; }
+.btn svg { width: 20px; height: 20px; flex: none; }
+
+/* الواجهة */
+.hero { position: relative; padding: 90px 0 70px; overflow: hidden; text-align: center; }
+.hero::before { content: ""; position: absolute; inset: -40% -10% auto; height: 900px; background: radial-gradient(closest-side, rgba(47,140,255,.28), transparent 70%); pointer-events: none; }
+.hero::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 20%, #000 20%, transparent 70%); pointer-events: none; }
+.hero .wrap { position: relative; z-index: 1; }
+.hero .logo { width: 104px; height: 104px; margin: 0 auto 26px; filter: drop-shadow(0 18px 40px rgba(47,140,255,.45)); }
+.hero h1 { font-size: clamp(2.3rem, 5.4vw, 4rem); font-weight: 700; letter-spacing: -.01em; }
+.hero h1 .grad { background: linear-gradient(90deg, #8fc2ff, #2f8cff 60%, #7ad4c8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .lead { margin: 18px auto 34px; font-size: 1.2rem; }
+.dl-box { display: inline-flex; flex-direction: column; align-items: center; gap: 12px; }
+.dl-meta { color: var(--muted); font-size: .92rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
+.dl-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.dl-meta span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.mobile-note { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; max-width: 420px; margin: 0 auto; }
+.mobile-note p { margin: 0 0 12px; }
+.hero-shot { margin: 64px auto 0; max-width: 1040px; border-radius: 16px; border: 1px solid rgba(255,255,255,.09); box-shadow: 0 40px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(47,140,255,.08); overflow: hidden; background: var(--card); }
+.hero-shot .bar { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #1a1d25; border-bottom: 1px solid rgba(255,255,255,.06); direction: ltr; }
+.hero-shot .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3f4b; }
+
+/* أرقام */
+.stats { display: flex; justify-content: center; gap: 12px 56px; flex-wrap: wrap; padding: 40px 0 0; color: var(--muted); }
+.stats b { display: block; color: var(--text); font-size: 1.7rem; font-weight: 600; }
+
+/* المميزات */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.card { background: linear-gradient(180deg, var(--card), var(--bg2)); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; transition: border-color .2s, transform .2s; }
+.card:hover { border-color: rgba(47,140,255,.45); transform: translateY(-3px); }
+.card .ic { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; font-size: 1.5rem; margin-bottom: 18px; background: rgba(47,140,255,.12); border: 1px solid rgba(47,140,255,.25); }
+.card h3 { font-size: 1.2rem; margin-bottom: 8px; }
+.card p { margin: 0; color: var(--muted); }
+
+/* الصور */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.shot { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.shot img { width: 100%; aspect-ratio: 16/10; object-fit: cover; object-position: top; background: #0f1218; }
+.shot figcaption { padding: 14px 18px; color: var(--muted); font-size: .95rem; }
+.shot figcaption b { color: var(--text); font-weight: 500; }
+
+/* التثبيت */
+.alt { background: var(--bg2); border-block: 1px solid var(--line); }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: s; }
+.step { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 30px 26px 26px; }
+.step::before { counter-increment: s; content: counter(s); position: absolute; top: -18px; inset-inline-start: 24px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--accent2); color: #fff; box-shadow: 0 0 0 6px var(--bg2); }
+.step h3 { font-size: 1.1rem; margin: 6px 0 8px; }
+.step p { margin: 0; color: var(--muted); }
+.smartscreen { margin-top: 14px; background: #0f3a6b; color: #fff; border-radius: 10px; padding: 12px 14px; font-size: .85rem; direction: ltr; text-align: left; font-family: "Segoe UI", sans-serif; line-height: 1.5; }
+.smartscreen b { display: block; font-size: 1rem; font-weight: 600; }
+.smartscreen .row { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+.smartscreen .row span { border: 1px solid rgba(255,255,255,.6); padding: 3px 12px; font-size: .8rem; }
+.smartscreen .row span.on { background: #fff; color: #0f3a6b; outline: 3px solid #7ad48a; }
+.req { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+.req span { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: .9rem; color: var(--muted); }
+
+/* الجديد */
+.release { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 30px; }
+.release .tag { display: inline-block; background: rgba(122,212,138,.12); color: var(--ok); border: 1px solid rgba(122,212,138,.3); border-radius: 999px; padding: 2px 12px; font-size: .85rem; margin-inline-start: 10px; }
+.release h3 { font-size: 1.25rem; margin: 18px 0 8px; }
+.release ul { margin: 0; padding-inline-start: 22px; color: var(--muted); }
+.release li { margin: 6px 0; }
+.release li b, .release p b { color: var(--text); font-weight: 500; }
+.release p { color: var(--muted); }
+
+/* الأسئلة */
+.faq { max-width: 860px; margin: 0 auto; }
+.faq details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; transition: border-color .2s; }
+.faq details[open] { border-color: rgba(47,140,255,.4); }
+.faq summary { cursor: pointer; list-style: none; padding: 18px 22px; font-weight: 500; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--accent); font-size: 1.4rem; line-height: 1; transition: transform .2s; }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq .a { padding: 0 22px 18px; color: var(--muted); }
+.faq .a p { margin: 0 0 8px; }
+
+/* الدليل */
+.guide { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; background: radial-gradient(600px 300px at 85% 0%, rgba(47,140,255,.18), transparent 70%), var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 48px; }
+.guide .book { justify-self: center; width: 200px; aspect-ratio: 3/4; border-radius: 6px 16px 16px 6px; background: linear-gradient(135deg, #1d6fd6, #0b3e7a); box-shadow: 18px 24px 50px -10px rgba(0,0,0,.7), inset 8px 0 0 rgba(0,0,0,.25); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; text-align: center; padding: 20px; }
+.guide .book img { width: 64px; }
+.guide .book b { font-size: 1.2rem; }
+.guide .book small { color: rgba(255,255,255,.7); }
+.guide .btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+
+/* التواصل */
+.contact { display: grid; grid-template-columns: 1fr 1.4fr; gap: 40px; align-items: start; }
+.contact .info p { color: var(--muted); }
+.contact .mail { display: inline-flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; direction: ltr; color: var(--text); margin-top: 6px; }
+form { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+form .full { grid-column: 1 / -1; }
+label { display: block; font-size: .92rem; margin-bottom: 6px; color: var(--muted); }
+input, select, textarea { width: 100%; font: inherit; font-weight: 300; color: var(--text); background: #0e1117; border: 1px solid #2c3344; border-radius: 11px; padding: 12px 14px; transition: border-color .15s, box-shadow .15s; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(47,140,255,.18); }
+textarea { min-height: 150px; resize: vertical; }
+input[type=email] { direction: ltr; text-align: right; }
+.hp { display: none !important; }
+.form-status { grid-column: 1 / -1; margin: 0; font-size: .95rem; min-height: 1.6em; }
+.form-status.ok { color: var(--ok); }
+.form-status.err { color: #ff8a8a; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips label { margin: 0; }
+.chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chips span { display: inline-block; cursor: pointer; padding: 8px 16px; border-radius: 999px; border: 1px solid #2c3344; background: #0e1117; color: var(--muted); transition: all .15s; }
+.chips input:checked + span { border-color: var(--accent); background: rgba(47,140,255,.15); color: var(--text); }
+.chips input:focus-visible + span { box-shadow: 0 0 0 4px rgba(47,140,255,.25); }
+
+/* دعوة أخيرة */
+.cta { text-align: center; }
+.cta h2 { margin-bottom: 14px; }
+.cta .lead { margin: 0 auto 30px; }
+
+/* التذييل */
+footer { border-top: 1px solid var(--line); padding: 40px 0; color: var(--muted); font-size: .92rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; }
+footer nav { display: flex; gap: 22px; flex-wrap: wrap; }
+footer a { color: var(--muted); }
+.en { direction: ltr; text-align: left; font-family: "Segoe UI", system-ui, sans-serif; color: var(--muted); font-size: .9rem; padding: 26px 0 0; border-top: 1px solid var(--line); margin-top: 26px; width: 100%; }
+.en h2 { font-size: 1rem; color: var(--text); margin-bottom: 6px; }
+.en p { margin: 0 0 6px; }
+
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+
+@media (max-width: 960px) {
+  .grid, .steps { grid-template-columns: 1fr 1fr; }
+  .shots { grid-template-columns: 1fr; }
+  .guide, .contact { grid-template-columns: 1fr; }
+  .nav ul { display: none; }
+  .nav .btn { margin-inline-start: auto; }
+}
+@media (max-width: 640px) {
+  section { padding: 70px 0; }
+  .grid, .steps, .shots { grid-template-columns: 1fr; }
+  form { grid-template-columns: 1fr; padding: 22px; }
+  .guide { padding: 30px 22px; }
+  .steps { gap: 30px; }
+}
+body.is-mobile .desktop-only { display: none !important; }
+body.is-mobile .mobile-note { display: block; }
 </style>
 </head>
 <body>
-<h1>مسار</h1>
-<p>برنامج مجاني لنظام ويندوز لتنظيم الدورات والكتب والحصص ومتابعة المذاكرة: مشغّل فيديو بتتبع التقدّم، وقارئ كتب بالشرح عليها، وسبورة ودفاتر، وحصص للمعلمين، ومزامنة بين أجهزتك عبر Google Drive الخاص بك.</p>
-<ul>
-  <li><a href="https://github.com/waelMowis/LecturePlayer/releases/latest">تنزيل آخر إصدار</a></li>
-  <li><a href="privacy.html">سياسة الخصوصية</a></li>
-  <li><a href="https://github.com/waelMowis/LecturePlayer">الشفرة المصدرية</a></li>
-</ul>
-<p>المطوّر: د. وائل عويس.</p>
-<div class="en" lang="en">
-<h1>Masar</h1>
-<p>A free Windows application for organizing courses, books and lessons and tracking study: a video player with progress tracking, a book reader with annotations, a whiteboard and notebooks, lessons for teachers, and sync across your devices through your own Google Drive.</p>
-<ul>
-  <li><a href="https://github.com/waelMowis/LecturePlayer/releases/latest">Download the latest release</a></li>
-  <li><a href="privacy.html">Privacy policy</a></li>
-  <li><a href="https://github.com/waelMowis/LecturePlayer">Source code</a></li>
-</ul>
-<p>Developer: Dr. Wael Owais.</p>
-</div>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/logo.png" alt="">مسار</a>
+    <ul>
+      <li><a href="#features">المميزات</a></li>
+      <li><a href="#install">التثبيت</a></li>
+      <li><a href="#whatsnew">الجديد</a></li>
+      <li><a href="#faq">الأسئلة الشائعة</a></li>
+      <li><a href="#guide">الدليل</a></li>
+      <li><a href="#contact">تواصل معنا</a></li>
+    </ul>
+    <a class="btn btn-primary desktop-only js-dl" href="https://github.com/waelMowis/LecturePlayer/releases/latest">تنزيل</a>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <img class="logo" src="assets/logo.png" alt="شعار مسار">
+    <h1>مسار<br><span class="grad">مكتبة فيديوهاتك وكتبك وحصصك</span></h1>
+    <p class="lead">رتّب دوراتك ومحاضراتك وكتبك في مكان واحد، وكمّل من حيث توقفت. ومعها سبورة ودفاتر وأدوات للمعلم والطالب، ومزامنة بين أجهزتك عبر Google Drive الخاص بك.</p>
+
+    <div class="dl-box desktop-only">
+      <a class="btn btn-primary btn-lg js-dl" href="https://github.com/waelMowis/LecturePlayer/releases/latest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span class="js-dl-label">نزّل مسار لويندوز</span>
+      </a>
+      <div class="dl-meta">
+        <span>مجاني بالكامل</span>
+        <span>ويندوز 10 و11 (64-بت)</span>
+        <span>بدون صلاحيات المسؤول</span>
+        <span>يحدّث نفسه تلقائيًا</span>
+      </div>
+    </div>
+
+    <div class="mobile-note">
+      <p>«مسار» برنامج لأجهزة الكمبيوتر بنظام ويندوز. افتح هذه الصفحة من الكمبيوتر لتنزيله.</p>
+      <button class="btn btn-primary" type="button" id="copyLink">انسخ رابط الصفحة</button>
+    </div>
+
+    <div class="hero-shot reveal">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="assets/shots/main.jpg" alt="الشاشة الرئيسية لبرنامج مسار" loading="eager">
+    </div>
+
+    <div class="stats">
+      <div><b>+200</b>مستخدم</div>
+      <div><b>مجاني</b>بلا اشتراك ولا إعلانات</div>
+      <div><b>عربي</b>بالكامل من اليمين لليسار</div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <div class="eyebrow">ماذا يفعل «مسار»</div>
+      <h2>كل ما تحتاجه للمذاكرة والشرح، في برنامج واحد</h2>
+      <p class="lead">بدل أن تفتح كل فيديو وحده وتنسى أين وصلت، تضع محتواك في مكتبة واضحة تتذكر كل شيء عنك.</p>
+    </div>
+    <div class="grid">
+      <div class="card reveal"><div class="ic">🎬</div><h3>مكتبة الفيديو</h3><p>دورات ومحاضرات مرتبة، تشغيل أي صيغة، ويكمل من النقطة التي توقفت عندها مع تتبع تقدّمك.</p></div>
+      <div class="card reveal"><div class="ic">🌐</div><h3>يوتيوب والمنصات</h3><p>قوائم يوتيوب، ودورات يوديمي، ومواقع Moodle والمنصات التعليمية، داخل المكتبة نفسها.</p></div>
+      <div class="card reveal"><div class="ic">📚</div><h3>الكتب والسبورة والدفاتر</h3><p>رف للكتب وقارئ تشرح عليه بالأقلام والأشكال، وسبورة بيضاء، ودفاتر بديلة للورق.</p></div>
+      <div class="card reveal"><div class="ic">🧑‍🏫</div><h3>للمعلم</h3><p>فصول وحصص جاهزة، وتسجيل الشرح بالشاشة والكاميرا، وعروض PowerPoint، ومحاكي أردوينو والبرمجة بالكتل.</p></div>
+      <div class="card reveal"><div class="ic">🗓️</div><h3>خطتي ومزامنة أجهزتك</h3><p>تقويم للمذاكرة يتزامن مع تقويم Google، ومكتبتك على كل أجهزتك عبر Google Drive الخاص بك.</p></div>
+      <div class="card reveal"><div class="ic">✨</div><h3>الذكاء الاصطناعي وعبادتي</h3><p>حوّل كلام الفيديو إلى نص وابحث فيه، ومساعد للمذاكرة. و«عبادتي»: مواقيت الصلاة والأذكار والمصحف المعلم.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="shots" class="alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">من داخل البرنامج</div>
+      <h2>صُمّم ليبقى بسيطًا وأنت تذاكر</h2>
+    </div>
+    <div class="shots">
+      <figure class="shot reveal"><img src="assets/shots/books.jpg" alt="قارئ الكتب" loading="lazy"><figcaption><b>الكتب:</b> اقرأ واشرح بالأقلام والأشكال.</figcaption></figure>
+      <figure class="shot reveal"><img src="assets/shots/plan.jpg" alt="خطتي" loading="lazy"><figcaption><b>خطتي:</b> نظّم مذاكرتك على التقويم.</figcaption></figure>
+      <figure class="shot reveal"><img src="assets/shots/ibada.jpg" alt="عبادتي" loading="lazy"><figcaption><b>عبادتي:</b> المواقيت والأذكار والمصحف المعلم.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">التثبيت</div>
+      <h2>جاهز في أقل من دقيقتين</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal"><h3>نزّل المثبّت</h3><p>اضغط زر التنزيل في أعلى الصفحة. تحصل دائمًا على آخر إصدار من البرنامج.</p></div>
+      <div class="step reveal"><h3>شغّل الملف</h3><p>افتح ملف <bdi>Masar-Setup</bdi>. لا يحتاج إلى صلاحيات المسؤول، ويُثبَّت لحسابك في ويندوز.</p>
+        <p style="margin-top:10px">إن ظهرت هذه الرسالة فاضغط <b>More info</b> ثم <b>Run anyway</b>. تظهر لأي برنامج غير موقّع بشهادة مدفوعة.</p>
+        <div class="smartscreen" aria-hidden="true"><b>Windows protected your PC</b>Microsoft Defender SmartScreen prevented an unrecognized app from starting… <u>More info</u><div class="row"><span class="on">Run anyway</span><span>Don't run</span></div></div>
+      </div>
+      <div class="step reveal"><h3>ابدأ مكتبتك</h3><p>أنشئ مكتبة جديدة واسحب إليها مجلد دورة، أو سجّل الدخول بحساب Google لتجد مكتبتك من جهاز آخر.</p></div>
+    </div>
+    <div class="req reveal">
+      <span>ويندوز 10 (2004 أو أحدث) أو ويندوز 11، 64-بت</span>
+      <span>لا يحتاج إلى تثبيت .NET</span>
+      <span>القارئ والسبورة يحتاجان إلى WebView2 (موجود في ويندوز 11)</span>
+      <span>الإنترنت غير مطلوب للمحتوى الموجود على جهازك</span>
+    </div>
+  </div>
+</section>
+
+<section id="whatsnew" class="alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">الجديد</div>
+      <h2>آخر إصدار<span class="tag js-ver" style="font-size:.9rem;vertical-align:middle;margin-inline-start:12px;"></span></h2>
+    </div>
+    <div class="release reveal" id="relBody">
+      <p>تُحمَّل ملاحظات آخر إصدار من GitHub… <a href="https://github.com/waelMowis/LecturePlayer/releases/latest">اعرضها على GitHub</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <div class="eyebrow">الأسئلة الشائعة</div>
+      <h2>إجابات سريعة</h2>
+    </div>
+    <div class="faq reveal">
+      <details><summary>هل «مسار» مجاني؟</summary><div class="a"><p>نعم، مجاني بالكامل، بلا اشتراك ولا إعلانات. والشفرة المصدرية متاحة على GitHub.</p></div></details>
+      <details><summary>أين تُحفظ بياناتي؟</summary><div class="a"><p>على جهازك أنت: مكتبتك ملف واحد تختار مكانه. وإن سجّلت الدخول بحساب Google تُحفظ نسخة في Google Drive الخاص بك، بإذن يقتصر على الملفات التي ينشئها «مسار» فقط. لا نستضيف بياناتك على أي خادم. التفاصيل في <a href="privacy.html">سياسة الخصوصية</a>.</p></div></details>
+      <details><summary>هل يحتاج إلى إنترنت؟</summary><div class="a"><p>لا، للفيديوهات والكتب الموجودة على جهازك. يُستخدم الإنترنت عند الطلب فقط: يوتيوب والمنصات، والذكاء الاصطناعي، والتحديثات، والبث المباشر.</p></div></details>
+      <details><summary>كيف أحدّث البرنامج؟</summary><div class="a"><p>تلقائيًا: يتحقق «مسار» من الإصدارات الجديدة بعد فتحه بثوانٍ، ويعرض لك الجديد، والتحديث يحافظ على مكتبتك وإعداداتك.</p></div></details>
+      <details><summary>هل يعمل على ماك أو الهاتف؟</summary><div class="a"><p>«مسار» برنامج لويندوز 10 و11. لكن ما تصدّره منه (فيديو MP4 أو PDF أو حزمة شرح) يعمل على أي جهاز.</p></div></details>
+      <details><summary>كيف أستخدمه على أكثر من جهاز؟</summary><div class="a"><p>سجّل الدخول بحساب Google نفسه على كل جهاز، أو احفظ ملف المكتبة في مجلد OneDrive أو Google Drive. تقدّمك وملاحظاتك تنتقل بين الأجهزة تلقائيًا.</p></div></details>
+      <details><summary>ظهرت رسالة «Windows protected your PC»، هل البرنامج آمن؟</summary><div class="a"><p>هذه الرسالة تظهر لأي برنامج غير موقّع بشهادة مدفوعة. اضغط More info ثم Run anyway. والشفرة المصدرية كاملة منشورة على GitHub لمن يريد مراجعتها.</p></div></details>
+      <details><summary>لو ألغيت التثبيت، هل تضيع مكتبتي؟</summary><div class="a"><p>لا. إلغاء التثبيت لا يحذف ملف المكتبة ولا مجلد البيانات، فإن أعدت التثبيت تجد كل شيء كما تركته.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section id="guide">
+  <div class="wrap">
+    <div class="guide reveal">
+      <div>
+        <div class="eyebrow">دليل الاستخدام</div>
+        <h2>كل شيء في البرنامج، خطوة بخطوة</h2>
+        <p class="lead" style="margin-top:12px">دليل مصوّر من 75 صفحة: البداية السريعة، ودليل المعلم، ودليل الطالب، وحل المشكلات. وتجده أيضًا داخل البرنامج من «مساعدة ← دليل الاستخدام» أو بالضغط على F1.</p>
+        <div class="btns">
+          <a class="btn btn-primary" href="guide.pdf" download>نزّل الدليل (PDF)</a>
+          <a class="btn btn-ghost" href="guide.pdf" target="_blank" rel="noopener">اقرأه في المتصفح</a>
+        </div>
+      </div>
+      <div class="book" aria-hidden="true"><img src="assets/logo.png" alt=""><b>دليل استخدام «مسار»</b><small>من الإضافة إلى الشرح والتصدير</small></div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="alt">
+  <div class="wrap contact">
+    <div class="info reveal">
+      <div class="eyebrow">الدعم والتواصل</div>
+      <h2>عندك سؤال أو مشكلة أو اقتراح؟</h2>
+      <p>اكتب لنا من هنا وسنرد عليك على بريدك. وإن كانت مشكلة، اذكر رقم الإصدار (من «مساعدة ← عن البرنامج») وما الذي فعلته قبل ظهورها.</p>
+      <p>أو راسلنا مباشرة:</p>
+      <a class="mail" href="mailto:wael@waelmohamed.com">✉️ wael@waelmohamed.com</a>
+    </div>
+    <form id="contactForm" class="reveal" novalidate>
+      <div><label for="f-name">الاسم</label><input id="f-name" name="name" required autocomplete="name"></div>
+      <div><label for="f-email">بريدك الإلكتروني</label><input id="f-email" name="email" type="email" required autocomplete="email" placeholder="name@example.com"></div>
+      <div class="full">
+        <label>نوع الرسالة</label>
+        <div class="chips">
+          <label><input type="radio" name="type" value="سؤال" checked><span>سؤال</span></label>
+          <label><input type="radio" name="type" value="مشكلة"><span>مشكلة</span></label>
+          <label><input type="radio" name="type" value="اقتراح"><span>اقتراح</span></label>
+          <label><input type="radio" name="type" value="أخرى"><span>أخرى</span></label>
+        </div>
+      </div>
+      <div><label for="f-ver">إصدار البرنامج (اختياري)</label><input id="f-ver" name="version" placeholder="مثال: 4.3.151" inputmode="decimal" style="direction:ltr;text-align:right"></div>
+      <div><label for="f-role">أنت (اختياري)</label>
+        <select id="f-role" name="role"><option value="">—</option><option>طالب</option><option>معلم</option><option>ولي أمر</option><option>غير ذلك</option></select></div>
+      <div class="full"><label for="f-msg">رسالتك</label><textarea id="f-msg" name="message" required></textarea></div>
+      <input class="hp" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="full"><button class="btn btn-primary" type="submit" id="f-send">أرسل الرسالة</button></div>
+      <p class="form-status" id="f-status" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap reveal">
+    <h2>جاهز تبدأ مسارك؟</h2>
+    <p class="lead">نزّل البرنامج الآن مجانًا، ومكتبتك تكون جاهزة في دقائق.</p>
+    <a class="btn btn-primary btn-lg desktop-only js-dl" href="https://github.com/waelMowis/LecturePlayer/releases/latest"><span class="js-dl-label">نزّل مسار لويندوز</span></a>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>© <span id="yr">2026</span> «مسار» — فكرة وتطوير د. وائل عويس</div>
+    <nav>
+      <a href="privacy.html">سياسة الخصوصية</a>
+      <a href="https://github.com/waelMowis/LecturePlayer">الشفرة المصدرية</a>
+      <a href="https://github.com/waelMowis/LecturePlayer/releases">كل الإصدارات</a>
+      <a href="#contact">تواصل معنا</a>
+    </nav>
+    <div class="en" lang="en">
+      <h2>Masar</h2>
+      <p>A free Windows application for organizing courses, books and lessons and tracking study: a video player with progress tracking, a book reader with annotations, a whiteboard and notebooks, lessons for teachers, and sync across your devices through your own Google Drive.</p>
+      <p><a href="https://github.com/waelMowis/LecturePlayer/releases/latest">Download the latest release</a> · <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/waelMowis/LecturePlayer">Source code</a> · Contact: <a href="mailto:wael@waelmohamed.com">wael@waelmohamed.com</a></p>
+      <p>Developer: Dr. Wael Owais.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var REPO = "waelMowis/LecturePlayer";
+  var FALLBACK = "https://github.com/" + REPO + "/releases/latest";
+  var FORM_URL = "https://formsubmit.co/ajax/wael@waelmohamed.com";
+
+  document.getElementById("yr").textContent = new Date().getFullYear();
+
+  // الهاتف والجهاز اللوحي: البرنامج لويندوز فقط
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    document.body.classList.add("is-mobile");
+  }
+  document.getElementById("copyLink").addEventListener("click", function () {
+    var b = this, url = location.href.split("#")[0];
+    (navigator.share ? navigator.share({ title: "مسار", url: url }) : navigator.clipboard.writeText(url))
+      .then(function () { b.textContent = "تم ✓"; }).catch(function () {});
+  });
+
+  // ظهور الأقسام عند التمرير
+  var els = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    els.forEach(function (el) { io.observe(el); });
+  } else { els.forEach(function (el) { el.classList.add("in"); }); }
+
+  // الصور غير الموجودة لا تظهر
+  document.querySelectorAll(".shot img, .hero-shot img").forEach(function (img) {
+    img.addEventListener("error", function () { (img.closest(".shot") || img.closest(".hero-shot")).style.display = "none"; });
+  });
+
+  function esc(s) { return s.replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>"); }
+  function md(text) {
+    var out = [], stack = [];
+    function closeTo(level) { while (stack.length > level) { out.push("</ul>"); stack.pop(); } }
+    text.replace(/\r/g, "").split("\n").forEach(function (line) {
+      var m;
+      if (!line.trim()) { return; }
+      if ((m = line.match(/^#{1,6}\s+(.*)$/))) { closeTo(0); out.push("<h3>" + inline(m[1]) + "</h3>"); return; }
+      if ((m = line.match(/^(\s*)[-*]\s+(.*)$/))) {
+        var lvl = Math.floor(m[1].length / 2) + 1;
+        if (stack.length < lvl) { while (stack.length < lvl) { out.push("<ul>"); stack.push(1); } } else { closeTo(lvl); }
+        out.push("<li>" + inline(m[2]) + "</li>"); return;
+      }
+      closeTo(0); out.push("<p>" + inline(line) + "</p>");
+    });
+    closeTo(0);
+    return out.join("");
+  }
+  function mb(n) { return Math.round(n / 1048576) + " ميجا"; }
+
+  // آخر إصدار من GitHub
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+    .then(function (rel) {
+      var ver = (rel.tag_name || "").replace(/^v/i, "");
+      var asset = (rel.assets || []).filter(function (a) { return /\.exe$/i.test(a.name) && /setup/i.test(a.name); })[0];
+      if (asset) {
+        document.querySelectorAll(".js-dl").forEach(function (a) { a.href = asset.browser_download_url; });
+        document.querySelectorAll(".js-dl-label").forEach(function (s) { s.textContent = "نزّل مسار " + ver + " لويندوز (" + mb(asset.size) + ")"; });
+      }
+      var tag = document.querySelector(".js-ver");
+      if (ver) { tag.textContent = ver; tag.className = "tag js-ver"; }
+      if (rel.body) {
+        var d = rel.published_at ? new Date(rel.published_at).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" }) : "";
+        document.getElementById("relBody").innerHTML = (d ? "<p>صدر في " + esc(d) + "</p>" : "") + md(rel.body) +
+          '<p style="margin-top:18px"><a href="' + esc(rel.html_url || FALLBACK) + '">صفحة الإصدار على GitHub</a></p>';
+      }
+    })
+    .catch(function () { /* تبقى الروابط على صفحة آخر إصدار في GitHub */ });
+
+  // نموذج التواصل
+  var form = document.getElementById("contactForm"), status = document.getElementById("f-status"), send = document.getElementById("f-send");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    status.className = "form-status";
+    if (!form.checkValidity()) {
+      status.textContent = "اكتب اسمك وبريدك ورسالتك، وتأكد أن البريد مكتوب صحيحًا.";
+      status.classList.add("err"); form.reportValidity(); return;
+    }
+    var f = new FormData(form);
+    if (f.get("_honey")) { return; }
+    var type = f.get("type") || "رسالة";
+    var data = {
+      "الاسم": f.get("name"), email: f.get("email"), "النوع": type,
+      "الإصدار": f.get("version") || "—", "الصفة": f.get("role") || "—", "الرسالة": f.get("message"),
+      _subject: "مسار — " + type + " من " + f.get("name"), _template: "table", _captcha: "false"
+    };
+    send.disabled = true; send.textContent = "جارٍ الإرسال…";
+    fetch(FORM_URL, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || String(j.success) !== "true") { throw new Error(j.message || r.status); } }); })
+      .then(function () {
+        form.reset(); status.textContent = "وصلت رسالتك، شكرًا لك. سنرد عليك على بريدك قريبًا."; status.classList.add("ok");
+      })
+      .catch(function () {
+        status.innerHTML = 'تعذّر الإرسال الآن. راسلنا مباشرة على <a href="mailto:wael@waelmohamed.com">wael@waelmohamed.com</a>.'; status.classList.add("err");
+      })
+      .then(function () { send.disabled = false; send.textContent = "أرسل الرسالة"; });
+  });
+})();
+</script>
 </body>
 </html>
