@@ -113,8 +113,12 @@ internal sealed partial class MainForm
             Check(Until(() => ReaderShown && _currentBook == book, 20_000) && _activeTab == 0, "book back after live");
 
             // الراديو في الخلفية (ملاحظة مستخدم): «عبادتي» والكتاب لا يوقفانه، وزره في الشريط يرجع إليه ويوقفه
+            // هنا يلزم أن يعمل الصوت فعلًا: المشغّل يفتح البث كعنوان، فالملف المحلي يُعطى بصيغة file://
+            string wavUrl = new Uri(wav).AbsoluteUri;
+            M3u.SmokeLocalFile = wavUrl;
+            radio1 = new LiveChannel { Name = "Tab Radio", Url = wavUrl, Kind = LiveKind.Radio };
             PlayLive(radio1);
-            Check(Until(() => _currentLive == radio1 && _mp.State == VLCState.Playing, 20_000) && _tabs.Count == 3, "radio for the background checks");
+            Check(Until(() => _currentLive == radio1 && _mp.State == VLCState.Playing, 20_000) && _tabs.Count == 3, $"radio for the background checks ({_mp.State}, {_tabs.Count} tabs)");
             Check(!RadioInBackground && _tabStrip.RadioText.Length == 0, "no radio chip while the radio itself is shown");
             ShowIbada("adhkar");
             Until(() => _mp.State != VLCState.Playing, 800);
