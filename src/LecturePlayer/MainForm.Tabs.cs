@@ -26,9 +26,9 @@ internal partial class MainForm
     {
         _tabStrip = new TabStrip { Dock = DockStyle.Top, Visible = false };
         _tabStrip.Height = LogicalToDeviceUnits(36);
-        _tabStrip.TabClicked += i => ActivateTab(i);
-        _tabStrip.TabClosed += i => CloseTab(i);
-        _tabStrip.TabMenu += ShowTabMenu;
+        _tabStrip.TabClicked += i => ActivateTab(TabOfStrip(i));
+        _tabStrip.TabClosed += i => CloseTab(TabOfStrip(i));
+        _tabStrip.TabMenu += (i, p) => ShowTabMenu(TabOfStrip(i), p);
         _tabStrip.SessionClicked += p => ShowSessionMenu(p);
         _tabStrip.ActionClicked += () =>
         {
@@ -186,15 +186,26 @@ internal partial class MainForm
         return b == null ? "📄" : b.IsPresentation ? "📽" : b.IsBoard ? "🧑‍🏫" : "📖";
     }
 
+    /// <summary>ترتيب التبويبات الظاهرة في الشريط داخل <see cref="_tabs"/> (تبويب الراديو يختفي وزره ظاهر).</summary>
+    private readonly List<int> _stripMap = new();
+    private bool _stripRadioHidden;
+    private int TabOfStrip(int i) => i >= 0 && i < _stripMap.Count ? _stripMap[i] : -1;
+
     private void RefreshTabStrip()
     {
         if (_tabStrip == null) return;
         if (_uiBatch > 0) { _pendingStrip = true; return; }
         StatStripBuilds++;
         var items = new List<TabStrip.Item>();
+        _stripMap.Clear();
+        // الراديو في الخلفية له زره «📻 المحطة ⏸ ✕»: لا يظهر تبويبه أيضًا (كان يبدو مكررًا)
+        bool radioChip = RadioInBackground;
+        _stripRadioHidden = radioChip;
         for (int i = 0; i < _tabs.Count; i++)
         {
             var t = _tabs[i];
+            if (radioChip && t.Kind == WorkTab.LiveKind && t.Stream == "radio") continue;
+            _stripMap.Add(i);
             string tip = t.Title ?? "";
             if (t.Kind == WorkTab.CourseKind && t.ItemPath != null && _library.AllVideos.FirstOrDefault(x => x.Path == t.ItemPath) is { } v)
                 tip += "  ›  " + v.Title;
@@ -411,9 +422,9 @@ internal partial class MainForm
     {
         if (_tabStrip == null) return;
         var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
-        for (int i = _tabStrip.VisibleCount; i < _tabs.Count; i++)
+        for (int k = _tabStrip.VisibleCount; k < _stripMap.Count; k++)
         {
-            var tab = _tabs[i];
+            var tab = _tabs[_stripMap[k]];
             m.Items.Add(Item(TabGlyph(tab) + "  " + tab.Title, () => ActivateTab(tab)));
         }
         m.Closed += (_, _) => BeginInvoke(m.Dispose);

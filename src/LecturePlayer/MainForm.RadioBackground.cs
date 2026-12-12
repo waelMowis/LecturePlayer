@@ -28,6 +28,8 @@ internal sealed partial class MainForm
     private void UpdateRadioChip()
     {
         if (_tabStrip == null) return;
+        // ظهر الزر أو اختفى من غير إعادة بناء الشريط: يُبنى ليختفي تبويب الراديو أو يرجع
+        if (_stripRadioHidden != RadioInBackground && _uiBatch == 0) { RefreshTabStrip(); return; }
         string text = RadioInBackground ? "📻  " + _currentLive!.Name : "";
         bool paused = text.Length > 0 && _mp.State == VLCState.Paused;
         if (_tabStrip.RadioText == text && _tabStrip.RadioPaused == paused) return;
