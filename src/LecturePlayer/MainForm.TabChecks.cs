@@ -124,8 +124,10 @@ internal sealed partial class MainForm
             Until(() => _mp.State != VLCState.Playing, 800);
             Check(IbadaShown && _currentLive == radio1 && _mp.State == VLCState.Playing, "radio keeps playing under «عبادتي»: " + _mp.State);
             Check(RadioInBackground && _tabStrip.RadioText.Contains(radio1.Name) && !_tabStrip.RadioRectForTest.IsEmpty, "radio chip shown over «عبادتي»");
+            Check(_tabStrip.Items.Count == 2 && !_tabStrip.Items.Any(it => it.Glyph == "📻"), "radio tab hidden while its chip is shown (no duplicate): " + string.Join(" | ", _tabStrip.Items.Select(it => it.Glyph + it.Title)));
             HideIbadaView();
             Check(!RadioInBackground && _tabStrip.RadioText.Length == 0 && _mp.State == VLCState.Playing, "chip gone when back to the radio");
+            Check(_tabStrip.Items.Count == 3 && _tabStrip.Items.Any(it => it.Glyph == "📻" && it.Active), "radio tab back when the radio is shown");
             var radioMedia = _currentMedia;
             ActivateTab(0);
             Check(Until(() => ReaderShown && _currentBook == book, 20_000), "book over the radio");
