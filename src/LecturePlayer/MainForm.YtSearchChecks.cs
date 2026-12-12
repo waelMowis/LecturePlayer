@@ -183,10 +183,13 @@ internal sealed partial class MainForm
                     if (f is not { Visible: true }) return "لم تظهر شاشة المعاينة";
                     if (f.Owner != this) return "ليست فوق البرنامج";
                     if (!Until(() => f.PlayingForTest, 15_000)) return "لم تعمل المعاينة: " + f.OverlayTextForTest;
-                    // الصورة تظهر فعلًا على الشاشة (لا مساحة سوداء): إيقاف مؤقت على أول إطار ثم قياس ما يُعرض
+                    // الصورة تظهر فعلًا على الشاشة (لا مساحة سوداء). «يعمل» قد يصل قبل رسم أول إطار على جهاز CI البطيء،
+                    // والإيقاف المؤقت وقتها يُبقي المساحة سوداء: يُنتظر ظهور الصورة أثناء التشغيل (حتى 8 ثوانٍ) ثم يُوقف مؤقتًا
+                    double light = 0;
+                    Until(() => (light = f.VideoBrightnessForTest()) >= 12, 8000);
                     f.PausePreview();
                     Until(() => false, 900);
-                    double light = f.VideoBrightnessForTest();
+                    light = Math.Max(light, f.VideoBrightnessForTest());
                     if (light < 12) return $"الصورة سوداء على الشاشة (إضاءة {light:0.0})";
                     if (f.VolumeForTest <= 0) return "الصوت صفر";
                     if (_currentVideo != oldV || _tempItems.Any(x => x.Path == u)) return "مسّت المشغّل الرئيسي";
