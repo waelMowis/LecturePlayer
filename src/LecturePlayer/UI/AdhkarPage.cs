@@ -89,7 +89,7 @@ internal sealed class AdhkarPage : Panel
             _next.Location = new Point(_counter.Left - _next.Width - 16, 18);
             _prev.Location = new Point(_counter.Right + 16, 18);
         };
-        _counter.Click += (_, _) => Tap();
+        _counter.Click += (_, _) => { if (_p is { Done: true }) Restart(); else Tap(); };
         _prev.Click += (_, _) => { _p?.Previous(); Show(); };
         _next.Click += (_, _) => { _p?.Next(); Show(); };
 
@@ -283,10 +283,25 @@ internal sealed class AdhkarPage : Panel
 
     internal void TapForTest() => Tap();
 
+    /// <summary>بعد الإتمام: الزر الأوسط «↺ من البداية» يعيد القسم من أول ذكر.</summary>
+    private void Restart()
+    {
+        if (_p == null) return;
+        _p.Restart();
+        Show();
+        _text.Focus();
+    }
+
+    internal void RestartForTest() => Restart();
+    // Visible يُرجع false إن كان أحد الآباء مخفيًا: الفحص يقرأ ما طُلب للزر نفسه
+    private bool _navShown;
+    internal bool NextVisibleForTest => _navShown;
+    internal bool PrevVisibleForTest => _navShown;
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData is Keys.Space or Keys.Enter) { Tap(); return true; }
-        if (keyData == Keys.Left) { _p?.Next(); Show(); return true; }
+        if (keyData is Keys.Space or Keys.Enter) { if (_p is { Done: true }) Restart(); else Tap(); return true; }
+        if (keyData == Keys.Left) { if (_p is { Done: false }) { _p.Next(); Show(); } return true; }
         if (keyData == Keys.Right) { _p?.Previous(); Show(); return true; }
         return base.ProcessCmdKey(ref msg, keyData);
     }
@@ -306,7 +321,7 @@ internal sealed class AdhkarPage : Panel
             return;
         }
         if (_p == null) { _text.Text = "اختر قسمًا من الأعلى."; FitText(); _counter.Visible = _prev.Visible = _next.Visible = false; return; }
-        _counter.Visible = _prev.Visible = _next.Visible = true;
+        _counter.Visible = _prev.Visible = _next.Visible = _navShown = true;
         var d = _p.Current;
         string title = book[_p.CategoryId]?.Title ?? "";
         if (_p.Done)
@@ -315,7 +330,11 @@ internal sealed class AdhkarPage : Panel
             FitText();
             _position.Text = $"{title} — {_p.Total} من {_p.Total}";
             _virtue.Text = _reference.Text = "";
-            _counter.Text = "✓";
+            // انتهى القسم: لا «تالي» ولا «سابق»، والزر الأوسط يعيده من البداية
+            _prev.Visible = _next.Visible = _navShown = false;
+            _counter.Text = "↺ من البداية";
+            _counter.Size = new Size(220, 54);
+            _counter.Left = (_buttons.Width - _counter.Width) / 2;
             return;
         }
         _text.Text = d == null ? "" : WithBasmalaOnTop(d.Text);
@@ -327,6 +346,7 @@ internal sealed class AdhkarPage : Panel
         _bar.Invalidate();
         _counter.Text = _p.Remaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _counter.Size = new Size(150, 54);
+        _counter.Left = (_buttons.Width - _counter.Width) / 2;
         _prev.Enabled = _p.Index > 0;
         _next.Enabled = _p.Index + 1 < _p.Total;
     }

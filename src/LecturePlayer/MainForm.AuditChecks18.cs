@@ -79,6 +79,16 @@ internal sealed partial class MainForm
                     if (page.ProgressForTest is not { Done: true }) return "لم يتم القسم";
                     if (!_adhkarDoneToday.Contains($"{day.Date:yyyy-MM-dd}|{AdhkarBook.Morning}")) return "لم يُسجَّل الإتمام";
                     if (!page.TextForTest.Contains("أتممت")) return "رسالة الإتمام: " + page.TextForTest;
+                    // ملاحظة مستخدم: بعد الإتمام لا يبقى «التالي» ولا «السابق»، والزر الأوسط «↺ من البداية»
+                    if (page.NextVisibleForTest || page.PrevVisibleForTest) return "«التالي/السابق» ظاهر بعد الإتمام";
+                    if (page.CounterForTest != "↺ من البداية") return "زر الإتمام: " + page.CounterForTest;
+                    Application.DoEvents();
+                    SaveSmokeShot(this, "adhkar-done");
+                    page.RestartForTest();
+                    if (page.ProgressForTest is not { Done: false, Index: 0, Remaining: 3 } || !page.NextVisibleForTest || page.CounterForTest != "3")
+                        return "«من البداية» لم يُعِد القسم";
+                    for (int i = 0; i < 6 && page.ProgressForTest is { Done: false }; i++) page.TapForTest();
+                    if (page.ProgressForTest is not { Done: true }) return "لم يتم القسم بعد الإعادة";
                     At(day.Fajr.AddDays(1).AddMinutes(30));
                     page.Open(AdhkarBook.Morning);
                     return page.ProgressForTest is { Done: false, Index: 0, Remaining: 3 } ? null : "لم يبدأ من جديد في اليوم التالي";

@@ -132,6 +132,7 @@ internal sealed partial class MainForm
             if (playing) _liveReconnecting = false;
         }
         if (_radioVisual.Visible != show) _radioVisual.Visible = show;
+        UpdateRadioChip();   // ⏸/▶ في زر الراديو يتبع الحالة (المسافة، الأذان، المصحف المعلم)
     }
 
     private async Task LoadLogoAsync(LiveChannel ch)

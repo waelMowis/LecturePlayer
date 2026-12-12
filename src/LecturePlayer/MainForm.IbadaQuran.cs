@@ -32,6 +32,10 @@ internal sealed partial class MainForm
         private readonly MainForm _f;
         private MediaPlayer? _mp;
         private int _token;
+        private int _volume = 100;   // مستوى المصحف المعلم (من لوحته)، فوق قناة «العبادة»
+
+        /// <summary>المستوى الفعلي: مستوى اللوحة × قناة «العبادة» في الميكسر.</summary>
+        private int Level => Math.Clamp(_volume * Math.Max(0, _f.IbadaVolume()) / 100, 0, 100);
 
         public QuranAudio(MainForm f) => _f = f;
 
@@ -41,7 +45,7 @@ internal sealed partial class MainForm
             Stop();
             if (_f.PlayingNow) _f.PausePlayback();
             int token = ++_token;
-            var mp = new MediaPlayer(_f._libVLC) { Volume = Math.Max(0, _f.IbadaVolume()) };
+            var mp = new MediaPlayer(_f._libVLC) { Volume = Level };
             void Done(bool ok)
             {
                 try
@@ -56,6 +60,16 @@ internal sealed partial class MainForm
             using var media = new Media(_f._libVLC, file, FromType.FromPath);
             if (!mp.Play(media)) { Done(false); return; }
             if (Math.Abs(rate - 1) > 0.01) mp.SetRate((float)rate);
+        }
+
+        public void SetVolume(int percent)
+        {
+            _volume = Math.Clamp(percent, 0, 100);
+            if (QuranAudioForTest != null) { QuranAudioForTest.SetVolume(_volume); return; }
+            var mp = _mp;
+            if (mp == null) return;
+            // تغيير المستوى من خيط الواجهة آمن في VLC (لا يعلّق مثل Stop)
+            try { mp.Volume = Level; } catch (Exception ex) { Log.Error("muallim volume", ex); }
         }
 
         public void Stop()

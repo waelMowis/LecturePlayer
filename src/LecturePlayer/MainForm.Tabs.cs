@@ -46,6 +46,7 @@ internal partial class MainForm
         _tabStrip.YtClicked += () => ShowYtSearch();
         _tabStrip.YtClosed += CloseYtSearch;
         _tabStrip.StripMenu += ShowStripMenu;
+        WireRadioChip();
         _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك — زر الفأرة الأيمن: تصغير التبويب أو إخفاؤه";
         _videoCard.Controls.Add(_tabStrip);
         _tabStrip.SendToBack(); // Dock=Top فوق _videoArea (Fill)
@@ -220,6 +221,7 @@ internal partial class MainForm
         _tabStrip.ExtraActive = PlanShown;
         _tabStrip.YtText = _ytOpen ? "🔎  يوتيوب" : "";
         _tabStrip.YtActive = YtSearchShown;
+        UpdateRadioChip();
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
         UpdateTabStripVisible();
@@ -246,6 +248,8 @@ internal partial class MainForm
         if (t.Kind == WorkTab.LiveKind)
         {
             if (string.IsNullOrWhiteSpace(t.ItemPath)) { RemoveMissingTab(i); return; }
+            // الراديو نفسه يعمل في الخلفية (تحت كتاب أو عرض): يرجع إليه بلا إعادة اتصال
+            if (RadioLive && _currentLive!.Id == t.Ref && _currentLive.Url == t.ItemPath) { ShowRadioAgain(); return; }
             var ch = _library.Live.FirstOrDefault(x => x.Id == t.Ref) ?? new LiveChannel
             {
                 Id = t.Ref, Name = t.Title ?? t.ItemPath, Url = t.ItemPath,

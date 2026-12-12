@@ -78,6 +78,10 @@ public sealed class IbadaSettings
     public int MuallimRate { get; set; } = 100;
     /// <summary>المصحف المعلم: «اختبر حفظك» يخفي نص الآيات (يظهر بمرور الفأرة).</summary>
     public bool MuallimHide { get; set; }
+    /// <summary>المصحف المعلم: مستوى صوت الشيخ بالمئة (0..100)، فوق قناة «العبادة» في الميكسر.</summary>
+    public int MuallimVolume { get; set; } = 100;
+    /// <summary>المصحف المعلم: الصوت مكتوم (المستوى يبقى محفوظًا ويعود عند إلغاء الكتم).</summary>
+    public bool MuallimMute { get; set; }
 
     public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
 

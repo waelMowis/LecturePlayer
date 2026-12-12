@@ -79,6 +79,8 @@ internal sealed partial class QuranPage
           down: '<path d="M12 4v15M6 13l6 6 6-6"/>',
           minus: '<path d="M6 12h12"/>', plus: '<path d="M12 6v12M6 12h12"/>',
           close: '<path d="M6 6l12 12M18 6L6 18"/>',
+          vol: '<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+          mute: '<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
           save: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
           book: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20"/>',
           scroll: '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',

@@ -65,7 +65,7 @@ internal sealed partial class MainForm
         if (!v.Visible)
         {
             if (_fullscreen) ToggleFullscreen();
-            if (PlayingNow) PausePlayback();
+            PauseUnlessRadio();   // الراديو يكمل في الخلفية (معاينة فيديو توقفه)
             _ytChromeWas = ControlChromeVisible;
             ControlChromeVisible = false;
             v.Visible = true;

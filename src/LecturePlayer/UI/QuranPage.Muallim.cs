@@ -10,6 +10,8 @@ internal interface IQuranAudio
     /// <param name="rate">سرعة التلاوة (1 = العادية).</param>
     void Play(string file, double rate, Action<bool> ended);
     void Stop();
+    /// <summary>مستوى صوت التلاوة بالمئة (0..100): يُطبَّق فورًا على الآية الجارية وعلى ما بعدها.</summary>
+    void SetVolume(int percent);
 }
 
 /// <summary>
@@ -55,6 +57,10 @@ internal sealed partial class QuranPage
     private int LoopSetting => LoopValues.Contains(S.MuallimLoop) ? S.MuallimLoop : 1;
     private int PauseSetting => Math.Clamp(S.MuallimPause, 0, PauseFactors.Length - 1);
     private int RateSetting => RateValues.Contains(S.MuallimRate) ? S.MuallimRate : 100;
+    private int VolumeSetting => Math.Clamp(S.MuallimVolume, 0, 100);
+    /// <summary>ما يُسمع فعلًا: صفر عند الكتم، وإلا المستوى المختار.</summary>
+    internal int EffectiveVolume => S.MuallimMute ? 0 : VolumeSetting;
+    private void ApplyVolume() { try { _h.Audio?.SetVolume(EffectiveVolume); } catch (Exception ex) { Data.Log.Error("muallim volume", ex); } }
 
     private void SetMuallimBar(bool on)
     {
@@ -94,6 +100,7 @@ internal sealed partial class QuranPage
             ["status"] = _mStatus,
             ["downloading"] = _downloading,
             ["credit"] = MuallimAudio.Credit,
+            ["vol"] = VolumeSetting, ["mute"] = S.MuallimMute ? 1 : 0,
         };
         return JsonSerializer.Serialize(o);
     }
@@ -137,6 +144,20 @@ internal sealed partial class QuranPage
                 break;
             case "hide" when arg is 0 or 1:
                 S.MuallimHide = arg == 1; _h.SaveSettings();
+                break;
+            case "vol" when arg >= 0 && arg <= 100:
+                S.MuallimVolume = arg;
+                if (arg > 0) S.MuallimMute = false;   // تحريك الشريط يلغي الكتم
+                ApplyVolume();
+                // أثناء السحب («m:vol:ن:live») لا يُعاد رسم اللوحة (يقطع السحب) ولا يُحفظ كل خطوة
+                if (parts.Length >= 4 && parts[3] == "live") return;
+                _h.SaveSettings();
+                break;
+            case "mute":
+                S.MuallimMute = !S.MuallimMute;
+                if (!S.MuallimMute && S.MuallimVolume == 0) S.MuallimVolume = 50;   // إلغاء الكتم على صفر لا يُسمع شيئًا
+                _h.SaveSettings();
+                ApplyVolume();
                 break;
             case "close": SetMuallimBar(false); return;
             case "from" when arg >= 1: SetRange(_mSura, arg, Math.Max(_mTo, arg), restart: true); break;
@@ -272,6 +293,7 @@ internal sealed partial class QuranPage
         PushPlayer();
         Prefetch();
         _ayahClock.Restart();
+        ApplyVolume();
         try { _h.Audio.Play(path, RateSetting / 100.0, ok => OnAyahEnded(gen, ok)); }
         catch (Exception ex) { Data.Log.Error("muallim play", ex); OnAyahEnded(gen, false); }
     }
@@ -395,6 +417,11 @@ internal sealed partial class QuranPage
         ".mp-num input:focus{background:var(--accsoft)}" +
         ".mp-note{font-size:12px;color:var(--uimuted);margin-top:6px}" +
         ".mp-dl{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--btn);border:1px solid var(--uiline);color:var(--uitext);border-radius:10px;height:38px;font:13px 'Segoe UI',sans-serif;cursor:pointer}.mp-dl:hover{background:var(--btnh)}.mp-dl:disabled{opacity:.5;cursor:default}" +
+        ".mp-vol{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--uiline)}" +
+        ".mp-mute{width:34px;height:34px;flex:none;border-radius:10px;background:var(--btn);border:1px solid var(--uiline);color:var(--uitext);cursor:pointer;display:grid;place-items:center}.mp-mute:hover{background:var(--btnh)}.mp-mute.on{color:var(--acc);border-color:var(--acc)}" +
+        ".mp-vol input[type=range]{flex:1;min-width:0;accent-color:var(--acc);height:20px;cursor:pointer}" +
+        ".mp-vol .mp-pct{min-width:40px;text-align:center;font:600 13px 'Segoe UI',sans-serif;color:var(--uitext);font-variant-numeric:tabular-nums}" +
+        ".mp-vol.muted input[type=range]{opacity:.45}" +
         ".mp-credit{font-size:11px;color:var(--uimuted);margin-top:10px;line-height:1.6}" +
         "body.mhide #mq .a{filter:blur(7px);transition:filter .2s}body.mhide #mq .a:hover{filter:none}";
 
@@ -402,7 +429,9 @@ internal sealed partial class QuranPage
     private const string PlayerScript = """
         function masarPlayer(s) {
           const box = document.getElementById('mplayer'); if (!box) return;
-          if (!s) { box.className = ''; box.innerHTML = ''; document.body.classList.remove('mp-pad', 'mhide'); return; }
+          if (!s) { masarPlayer.pending = null; box.className = ''; box.innerHTML = ''; document.body.classList.remove('mp-pad', 'mhide'); return; }
+          // أثناء سحب شريط الصوت لا يُعاد الرسم (يقطع السحب): تُرسم آخر حالة عند الإفلات
+          if (masarPlayer.dragging) { masarPlayer.pending = s; return; }
           box.className = 'on'; document.body.classList.add('mp-pad'); document.body.classList.toggle('mhide', !!s.hide);
           const act = document.activeElement, typing = act && act.classList && act.classList.contains('mp-in') && box.contains(act) ? { k: act.dataset.k, v: act.value, a: act.selectionStart, b: act.selectionEnd } : null;
           const seg = (key, items, cur) => '<div class="mp-seg">' + items.map(([v, t]) => `<button data-m="${key}:${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('') + '</div>';
@@ -428,6 +457,10 @@ internal sealed partial class QuranPage
                 <button class="mp-big" data-m="play" title="${s.playing ? 'إيقاف' : 'تشغيل'}">${ico(s.playing ? 'pause' : 'play', 24)}</button>
                 <button class="mp-sk" data-m="next" title="الآية التالية">${ico('left', 20)}</button>
               </div>
+              <div class="mp-vol${s.mute ? ' muted' : ''}">
+                <button class="mp-mute${s.mute ? ' on' : ''}" data-m="mute" title="${s.mute ? 'إلغاء الكتم' : 'كتم الصوت'}">${ico(s.mute || !s.vol ? 'mute' : 'vol', 18)}</button>
+                <input class="mp-vr" type="range" min="0" max="100" step="5" value="${s.mute ? 0 : s.vol}" title="مستوى صوت الشيخ" aria-label="مستوى الصوت">
+                <span class="mp-pct">${ar(s.mute ? 0 : s.vol)}٪</span></div>
             </div>
             <div class="mp-card"><h4>📘 الحفظ</h4>
               <div class="mp-f"><label>المقطع</label><div class="mp-range"><span>من</span>${num('from', s.from, s.max)}<span>إلى</span>${num('to', s.to, s.max)}</div></div>
@@ -451,6 +484,16 @@ internal sealed partial class QuranPage
             inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = inp.dataset.k === 'from' ? s.from : s.to; inp.blur(); } });
             inp.addEventListener('change', send);
             inp.addEventListener('focus', () => inp.select());
+          });
+          box.querySelectorAll('.mp-vr').forEach(r => {
+            const pct = r.parentElement.querySelector('.mp-pct');
+            const end = () => { if (!masarPlayer.dragging) return; masarPlayer.dragging = false; post('m:vol:' + r.value);
+              const p = masarPlayer.pending; masarPlayer.pending = null; if (p) masarPlayer(p); };
+            r.addEventListener('pointerdown', () => { masarPlayer.dragging = true; });
+            r.addEventListener('input', () => { pct.textContent = ar(+r.value) + '٪'; post('m:vol:' + r.value + ':live'); });
+            r.addEventListener('change', () => { if (masarPlayer.dragging) end(); else post('m:vol:' + r.value); });
+            r.addEventListener('pointerup', end); r.addEventListener('lostpointercapture', end);
+            r.addEventListener('keydown', e => e.stopPropagation());   // الأسهم تحرّك الشريط لا صفحات المصحف
           });
           if (typing) { const inp = box.querySelector(`.mp-in[data-k="${typing.k}"]`); if (inp) { inp.value = typing.v; inp.focus(); try { inp.setSelectionRange(typing.a, typing.b); } catch (e) {} } }
         }
