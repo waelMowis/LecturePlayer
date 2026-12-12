@@ -111,6 +111,47 @@ internal sealed partial class MainForm
             Check(_currentLive == null && _tabs.Count == 2 && _activeTab == -1, "closing the live tab keeps the others");
             ActivateTab(0);
             Check(Until(() => ReaderShown && _currentBook == book, 20_000) && _activeTab == 0, "book back after live");
+
+            // الراديو في الخلفية (ملاحظة مستخدم): «عبادتي» والكتاب لا يوقفانه، وزره في الشريط يرجع إليه ويوقفه
+            // هنا يلزم أن يعمل الصوت فعلًا: المشغّل يفتح البث كعنوان، فالملف المحلي يُعطى بصيغة file://
+            string wavUrl = new Uri(wav).AbsoluteUri;
+            M3u.SmokeLocalFile = wavUrl;
+            radio1 = new LiveChannel { Name = "Tab Radio", Url = wavUrl, Kind = LiveKind.Radio };
+            PlayLive(radio1);
+            Check(Until(() => _currentLive == radio1 && _mp.State == VLCState.Playing, 20_000) && _tabs.Count == 3, $"radio for the background checks ({_mp.State}, {_tabs.Count} tabs)");
+            Check(!RadioInBackground && _tabStrip.RadioText.Length == 0, "no radio chip while the radio itself is shown");
+            ShowIbada("adhkar");
+            Until(() => _mp.State != VLCState.Playing, 800);
+            Check(IbadaShown && _currentLive == radio1 && _mp.State == VLCState.Playing, "radio keeps playing under «عبادتي»: " + _mp.State);
+            Check(RadioInBackground && _tabStrip.RadioText.Contains(radio1.Name) && !_tabStrip.RadioRectForTest.IsEmpty, "radio chip shown over «عبادتي»");
+            HideIbadaView();
+            Check(!RadioInBackground && _tabStrip.RadioText.Length == 0 && _mp.State == VLCState.Playing, "chip gone when back to the radio");
+            var radioMedia = _currentMedia;
+            ActivateTab(0);
+            Check(Until(() => ReaderShown && _currentBook == book, 20_000), "book over the radio");
+            Until(() => _mp.State != VLCState.Playing, 800);
+            Check(_currentLive == radio1 && _mp.State == VLCState.Playing && _tabs.Count == 3 && _activeTab == 0, "radio keeps playing under the book: " + _mp.State);
+            Check(Until(() => RadioInBackground && _tabStrip.RadioText.Contains(radio1.Name), 2000), "radio chip over the book");
+            SaveSmokeShot(this, "radio-background");
+            ToggleBackgroundRadio();
+            Check(Until(() => _mp.State == VLCState.Paused, 5000) && Until(() => _tabStrip.RadioPaused, 2000), "⏸ on the chip pauses the radio");
+            ToggleBackgroundRadio();
+            Check(Until(() => _mp.State == VLCState.Playing, 5000), "▶ on the chip resumes the radio");
+            ShowRadioAgain();
+            Check(!ReaderShown && _currentLive == radio1 && ReferenceEquals(_currentMedia, radioMedia) && _mp.State == VLCState.Playing && !RadioInBackground,
+                "chip click returns to the same radio without reconnecting");
+            Check(_tabs[_activeTab].Kind == WorkTab.LiveKind, "radio tab active again");
+            ActivateTab(0);
+            Check(Until(() => ReaderShown && _currentBook == book, 20_000) && RadioInBackground, "book over the radio again");
+            int radioIdx = _tabs.FindIndex(t => t.Kind == WorkTab.LiveKind);
+            ActivateTab(radioIdx);
+            Check(!ReaderShown && ReferenceEquals(_currentMedia, radioMedia) && _currentLive == radio1, "radio tab returns without reconnecting");
+            ActivateTab(0);
+            Check(Until(() => ReaderShown && _currentBook == book, 20_000), "book over the radio a third time");
+            StopBackgroundRadio();
+            Check(_currentLive == null && ReaderShown && _currentBook == book && _tabs.Count == 2 && _tabs.All(t => t.Kind != WorkTab.LiveKind) && _activeTab == 0
+                && _tabStrip.RadioText.Length == 0, "✕ on the chip stops the radio and keeps the book");
+            Check(Until(() => _mp.State != VLCState.Playing, 5000), "radio silent after ✕");
             SaveSmokeShot(this, "tabs-strip");
             // الفأرة فوق الشريط بعد إغلاق تبويب وقبل إعادة الرسم (كان يرمي Index out of range عند إغلاق سبورة)
             var move = typeof(Control).GetMethod("OnMouseMove", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;

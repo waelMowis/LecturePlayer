@@ -17,6 +17,8 @@ internal sealed partial class MainForm
         public double Rate = 1;
         public void Play(string file, double rate, Action<bool> ended) { Played.Add(Path.GetFileName(file)); Rate = rate; Ended = ended; }
         public void Stop() => Stops++;
+        public int Volume = -1;
+        public void SetVolume(int percent) => Volume = percent;
     }
 
     private void RunReaderChecks(Action<string, string, Func<string?>> A)
@@ -130,6 +132,7 @@ internal sealed partial class MainForm
             var oldAudio = QuranAudioForTest;
             var oldIb = (_settings.Ibada.MuallimRepeat, _settings.Ibada.MuallimPause, _settings.Ibada.MuallimLoop, _settings.Ibada.QuranMode);
             var oldIb2 = (_settings.Ibada.MuallimCumulative, _settings.Ibada.MuallimRate, _settings.Ibada.MuallimHide);
+            var oldVol = (_settings.Ibada.MuallimVolume, _settings.Ibada.MuallimMute);
             var fake = new FakeQuranAudio();
             try
             {
@@ -228,6 +231,38 @@ internal sealed partial class MainForm
                     return page.MuallimActiveForTest ? "▶/⏸ لم يوقف" : null;
                 });
 
+                A("RD-09", "المصحف المعلم: شريط مستوى الصوت وزر الكتم في اللوحة، يُطبَّقان فورًا على الآية الجارية ويُحفظان (ملاحظة مستخدم)", () =>
+                {
+                    var page = _quranPage;
+                    if (page == null) return "لا صفحة";
+                    ShowIbada("quran");
+                    page.Go(1);
+                    page.ShowMuallimBarForTest(true);
+                    if (!page.PlayerJsonForTest.Contains("\"vol\":100") || !page.PlayerJsonForTest.Contains("\"mute\":0")) return "المستوى الافتراضي: " + page.PlayerJsonForTest;
+                    page.MuallimStartAtForTest(1, 2);
+                    if (!Until(() => fake.Volume == 100, 3000)) return "لم يُضبط المستوى عند البدء: " + fake.Volume;
+                    page.MuallimMessageForTest("m:vol:40:live");
+                    if (fake.Volume != 40) return "أثناء السحب: " + fake.Volume;
+                    page.MuallimMessageForTest("m:vol:40");
+                    if (_settings.Ibada.MuallimVolume != 40 || !page.HtmlForTest.Contains("\"vol\":40")) return "لم يُحفظ المستوى";
+                    Until(() => false, 1500);   // اللوحة داخل WebView2: تُرسم قبل التصوير
+                    SaveSmokeShot(this, "muallim-volume");
+                    page.MuallimMessageForTest("m:mute");
+                    if (!_settings.Ibada.MuallimMute || fake.Volume != 0 || !page.HtmlForTest.Contains("\"mute\":1")) return "الكتم: " + fake.Volume;
+                    page.MuallimMessageForTest("m:mute");
+                    if (_settings.Ibada.MuallimMute || fake.Volume != 40) return "إلغاء الكتم: " + fake.Volume;
+                    page.MuallimMessageForTest("m:vol:0");
+                    page.MuallimMessageForTest("m:mute");   // كتم
+                    page.MuallimMessageForTest("m:mute");   // إلغاء الكتم على صفر: يرجع مستوى مسموع
+                    if (fake.Volume <= 0) return "إلغاء الكتم على صفر بقي صامتًا";
+                    page.MuallimMessageForTest("m:vol:999");
+                    if (_settings.Ibada.MuallimVolume > 100) return "قيمة خارج المدى قُبلت";
+                    if (page.HtmlForTest.Contains("<b>")) return "وسم <b> في الصفحة";
+                    page.MuallimMessageForTest("m:vol:100");
+                    page.MuallimMessageForTest("m:play");
+                    return null;
+                });
+
                 A("RD-06", "المصحف المعلم يقف عند إخفاء «عبادتي» وعند الأذان، وعند آخر المقطع", () =>
                 {
                     var page = _quranPage;
@@ -255,6 +290,7 @@ internal sealed partial class MainForm
                 QuranAudioForTest = oldAudio;
                 (_settings.Ibada.MuallimRepeat, _settings.Ibada.MuallimPause, _settings.Ibada.MuallimLoop, _settings.Ibada.QuranMode) = oldIb;
                 (_settings.Ibada.MuallimCumulative, _settings.Ibada.MuallimRate, _settings.Ibada.MuallimHide) = oldIb2;
+                (_settings.Ibada.MuallimVolume, _settings.Ibada.MuallimMute) = oldVol;
             }
         }
         finally

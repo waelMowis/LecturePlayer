@@ -437,6 +437,7 @@ internal sealed partial class MainForm
     /// </summary>
     private void LeaveVideoForPage()
     {
+        if (RadioLive) return;   // الراديو يكمل في الخلفية تحت الكتاب أو السبورة أو العرض (زره في شريط التبويبات)
         var v = _currentVideo;
         var g = _currentGroup;
         // المقطع المؤقت لا تبويب له يعود منه: يُغلق بدل أن يبقى معلّقًا في المشغّل

@@ -96,6 +96,8 @@ public sealed class AdhkarProgress
 
     public void Next() { if (Index + 1 < _cat.Items.Count) Go(Index + 1); }
     public void Previous() { if (Index > 0) Go(Index - 1); }
+    /// <summary>«↺ من البداية» بعد الإتمام: القسم يبدأ من أول ذكر.</summary>
+    public void Restart() => Go(0);
 
     private void Go(int i)
     {

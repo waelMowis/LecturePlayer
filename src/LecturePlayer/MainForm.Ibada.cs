@@ -54,7 +54,7 @@ internal sealed partial class MainForm
         if (!v.Visible)
         {
             if (_fullscreen) ToggleFullscreen();
-            if (PlayingNow) PausePlayback();
+            PauseUnlessRadio();   // الراديو يكمل في الخلفية
             _ibadaChromeWas = ControlChromeVisible;
             ControlChromeVisible = false;
             v.Visible = true;
@@ -72,11 +72,15 @@ internal sealed partial class MainForm
     internal void HideIbadaView()
     {
         HidePlanView();   // «خطتي» مثل «عبادتي»: يختفي عند فتح أي محتوى
-        if (_ibadaView is not { Visible: true } v) return;
-        StopQuranAudio();
-        v.Visible = false;
-        ControlChromeVisible = _ibadaChromeWas;
-        RefreshTabStrip();
+        if (_ibadaView is { Visible: true } v)
+        {
+            StopQuranAudio();
+            v.Visible = false;
+            ControlChromeVisible = _ibadaChromeWas;
+            RefreshTabStrip();
+        }
+        // الراديو كمل في الخلفية: شاشته ترجع فوق المشغّل (فتح «عبادتي» يرسلها للخلف)
+        if (RadioLive && !ReaderShown && !PresentationShown) _radioVisual.BringToFront();
     }
 
     private IbadaView EnsureIbadaView()
