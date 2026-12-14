@@ -117,6 +117,17 @@ internal sealed partial class MainForm
         _fileWarm = Task.Run(() => FileCache.Refresh(paths));
     }
 
+    /// <summary>
+    /// خيارات VLC الثابتة لكل تشغيل (المحاضرات، يوتيوب، Drive، البث، المعاينة).
+    /// التغبيش الرمادي بعد التقديم والتأخير كان من VLC نفسه:
+    /// بعد القفز يفك الإطارات من أقرب إطار كامل حتى الموضع المطلوب، فيتأخر، ولما يتأخر أكثر من 11 إطارًا
+    /// يرمي حزمًا كاملة منها إطارات تعتمد عليها التالية («يكسر الصورة حتى إطار كامل جديد» كما في كوده)،
+    /// ثم يعرض الإطارات الناقصة كما هي (مربعات رمادية ممسوحة) حتى يأتي إطار كامل بعد ثوانٍ.
+    /// --no-avcodec-hurry-up: لا يرمي إطارات يعتمد عليها غيرها (عارض الصورة ما زال يتخطى المتأخر عند العرض فقط).
+    /// --no-avcodec-corrupted: إطار ناقص المرجع لا يُعرض، فيبقى آخر إطار سليم ظاهرًا حتى يكتمل الفك.
+    /// </summary>
+    internal static readonly string[] VlcCoreOptions = { "--no-video-title-show", "--no-avcodec-hurry-up", "--no-avcodec-corrupted" };
+
     /// <summary>للفحص: آخر وسيط شُغِّل بالفك بالمعالج.</summary>
     internal bool LastMediaSoftwareDecode;
 
