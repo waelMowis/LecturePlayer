@@ -55,6 +55,8 @@ internal sealed partial class MainForm
         string? oldSave = SmokeSavePath;
         var oldSize = Size;
         bool panelWas = !_split.Panel2Collapsed;
+        bool shelfWas = _shelfMode;
+        string sideViewWas = _settings.SideView;
         Book? b = null;
         try
         {
@@ -236,6 +238,8 @@ internal sealed partial class MainForm
             if (WindowState == FormWindowState.Normal) Size = oldSize;
             if (panelWas == _split.Panel2Collapsed) ToggleSidePanel();
             RebuildShelf();
+            if (_shelfMode != shelfWas && !IsLessonLibrary) ShowShelf(shelfWas);
+            _settings.SideView = sideViewWas;
             if (_tree.CanFocus) _tree.Focus();
         }
     }

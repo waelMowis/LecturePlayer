@@ -48,10 +48,12 @@ internal sealed partial class MainForm
     {
         var s = _library.Shelves.FirstOrDefault(x => x.Kind == DiagramsShelfKind);
         if (s != null) return s;
-        s = AddShelf(DiagramsFolderName, null, checkpoint: false);
-        s.Kind = DiagramsShelfKind;
-        s.IconKey = DiagramIcon;
+        // من غير AddShelf: إنشاء أول مخطط مايقلبش اللوحة الجانبية على «الكتب»
+        s = new Shelf { Name = DiagramsFolderName, Kind = DiagramsShelfKind, IconKey = DiagramIcon };
         s.TouchInfo();
+        _library.Shelves.Add(s);
+        MarkDirty();
+        RebuildShelf();
         return s;
     }
 
