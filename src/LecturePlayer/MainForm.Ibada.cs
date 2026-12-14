@@ -373,7 +373,7 @@ internal sealed partial class MainForm
         if (Due(ref _dueIbadaPin, 20_000))
         {
             if (_tabStrip != null && _tabStrip.PinText != IbadaPinText()) RefreshTabStrip();
-            if (_welcome.Visible) RefreshHomeIbada();
+            if (_welcome.Visible) { RefreshHomeIbada(); if (_homeWebMode) RenderWebHome(); }   // العدّ للصلاة وحركة الأذان
         }
         if (!Due(ref _dueIbada, 1000)) return;
         IbadaAlertExpire();

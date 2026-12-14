@@ -116,7 +116,7 @@ internal sealed class YtSearchView : UserControl
         return html;
     }
 
-    private static void CopyResource(string name, string target)
+    internal static void CopyResource(string name, string target)
     {
         using var s = typeof(YtSearchView).Assembly.GetManifestResourceStream(name)
                       ?? throw new FileNotFoundException("الملف غير موجود داخل البرنامج: " + name);
