@@ -55,6 +55,7 @@ internal sealed partial class MainForm
                 if (!Until(() => _homeWeb is { PageReady: true }, 25_000)) return "الصفحة لم تجهز" + (_homeWeb?.Failed == true ? " (WebView2 فشل)" : "");
                 Pump(300);
                 if (!_homeWebMode || _homeWeb is not { Visible: true }) return "الرئيسية الجديدة ليست ظاهرة";
+                if (!Until(() => !_homeWeb.ShotCoveringForTest, 2_000)) return "صورة الفتح ما زالت تغطي الصفحة (الرئيسية تظهر فارغة)";
                 if (_homeCards.Visible || _homeTop.Visible || _homeSummary.Visible) return "الرئيسية القديمة ظاهرة تحتها";
                 if (_controlCard.Visible) return "شريط التشغيل ظاهر في الرئيسية";
                 if (Eval("document.querySelector('.hero h2') && document.querySelector('.hero h2').textContent") != recent.Name) return "«تابع من حيث توقفت» ليست آخر دورة: " + Eval("document.querySelector('.hero h2')?.textContent");
@@ -62,6 +63,16 @@ internal sealed partial class MainForm
                 if (Eval("String(document.querySelectorAll('.list .item').length)") != "1") return "الدورات في القائمة: " + Eval("String(document.querySelectorAll('.list .item').length)");
                 if (Eval("String(!!document.querySelector('.pray') && !!document.querySelector('.study .ring'))") != "true") return "«يومك» ناقص";
                 if (Eval("String(document.querySelectorAll('.seg button').length)") is not ("2" or "3")) return "فلتر الموضوعات";
+                // على الشاشة فعلًا (لا يكفي أن الصفحة فيها النص): ألوان كثيرة في مكان الرئيسية، لا لون خلفية واحد
+                Pump(300);
+                var r = _homeWeb.RectangleToScreen(_homeWeb.ClientRectangle);
+                using (var bmp = new Bitmap(Math.Max(1, r.Width), Math.Max(1, r.Height)))
+                {
+                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                    var colors = new HashSet<int>();
+                    for (int y = 0; y < bmp.Height; y += 4) for (int x = 0; x < bmp.Width; x += 4) colors.Add(bmp.GetPixel(x, y).ToArgb());
+                    if (colors.Count < 12) return $"الرئيسية فارغة على الشاشة ({colors.Count} ألوان)";
+                }
                 SaveSmokeShot(this, "home-web");
                 return null;
             });

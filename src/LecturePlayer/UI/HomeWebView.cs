@@ -22,6 +22,9 @@ internal sealed class HomeWebView : UserControl
     private readonly ShotPanel _shot = new() { Dock = DockStyle.Fill };
     private string? _pending, _lastSent;
     private bool _starting, _domReady;
+    /// <summary>الصورة تغطي الصفحة؟ (Visible لا يصلح هنا: يرجع false ما دامت النافذة الأم مخفية، فكانت الصورة لا تُزال أبدًا
+    /// إن جهزت الصفحة والرئيسية مخفية، وتبقى الرئيسية فارغة)</summary>
+    private bool _shotOn = true;
     private readonly System.Windows.Forms.Timer _hideShot = new() { Interval = 60 };
     private readonly System.Windows.Forms.Timer _saveShot = new() { Interval = 2500 };
 
@@ -33,6 +36,10 @@ internal sealed class HomeWebView : UserControl
     internal WebView2 WebForTest => _web;
     internal string LastSentForTest => _lastSent ?? "";
     internal bool ShotShownForTest => _shot.HasPicture;
+    /// <summary>للفحص: الصورة (أو لون الخلفية) ما زالت فوق الصفحة.</summary>
+    internal bool ShotCoveringForTest => _shotOn;
+
+    private void HideShot() { _shotOn = false; _shot.Visible = false; _shot.Drop(); }
     internal int RendersForTest { get; private set; }
 
     public HomeWebView()
@@ -41,7 +48,7 @@ internal sealed class HomeWebView : UserControl
         Controls.Add(_web);
         Controls.Add(_shot);
         _shot.BringToFront();
-        _hideShot.Tick += (_, _) => { _hideShot.Stop(); _shot.Visible = false; _shot.Drop(); };
+        _hideShot.Tick += (_, _) => { _hideShot.Stop(); HideShot(); };
         _saveShot.Tick += (_, _) => { _saveShot.Stop(); _ = SaveShotAsync(); };
     }
 
@@ -101,7 +108,7 @@ internal sealed class HomeWebView : UserControl
         {
             Log.Error("home webview", ex);
             Failed = true;
-            _shot.Visible = false;
+            HideShot();
             FailedToStart?.Invoke();
         }
     }
@@ -153,7 +160,7 @@ internal sealed class HomeWebView : UserControl
         if (a == "ready")
         {
             PageReady = true;
-            if (_shot.Visible) _hideShot.Start();   // إطار إضافي حتى تُعرض الصفحة فعلًا، ثم تختفي الصورة
+            if (_shotOn) { _hideShot.Stop(); _hideShot.Start(); }   // إطار إضافي حتى تُعرض الصفحة فعلًا، ثم تختفي الصورة
             _saveShot.Stop(); _saveShot.Start();
             return;
         }
