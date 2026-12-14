@@ -537,7 +537,7 @@ function closePreview(quiet) {
 function pvStart() {
   const host = document.querySelector('#pv .host');
   if (!host || !P) return;
-  const changed = () => { if (P && PL && PL.ready()) { if (P.state === 'loading') P.state = 'ready'; } pvUpdate(); };
+  const changed = () => { if (P && PL && (PL.ready() || PL.playing())) { if (P.state === 'loading') P.state = 'ready'; } pvUpdate(); };
   const failed = code => {
     if (!P) return;
     P.state = 'fail';

@@ -354,7 +354,8 @@ internal sealed partial class MainForm
                 Until(() => false, 300);
                 E(view, "window.__pvSmokeSrc = 'smoke.mp4'; document.querySelector('.it[data-i=\"1\"] [data-a=preview]').click(); 'ok'");
                 if (!Until(() => _ytPvUrl == pvUrl, 5000)) return "مسار لم يعرف بفتح المعاينة: " + _ytPvUrl;
-                if (!Until(() => E(vw, "masarYtPreviewState()").Contains("\"playing\":true"), 15_000)) return "لم تعمل المعاينة: " + E(vw, "masarYtPreviewState()");
+                // «تعمل» = جاهزة (عُرفت مدتها فصار زر التشغيل/الإيقاف مفعّلًا) وتعمل: التشغيل التلقائي قد يبدأ قبل أن تُعرف المدة
+                if (!Until(() => E(vw, "masarYtPreviewState()") is var st && st.Contains("\"state\":\"ready\"") && st.Contains("\"playing\":true"), 15_000)) return "لم تعمل المعاينة: " + E(vw, "masarYtPreviewState()");
                 return null;
             }
 
@@ -411,7 +412,7 @@ internal sealed partial class MainForm
                     if (YtSearchShown) return "صفحة البحث بقيت ظاهرة";
                     if (_ytPvUrl != null || E(view, "masarYtPreviewState()") != "") return "اللوحة بقيت مفتوحة في البحث";
                     if (_tabStrip is not { } ts || !ts.PvText.Contains("معاينة") || ts.PvRectForTest.IsEmpty || !ts.PvActive) return "التبويب في الشريط: " + _tabStrip?.PvText;
-                    if (!Until(() => T().Contains("\"playing\":true") && T().Contains("\"tab\":true"), 15_000)) return "المعاينة في التبويب: " + T();
+                    if (!Until(() => T() is var st && st.Contains("\"state\":\"ready\"") && st.Contains("\"playing\":true") && st.Contains("\"tab\":true"), 15_000)) return "المعاينة في التبويب: " + T();
                     if (!T().Contains(course.Name)) return "مكان الإضافة في التبويب: " + T();
                     Until(() => false, 600);
                     SaveSmokeShot(this, "ytsearch-preview-tab");
