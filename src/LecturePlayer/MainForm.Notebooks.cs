@@ -53,6 +53,7 @@ internal partial class MainForm
         }
         Head("الدفاتر");
         items.Add(Item("➕  دفتر جديد…", () => NewNotebookDialog(), Keys.Control | Keys.Alt | Keys.N));
+        items.Add(CurrentCourseNotebookItem());
         items.Add(RecentBoardsMenu("🕘  آخر الدفاتر", true));
         items.Add(Item("📂  كل الدفاتر (رف «دفاتري»)", () => { if (EnsureLibrary()) ShowNotebooksShelf(); }));
         items.Add(new ToolStripSeparator());

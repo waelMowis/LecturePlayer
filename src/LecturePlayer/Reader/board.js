@@ -498,6 +498,25 @@ export const Board = {
     });
     this.markSide();
   },
+  /** دفتر الدورة: مقطع المحاضرة (يُضاف لو مش موجود، في مكانه بترتيب المحاضرات order) ويصير المفتوح — يرجّع رقمه. */
+  lectureSection(lec, name, order) {
+    if (!this.nb()) return "";
+    const m = this.meta; lec = String(lec || "");
+    const have = m.sections.find(x => x.lec === lec);
+    if (have) { this.selectSection(have.id); return have.id; }
+    order = Array.isArray(order) ? order.map(String) : [];
+    const me = order.indexOf(lec);
+    let after = -1, before = -1;
+    if (me >= 0) m.sections.forEach((x, i) => {
+      const k = x.lec ? order.indexOf(x.lec) : -1;
+      if (k < 0) return;
+      if (k < me) after = i; else if (k > me && before < 0) before = i;
+    });
+    const pos = after >= 0 ? after + 1 : before >= 0 ? before : m.sections.length;
+    Ink.flush();
+    const sec = this.addSection(String(name || "").trim() || "محاضرة", pos, lec);
+    return sec ? sec.id : "";
+  },
   selectSection(id) {
     if (!this.nb() || this.meta.sec === id) return;
     Ink.flush();
@@ -505,12 +524,14 @@ export const Board = {
     this.changed();
     this.goTo(1, true);
   },
-  addSection(name) {
+  /** مقطع جديد بصفحته الأولى ويصير المفتوح. at = مكانه (افتراضيًا بعد المفتوح)، lec = رقم محاضرته في دفتر الدورة. */
+  addSection(name, pos, lec) {
     const m = this.meta, c = this.curPage() || { w: 595, h: 842, bg: "white", pat: "lines" };
     name = name ?? prompt("اسم المقطع:", "مقطع " + (m.sections.length + 1));
     if (name == null) return null;
     const sec = { id: sid(), name: name.trim() || "مقطع " + (m.sections.length + 1), color: SEC_COLORS[m.sections.length % SEC_COLORS.length][0] };
-    const at = m.sections.indexOf(this.section()) + 1;
+    if (lec) sec.lec = String(lec);
+    const at = Number.isInteger(pos) ? Math.max(0, Math.min(pos, m.sections.length)) : m.sections.indexOf(this.section()) + 1;
     m.sections.splice(at, 0, sec);
     m.pages.push({ id: pid(), w: c.w, h: c.h, bg: c.bg, pat: c.pat, name: "", sec: sec.id, d: Date.now() });
     m.sec = sec.id; this.cur = 1;

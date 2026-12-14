@@ -174,11 +174,13 @@ internal partial class MainForm
         items.Add(MenuItem("🖊  افتح والأقلام جاهزة", () => OpenBook(b)));
         if (b.LectureId != null && _library.AllGroups.FirstOrDefault(g => g.Id == b.LectureId) is { } lec)
             items.Add(MenuItem($"▶  شغّل المحاضرة «{lec.Name}»", () => PlayGroup(lec)));
+        AddNotebookCourseItems(b, items);
         items.Add(Sep());
         items.Add(MenuItem("➕  سبورة جديدة…", () => NewBoardDialog(null, _library.ShelfOf(b))));
         items.Add(Sep());
         items.Add(MenuItem("✏  إعادة تسمية…", () => RenameShelfItem(b), "F2"));
         items.Add(AppearanceMenuItem(b));
+        AddNotebookUnlinkItem(b, items);
         items.Add(Sep());
         items.Add(ShelfMoveMenu(b));
         if (b.InkCount > 0) items.Add(SubMenuOf("↺  نسخ الشرح (حفظ/رجوع)", InkVersionItems(b)));
@@ -217,10 +219,12 @@ internal partial class MainForm
     {
         var s = _library.Shelves.FirstOrDefault(x => x.Kind == NotebooksShelfKind);
         if (s != null) return s;
-        s = AddShelf(NotebooksFolderName, null, checkpoint: false);
-        s.Kind = NotebooksShelfKind;
-        s.IconKey = "notebook";
+        // مباشرةً (مش AddShelf): AddShelf بيقلب اللوحة الجانبية لـ«الكتب» — ودفتر الدورة بيتعمل من شجرة الدورات
+        s = new Shelf { Name = NotebooksFolderName, Kind = NotebooksShelfKind, IconKey = "notebook" };
         s.TouchInfo();
+        _library.Shelves.Add(s);
+        MarkDirty();
+        if (_shelfMode) RebuildShelf();
         return s;
     }
 
@@ -259,19 +263,38 @@ internal partial class MainForm
     }
 
     /// <summary>ملف دفتر جديد (مقطع أول وصفحة A4) في «دفاتري» وعنصره في الرف (من غير ما يتفتح).</summary>
-    private Book CreateNotebookBook(string name, string section, int paper, Shelf? shelf = null)
+    private Book CreateNotebookBook(string name, string section, int paper, Shelf? shelf = null) =>
+        CreateNotebookBook(name, new[] { (section, (string?)null) }, paper, shelf);
+
+    /// <summary>
+    /// دفتر جديد بمقاطعه (لكل مقطع صفحة A4 أولى). <c>Lec</c> = رقم المحاضرة لمقطع محاضرة في دفتر دورة
+    /// (يُكتب في المقطع نفسه ["lec"] فيعرف «مسار» مقطع كل محاضرة حتى لو غيّرت اسمه).
+    /// </summary>
+    private Book CreateNotebookBook(string name, IReadOnlyList<(string Name, string? Lec)> sectionList, int paper, Shelf? shelf = null)
     {
         var (bg, pat, _) = NotebookPapers[Math.Clamp(paper, 0, NotebookPapers.Length - 1)];
-        string sid = "s" + Guid.NewGuid().ToString("N")[..8];
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var meta = new JsonObject
+        var sections = new JsonArray();
+        var pageList = new JsonArray();
+        if (sectionList.Count == 0) sectionList = new[] { ("المقطع الأول", (string?)null) };
+        string first = "";
+        for (int i = 0; i < sectionList.Count; i++)
         {
-            ["v"] = 1, ["kind"] = "notebook", ["title"] = name, ["u"] = now, ["sec"] = sid,
-            ["sections"] = new JsonArray(new JsonObject { ["id"] = sid, ["name"] = section, ["color"] = SectionColors[0] }),
-            ["pages"] = new JsonArray(new JsonObject
+            string sid = "s" + Guid.NewGuid().ToString("N")[..8];
+            if (i == 0) first = sid;
+            var sec = new JsonObject { ["id"] = sid, ["name"] = sectionList[i].Name, ["color"] = SectionColors[i % SectionColors.Length] };
+            if (sectionList[i].Lec is { } lec) sec["lec"] = lec;
+            sections.Add(sec);
+            pageList.Add(new JsonObject
             {
                 ["id"] = "p" + Guid.NewGuid().ToString("N")[..10], ["w"] = 595, ["h"] = 842, ["bg"] = bg, ["pat"] = pat, ["name"] = "", ["sec"] = sid, ["d"] = now
-            })
+            });
+        }
+        var meta = new JsonObject
+        {
+            ["v"] = 1, ["kind"] = "notebook", ["title"] = name, ["u"] = now, ["sec"] = first,
+            ["sections"] = sections,
+            ["pages"] = pageList
         };
         string safe = NotesExporter.SafeFileName(name, "دفتر");
         Directory.CreateDirectory(NotebooksDir);
@@ -279,7 +302,7 @@ internal partial class MainForm
         for (int i = 2; File.Exists(file); i++) file = Path.Combine(NotebooksDir, $"{safe} ({i}){BookFiles.NotebookExtension}");
         File.WriteAllText(file, meta.ToJsonString(), new UTF8Encoding(false));
         Checkpoint("دفتر جديد");
-        var b = new Book { Title = name, Path = file, LocalPath = file, ShelfId = (shelf ?? NotebooksShelf()).Id, IconKey = "notebook", PageCount = 1 };
+        var b = new Book { Title = name, Path = file, LocalPath = file, ShelfId = (shelf ?? NotebooksShelf()).Id, IconKey = "notebook", PageCount = pageList.Count };
         b.TouchInfo();
         _library.Books.Add(b);
         MarkDirty();
@@ -291,7 +314,7 @@ internal partial class MainForm
     /// مقطع جديد في دفتر موجود (بصفحته الأولى، بنفس ورق آخر صفحة) ويصير المقطع المفتوح — يرجّع رقمه.
     /// الدفتر مقفول هنا (الملف نفسه)؛ لو مفتوح في القارئ يتضاف من جوّه (عشان ما يكتبش القارئ فوقه).
     /// </summary>
-    private string? AddNotebookSectionToFile(Book nb, string name)
+    private string? AddNotebookSectionToFile(Book nb, string name, string? lec = null, IReadOnlyList<string>? lectureOrder = null)
     {
         try
         {
@@ -300,7 +323,9 @@ internal partial class MainForm
             var last = pages.OfType<JsonObject>().LastOrDefault();
             string sid = "s" + Guid.NewGuid().ToString("N")[..8];
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            sections.Add(new JsonObject { ["id"] = sid, ["name"] = name, ["color"] = SectionColors[sections.Count % SectionColors.Length] });
+            var sec = new JsonObject { ["id"] = sid, ["name"] = name, ["color"] = SectionColors[sections.Count % SectionColors.Length] };
+            if (lec != null) sec["lec"] = lec;
+            sections.Insert(Math.Clamp(LectureSectionIndex(sections, lec, lectureOrder), 0, sections.Count), sec);
             pages.Add(new JsonObject
             {
                 ["id"] = "p" + Guid.NewGuid().ToString("N")[..10], ["w"] = last?["w"]?.DeepClone() ?? 595, ["h"] = last?["h"]?.DeepClone() ?? 842,

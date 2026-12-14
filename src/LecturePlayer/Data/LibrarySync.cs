@@ -354,6 +354,7 @@ public static class LibrarySync
         {
             target.Title = other.Title; target.Author = other.Author; target.ShelfId = other.ShelfId;
             target.IconKey = other.IconKey; target.ColorHex = other.ColorHex;
+            target.LectureId = other.LectureId; target.CourseId = other.CourseId;
             target.InfoUpdatedUtc = other.InfoUpdatedUtc;
             changed = true;
         }

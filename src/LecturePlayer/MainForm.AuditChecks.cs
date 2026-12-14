@@ -357,6 +357,7 @@ internal sealed partial class MainForm
             RunReaderChecks(A);
             RunYtSearchChecks(A);
             RunDiagramChecks(A, dir);
+            RunCourseNotebookChecks(A, dir);
             RunTopBarChecks(A);
             RunOpenCloseChecks(A, dir);
             RunPlanChecks(A, dir);
