@@ -187,7 +187,7 @@ internal sealed partial class MainForm
         A("HM-01", "الرئيسية الجديدة: ترويسة بـ «＋ أضف» و«خطتي»، وبطاقات ملخّص متساوية من اليمين، ولا أزرار إضافة فوق الدورات، والموضوعات بجوار العنوان من اليمين", () =>
         {
             if (!HasLibrary) return null;
-            // الرئيسية القديمة (تبقى بلا مكتبة، ومع الحصص، وإن تعطل WebView2): الجديدة في HW-01..HW-10
+            // الرئيسية القديمة (تبقى بلا مكتبة، ومع الحصص، وإن تعطل WebView2): الجديدة في HN-01..HN-10
             HomeWebDisabledForTest = true;
             try { return HomeLegacyLayoutProblem(); }
             finally { HomeWebDisabledForTest = false; RefreshHome(); }

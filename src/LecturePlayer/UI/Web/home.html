@@ -234,12 +234,14 @@ body.dragging .dropover{display:grid}
   }
   function courses(m) {
     const seg = (m.topics || []).length > 1 ? `<div class="seg">` + m.topics.map(t => `<button class="${t.on ? "on" : ""}" data-a="topic" data-id="${esc(t.key)}">${esc(t.name)}</button>`).join("") + `</div>` : "";
-    const rows = m.items.map(c => `<button class="item" data-a="${c.kind === "book" ? "book" : "course"}" data-id="${esc(c.id)}">` +
+    const rows = (m.items || []).map(c => `<button class="item" data-a="${c.kind === "book" ? "book" : "course"}" data-id="${esc(c.id)}">` +
       `<div class="mono" style="background:${esc(c.color)}">${c.kind === "book" ? sv(18, P.book) : esc(c.mono)}</div>` +
       `<div><div class="t bidi">${esc(c.title)}</div><div class="p bidi">${esc(c.path)}</div></div>` +
       `<div class="n"><span>${c.kind === "book" ? "وصلت إلى" : "التالي"}:</span> <bdi>${esc(c.next)}</bdi></div>` +
       `<div class="prog"><div class="k"><b>${c.pct}%</b><span>${esc(c.when)}</span></div><div class="track"><u style="width:${c.pct}%"></u></div></div>` +
       `<span class="go">${sv(14, P.play, 1)}</span></button>`).join("");
+    // بلا بطاقات (الموضوع المختار فيه دورة «تابع» فقط مثلًا) يبقى العنوان وفلتر الموضوعات للرجوع إلى «الكل»
+    if (!rows) return `<div class="sec"><h3>دوراتي الجارية</h3>${seg}</div>`;
     return `<div class="sec"><h3>دوراتي الجارية</h3>${seg}</div><div class="list">${rows}` +
       (m.moreCount ? `<div class="foot"><button class="link" data-a="library">كل الدورات في المكتبة (${m.moreCount} أخرى) ${sv(14, P.chev)}</button></div>` : "") + `</div>`;
   }
@@ -286,7 +288,7 @@ body.dragging .dropover{display:grid}
     const items = m.items && m.items.length;
     patch("s-top", top(m));
     patch("s-hero", m.resume ? hero(m.resume) : m.notice ? note(m.notice) : !items ? welcome() : "");
-    patch("s-courses", items ? courses(m) : "");
+    patch("s-courses", items || (m.topics || []).length > 1 ? courses(m) : "");
     const sd = side(m.today, m.notes);
     patch("s-pray", sd.pray); patch("s-plan", sd.plan); patch("s-study", sd.study); patch("s-alerts", sd.al);
     if (!render.done) { render.done = true; requestAnimationFrame(() => requestAnimationFrame(() => send("ready"))); }

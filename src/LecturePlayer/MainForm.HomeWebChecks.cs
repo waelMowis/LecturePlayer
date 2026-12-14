@@ -4,7 +4,7 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحوص الرئيسية الجديدة (HW-01..HW-10): تظهر كاملة بلا وميض وبلا شريط تشغيل، وتتصرف أوامرها،
+/// فحوص الرئيسية الجديدة (HN-01..HN-10): تظهر كاملة بلا وميض وبلا شريط تشغيل، وتتصرف أوامرها،
 /// ولا تُرسم إلا ما تغيّر، وحركة الأذان، وصورة الفتح الفوري، والتباين وصور في كل ثيم (SMOKESHOT home-web-…)،
 /// والرجوع للرئيسية القديمة عند الحاجة، وإصلاح «الرئيسية المبنية وهي مخفية».
 /// </summary>
@@ -48,7 +48,7 @@ internal sealed partial class MainForm
             Storage.SaveLibrary(empty, new CourseLibrary { Name = "فارغة" });
             _settings.Ibada = new IbadaSettings { Place = riyadh, Remind = false, RemindAdhkar = false };
 
-            A("HW-01", "الرئيسية الجديدة تظهر كاملة: «تابع من حيث توقفت» لآخر دورة، والدورات، و«يومك»، بلا الرئيسية القديمة ولا شريط التشغيل", () =>
+            A("HN-01", "الرئيسية الجديدة تظهر كاملة: «تابع من حيث توقفت» لآخر دورة، والدورات، و«يومك»، بلا الرئيسية القديمة ولا شريط التشغيل", () =>
             {
                 if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false)) || !SamePath(_libraryPath, lf)) return "فتح المكتبة";
                 GoHome();
@@ -66,7 +66,7 @@ internal sealed partial class MainForm
                 return null;
             });
 
-            A("HW-02", "شريط التشغيل يعود مع الفيديو ويختفي في الرئيسية، ولا يضيع بعد «عبادتي»", () =>
+            A("HN-02", "شريط التشغيل يعود مع الفيديو ويختفي في الرئيسية، ولا يضيع بعد «عبادتي»", () =>
             {
                 if (!_homeWebMode) return "ليست الرئيسية الجديدة";
                 var g = recent.Groups[0];
@@ -82,7 +82,7 @@ internal sealed partial class MainForm
                 return null;
             });
 
-            A("HW-03", "أوامر الصفحة: فلتر الموضوع، و«أضف»، و«المحاضرات» تفتح الدورة في المكتبة", () =>
+            A("HN-03", "أوامر الصفحة: فلتر الموضوع، و«أضف»، و«المحاضرات» تفتح الدورة في المكتبة", () =>
             {
                 OnHomeCommand("topic", topic.Id, Cursor.Position, Array.Empty<string>());
                 if (_settings.HomeTopicFilter != topic.Id) return "الفلتر لم يتغير";
@@ -98,7 +98,7 @@ internal sealed partial class MainForm
                 return _split.Panel2Collapsed ? "المكتبة مطوية" : null;
             });
 
-            A("HW-04", "التحديث الدوري لا يعيد رسم الصفحة إن لم يتغير شيء (لا وميض)", () =>
+            A("HN-04", "التحديث الدوري لا يعيد رسم الصفحة إن لم يتغير شيء (لا وميض)", () =>
             {
                 if (_homeWeb == null) return "لا صفحة";
                 RenderWebHome();
@@ -107,7 +107,7 @@ internal sealed partial class MainForm
                 return _homeWeb.RendersForTest == n ? null : $"أُعيد الرسم {_homeWeb.RendersForTest - n} مرة";
             });
 
-            A("HW-05", "وقت الأذان: جزء الصلاة يتحرك ويكتب «أذان المغرب» أول 10 دقائق، ثم يعود كما كان", () =>
+            A("HN-05", "وقت الأذان: جزء الصلاة يتحرك ويكتب «أذان المغرب» أول 10 دقائق، ثم يعود كما كان", () =>
             {
                 var day = _settings.Ibada.For(new DateOnly(2026, 12, 14))!;
                 void At(DateTime local) => IbadaNowForTest = () => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), riyadh.Zone());
@@ -115,7 +115,8 @@ internal sealed partial class MainForm
                 RenderWebHome();
                 if (!Until(() => Eval("String(!!document.querySelector('.pray.adhan'))") == "true", 5_000)) return "لا حركة عند الأذان";
                 if (Eval("document.querySelector('.adhanTop .nm').textContent") != "أذان المغرب") return "النص: " + Eval("document.querySelector('.adhanTop .nm')?.textContent");
-                if (Eval("String(document.getAnimations().length > 0)") != "true") return "لا حركة فعلية";
+                // «تقليل الحركة» في ويندوز (كما في أجهزة CI): تبقى العلامة ثابتة بلا حركة، وهذا مقصود
+                if (Eval("String(matchMedia('(prefers-reduced-motion: reduce)').matches || document.getAnimations().length > 0)") != "true") return "لا حركة فعلية";
                 Pump(600);
                 SaveSmokeShot(this, "home-adhan");
                 At(day.Maghrib.AddMinutes(12));
@@ -124,7 +125,7 @@ internal sealed partial class MainForm
                 return null;
             });
 
-            A("HW-06", "صورة الفتح الفوري تُحفظ بعد ظهور الرئيسية (للتشغيل التالي)", () =>
+            A("HN-06", "صورة الفتح الفوري تُحفظ بعد ظهور الرئيسية (للتشغيل التالي)", () =>
             {
                 string shot = Path.Combine(HomeWebView.PageDir, "shot.png");
                 var since = DateTime.UtcNow.AddSeconds(-1);
@@ -138,7 +139,7 @@ internal sealed partial class MainForm
             });
 
             foreach (var p in Palette.All)
-                A("HW-07-" + p.Key, $"الرئيسية الجديدة مقروءة في «{p.Name}» (تباين كل نص) ومصوّرة", () =>
+                A("HN-07-" + p.Key, $"الرئيسية الجديدة مقروءة في «{p.Name}» (تباين كل نص) ومصوّرة", () =>
                 {
                     ThemeManager.Apply(p.Key);
                     GoHome();
@@ -149,7 +150,7 @@ internal sealed partial class MainForm
                     return bad.Count == 0 ? null : string.Join("؛ ", bad.Take(12));
                 });
 
-            A("HW-08", "مكتبة فارغة: الرئيسية الجديدة تبدأ بـ«ابدأ بأول دورة» وثلاث طرق للإضافة", () =>
+            A("HN-08", "مكتبة فارغة: الرئيسية الجديدة تبدأ بـ«ابدأ بأول دورة» وثلاث طرق للإضافة", () =>
             {
                 if (!RunTask(() => SwitchLibraryQuietAsync(empty, remember: false))) return "فتح المكتبة";
                 GoHome();
@@ -158,7 +159,7 @@ internal sealed partial class MainForm
                 return null;
             });
 
-            A("HW-09", "إن تعطلت الرئيسية الجديدة تعود القديمة كاملة (لا شاشة فارغة)", () =>
+            A("HN-09", "إن تعطلت الرئيسية الجديدة تعود القديمة كاملة (لا شاشة فارغة)", () =>
             {
                 if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false))) return "فتح المكتبة";
                 HomeWebDisabledForTest = true;
@@ -173,7 +174,7 @@ internal sealed partial class MainForm
                 return _homeWebMode ? null : "لم تعد الجديدة";
             });
 
-            A("HW-10", "الرئيسية التي طُلب بناؤها وهي مخفية تُبنى عند ظهورها (لا بطاقات فارغة عند التشغيل)", () =>
+            A("HN-10", "الرئيسية التي طُلب بناؤها وهي مخفية تُبنى عند ظهورها (لا بطاقات فارغة عند التشغيل)", () =>
             {
                 _welcome.Visible = false;
                 RefreshHome();
