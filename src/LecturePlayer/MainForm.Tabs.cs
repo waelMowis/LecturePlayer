@@ -45,6 +45,8 @@ internal partial class MainForm
         _tabStrip.ExtraClosed += ClosePlan;
         _tabStrip.YtClicked += () => ShowYtSearch();
         _tabStrip.YtClosed += CloseYtSearch;
+        _tabStrip.DgClicked += ShowDiagrams;
+        _tabStrip.DgClosed += CloseDiagrams;
         _tabStrip.StripMenu += ShowStripMenu;
         WireRadioChip();
         _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك — زر الفأرة الأيمن: تصغير التبويب أو إخفاؤه";
@@ -212,7 +214,7 @@ internal partial class MainForm
             if (t.Kind == WorkTab.LiveKind) tip += t.Stream == "radio" ? "  ›  راديو مباشر" : "  ›  بث مباشر";
             if (i < 9) tip += $"   (Ctrl+{i + 1})";
             // «عبادتي» أو «خطتي» ظاهرة: لا يبدو تبويب الفيديو المختفي خلفها نشطًا
-            items.Add(new TabStrip.Item(TabGlyph(t), t.Title ?? "", tip, i == _activeTab && !IbadaShown && !PlanShown && !YtSearchShown));
+            items.Add(new TabStrip.Item(TabGlyph(t), t.Title ?? "", tip, i == _activeTab && !IbadaShown && !PlanShown && !YtSearchShown && !DiagramShown));
         }
         var s = ActiveSession;
         _tabStrip.SessionActive = s != null;
@@ -232,6 +234,8 @@ internal partial class MainForm
         _tabStrip.ExtraActive = PlanShown;
         _tabStrip.YtText = _ytOpen ? "🔎  يوتيوب" : "";
         _tabStrip.YtActive = YtSearchShown;
+        _tabStrip.DgText = _dgOpen ? "◆  المخططات" : "";
+        _tabStrip.DgActive = DiagramShown;
         UpdateRadioChip();
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
@@ -252,7 +256,7 @@ internal partial class MainForm
         using var __perf = Data.Perf.Step("open tab");
         if (i < 0 || i >= _tabs.Count) return;
         var t = _tabs[i];
-        if (IbadaShown || PlanShown || YtSearchShown) HideIbadaView();
+        if (IbadaShown || PlanShown || YtSearchShown || DiagramShown) HideIbadaView();
         if (i == _activeTab && CurrentItemTab()?.Same(t) == true) return;
         if (_activeTab >= 0) CaptureTab(_activeTab);
         bool saved = _sessionId != null;   // داخل جلسة: موضع الجلسة (لكل مجموعة موضعها)

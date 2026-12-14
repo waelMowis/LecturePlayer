@@ -38,7 +38,7 @@ internal static class Program
         // ملف قائمة (.lpl) أو فيديوهات اتفتحت بـ «فتح بواسطة»
         string? libraryFile = args.FirstOrDefault(a => File.Exists(a) &&
             string.Equals(Path.GetExtension(a), LecturePlayer.Data.Storage.LibraryExtension, StringComparison.OrdinalIgnoreCase));
-        var mediaFiles = args.Where(a => File.Exists(a) && LecturePlayer.Data.MediaFiles.IsMedia(a))
+        var mediaFiles = args.Where(a => File.Exists(a) && (LecturePlayer.Data.MediaFiles.IsMedia(a) || LecturePlayer.Data.BookFiles.IsDiagramFile(a)))
             .Select(Path.GetFullPath).ToList();
 
         // رجوع الدخول بتاع Moodle (مهارة تك…): المتصفح بيفتح moodlemobile://token=… → نبعته لـ «مسار» المفتوح ونقفل

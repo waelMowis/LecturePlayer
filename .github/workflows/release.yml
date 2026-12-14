@@ -73,12 +73,23 @@ jobs:
       - name: البرمجة بالكتل (مبنية على Scratch 3، بدون نت)
         run: python tools/scratch/fetch-scratch.py Releases/_tools/scratch
 
+      - name: المخططات (ذاكرة مؤقتة)
+        uses: actions/cache@v4
+        with:
+          path: Releases/_tools/drawio
+          key: drawio-${{ hashFiles('tools/drawio/fetch-drawio.py') }}
+
+      - name: المخططات (محرر drawio بدون نت)
+        run: python tools/drawio/fetch-drawio.py Releases/_tools/drawio
+
       - name: فحص إن البرنامج بيفتح (smoke test)
         shell: pwsh
         run: |
           dotnet build src/LecturePlayer/LecturePlayer.csproj -c Release -o smoke
           Copy-Item Releases/_tools/arduino smoke/arduino -Recurse -Force
           Copy-Item Releases/_tools/scratch smoke/scratch -Recurse -Force
+          New-Item -ItemType Directory -Force smoke/Diagrams | Out-Null
+          Copy-Item Releases/_tools/drawio smoke/Diagrams/drawio -Recurse -Force
           $p = Start-Process -FilePath smoke\LecturePlayer.exe -ArgumentList '--smoke-test' -PassThru -RedirectStandardError smoke-err.txt -RedirectStandardOutput smoke-out.txt
           $hung = -not $p.WaitForExit(1500000)
           if ($hung) { $p.Kill(); Start-Sleep -Seconds 2 }

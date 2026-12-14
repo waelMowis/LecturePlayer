@@ -84,6 +84,9 @@
     <Content Include="Reader\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- تقويم «خطتي»: FullCalendar (MIT) وصفحة التقويم — بيتنسخوا جنب البرنامج (فولدر Calendar) -->
     <Content Include="Calendar\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- «المخططات»: صفحة «مسار» (Diagrams/diagrams.html) والخط — والمحرر نفسه (drawio، Apache 2.0) بيتضاف للمثبّت من tools/drawio (Diagrams/drawio) -->
+    <Content Include="Diagrams\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Help\ReadexPro.ttf" Link="Diagrams\ReadexPro.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- =====================================================================
@@ -245,6 +248,15 @@
     <Copy SourceFiles="@(LpScratchFiles)" DestinationFiles="@(LpScratchFiles->'$(LpStaging)\scratch\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Error Condition="!Exists('$(LpStaging)\scratch\scratch-gui.js') or !Exists('$(LpStaging)\scratch\assets')" Text="البرمجة بالكتل (scratch) ماتضافتش للمثبّت" />
     <Message Importance="high" Text="✓ البرمجة بالكتل (مبنية على Scratch 3) اتضافت للمثبّت" />
+
+    <!-- «المخططات»: محرر المخططات drawio (Apache 2.0) نسخة مثبّتة من المستودع الرسمي، بدون نت (~64 MB على القرص، ~20 MB في المثبّت) -->
+    <Exec Command="python &quot;$(LpRoot)\tools\drawio\fetch-drawio.py&quot; &quot;$(LpToolsCache)\drawio&quot;" />
+    <ItemGroup>
+      <LpDrawioFiles Include="$(LpToolsCache)\drawio\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LpDrawioFiles)" DestinationFiles="@(LpDrawioFiles->'$(LpStaging)\Diagrams\drawio\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(LpStaging)\Diagrams\drawio\index.html') or !Exists('$(LpStaging)\Diagrams\diagrams.html')" Text="«المخططات» (drawio) ماتضافتش للمثبّت" />
+    <Message Importance="high" Text="✓ «المخططات» (محرر المخططات بدون نت) اتضافت للمثبّت" />
 
     <Copy Condition="Exists('$(LpToolsCache)\yt-dlp.exe')" SourceFiles="$(LpToolsCache)\yt-dlp.exe" DestinationFolder="$(LpStaging)" />
     <Copy Condition="Exists('$(LpToolsCache)\deno.exe')" SourceFiles="$(LpToolsCache)\deno.exe" DestinationFolder="$(LpStaging)" />

@@ -119,6 +119,10 @@ internal sealed class GlyphButton : Control
 
     private Font? _captionFont;
 
+    /// <summary>أيقونة مرسومة من مكتبة الأيقونات (IconGlyphs) بدل حرف الخط — لما الخط مافيهوش الرمز المطلوب.</summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string? PathIcon { get; set; }
+
     /// <summary>النص = الأيقونة (عشان الكود القديم اللي بيغيّر Text يفضل شغال).</summary>
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public override string Text { get => _glyph; set => Glyph = value ?? ""; }
@@ -176,14 +180,24 @@ internal sealed class GlyphButton : Control
             int capH = TextRenderer.MeasureText("ت", _captionFont).Height;
             int glyphH = Font.Height;
             int top = Math.Max(2, (Height - glyphH - capH) / 2);
-            TextRenderer.DrawText(g, _glyph, Font, new Rectangle(0, top, Width, glyphH), c,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            DrawGlyph(g, new Rectangle(0, top, Width, glyphH), c);
             TextRenderer.DrawText(g, Caption, _captionFont, new Rectangle(1, top + glyphH, Width - 2, capH + 2), c,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft);
             return;
         }
-        TextRenderer.DrawText(g, _glyph, Font, ClientRectangle, c,
+        DrawGlyph(g, ClientRectangle, c);
+    }
+
+    private void DrawGlyph(Graphics g, Rectangle r, Color c)
+    {
+        if (PathIcon != null && IconGlyphs.Exists(PathIcon))
+        {
+            float side = Math.Min(r.Height, Font.Height) * 1.05f;
+            IconGlyphs.Draw(g, PathIcon, new RectangleF(r.X + (r.Width - side) / 2f, r.Y + (r.Height - side) / 2f, side, side), c);
+            return;
+        }
+        TextRenderer.DrawText(g, _glyph, Font, r, c,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
     }
 }

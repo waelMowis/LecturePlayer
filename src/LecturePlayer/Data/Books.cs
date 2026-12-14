@@ -130,6 +130,8 @@ public sealed class Book
     [JsonIgnore] public bool IsBoard => BookFiles.FormatOf(Path) == "board";
     [JsonIgnore] public bool IsNotebook => System.IO.Path.GetExtension(Path).Equals(BookFiles.NotebookExtension, StringComparison.OrdinalIgnoreCase);
     [JsonIgnore] public bool IsPresentation => BookFiles.FormatOf(Path) == "pptx";
+    /// <summary>مخطط («المخططات»): ملف .drawio يُفتح في تبويب «المخططات» لا في القارئ.</summary>
+    [JsonIgnore] public bool IsDiagram => BookFiles.FormatOf(Path) == "diagram";
     [JsonIgnore] public string Format => BookFiles.FormatOf(Path);
     [JsonIgnore] public PageSet Read => PageSet.Parse(ReadPages);
     [JsonIgnore] public int ReadCount => Read.Count(PageCount);
@@ -249,6 +251,11 @@ public static class BookFiles
     public const string BoardExtension = ".masar-board";
     /// <summary>الدفتر = سبورة بمقاطع وصفحات A4 (نفس القارئ والشرح والتصدير).</summary>
     public const string NotebookExtension = ".masar-notebook";
+    /// <summary>مخطط: ملف drawio العادي (XML)، فيُفتح في أي محرر مخططات آخر أيضًا.</summary>
+    public const string DiagramExtension = ".drawio";
+
+    public static bool IsDiagramFile(string path) =>
+        System.IO.Path.GetExtension(path).Equals(DiagramExtension, StringComparison.OrdinalIgnoreCase);
 
     public static string FormatOf(string path)
     {
@@ -256,7 +263,7 @@ public static class BookFiles
         int q = p.IndexOfAny(new[] { '?', '#' });
         if (MediaFiles.IsUrl(p) && q > 0) p = p[..q];
         string ext = System.IO.Path.GetExtension(p).ToLowerInvariant();
-        return ext == ".epub" ? "epub" : ext == BoardExtension || ext == NotebookExtension ? "board" : Pptx.IsPresentation(p) ? "pptx" : "pdf";
+        return ext == ".epub" ? "epub" : ext == DiagramExtension ? "diagram" : ext == BoardExtension || ext == NotebookExtension ? "board" : Pptx.IsPresentation(p) ? "pptx" : "pdf";
     }
 
     public static bool IsBookFile(string path) =>

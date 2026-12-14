@@ -129,6 +129,15 @@ internal sealed partial class MainForm
 
     internal void OpenExternalFiles(IReadOnlyList<string> paths)
     {
+        // ملف مخطط (.drawio): يتفتح في «المخططات» ويتضاف لرف «مخططاتي»
+        if (paths.FirstOrDefault(p => File.Exists(p) && BookFiles.IsDiagramFile(p)) is { } diagram)
+        {
+            RestoreFromTray();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            OpenDiagramFile(diagram);
+            if (!paths.Any(p => File.Exists(p) && MediaFiles.IsMedia(p))) return;
+        }
         var files = paths
             .Where(p => File.Exists(p) && MediaFiles.IsMedia(p))
             .Select(Path.GetFullPath)
