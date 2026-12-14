@@ -174,6 +174,16 @@ internal sealed partial class MainForm
             finally { _settings.HardwareDecoding = old; _mp.EnableHardwareDecoding = old; }
         });
 
+        A("HW-02", "لا تغبيش بعد التقديم والتأخير: VLC لا يرمي إطارات مرجعية حين يتأخر ولا يعرض الإطارات الناقصة", () =>
+        {
+            foreach (string o in new[] { "--no-avcodec-hurry-up", "--no-avcodec-corrupted" })
+                if (!VlcCoreOptions.Contains(o)) return "ينقص خيار " + o;
+            // الخيارات يجب أن يقبلها VLC نفسه (خيار غير معروف يُفشل إنشاء المكتبة كلها)
+            try { using var probe = new LibVLC(VlcCoreOptions.Append("--vout=dummy").Append("--aout=adummy").ToArray()); }
+            catch (Exception ex) { return "VLC رفض الخيارات: " + ex.Message; }
+            return null;
+        });
+
         A("HM-01", "الرئيسية الجديدة: ترويسة بـ «＋ أضف» و«خطتي»، وبطاقات ملخّص متساوية من اليمين، ولا أزرار إضافة فوق الدورات، والموضوعات بجوار العنوان من اليمين", () =>
         {
             if (!HasLibrary) return null;

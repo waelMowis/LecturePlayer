@@ -145,7 +145,7 @@ internal sealed partial class MainForm : Form
         Boot.Mark("settings");
         YtDlp.CookiesBrowser = _settings.OnlineCookiesBrowser;
 
-        var vlcOptions = new List<string> { "--no-video-title-show" };
+        var vlcOptions = new List<string>(VlcCoreOptions);
         if (_settings.NormalizeAudio) vlcOptions.Add("--audio-filter=normvol"); // توحيد مستوى الصوت
         _libVLC = new LibVLC(vlcOptions.ToArray());
         Boot.Mark("libvlc");
