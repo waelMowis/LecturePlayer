@@ -9,6 +9,7 @@
 #
 # الاستخدام:  python tools/drawio/fetch-drawio.py <فولدر>
 import os, shutil, subprocess, sys, tempfile
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 REPO = "https://github.com/jgraph/drawio"
 TAG = "v32.8.3"
