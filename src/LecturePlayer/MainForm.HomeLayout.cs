@@ -162,7 +162,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>«＋ أضف»: كل طرق الإضافة في قائمة واحدة (كانت ستة أزرار فوق الدورات).</summary>
-    private void ShowHomeAddMenu(Control anchor)
+    private void ShowHomeAddMenu(Control? anchor, Point? screen = null)
     {
         var m = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
         m.Items.Add(MenuItem("📁  مجلد فيديوهات (دورة)…", ImportCourseDialog));
@@ -178,7 +178,8 @@ internal sealed partial class MainForm
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(MenuItem("📅  موعد في «خطتي»…", () => ShowPlan(v => v.Call("openNew", new { date = CalendarPlan.DayKey(DateTime.Today), from = "19:00", to = "20:00" }))));
         m.Closed += (_, _) => BeginInvoke(m.Dispose);
-        m.Show(anchor, new Point(0, anchor.Height));
+        if (anchor != null) m.Show(anchor, new Point(0, anchor.Height));
+        else m.Show(screen ?? Cursor.Position);
         LastHomeAddMenu = m;
     }
 }

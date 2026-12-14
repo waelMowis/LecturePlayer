@@ -388,7 +388,7 @@ internal partial class MainForm
         // المجموعات من «مكتبة الحصص» (تظهر من أي مكتبة، وحتى بلا مكتبة)
         bool classes = TeachingView.Classes.Count > 0;
         bool show = HasLibrary || classes || TeachingView.Sessions.Any(x => x.Lesson && !x.Done);
-        _homeRole.Visible = show;
+        _homeRole.Visible = _homeRoleWanted = show;
         if (show)
         {
             // البرنامج واحد للجميع، والرئيسية حسب ما عندك: حصص اليوم لو عندك مجموعات، وجلساتك لو عندك جلسات، وأزرار صغيرة
@@ -414,7 +414,7 @@ internal partial class MainForm
             AddHomeTiles(tiles, column: cards.Count > 0);
             // لا مجموعات ولا جلسات ولا حصة مفتوحة: القسم كان ثلاثة أزرار عامة فوق الدورات (من أسباب التكدس).
             // تبقى في زر «📘 الحصص» على شريط التبويبات وفي «الحصص» على الشريط الجانبي
-            if (cards.Count == 0 && !classes && !IsLessonLibrary && TeachingReturnName == null) _homeRole.Visible = false;
+            if (cards.Count == 0 && !classes && !IsLessonLibrary && TeachingReturnName == null) _homeRole.Visible = _homeRoleWanted = false;
         }
         FitHomeRoleHeader();
         _homeRole.ResumeLayout(true);

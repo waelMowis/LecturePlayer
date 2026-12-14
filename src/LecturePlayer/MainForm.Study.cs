@@ -665,6 +665,7 @@ internal sealed partial class MainForm
         _welcome.Controls.Add(_homeSummary);
         _welcome.Controls.Add(_homeTop);
         BuildHomeIbada();
+        InitHomeWeb();   // الرئيسية الجديدة (MainForm.HomeWeb.cs) فوق القديمة، والقديمة لما لا تغطيه
     }
 
     /// <summary>
@@ -736,11 +737,20 @@ internal sealed partial class MainForm
         if (_uiBatch > 0) { _pendingHome = true; return; }
         RefreshLessonsView();
         RefreshPlanView();   // «خطتي» مفتوحة: ما تغيّر (مزامنة من جهاز آخر مثلًا) يظهر فيها
-        if (!_welcome.Visible) return;
+        if (!_welcome.Visible)
+        {
+            // تُبنى عند ظهورها (كانت تُتخطى هنا فتظهر نصف فارغة عند التشغيل). الجديدة تجهز الآن لتظهر كاملة من أول رسم
+            _homeStale = true;
+            if (!Visible && HasLibrary && _homeWeb != null) { RefreshHomeRole(); bool web = WebHomeWanted(); ApplyHomeMode(web); if (web) RenderWebHome(); }
+            return;
+        }
+        _homeStale = false;
         StatHomeBuilds++;
         RefreshHomeIbada();
         RefreshHomeTop();
         RefreshHomeRole();
+        if (WebHomeWanted()) { ApplyHomeMode(true); RenderWebHome(); return; }
+        ApplyHomeMode(false);
         if (!HasLibrary) { RefreshHomeNoLibrary(); return; }
 
         RefreshHomeTopics();

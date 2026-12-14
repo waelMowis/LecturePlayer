@@ -1,0 +1,193 @@
+using LecturePlayer.Data;
+using LecturePlayer.UI;
+
+namespace LecturePlayer;
+
+/// <summary>
+/// فحوص الرئيسية الجديدة (HW-01..HW-10): تظهر كاملة بلا وميض وبلا شريط تشغيل، وتتصرف أوامرها،
+/// ولا تُرسم إلا ما تغيّر، وحركة الأذان، وصورة الفتح الفوري، والتباين وصور في كل ثيم (SMOKESHOT home-web-…)،
+/// والرجوع للرئيسية القديمة عند الحاجة، وإصلاح «الرئيسية المبنية وهي مخفية».
+/// </summary>
+internal sealed partial class MainForm
+{
+    private void RunHomeWebChecks(Action<string, string, Func<string?>> A, string dir, Func<Func<Task>, bool> RunTask)
+    {
+        static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(15); } return c(); }
+        static void Pump(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
+        string? Eval(string js)
+        {
+            var core = _homeWeb?.WebForTest.CoreWebView2;
+            if (core == null) return null;
+            var t = core.ExecuteScriptAsync(js);
+            if (!Until(() => t.IsCompleted, 8_000) || t.IsFaulted) return null;
+            return UdemyWeb.Unwrap(t.Result) ?? t.Result;
+        }
+
+        var riyadh = new IbadaPlace { Name = "الرياض", CountryCode = "SA", Latitude = 24.68773, Longitude = 46.72185, TimeZone = "Asia/Riyadh" };
+        var oldIbada = _settings.Ibada; var oldNow = IbadaNowForTest; string oldFilter = _settings.HomeTopicFilter; string oldTheme = ThemeManager.Choice;
+        try
+        {
+            string hdir = Path.Combine(dir, "الرئيسية-الجديدة");
+            Directory.CreateDirectory(hdir);
+            string tone = Path.Combine(hdir, "نغمة.wav");
+            WriteToneWav(tone, 20);
+            var topic = new Topic { Name = "برمجة" };
+            var lib = new CourseLibrary { Name = "رئيسية" };
+            lib.Topics.Add(topic);
+            var recent = new Course { Name = "03 C# Advanced", TopicId = topic.Id };
+            var w1 = new LectureGroup { Name = "الأسبوع 1" }; var w2 = new LectureGroup { Name = "الأسبوع 2" };
+            recent.Groups.Add(w1); recent.Groups.Add(w2);
+            for (int i = 1; i <= 4; i++)
+                (i <= 2 ? w1 : w2).Videos.Add(new VideoItem { Path = tone, Title = $"0{i} - Lesson {i}", DurationMs = 20_000, Watched = i == 1, UpdatedUtc = i == 1 ? DateTime.UtcNow.AddHours(-3) : default });
+            var other = new Course { Name = "سورة البقرة", Groups = { new LectureGroup { Name = "تلاوة", Videos = { new VideoItem { Path = tone, Title = "الجزء الأول", DurationMs = 20_000 } } } } };
+            lib.Courses.Add(other);
+            lib.Courses.Add(recent);
+            string lf = Path.Combine(hdir, "رئيسية" + Storage.LibraryExtension);
+            Storage.SaveLibrary(lf, lib);
+            string empty = Path.Combine(hdir, "فارغة" + Storage.LibraryExtension);
+            Storage.SaveLibrary(empty, new CourseLibrary { Name = "فارغة" });
+            _settings.Ibada = new IbadaSettings { Place = riyadh, Remind = false, RemindAdhkar = false };
+
+            A("HW-01", "الرئيسية الجديدة تظهر كاملة: «تابع من حيث توقفت» لآخر دورة، والدورات، و«يومك»، بلا الرئيسية القديمة ولا شريط التشغيل", () =>
+            {
+                if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false)) || !SamePath(_libraryPath, lf)) return "فتح المكتبة";
+                GoHome();
+                if (!Until(() => _homeWeb is { PageReady: true }, 25_000)) return "الصفحة لم تجهز" + (_homeWeb?.Failed == true ? " (WebView2 فشل)" : "");
+                Pump(300);
+                if (!_homeWebMode || _homeWeb is not { Visible: true }) return "الرئيسية الجديدة ليست ظاهرة";
+                if (_homeCards.Visible || _homeTop.Visible || _homeSummary.Visible) return "الرئيسية القديمة ظاهرة تحتها";
+                if (_controlCard.Visible) return "شريط التشغيل ظاهر في الرئيسية";
+                if (Eval("document.querySelector('.hero h2') && document.querySelector('.hero h2').textContent") != recent.Name) return "«تابع من حيث توقفت» ليست آخر دورة: " + Eval("document.querySelector('.hero h2')?.textContent");
+                if (Eval("document.querySelector('.hero .l1').textContent") != "02 - Lesson 2") return "المحاضرة التالية: " + Eval("document.querySelector('.hero .l1')?.textContent");
+                if (Eval("String(document.querySelectorAll('.list .item').length)") != "1") return "الدورات في القائمة: " + Eval("String(document.querySelectorAll('.list .item').length)");
+                if (Eval("String(!!document.querySelector('.pray') && !!document.querySelector('.study .ring'))") != "true") return "«يومك» ناقص";
+                if (Eval("String(document.querySelectorAll('.seg button').length)") is not ("2" or "3")) return "فلتر الموضوعات";
+                SaveSmokeShot(this, "home-web");
+                return null;
+            });
+
+            A("HW-02", "شريط التشغيل يعود مع الفيديو ويختفي في الرئيسية، ولا يضيع بعد «عبادتي»", () =>
+            {
+                if (!_homeWebMode) return "ليست الرئيسية الجديدة";
+                var g = recent.Groups[0];
+                PlayVideo(g, g.Videos[1]);
+                if (!Until(() => _controlCard.Visible, 5_000)) return "لم يظهر مع الفيديو";
+                GoHome();
+                if (_controlCard.Visible) return "ظاهر بعد الرجوع للرئيسية";
+                ShowIbada();
+                GoHome();
+                PlayVideo(g, g.Videos[1]);
+                if (!Until(() => _controlCard.Visible, 5_000)) return "ضاع بعد «عبادتي» من الرئيسية";
+                GoHome();
+                return null;
+            });
+
+            A("HW-03", "أوامر الصفحة: فلتر الموضوع، و«أضف»، و«المحاضرات» تفتح الدورة في المكتبة", () =>
+            {
+                OnHomeCommand("topic", topic.Id, Cursor.Position, Array.Empty<string>());
+                if (_settings.HomeTopicFilter != topic.Id) return "الفلتر لم يتغير";
+                if (!Until(() => Eval("document.querySelector('.seg button.on')?.textContent") == topic.Name, 5_000)) return "زر الموضوع ليس مختارًا";
+                OnHomeCommand("topic", "", Cursor.Position, Array.Empty<string>());
+                LastHomeAddMenu = null;
+                OnHomeCommand("add", "", Cursor.Position, Array.Empty<string>());
+                var items = LastHomeAddMenu?.Items.OfType<ToolStripMenuItem>().Select(i => i.Text ?? "").ToList() ?? new();
+                LastHomeAddMenu?.Close();
+                if (!items.Any(t => t.Contains("مجلد")) || !items.Any(t => t.Contains("يوتيوب"))) return "قائمة «أضف»: " + string.Join(" | ", items);
+                OnHomeCommand("lectures", recent.Id, Cursor.Position, Array.Empty<string>());
+                Pump(200);
+                return _split.Panel2Collapsed ? "المكتبة مطوية" : null;
+            });
+
+            A("HW-04", "التحديث الدوري لا يعيد رسم الصفحة إن لم يتغير شيء (لا وميض)", () =>
+            {
+                if (_homeWeb == null) return "لا صفحة";
+                RenderWebHome();
+                int n = _homeWeb.RendersForTest;
+                RenderWebHome(); RenderWebHome();
+                return _homeWeb.RendersForTest == n ? null : $"أُعيد الرسم {_homeWeb.RendersForTest - n} مرة";
+            });
+
+            A("HW-05", "وقت الأذان: جزء الصلاة يتحرك ويكتب «أذان المغرب» أول 10 دقائق، ثم يعود كما كان", () =>
+            {
+                var day = _settings.Ibada.For(new DateOnly(2026, 12, 14))!;
+                void At(DateTime local) => IbadaNowForTest = () => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), riyadh.Zone());
+                At(day.Maghrib.AddMinutes(2));
+                RenderWebHome();
+                if (!Until(() => Eval("String(!!document.querySelector('.pray.adhan'))") == "true", 5_000)) return "لا حركة عند الأذان";
+                if (Eval("document.querySelector('.adhanTop .nm').textContent") != "أذان المغرب") return "النص: " + Eval("document.querySelector('.adhanTop .nm')?.textContent");
+                if (Eval("String(document.getAnimations().length > 0)") != "true") return "لا حركة فعلية";
+                Pump(600);
+                SaveSmokeShot(this, "home-adhan");
+                At(day.Maghrib.AddMinutes(12));
+                RenderWebHome();
+                if (!Until(() => Eval("String(!!document.querySelector('.pray.adhan'))") == "false", 5_000)) return "الحركة لم تنتهِ بعد 10 دقائق";
+                return null;
+            });
+
+            A("HW-06", "صورة الفتح الفوري تُحفظ بعد ظهور الرئيسية (للتشغيل التالي)", () =>
+            {
+                string shot = Path.Combine(HomeWebView.PageDir, "shot.png");
+                var since = DateTime.UtcNow.AddSeconds(-1);
+                RenderWebHome();
+                if (!Until(() => File.Exists(shot) && File.GetLastWriteTimeUtc(shot) >= since, 10_000)) return "لم تُحفظ";
+                var probe = new HomeWebView();
+                probe.LoadShot();
+                bool ok = probe.ShotShownForTest;
+                probe.Dispose();
+                return ok ? null : "الصورة المحفوظة لا تُقرأ";
+            });
+
+            foreach (var p in Palette.All)
+                A("HW-07-" + p.Key, $"الرئيسية الجديدة مقروءة في «{p.Name}» (تباين كل نص) ومصوّرة", () =>
+                {
+                    ThemeManager.Apply(p.Key);
+                    GoHome();
+                    Pump(500);
+                    if (Eval("document.documentElement.dataset.theme") != p.Key) return "الصفحة لم تأخذ الثيم";
+                    SaveSmokeShot(this, "home-web-" + p.Key);
+                    var bad = WebContrastProblems().Where(x => x.StartsWith("home.html", StringComparison.Ordinal)).ToList();
+                    return bad.Count == 0 ? null : string.Join("؛ ", bad.Take(12));
+                });
+
+            A("HW-08", "مكتبة فارغة: الرئيسية الجديدة تبدأ بـ«ابدأ بأول دورة» وثلاث طرق للإضافة", () =>
+            {
+                if (!RunTask(() => SwitchLibraryQuietAsync(empty, remember: false))) return "فتح المكتبة";
+                GoHome();
+                if (!Until(() => Eval("String(document.querySelectorAll('.welcome .start').length)") == "3", 8_000)) return "لا ترحيب: " + Eval("document.getElementById('s-hero').textContent");
+                SaveSmokeShot(this, "home-web-empty");
+                return null;
+            });
+
+            A("HW-09", "إن تعطلت الرئيسية الجديدة تعود القديمة كاملة (لا شاشة فارغة)", () =>
+            {
+                if (!RunTask(() => SwitchLibraryQuietAsync(lf, remember: false))) return "فتح المكتبة";
+                HomeWebDisabledForTest = true;
+                try
+                {
+                    GoHome();
+                    Pump(200);
+                    if (_homeWebMode || _homeWeb!.Visible) return "الجديدة ما زالت ظاهرة";
+                    if (!_homeTop.Visible || _homeCards.Controls.Count == 0) return "القديمة فارغة";
+                }
+                finally { HomeWebDisabledForTest = false; GoHome(); }
+                return _homeWebMode ? null : "لم تعد الجديدة";
+            });
+
+            A("HW-10", "الرئيسية التي طُلب بناؤها وهي مخفية تُبنى عند ظهورها (لا بطاقات فارغة عند التشغيل)", () =>
+            {
+                _welcome.Visible = false;
+                RefreshHome();
+                if (!_homeStale) return "لم تُعلَّم";
+                int builds = StatHomeBuilds;
+                _welcome.Visible = true;
+                Until(() => !_homeStale, 3_000);
+                return !_homeStale && StatHomeBuilds == builds + 1 ? null : $"stale={_homeStale} builds={StatHomeBuilds - builds}";
+            });
+        }
+        finally
+        {
+            _settings.Ibada = oldIbada; IbadaNowForTest = oldNow; _settings.HomeTopicFilter = oldFilter; HomeWebDisabledForTest = false;
+            if (ThemeManager.Choice != oldTheme) ThemeManager.Apply(oldTheme);
+        }
+    }
+}

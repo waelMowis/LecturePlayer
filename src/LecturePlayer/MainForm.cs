@@ -557,10 +557,15 @@ internal sealed partial class MainForm : Form
     private readonly Panel _activityHost = new();
 
     /// <summary>شريط التحكم (كارت تحت الفيديو): بيختفي في ملء الشاشة لما الماوس يقف.</summary>
+    /// <summary>
+    /// شريط التشغيل «مطلوب» (القيمة المحفوظة) — ويُخفى فعلًا في القارئ (له شريطه) وفي الرئيسية (لا فيديو فيها).
+    /// القراءة ترجع المطلوب لا الظاهر، فمن يحفظه ويعيده (عبادتي، خطتي…) لا يُضيّعه وهو في الرئيسية.
+    /// </summary>
+    private bool _chromeWanted = true;
     private bool ControlChromeVisible
     {
-        get => _controlCard.Visible;
-        set { bool v = value && !ReaderShown; _controlCard.Visible = v; _controlGap.Visible = v && !_videoCard.Flat; } // القارئ ليه شريطه
+        get => _chromeWanted;
+        set { _chromeWanted = value; bool v = value && !ReaderShown && !_welcome.Visible; _controlCard.Visible = v; _controlGap.Visible = v && !_videoCard.Flat; }
     }
 
     /// <summary>ملء الشاشة والمشغل الصغير: من غير كروت ولا فراغات.</summary>

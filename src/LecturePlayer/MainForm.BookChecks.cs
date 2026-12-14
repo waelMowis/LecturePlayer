@@ -178,8 +178,9 @@ internal sealed partial class MainForm
 
             // فيديو بعد كتاب ← القارئ يتقفل، والرئيسية فيها «كمّل القراية»
             GoHome();
-            Check(!ReaderShown && !_reader.Visible && _controlCard.Visible && _welcome.Visible, "home closes the reader");
-            Check(_homeCards.Controls.Count > 0, "home shows the book card");
+            Check(!ReaderShown && !_reader.Visible && !_controlCard.Visible && _welcome.Visible, "home closes the reader (no player bar on home)");
+            Check(_homeWebMode ? LastHomeModelForTest?["items"] is List<Dictionary<string, object?>> hi && hi.Any(x => (string?)x["kind"] == "book")
+                               : _homeCards.Controls.Count > 0, "home shows the book card");
             if (_journal != null)
                 Check(JournalEntries.Any(e => e.Kind == JournalEntry.Pages && e.CourseId == "book:" + book1.Id && e.Score >= 1), "pages in the study journal");
             Until(() => false, 600); SaveSmokeShot(this, "books-home");
