@@ -582,11 +582,11 @@ internal sealed partial class MainForm
 
                 c.AudioPreset = null;   // مؤثر الدورة يغلب العام؛ الفحص هنا للعام
                 string? dev = Afx.OutputDeviceId; int syncMs = Afx.SyncMs;
-                var mine = new FxPreset { Id = "user:sync", Name = "من الجهاز الآخر", Params = new FxParams { PresenceDb = 4 } };
-                var other = new AudioFxSettings { PresetId = mine.Id, IbadaLevel = 40, UserPresets = new() { mine }, OutputDeviceId = "جهاز آخر", SyncMs = 300 };
-                _library.AudioFx = SharedAudioFx.From(other, Stamp.Next(DateTime.UtcNow.AddMinutes(1)));
+                var syncPreset = new FxPreset { Id = "user:sync", Name = "من الجهاز الآخر", Params = new FxParams { PresenceDb = 4 } };
+                var otherDevice = new AudioFxSettings { PresetId = syncPreset.Id, IbadaLevel = 40, UserPresets = new() { syncPreset }, OutputDeviceId = "جهاز آخر", SyncMs = 300 };
+                _library.AudioFx = SharedAudioFx.From(otherDevice, Stamp.Next(DateTime.UtcNow.AddMinutes(1)));
                 PullSharedAudioFx();
-                Check(Afx.PresetId == mine.Id && Afx.IbadaLevel == 40 && Afx.UserPresets.Any(p => p.Id == mine.Id), "AX-11 pulled: " + Afx.PresetId);
+                Check(Afx.PresetId == syncPreset.Id && Afx.IbadaLevel == 40 && Afx.UserPresets.Any(p => p.Id == syncPreset.Id), "AX-11 pulled: " + Afx.PresetId);
                 Check(Afx.OutputDeviceId == dev && Afx.SyncMs == syncMs, "AX-11 device settings must stay local");
                 Check(_fx.Chain.Params.PresenceDb == 4, "AX-11 pulled preset is heard");
                 var before = _library.AudioFx!.UpdatedUtc;
