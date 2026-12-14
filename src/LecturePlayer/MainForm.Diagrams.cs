@@ -260,7 +260,7 @@ internal sealed partial class MainForm
     private DiagramView EnsureDiagramView()
     {
         if (_dgView is { IsDisposed: false } existing) return existing;
-        var v = new DiagramView { Visible = false };
+        var v = new DiagramView { Visible = false, Light = _settings.DiagramLight };
         v.Message += m => { if (!IsDisposed) BeginInvoke(() => OnDiagramMessage(m)); };
         _videoArea.Controls.Add(v);
         _dgView = v;
@@ -293,6 +293,10 @@ internal sealed partial class MainForm
                 break;
             case "rename":
                 if (_dgBook is { } rb) { RenameShelfItem(rb); PushDiagramInfo(); }
+                break;
+            case "theme":
+                _settings.DiagramLight = m.GetProperty("light").GetBoolean();
+                SaveSettings();
                 break;
             case "play":
                 if (_dgBook is { } pb && DiagramLecture(pb) is { } lec) PlayGroup(lec);

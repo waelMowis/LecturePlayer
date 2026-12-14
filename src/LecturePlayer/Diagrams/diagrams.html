@@ -22,6 +22,15 @@ body{display:flex;flex-direction:column}
 .btn:hover{background:#3a3a3f}
 .btn[hidden]{display:none}
 iframe{flex:1;border:0;width:100%;background:#1e1e1e;display:block}
+body.light,body.light iframe{background:#fff;color:#333}
+body.light .dbar{background:#f3f3f3;border-color:#d4d4d4}
+body.light .dbar .name{color:#1e1e1e}
+body.light .chip{background:#e4e4e6;color:#555}
+body.light .chip.link{color:#0b7d8c}
+body.light .ok{color:#2e8b2e}
+body.light .ok.busy{color:#777}
+body.light .btn{background:#fff;border-color:#c8c8c8;color:#222}
+body.light .btn:hover{background:#e8e8ea}
 #print{display:none}
 @media print{
   @page{margin:0}
@@ -40,6 +49,7 @@ iframe{flex:1;border:0;width:100%;background:#1e1e1e;display:block}
   <button class="btn" id="send">🖼 أرسل صورة إلى ▾</button>
   <button class="btn" id="export">📤 صدّر ▾</button>
   <button class="btn" id="files">📂 مخططاتي ▾</button>
+  <button class="btn" id="theme"></button>
 </div>
 <iframe id="f" src="about:blank"></iframe>
 <div id="print"><img id="printImg" alt=""></div>
@@ -48,7 +58,9 @@ iframe{flex:1;border:0;width:100%;background:#1e1e1e;display:block}
 const $ = id => document.getElementById(id);
 const f = $('f');
 const post = m => { try { window.chrome.webview.postMessage(m); } catch (e) { } };
-const EDITOR = 'drawio/index.html?embed=1&proto=json&configure=1&lang=ar&dark=1&spin=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0&offline=1&stealth=1&pwa=0&splash=0';
+const EDITOR = 'drawio/index.html?embed=1&proto=json&configure=1&lang=ar&spin=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0&offline=1&stealth=1&pwa=0&splash=0&dark=';
+// النمط: غامق افتراضيًا، وزرار ☀/☾ يبدّل (مسار بيفتكر الاختيار ويفتح بيه المرة الجاية)
+let light = new URLSearchParams(location.search).get('light') === '1';
 // إعدادات المحرر: خط «مسار»، ولا روابط خارجية ولا حفظ في خدمات أخرى (مسار هو اللي بيحفظ ويزامن)
 const CONFIG = {
   css: "@font-face{font-family:'Readex Pro';src:url(/ReadexPro.ttf)}" +
@@ -99,6 +111,7 @@ window.addEventListener('message', e => {
     case 'autosave':
       if (loadedId == null || typeof m.xml !== 'string') break;
       pending = m.xml;
+      if (doc) doc.xml = m.xml;   // لو المحرر اتفتح تاني (تبديل النمط) يرجع بآخر نسخة
       state('… يُحفظ', 'busy');
       clearTimeout(timer);
       timer = setTimeout(flushNow, 600);
@@ -124,6 +137,24 @@ $('link').onclick = () => menu('link', $('link'));
 $('name').onclick = () => post({ t: 'rename' });
 $('play').onclick = () => post({ t: 'play' });
 
+function applyTheme() {
+  document.body.classList.toggle('light', light);
+  const t = $('theme');
+  t.textContent = light ? '☾ غامق' : '☀ فاتح';
+  t.title = light ? 'حوّل المخططات للنمط الغامق' : 'حوّل المخططات للنمط الفاتح';
+}
+function startEditor() { editorReady = false; loadedId = null; f.src = EDITOR + (light ? '0' : '1'); }
+function setTheme(on) {
+  if (on === light) return 'same';
+  flushNow();
+  light = on;
+  applyTheme();
+  post({ t: 'theme', light: light });
+  startEditor();
+  return 'ok';
+}
+$('theme').onclick = () => setTheme(!light);
+
 window.masar = {
   /** يفتح مخططًا: {id, xml, title, link, canPlay} */
   open(d) { flushNow(); doc = d; show(d); loadDoc(); return 'ok'; },
@@ -146,12 +177,16 @@ window.masar = {
   },
   endPrint() { $('printImg').removeAttribute('src'); return 'ok'; },
   ready() { return editorReady; },
+  /** النمط الفاتح (true) أو الغامق (false) */
+  setTheme(on) { return setTheme(!!on); },
+  isLight() { return light; },
   loadedId() { return loadedId; }
 };
 
 state('');
 show({ title: '', link: '', canPlay: false });
-f.src = EDITOR;
+applyTheme();
+startEditor();
 post({ t: 'ready' });
 }
 </script>
