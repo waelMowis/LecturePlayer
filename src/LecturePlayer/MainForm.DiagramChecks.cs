@@ -157,7 +157,7 @@ internal sealed partial class MainForm
                         string dark = Eval("(() => { const w = document.getElementById('f').contentWindow; return String(!!(w.Editor && w.Editor.isDarkMode && w.Editor.isDarkMode())); })()") ?? "";
                         if (dark != (light ? "false" : "true")) return "نمط المحرر: " + dark;
                         if (!Until(() => (Eval("document.getElementById('f').contentWindow.document.body.innerText") ?? "").Contains("المتصفح يرسل الطلب"), 10_000)) return "المخطط اختفى بعد التبديل";
-                        if (Eval("document.body.classList.contains('light')") != (light ? "true" : "false")) return "الشريط";
+                        if (Eval("document.documentElement.dataset.theme") != (light ? "light" : "dark")) return "الشريط";
                         if (light) Shot("diagram-light");
                     }
                     return File.ReadAllText(b.LocalPath).Contains("المتصفح يرسل الطلب") ? null : "الملف";

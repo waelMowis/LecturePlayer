@@ -8,29 +8,23 @@
 -->
 <style>
 @font-face{font-family:'Readex Pro';src:url(ReadexPro.ttf)}
+/* ألوان الشريط: متغيرات، والنمط بيتحدد بـ data-theme على <html> (dark | light) — نظام ثيمات مسار يقدر يتحكم فيه */
+:root{--bg:#1e1e1e;--panel:#1b1b1d;--chip:#303034;--btn:#303034;--btn-hover:#3a3a3f;--text:#ccc;--strong:#fff;--btn-text:#eee;--muted:#bbb;--accent:#56b6c2;--ok:#89d185;--busy:#9d9d9d;--bad:#f14c4c;--border:#36363a;--btn-border:#444}
+:root[data-theme=light]{--bg:#f7f8fa;--panel:#ffffff;--chip:#eceef2;--btn:#ffffff;--btn-hover:#eceef2;--text:#1f2328;--strong:#1f2328;--btn-text:#1f2328;--muted:#5c6470;--accent:#0067c0;--ok:#1a7f37;--busy:#5c6470;--bad:#cf222e;--border:#d8dce2;--btn-border:#d8dce2}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#1e1e1e;color:#ccc;font-family:'Readex Pro',sans-serif;font-size:13px;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:'Readex Pro',sans-serif;font-size:13px;overflow:hidden}
 body{display:flex;flex-direction:column}
-.dbar{height:40px;flex:none;border-top:1px solid #36363a;border-bottom:1px solid #36363a;background:#1b1b1d;display:flex;align-items:center;gap:10px;padding:0 10px;white-space:nowrap;user-select:none}
-.dbar .name{font-weight:600;color:#fff;font-size:14px;overflow:hidden;text-overflow:ellipsis;max-width:32%;cursor:pointer}
-.chip{background:#303034;border-radius:12px;padding:3px 10px;color:#bbb;font-size:12px;overflow:hidden;text-overflow:ellipsis;max-width:30%;cursor:pointer}
-.chip.link{color:#56b6c2}
-.ok{color:#89d185;font-size:12px}
-.ok.busy{color:#9d9d9d}.ok.bad{color:#f14c4c}
+.dbar{height:40px;flex:none;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--panel);display:flex;align-items:center;gap:10px;padding:0 10px;white-space:nowrap;user-select:none}
+.dbar .name{font-weight:600;color:var(--strong);font-size:14px;overflow:hidden;text-overflow:ellipsis;max-width:32%;cursor:pointer}
+.chip{background:var(--chip);border-radius:12px;padding:3px 10px;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;max-width:30%;cursor:pointer}
+.chip.link{color:var(--accent)}
+.ok{color:var(--ok);font-size:12px}
+.ok.busy{color:var(--busy)}.ok.bad{color:var(--bad)}
 .dbar .sp{flex:1}
-.btn{height:28px;border-radius:6px;background:#303034;border:1px solid #444;color:#eee;padding:0 12px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-family:inherit;cursor:pointer}
-.btn:hover{background:#3a3a3f}
+.btn{height:28px;border-radius:6px;background:var(--btn);border:1px solid var(--btn-border);color:var(--btn-text);padding:0 12px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-family:inherit;cursor:pointer}
+.btn:hover{background:var(--btn-hover)}
 .btn[hidden]{display:none}
-iframe{flex:1;border:0;width:100%;background:#1e1e1e;display:block}
-body.light,body.light iframe{background:#fff;color:#333}
-body.light .dbar{background:#f3f3f3;border-color:#d4d4d4}
-body.light .dbar .name{color:#1e1e1e}
-body.light .chip{background:#e4e4e6;color:#555}
-body.light .chip.link{color:#0b7d8c}
-body.light .ok{color:#2e8b2e}
-body.light .ok.busy{color:#777}
-body.light .btn{background:#fff;border-color:#c8c8c8;color:#222}
-body.light .btn:hover{background:#e8e8ea}
+iframe{flex:1;border:0;width:100%;background:var(--bg);display:block}
 #print{display:none}
 @media print{
   @page{margin:0}
@@ -138,7 +132,7 @@ $('name').onclick = () => post({ t: 'rename' });
 $('play').onclick = () => post({ t: 'play' });
 
 function applyTheme() {
-  document.body.classList.toggle('light', light);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
   const t = $('theme');
   t.textContent = light ? '☾ غامق' : '☀ فاتح';
   t.title = light ? 'حوّل المخططات للنمط الغامق' : 'حوّل المخططات للنمط الفاتح';
