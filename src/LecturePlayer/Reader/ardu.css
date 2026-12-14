@@ -3,7 +3,7 @@
 .ard-win .sci-win-h { padding: 6px 10px; gap: 10px; }
 .ard-win .sci-win-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ard-win .sci-win-act button { height: 32px; padding: 0 12px; }
-.ard-win .sci-win-act .ard-run { min-width: 132px; background: #2f9e44; }
+.ard-win .sci-win-act .ard-run { min-width: 132px; background: #27803a; }
 .ard-win.ard-running .sci-win-act .ard-run { background: #c92a2a; }
 .ard-win .sci-win-act .ard-full.on { background: #1971c2; color: #fff; }
 .ard-win .sci-win-credit { padding: 2px 12px; font-size: 10.5px; }
@@ -191,6 +191,7 @@
 .ard-plot { flex: 1; min-width: 0; display: block; width: 100%; height: 100%; }
 .ard-sinrow { display: flex; gap: 6px; padding: 6px 8px; }
 .ard-sin { flex: 1; height: 30px; border-radius: 7px; padding: 0 10px; }
+.ard-sin::placeholder { color: #9a9a9a; }
 
 /* القوائم المنبثقة ومعرض الأمثلة */
 .ard-menu { position: absolute; z-index: 20; min-width: 200px; max-height: 70vh; overflow: auto; padding: 5px; border-radius: 10px; background: #313338; border: 1px solid #ffffff1c; box-shadow: 0 10px 34px #000a; display: flex; flex-direction: column; gap: 2px; direction: rtl; }
@@ -222,4 +223,14 @@
   .ard-seg span:not(.ic) { display: none; }
   .ard-side { width: 340px !important; }
   .ard-insp { width: 230px; }
+}
+/* محاكي أردوينو بيفضل غامق في كل الثيمات (زي محررات الكود): ألوان الثيم جوه نافذته ترجع للغامق،
+   عشان الأجزاء الغامقة الثابتة (شريط الأدوات، الكود، الشاشة التسلسلية) ما يبقاش عليها كلام غامق. */
+html[data-theme]:not([data-theme=dark]) .ard-win {
+  color-scheme: dark;
+  --bg: #1e1f22; --panel: #2b2d31; --panel-light: #36393f; --text: #e6e6e6; --muted: #a0a6ac; --accent: #4fc3f7;
+  --th-window: #1e1f22; --th-back: #232428; --th-panel: #2b2d31; --th-panel-light: #36393f; --th-border: #3c3f45;
+  --th-text: #e6e6e6; --th-muted: #a0a6ac; --th-strong: #ffffff; --th-accent: #1971c2; --th-accent-dark: #0e3e68; --th-sel-text: #ffffff;
+  --th-success: #69db7c; --th-danger: #ff8787; --th-warning: #ffd43b; --th-input: #1a1b1e; --th-input-border: #4a4d55;
+  --th-menu: #2b2d31; --th-menu-border: #46464a;
 }

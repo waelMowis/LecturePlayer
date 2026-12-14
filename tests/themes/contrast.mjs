@@ -1,0 +1,205 @@
+// تباين الألوان في كل صفحات «مسار» (WebView2) في كل الثيمات: غامق، فاتح، أزرق، ورقي.
+// الألوان بتتقرا من src/LecturePlayer/UI/Palette.cs نفسه، والثيم بيتحط على الصفحة بنفس طريقة ThemeManager.Script،
+// والفحص نفسه (UI/Web/contrast-audit.js) هو اللي البرنامج بيشغّله في TH-09.
+// التشغيل: node tests/themes/contrast.mjs  [--shots DIR]
+// أي نص لونه قريب من خلفيته (أقل من 4.5، أو 3 للكبير/التلميح) = فشل، مع اسم العنصر ولونه.
+import { createRequire } from "module";
+import http from "http"; import fs from "fs"; import path from "path"; import { fileURLToPath } from "url";
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.resolve(here, "../../src/LecturePlayer");
+const shotsAt = process.argv.indexOf("--shots");
+const SHOTS = shotsAt > 0 ? path.resolve(process.argv[shotsAt + 1]) : null;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+
+function loadPlaywright() {
+  for (const p of [process.env.PLAYWRIGHT_PATH, "playwright", path.resolve(here, "../notebooks/node_modules/playwright"), "/opt/node-tools/node_modules/playwright"]) {
+    if (!p) continue; try { return require(p); } catch (e) { }
+  }
+  throw new Error("playwright not found (npm i playwright)");
+}
+
+// ---------------- الثيمات من Palette.cs ----------------
+export function palettes() {
+  const cs = fs.readFileSync(path.join(SRC, "UI/Palette.cs"), "utf8");
+  const out = [];
+  const re = /public static readonly Palette (\w+) = new\(\s*"(\w+)", "([^"]+)", IsDark: (true|false),([\s\S]*?)\);/g;
+  for (let m; (m = re.exec(cs));) {
+    const t = {};
+    for (const x of m[5].matchAll(/(\w+): (?:H\("#([0-9a-fA-F]{6})"\)|C\((\d+), (\d+), (\d+)\))/g))
+      t[x[1]] = x[2] ? "#" + x[2].toLowerCase() : "#" + [x[3], x[4], x[5]].map(v => (+v).toString(16).padStart(2, "0")).join("");
+    out.push({ key: m[2], name: m[3], dark: m[4] === "true", t });
+  }
+  if (out.length < 4) throw new Error("ما قدرتش أقرا الثيمات من Palette.cs");
+  return out;
+}
+// نفس Palette.CssVars
+const cssVars = t => `--th-window:${t.Window};--th-back:${t.Back};--th-panel:${t.Panel};--th-panel-light:${t.PanelLight};` +
+  `--th-border:${t.Border};--th-text:${t.Text};--th-muted:${t.Muted};--th-strong:${t.Strong};` +
+  `--th-accent:${t.Accent};--th-accent-dark:${t.AccentDark};--th-sel-text:${t.SelText};` +
+  `--th-success:${t.Success};--th-danger:${t.Danger};--th-warning:${t.Warning};` +
+  `--th-input:${t.Input};--th-input-border:${t.InputBorder};--th-menu:${t.MenuBack};--th-menu-border:${t.MenuBorder};`;
+// نفس ThemeManager.Script (بالظبط اللي البرنامج بيحطه)
+const themeScript = p => `(function(){var d=document.documentElement;if(!d||d.dataset.theme==='${p.key}')return;d.dataset.theme='${p.key}';d.dataset.themeDark='${p.dark ? 1 : 0}';` +
+  `d.style.cssText=(d.style.cssText||'').replace(/--th-[^;]*;?/g,'')+'${cssVars(p.t)}';d.style.colorScheme='${p.dark ? "dark" : "light"}';` +
+  `try{window.dispatchEvent(new CustomEvent('masartheme',{detail:{theme:'${p.key}',dark:${p.dark}}}));}catch(e){}})();`;
+
+// ---------------- خادم محلي لملفات الصفحات ----------------
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".ttf": "font/ttf", ".svg": "image/svg+xml" };
+function serve() {
+  return new Promise(r => {
+    const s = http.createServer((q, res) => {
+      let u = decodeURIComponent(q.url.split("?")[0]);
+      if (u === "/ytsearch/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u.startsWith("/ytsearch/")) u = "/UI/Web/" + u.slice(10);
+      const f = path.join(SRC, u);
+      if (!f.startsWith(SRC)) { res.statusCode = 403; res.end(); return; }
+      fs.readFile(f, (e, d) => { if (e) { res.statusCode = 404; res.end(); return; } res.setHeader("Content-Type", types[path.extname(f)] || "application/octet-stream"); res.end(d); });
+    });
+    s.listen(0, "127.0.0.1", () => r(s));
+  });
+}
+
+// ---------------- الصفحات وحالاتها ----------------
+const SAMPLE = [
+  { url: "https://youtu.be/a1", title: "شرح البرمجة الكائنية بلغة سي شارب — الدرس الأول", channel: "قناة الدروس", views: "12 ألف مشاهدة", ago: "قبل شهرين", ms: 1830000, kind: "video" },
+  { url: "https://youtu.be/a2", title: "Entity Framework Core كامل", channel: "Eng. Doaa", views: "3 آلاف مشاهدة", ago: "قبل سنة", ms: 7260000, kind: "video", have: { text: "في مكتبتك · شوهد 40%", pct: 40 } },
+  { url: "https://youtube.com/playlist?list=p1", title: "دورة ASP.NET من الصفر", channel: "قناة الدروس", kind: "playlist", count: 42 },
+];
+const PAGES = [
+  {
+    name: "ytsearch", url: "/ytsearch/ytsearch.html",
+    ready: () => !!window.masarYt,
+    states: {
+      "فاضية + نص مكتوب": async page => { await page.fill("#q", "شسيشسيشسيشسيشس"); await page.evaluate(() => document.activeElement.blur()); },
+      "تلميح الخانة": async page => { await page.fill("#q", ""); },
+      "نتائج + تحديد": async page => {
+        await page.fill("#q", "سي شارب");
+        await page.evaluate(s => window.masarYt({ state: { q: "سي شارب", items: s, more: true, dest: "C# Advanced — Eng. Doaa Amin", menu: [{ key: "c1", label: "المكتبة" }, { key: "-" }, { key: "#", label: "دوراتك" }, { key: "c2", label: "3 · Advanced C#", on: true }] } }), SAMPLE);
+        await page.click('.it[data-i="0"] .cb');
+        await page.hover('.it[data-i="0"]');
+      },
+      "قائمة «أضف ▾»": async page => { await page.click('.it[data-i="0"] [data-a="menu"]'); await page.hover("#menu .k"); },
+      "رسالة نجاح": async page => { await page.evaluate(() => window.masarYt({ toast: "أُضيف فيديو واحد إلى «3 · Advanced C#»" })); },
+      "رسالة خطأ": async page => { await page.evaluate(() => window.masarYt({ toast: "تعذّر الإضافة", err: true })); },
+      "قائمة تشغيل مفتوحة": async page => {
+        await page.evaluate(() => window.masarYt({ state: { view: "playlist", pl: { url: "p1", title: "دورة ASP.NET من الصفر", channel: "قناة الدروس", entries: [{ url: "e1", title: "المقدمة", ms: 300000 }, { url: "e2", title: "الإعداد", ms: 600000, have: { text: "x" } }] } } }));
+        await page.click('.rows .r[data-i="0"] .cb');
+      },
+      "بدون إنترنت": async page => { await page.evaluate(() => window.masarYt({ state: { view: "results", pl: null, offline: true, items: [] } })); },
+    },
+  },
+  {
+    name: "calendar", url: "/Calendar/calendar.html",
+    host: true,
+    ready: () => !!(window.masar && document.querySelector(".fc")),
+    states: {
+      "شهر": async page => { await page.evaluate(() => window.masar.init({ lib: [{ id: "c1", name: "C# Advanced", title: "C# Advanced", color: "#7c5cc4", lectures: [{ id: "l1", title: "المقدمة", groupId: "g1", done: true }, { id: "l2", title: "الوراثة", groupId: "g2" }] }], view: "dayGridMonth" })); },
+      "أسبوع": async page => { await page.click('#views button[data-view="timeGridWeek"]'); },
+      "جدول": async page => { await page.click('#views button[data-view="listWeek"]'); },
+      "مهمة جديدة": async page => { await page.click("#btnNew"); await page.fill("#edName", "مراجعة الدرس"); },
+      "تفاصيل موعد": async page => {
+        await page.keyboard.press("Escape"); await page.evaluate(() => { document.querySelectorAll(".modal").forEach(m => m.hidden = true); });
+        await page.click('#views button[data-view="timeGridWeek"]'); await page.waitForTimeout(200);
+        await page.click(".fc-timegrid-event"); await page.waitForTimeout(150);
+      },
+      "توزيع دورة": async page => { await page.mouse.click(5, 5); await page.evaluate(() => window.masar.openDistribute("c1")); await page.evaluate(() => window.masar.onDistPreview("٣٠ محاضرة على ٥ أسابيع")); },
+      "تقرير الأسبوع": async page => {
+        await page.evaluate(() => { document.querySelectorAll(".modal").forEach(m => m.hidden = true); window.masar.showReport({ from: "2026-12-12", fromText: "12 ديسمبر", toText: "18 ديسمبر", planned: 10, done: 6, classes: 3, attended: 2, absent: 1, studyText: "4 س 20 د",
+          kinds: [{ name: "محاضرة", planned: 6, done: 4 }], overdue: [{ title: "حل التمارين", when: "الأحد" }] }); });
+      },
+      "رسالة": async page => { await page.evaluate(() => { document.querySelectorAll(".modal").forEach(m => m.hidden = true); window.masar.toast("اتحفظ"); }); },
+    },
+  },
+  {
+    name: "reader", url: "/Reader/reader.html",
+    host: true,
+    ready: () => !!window.masar,
+    states: {
+      "دفتر": async page => {
+        await page.evaluate(() => { const now = Date.now(); window.masar.open({ format: "board", gen: 1, title: "دفتر الاختبار", board: JSON.stringify({ v: 1, kind: "notebook", title: "دفتر الاختبار", u: now, sec: "s1", sections: [{ id: "s1", name: "المقطع الأول", color: "#1971c2" }], pages: [{ id: "p1", w: 595, h: 842, bg: "white", pat: "lines", name: "", sec: "s1", d: now }] }) }); });
+        await page.waitForFunction(() => document.querySelector(".bd-page"), null, { timeout: 15000 }).catch(() => { });
+      },
+      "القلم": async page => { await page.evaluate(() => window.masar.nbCmd("pen")); },
+      "تحويل الكتابة إلى نص": async page => {
+        await page.evaluate(() => { const { Ink } = window.masar.inkTest(); const B = window.masar.boardTest(); const id = B.vis()[0].id;
+          Ink.doc.add?.(id, { t: "stroke", pts: [[100, 100], [200, 120], [300, 100]], c: "#000", w: 3 }); });
+        await page.click(".bd-tools button:has-text('إلى نص')").catch(() => { });
+        await page.waitForSelector(".ink-ai-dlg", { timeout: 4000 }).catch(() => { });
+      },
+      "الأدوات العلمية": async page => { await page.evaluate(() => { document.querySelector(".ink-ai-dlg")?.remove(); window.masar.sciTest().Sci.open(); }); },
+      "ترتيب الصفحات": async page => { await page.evaluate(() => { window.masar.sciTest().Sci.close(); window.masar.pageEditor(); }); await page.waitForTimeout(400); },
+      "محاكي أردوينو": async page => {
+        await page.evaluate(() => { document.querySelector("#pageEditor")?.setAttribute("hidden", ""); window.__ardu = window.masar.sciTest().Sci.ardu.open({ code: "void setup(){}\nvoid loop(){}", title: "تجربة" }); });
+        await page.waitForSelector(".ard-win", { timeout: 8000 }).catch(() => { });
+        await page.waitForTimeout(600);
+      },
+    },
+  },
+];
+
+// جسر WebView2 وهمي: الصفحات بتبعت رسائل وبتستنى ردود بسيطة
+function bridge() {
+  window.__posted = [];
+  window.chrome = window.chrome || {};
+  window.chrome.webview = {
+    postMessage(s) {
+      const m = typeof s === "string" ? JSON.parse(s) : s; window.__posted.push(m);
+      if (m.t === "range" && window.masar && window.masar.onEvents) {
+        const d = new Date(); const ymd = x => x.toISOString().slice(0, 10);
+        setTimeout(() => window.masar.onEvents(m.id, [
+          { id: "e1", title: "محاضرة EF Core", start: ymd(d) + "T10:00:00", end: ymd(d) + "T11:30:00", color: "#3b82c4", kind: "lecture" },
+          { id: "e2", title: "مهمة: حل التمارين", start: ymd(d), allDay: true, color: "#c48a2f", kind: "task" },
+          { id: "e3", title: "اختبار", start: ymd(d) + "T14:00:00", end: ymd(d) + "T15:00:00", color: "#c4564a", kind: "exam", done: true }]), 5);
+      }
+    },
+    addEventListener() { }, removeEventListener() { }
+  };
+}
+
+const { chromium } = loadPlaywright();
+const srv = await serve();
+const base = `http://127.0.0.1:${srv.address().port}`;
+const exe = process.env.CHROME_PATH || (fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
+const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
+const audit = fs.readFileSync(path.join(SRC, "UI/Web/contrast-audit.js"), "utf8");
+const only = process.argv.slice(2).filter(a => !a.startsWith("--") && a !== (SHOTS && process.argv[shotsAt + 1]));
+let fails = 0, checks = 0;
+const errors = [];
+
+for (const p of palettes()) {
+  for (const pg of PAGES) {
+    if (only.length && !only.some(o => pg.name.includes(o) || p.key.includes(o))) continue;
+    const ctx = await browser.newContext({ viewport: { width: 1180, height: 760 }, colorScheme: p.dark ? "dark" : "light" });
+    const page = await ctx.newPage();
+    page.on("pageerror", e => errors.push(`${pg.name}/${p.key}: ${e.message}`));
+    await page.addInitScript(bridge);
+    // زي البرنامج: الثيم بيتحط بدري قبل أول رسم (AddScriptToExecuteOnDocumentCreated + DOMContentLoaded)
+    await page.addInitScript(`(${(s) => { const run = () => { try { (0, eval)(s); } catch (e) { } }; run(); document.addEventListener("DOMContentLoaded", run); }})(${JSON.stringify(themeScript(p))})`);
+    await page.goto(base + pg.url);
+    await page.waitForFunction(pg.ready, null, { timeout: 20000 });
+    await page.addScriptTag({ content: audit });
+    for (const [state, setup] of Object.entries(pg.states)) {
+      checks++;
+      let bad;
+      try {
+        await setup(page);
+        await page.waitForTimeout(150);
+        bad = await page.evaluate(() => window.__masarContrast());
+      } catch (e) { bad = [{ sel: "(فشل تجهيز الحالة)", text: String(e.message).slice(0, 120), ratio: 0, min: 0 }]; }
+      const tag = `${p.key.padEnd(5)} ${pg.name} «${state}»`;
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${pg.name}-${p.key}-${checks}.png`) });
+      if (bad.length) {
+        fails++;
+        console.log(`✗ ${tag}`);
+        for (const b of bad.slice(0, 12)) console.log(`    ${b.ratio} < ${b.min}  ${b.fg} على ${b.bg}  ${b.sel}  «${b.text}»`);
+        if (bad.length > 12) console.log(`    … و${bad.length - 12} غيرهم`);
+      } else console.log(`✓ ${tag}`);
+    }
+    await ctx.close();
+  }
+}
+await browser.close(); srv.close();
+if (errors.length) console.log("أخطاء الصفحات:\n  " + errors.slice(0, 10).join("\n  "));
+console.log(`\n${checks - fails}/${checks} حالة بدون مشاكل تباين`);
+process.exit(fails ? 1 : 0);

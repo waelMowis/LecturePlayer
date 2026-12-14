@@ -84,7 +84,8 @@ body.noside #side { display: none; }
 /* FullCalendar */
 .fc { color: var(--text); }
 .fc .fc-col-header-cell-cushion, .fc .fc-daygrid-day-number { color: var(--text); text-decoration: none; padding: 6px 8px; }
-.fc .fc-day-other .fc-daygrid-day-number { color: #5d5d62; }
+.fc .fc-day-other .fc-daygrid-day-top { opacity: 1; }
+.fc .fc-day-other .fc-daygrid-day-number { color: var(--muted); }
 .fc .fc-day-today .fc-daygrid-day-number { background: var(--accent); color: #fff; border-radius: 999px; min-width: 26px; text-align: center; margin: 4px; padding: 2px 6px; }
 .fc .fc-timegrid-slot-label-cushion, .fc .fc-timegrid-axis-cushion { color: var(--muted); font-size: 12px; }
 .fc .fc-timegrid-slot { height: 2.6em; }
@@ -92,8 +93,9 @@ body.noside #side { display: none; }
 .fc-daygrid-event-dot { display: none; }
 .fc .fc-daygrid-dot-event { background: var(--evc, #444); color: #fff; }
 .fc .fc-daygrid-dot-event:hover { filter: brightness(1.15); background: var(--evc, #444); }
-.fc-event.done { opacity: .55; }
-.fc-event.done .fc-event-title { text-decoration: line-through; }
+.fc-event.done { opacity: 1; }
+.fc-list-event.done td { color: var(--muted); }
+.fc-event.done .fc-event-title, .fc-event.done .ttl { text-decoration: line-through; }
 .fc .fc-list { border-radius: 10px; overflow: hidden; }
 .fc .fc-list-day-cushion { background: var(--panel2); }
 .fc .fc-list-event:hover td { background: var(--panel2); }
@@ -102,7 +104,7 @@ body.noside #side { display: none; }
 .fc .fc-popover-header { background: #303034; color: var(--text); }
 .fc .fc-highlight { background: var(--fc-highlight-color); }
 .evx { display: flex; gap: 4px; align-items: center; overflow: hidden; white-space: nowrap; }
-.evx .tm { opacity: .85; flex: none; }
+.evx .tm { flex: none; }
 .evx.month .tm { font-size: 11px; margin-inline-start: auto; }
 .evx .ttl { overflow: hidden; text-overflow: ellipsis; }
 
@@ -167,7 +169,6 @@ html[data-theme]:not([data-theme=dark]) .menu, html[data-theme]:not([data-theme=
 html[data-theme]:not([data-theme=dark]) .sheet { background: var(--th-panel); border-color: var(--th-border); }
 html[data-theme]:not([data-theme=dark]) .fc .fc-popover-header { background: var(--th-panel-light); }
 html[data-theme]:not([data-theme=dark]) .lec .bar, html[data-theme]:not([data-theme=dark]) #rpBody .meter { background: var(--th-panel-light); }
-html[data-theme]:not([data-theme=dark]) .fc .fc-day-other .fc-daygrid-day-number { color: color-mix(in srgb, var(--th-muted) 60%, var(--th-back)); }
 html[data-theme]:not([data-theme=dark]) .fc .fc-more-link { color: var(--th-accent); }
 html[data-theme]:not([data-theme=dark]) .chip.on { color: var(--th-sel-text); }
 html[data-theme]:not([data-theme=dark]) #toast { background: var(--th-panel); border-color: var(--th-border); }

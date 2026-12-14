@@ -17,7 +17,7 @@ button:disabled{opacity:.45;cursor:default}
 .sbox{flex:1;display:flex;align-items:center;gap:8px;background:var(--in);border:1px solid var(--bd);border-radius:6px;height:38px;padding-inline:10px;color:#fff;font-size:15px}
 .sbox:focus-within{border-color:var(--ac)}
 .sbox svg{flex:none}
-.sbox input{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit;height:100%;user-select:text}
+.sbox input{flex:1;background:transparent;border:0;outline:0;color:inherit;font:inherit;height:100%;user-select:text}
 .sbox input::placeholder{color:#77777d}
 .btn{height:38px;border-radius:6px;border:1px solid var(--bd);background:var(--pl);color:#fff;padding-inline:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:hover:not(:disabled){background:#3a3a3f}
@@ -116,6 +116,7 @@ html[data-theme]:not([data-theme=dark]) .rows div.r:hover { background: var(--th
 
 html[data-theme]:not([data-theme=dark]) .tab:hover,html[data-theme]:not([data-theme=dark]) .tab.on,html[data-theme]:not([data-theme=dark]) .back:hover{color:var(--th-strong)}
 html[data-theme]:not([data-theme=dark]) .btn.pri{color:#fff}
+html[data-theme]:not([data-theme=dark]) .it:hover .add{color:#fff}
 html[data-theme]:not([data-theme=dark]) .btn.pri:hover:not(:disabled){background:color-mix(in srgb,var(--th-accent) 85%,#000 15%)}
 html[data-theme]:not([data-theme=dark]) .menu{box-shadow:0 14px 34px rgba(0,0,0,.18)}
 html[data-theme]:not([data-theme=dark]) .toast{background:color-mix(in srgb,var(--th-success) 14%,var(--th-panel));border-color:color-mix(in srgb,var(--th-success) 45%,transparent);color:var(--th-text)}
