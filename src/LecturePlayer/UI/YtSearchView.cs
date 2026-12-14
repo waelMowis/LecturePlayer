@@ -60,6 +60,7 @@ internal sealed class YtSearchView : UserControl
             opts.ProfileName = "ytsearch";
             opts.IsInPrivateModeEnabled = true;
             await _web.EnsureCoreWebView2Async(env, opts);
+            ThemeManager.Attach(_web);
             var s = _web.CoreWebView2.Settings;
             s.AreDevToolsEnabled = false;
             s.IsStatusBarEnabled = false;

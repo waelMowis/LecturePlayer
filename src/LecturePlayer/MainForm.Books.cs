@@ -1539,7 +1539,7 @@ internal sealed partial class MainForm
             ctl.Click += (_, _) => OpenBook(b);
             ctl.Cursor = Cursors.Hand;
         }
-        card.MouseEnter += (_, _) => card.Fill = card.BackColor = Modern.Blend(Theme.PanelLight, Color.White, 0.06);
+        card.MouseEnter += (_, _) => card.Fill = card.BackColor = Theme.Lift(Theme.PanelLight, 0.06);
         card.MouseLeave += (_, _) => { if (!card.ClientRectangle.Contains(card.PointToClient(Cursor.Position))) card.Fill = card.BackColor = Theme.PanelLight; };
         SetTip(card, BookTooltip(b, false));
         return card;

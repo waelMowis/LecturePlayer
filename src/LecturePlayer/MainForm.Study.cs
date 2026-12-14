@@ -293,7 +293,7 @@ internal sealed partial class MainForm
             x -= 13;
         }
         var tr = new Rectangle(x - ts.Width, row.Y, ts.Width, row.Height);
-        TextRenderer.DrawText(g, item.Time, timeFont, tr, Modern.Blend(Theme.Accent, Color.White, 0.3),
+        TextRenderer.DrawText(g, item.Time, timeFont, tr, Theme.IsDark ? Modern.Blend(Theme.Accent, Color.White, 0.3) : Theme.Accent,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
         var nr = new Rectangle(row.X + 6, row.Y, tr.Left - 12 - row.X, row.Height);
         TextRenderer.DrawText(g, item.Note, lb.Font, nr, item.Note == "—" ? Theme.Muted : Theme.Text,
@@ -944,7 +944,7 @@ internal sealed partial class MainForm
             ctl.Click += Open;
             ctl.Cursor = Cursors.Hand;
         }
-        void Hover(bool on) { card.Fill = card.BackColor = on ? Modern.Blend(Theme.PanelLight, Color.White, 0.06) : Theme.PanelLight; }
+        void Hover(bool on) { card.Fill = card.BackColor = on ? Theme.Lift(Theme.PanelLight, 0.06) : Theme.PanelLight; }
         card.MouseEnter += (_, _) => Hover(true);
         card.MouseLeave += (_, _) =>
         {

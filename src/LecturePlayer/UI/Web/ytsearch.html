@@ -92,6 +92,35 @@ button:disabled{opacity:.45;cursor:default}
 .back{background:none;border:0;color:var(--mu);padding:0 0 0 6px;font-size:13px}
 .back:hover{color:#fff}
 .it[draggable=true]{cursor:grab}
+
+/* ===== ثيمات البرنامج (فاتح / أزرق / ورقي): البرنامج بيحط data-theme ومتغيرات --th-* على <html>. الغامق = الألوان اللي فوق ===== */
+html[data-theme]:not([data-theme=dark]){color-scheme:light;--win:var(--th-window);--bg:var(--th-back);--pn:var(--th-panel);--pl:var(--th-panel-light);--bd:var(--th-border);--tx:var(--th-text);--mu:var(--th-muted);--ac:var(--th-accent);--acd:var(--th-accent-dark);--ok:var(--th-success);--red:var(--th-danger);--in:var(--th-input)}
+html[data-theme-dark="1"]:not([data-theme=dark]){color-scheme:dark}
+html[data-theme]:not([data-theme=dark]) .sbox { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .sbox input::placeholder { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .btn { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .btn:hover:not(:disabled) { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .chip:hover { border-color: var(--th-input-border); }
+html[data-theme]:not([data-theme=dark]) .res::-webkit-scrollbar-thumb { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .cb { border: 1.5px solid var(--th-input-border); }
+html[data-theme]:not([data-theme=dark]) .meta h4 { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .foot { background: var(--th-back); }
+html[data-theme]:not([data-theme=dark]) .foot .dest button { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .menu { background: var(--th-menu); border: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .menu div.k:hover { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .menu hr { border-top: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .empty b { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .spin { border: 3px solid var(--th-border); border-top-color: var(--ac); }
+html[data-theme]:not([data-theme=dark]) .rows div.r { border-bottom: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .rows div.r:hover { background: var(--th-panel-light); }
+
+html[data-theme]:not([data-theme=dark]) .tab:hover,html[data-theme]:not([data-theme=dark]) .tab.on,html[data-theme]:not([data-theme=dark]) .back:hover{color:var(--th-strong)}
+html[data-theme]:not([data-theme=dark]) .btn.pri{color:#fff}
+html[data-theme]:not([data-theme=dark]) .btn.pri:hover:not(:disabled){background:color-mix(in srgb,var(--th-accent) 85%,#000 15%)}
+html[data-theme]:not([data-theme=dark]) .menu{box-shadow:0 14px 34px rgba(0,0,0,.18)}
+html[data-theme]:not([data-theme=dark]) .toast{background:color-mix(in srgb,var(--th-success) 14%,var(--th-panel));border-color:color-mix(in srgb,var(--th-success) 45%,transparent);color:var(--th-text)}
+html[data-theme]:not([data-theme=dark]) .toast.err{background:color-mix(in srgb,var(--th-danger) 12%,var(--th-panel));border-color:color-mix(in srgb,var(--th-danger) 45%,transparent);color:var(--th-text)}
+html[data-theme]:not([data-theme=dark]) .th{background:linear-gradient(135deg,color-mix(in srgb,var(--th-panel-light) 70%,#000 10%),var(--th-panel-light))}
 </style>
 </head>
 <body>

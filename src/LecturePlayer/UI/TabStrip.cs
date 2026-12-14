@@ -98,12 +98,12 @@ internal sealed class TabStrip : Control
     }
 
     // ألوان «عبادتي»: أخضر خفيف على الخلفية الداكنة
-    internal static readonly Color PinBack = Color.FromArgb(28, 52, 36);
-    internal static readonly Color PinBackHover = Color.FromArgb(36, 68, 46);
-    internal static readonly Color PinBackActive = Color.FromArgb(40, 92, 54);
-    internal static readonly Color PinBackFlash = Color.FromArgb(58, 150, 78);
-    internal static readonly Color PinBorder = Color.FromArgb(70, 130, 86);
-    internal static readonly Color PinText2 = Color.FromArgb(178, 228, 176);
+    internal static Color PinBack => Theme.Current.PinBack;
+    internal static Color PinBackHover => Theme.Current.PinBackHover;
+    internal static Color PinBackActive => Theme.Current.PinBackActive;
+    internal static Color PinBackFlash => Theme.Current.PinBackFlash;
+    internal static Color PinBorder => Theme.Current.PinBorder;
+    internal static Color PinText2 => Theme.Current.PinText;
     private int _hover = -1;
     private bool _hoverClose, _hoverSession, _hoverMore, _hoverAction;
     private int _visible;
@@ -270,7 +270,7 @@ internal sealed class TabStrip : Control
                 using var acc = new SolidBrush(Theme.Success);
                 g.FillRectangle(acc, _pinRect.Left + S(8), _pinRect.Bottom - S(3), _pinRect.Width - S(16), S(3));
             }
-            TextRenderer.DrawText(g, PinText, Font, _pinRect, flash || PinActive ? Color.White : PinText2,
+            TextRenderer.DrawText(g, PinText, Font, _pinRect, flash ? Color.White : PinActive ? Theme.Strong : PinText2,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
         }
 
@@ -283,7 +283,7 @@ internal sealed class TabStrip : Control
             g.FillPath(fill, path);
             g.DrawPath(pen, path);
         }
-        TextRenderer.DrawText(g, SessionText, Font, _sessionRect, SessionActive ? Color.White : Theme.Text,
+        TextRenderer.DrawText(g, SessionText, Font, _sessionRect, SessionActive ? Theme.SelText : Theme.Text,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft);
 
         if (!_actionRect.IsEmpty)
@@ -320,7 +320,7 @@ internal sealed class TabStrip : Control
                 }
             }
             var textRect = new Rectangle(c.Right + S(4), r.Top, r.Right - c.Right - S(10), r.Height);
-            TextRenderer.DrawText(g, it.Glyph + "  " + it.Title, Font, textRect, it.Active ? Color.White : Theme.Muted,
+            TextRenderer.DrawText(g, it.Glyph + "  " + it.Title, Font, textRect, it.Active ? Theme.Strong : Theme.Muted,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
             if (it.Active || hot)
             {
@@ -374,7 +374,7 @@ internal sealed class TabStrip : Control
             }
         }
         var tr = new Rectangle(close.Right + S(4), rect.Top, rect.Right - close.Right - S(10), rect.Height);
-        TextRenderer.DrawText(g, text, Font, tr, active ? Color.White : Theme.Text,
+        TextRenderer.DrawText(g, text, Font, tr, active ? Theme.Strong : Theme.Text,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
         // زر الإغلاق ظاهر دائمًا: إغلاق التقويم كان غير واضح
         if (hoverClose) using (var b = new SolidBrush(Theme.Danger)) g.FillEllipse(b, close);

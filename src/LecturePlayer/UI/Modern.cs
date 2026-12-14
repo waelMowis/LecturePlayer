@@ -170,8 +170,8 @@ internal sealed class GlyphButton : Control
             g.FillRectangle(b, IndicatorOnRight ? Width - 2 : 0, 0, 2, Height);
         }
         Color c = !Enabled ? Theme.Border
-            : ShowIndicator ? (_active || _hot ? Color.White : Theme.Muted)
-            : _active ? Theme.Accent : _hot ? Color.White : Theme.Text;
+            : ShowIndicator ? (_active || _hot ? Theme.Strong : Theme.Muted)
+            : _active ? Theme.Accent : _hot ? Theme.Strong : Theme.Text;
         if (!string.IsNullOrEmpty(Caption))
         {
             if (ShowIndicator && _hot && !_active)
@@ -272,7 +272,7 @@ internal class PillButton : Control, IButtonControl
                 text = _hot ? Theme.Text : Theme.Muted;
                 break;
             default:
-                fill = _down ? Theme.Border : _hot ? Modern.Blend(Theme.PanelLight, Color.White, 0.06) : Theme.PanelLight;
+                fill = _down ? Theme.Border : _hot ? Theme.Lift(Theme.PanelLight, 0.06) : Theme.PanelLight;
                 border = Modern.Blend(Theme.PanelLight, Theme.Border, 0.6);
                 break;
         }

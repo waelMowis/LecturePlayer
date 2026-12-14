@@ -225,7 +225,7 @@ internal partial class MainForm
         using var kit = new FormKit($"الخصائص — {title}", 700);
         if (st.Known < st.Videos && video == null)
             kit.Note($"⚠  {st.Videos - st.Known} فيديو مدتها غير معروفة بعد، فالمدة الكلية أقل من الحقيقية. تُعرف حين يقرؤها البرنامج في الخلفية، " +
-                     "أو حين تشغّل الفيديو إن كان على Google Drive أو OneDrive ولم ينزل على جهازك.", 40, Color.FromArgb(240, 180, 90));
+                     "أو حين تشغّل الفيديو إن كان على Google Drive أو OneDrive ولم ينزل على جهازك.", 40, Theme.Warning);
         foreach (var sec in rows.Select(r => r.Section).Distinct().ToList())
         {
             kit.Header(sec);

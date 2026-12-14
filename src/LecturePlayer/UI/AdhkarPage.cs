@@ -106,7 +106,7 @@ internal sealed class AdhkarPage : Panel
         ApplyTheme();
     }
 
-    private bool Light => _settings?.Invoke().ReaderLight == true;
+    private bool Light => _settings?.Invoke().ReaderLightFor(Theme.IsDark) == true;
     internal bool LightForTest => Light;
     internal Color CardColorForTest => _card.Fill;
     internal void ToggleThemeForTest() => ToggleTheme();
@@ -114,7 +114,8 @@ internal sealed class AdhkarPage : Panel
     private void ToggleTheme()
     {
         if (_settings == null) return;
-        _settings().ReaderLight = !_settings().ReaderLight;
+        _settings().ReaderLight = !Light;
+        _settings().ReaderThemeChosen = true;
         _saveSettings?.Invoke();
         ApplyTheme();
     }

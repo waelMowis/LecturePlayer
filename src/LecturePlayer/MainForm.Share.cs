@@ -30,7 +30,7 @@ internal partial class MainForm
                 if (p.PrivateLinks.Count > 0) lines.Add($"⚠ {p.PrivateLinks.Count} كتاب برابط خاص (غير منزّل): قد لا يستطيع المستلم فتحه — نزّلها أولًا إن أمكن");
                 if (p.Missing.Count > 0) lines.Add($"⚠ {p.Missing.Count} كتاب ملفه غير موجود على هذا الجهاز (سيُسجَّل اسمه فقط)");
                 info.Text = string.Join("\n", lines);
-                info.ForeColor = p.PrivateLinks.Count + p.Missing.Count > 0 ? Color.FromArgb(240, 180, 90) : Theme.Text;
+                info.ForeColor = p.PrivateLinks.Count + p.Missing.Count > 0 ? Theme.Warning : Theme.Text;
             }
             ann.CheckedChanged += (_, _) => Update();
             copies.CheckedChanged += (_, _) => Update();

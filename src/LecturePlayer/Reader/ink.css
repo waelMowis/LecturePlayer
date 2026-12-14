@@ -238,3 +238,44 @@ body.inkbar-left .bd-pages { padding-left: 80px; }
 .ink-ai-dlg button.primary { background: #1971c2; border-color: #1971c2; color: #fff; }
 .ink-ai-dlg .hint { color: #adb5bd; font-size: 12px; margin-top: 6px; }
 .bd-tools button.on { background: #1971c2; color: #fff; }
+
+/* ===================== ثيمات البرنامج (فاتح / أزرق / ورقي): لوحات الأدوات بألوان الثيم =====================
+   متولّد من ألوان الغامق اللي فوق (أدوات الرسم على الصفحة نفسها ألوانها زي ما هي). */
+html[data-theme]:not([data-theme=dark]) .ink-text.editing:empty::before { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) #inkbar { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) #inkbar .grip { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) #inkbar .colorbtn { border: 3px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) #inkbar .hr { background: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .ink-pop { background: var(--th-panel); color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) .ink-pop h4 { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .ink-pop .sw { border: 2px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .ink-pop .val { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .ink-pop .hint { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .ink-pop kbd { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .ink-pop td { border-bottom: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) #inksel { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) #inksel .sw { border: 2px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) #inktoast { background: var(--th-panel); color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) #pageEditor { background: var(--th-window); color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) .pe-bar { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) .pe-count { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .pe-card { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) .pe-num { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .pe-status { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) .pe-dialog, html[data-theme]:not([data-theme=dark]) .pe-menu { background: var(--th-panel); color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) #boardArea { background: var(--th-back); }
+html[data-theme]:not([data-theme=dark]) .bd-tools { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) .bd-tools .sep { background: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .bd-side-h { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .bd-name { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .pe-menu hr { border-top: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .nb-sec { background: var(--th-panel); }
+html[data-theme]:not([data-theme=dark]) .nb-sec:hover { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .nb-sec.on { background: color-mix(in srgb, var(--sc) 35%, var(--th-panel)); color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .nb-sec small { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .bd-card.nb-page { background: var(--th-back); }
+html[data-theme]:not([data-theme=dark]) .bd-card.nb-page small { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .bd-page.nb::after { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg textarea { background: var(--th-window); }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg button { background: var(--th-panel-light); border: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg .hint { color: var(--th-muted); }

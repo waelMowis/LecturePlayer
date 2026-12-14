@@ -85,7 +85,7 @@ internal static class AboutDialog
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         body.Controls.Add(icon);
 
-        Line(AppName, 20f, Color.White, FontStyle.Bold);
+        Line(AppName, 20f, Theme.Strong, FontStyle.Bold);
         Line(AppNameEn + "  ·  الإصدار " + version, 9.5f, Theme.Muted);
         Line("فيديوهاتك وكتبك وشروحك مرتّبة في مسار واضح، وتكمل من حيث توقفت", 9.5f, Theme.Text, top: 8);
 

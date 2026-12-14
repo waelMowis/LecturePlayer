@@ -123,7 +123,7 @@ internal sealed partial class MainForm
         int W = LogicalToDeviceUnits(400);
         var root = new Panel { Width = W, BackColor = Theme.MenuBack, RightToLeft = RightToLeft.Yes };
         var head = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(40), BackColor = Theme.MenuBack, Padding = new Padding(LogicalToDeviceUnits(12), 0, LogicalToDeviceUnits(12), 0) };
-        head.Controls.Add(new Label { Text = "الإشعارات", Dock = DockStyle.Fill, ForeColor = Color.White, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight });
+        head.Controls.Add(new Label { Text = "الإشعارات", Dock = DockStyle.Fill, ForeColor = Theme.Strong, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight });
         if (_notes.Count > 0)
         {
             var clear = new LinkLabel { Text = "مسح الكل", Dock = DockStyle.Left, AutoSize = true, LinkColor = Theme.Muted, ActiveLinkColor = Theme.Text, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, LogicalToDeviceUnits(11), 0, 0) };
@@ -342,7 +342,7 @@ internal sealed partial class MainForm
         var names = new Panel { Dock = DockStyle.Fill, BackColor = Theme.MenuBack, Padding = new Padding(0, LogicalToDeviceUnits(6), LogicalToDeviceUnits(10), 0) };
         names.Controls.Add(new Label { Text = a == null ? "غير مسجَّل" : (a.SharedDevice ? "جهاز مشترك · " : "جهازي الشخصي · ") + (AccountStatus.Length > 0 ? AccountStatus : "—"), Dock = DockStyle.Top, Height = LogicalToDeviceUnits(18), ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f), TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true });
         names.Controls.Add(new Label { Text = a?.Email ?? "سجّل الدخول لتتزامن مكتباتك وعبادتي بين أجهزتك", Dock = DockStyle.Top, Height = LogicalToDeviceUnits(20), ForeColor = Theme.Muted, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true });
-        names.Controls.Add(new Label { Text = a?.Name ?? "حسابك", Dock = DockStyle.Top, Height = LogicalToDeviceUnits(24), ForeColor = Color.White, Font = new Font("Segoe UI", 12f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true });
+        names.Controls.Add(new Label { Text = a?.Name ?? "حسابك", Dock = DockStyle.Top, Height = LogicalToDeviceUnits(24), ForeColor = Theme.Strong, Font = new Font("Segoe UI", 12f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true });
         head.Controls.Add(names);
         head.Controls.Add(pic);
         root.Controls.Add(head);
@@ -350,7 +350,7 @@ internal sealed partial class MainForm
 
         // الإحصائيات
         var s = ComputeProfileStats();
-        root.Controls.Add(new Label { Text = "إحصائياتك", Width = inner, Height = LogicalToDeviceUnits(24), ForeColor = Color.White, Font = new Font("Segoe UI", 10f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight, Margin = new Padding(0, LogicalToDeviceUnits(4), 0, 0) });
+        root.Controls.Add(new Label { Text = "إحصائياتك", Width = inner, Height = LogicalToDeviceUnits(24), ForeColor = Theme.Strong, Font = new Font("Segoe UI", 10f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight, Margin = new Padding(0, LogicalToDeviceUnits(4), 0, 0) });
         var grid = new TableLayoutPanel { ColumnCount = 2, Width = inner, AutoSize = true, BackColor = Theme.MenuBack, Margin = Padding.Empty };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -358,7 +358,7 @@ internal sealed partial class MainForm
         {
             var cell = new Panel { Width = inner / 2 - LogicalToDeviceUnits(6), Height = LogicalToDeviceUnits(52), BackColor = Theme.Panel, Margin = new Padding(LogicalToDeviceUnits(3)) };
             cell.Controls.Add(new Label { Text = caption, Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(18), ForeColor = Theme.Muted, Font = new Font("Segoe UI", 8.5f), TextAlign = ContentAlignment.MiddleCenter });
-            cell.Controls.Add(new Label { Text = value, Dock = DockStyle.Fill, ForeColor = color ?? Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter });
+            cell.Controls.Add(new Label { Text = value, Dock = DockStyle.Fill, ForeColor = color ?? Theme.Strong, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter });
             grid.Controls.Add(cell);
         }
         Stat($"{s.TodayMinutes:0} / {s.GoalMinutes} د", "مذاكرة اليوم", s.TodayMinutes >= s.GoalMinutes ? Theme.Success : null);
@@ -446,7 +446,7 @@ internal sealed class TopBarItem : ToolStripItem
         {
             var gr = new Rectangle((r.Width - dot) / 2, (r.Height - dot) / 2, dot, dot);
             using var f = Glyphs.Font(11.5f);
-            TextRenderer.DrawText(g, Glyph, f, gr, Badge > 0 ? Color.White : Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, Glyph, f, gr, Badge > 0 ? Theme.Strong : Theme.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             if (Badge > 0)
             {
                 string t = Badge > 9 ? "9+" : Badge.ToString();

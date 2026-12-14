@@ -908,6 +908,14 @@ public sealed class AppSettings
     /// <summary>التبويبات المفتوحة لكل مكتبة (المفتاح = مسار ملف المكتبة).</summary>
     public Dictionary<string, TabsState> OpenTabs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// ثيم البرنامج: auto (حسب ويندوز) / dark / light / blue / sepia. null = لسه ما اتحددش:
+    /// بيتحدد عند أول تشغيل (تثبيت جديد = auto، نسخة قديمة = dark).
+    /// </summary>
+    public string? Theme { get; set; }
+    /// <summary>اتعرض تنبيه «فيه ثيمات جديدة» (مرة واحدة لمستخدمي النسخ القديمة).</summary>
+    public bool ThemeHintShown { get; set; }
+
     /// <summary>خط فاصل بين كل الموضوعات في الشجرة.</summary>
     public bool TopicSeparators { get; set; }
     /// <summary>الصفحة بتتحسب «اتقرت» لو فضلت قدامك الثواني دي.</summary>

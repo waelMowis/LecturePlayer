@@ -176,7 +176,7 @@ internal sealed class TourForm : Form
         };
         var title = new Label
         {
-            Dock = DockStyle.Fill, Text = step.Title, ForeColor = Color.White, RightToLeft = RightToLeft.Yes,
+            Dock = DockStyle.Fill, Text = step.Title, ForeColor = Theme.Strong, RightToLeft = RightToLeft.Yes,
             Font = new Font("Segoe UI", 15f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleRight,
             Padding = new Padding(0, 0, 6, 0)
         };

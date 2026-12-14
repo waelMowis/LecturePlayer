@@ -20,7 +20,9 @@ internal sealed partial class ReaderPane : Panel
     public sealed record DocInfo(int Pages, string? Fingerprint, string? Title, string? Author, List<Data.BookChapter> Outline);
     public sealed record State(int Page, int Pages, string Scale, double? Top, double? Left, int Spread, string Theme, bool Rtl, string? Cfi = null);
 
-    public WebView2 Web { get; } = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(30, 31, 34) };
+    public WebView2 Web { get; } = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = PageBack };
+    /// <summary>خلفية القارئ قبل ما الصفحة ترسم: لون reader.css في الغامق، ولون الشباك في الثيمات التانية.</summary>
+    internal static Color PageBack => Theme.IsDark && Theme.Current.Key == "dark" ? Color.FromArgb(30, 31, 34) : Theme.Window;
 
     /// <summary>الكتاب اتفتح (رقم الفتحة، البيانات).</summary>
     public event Action<int, DocInfo>? Loaded;
@@ -75,7 +77,7 @@ internal sealed partial class ReaderPane : Panel
 
     public ReaderPane()
     {
-        BackColor = Color.FromArgb(30, 31, 34);
+        BackColor = PageBack;
         Controls.Add(Web);
         Visible = false;
     }
@@ -206,7 +208,7 @@ internal sealed partial class ReaderPane : Panel
         var core = Web.CoreWebView2;
         core.Settings.IsZoomControlEnabled = false;      // Ctrl+العجلة = تكبير الكتاب مش الصفحة
         core.Settings.AreDefaultContextMenusEnabled = true; // نسخ النص
-        try { core.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Dark; } catch { }
+        ThemeManager.Attach(Web);   // ألوان شريط القارئ ولوحات الشرح من ثيم البرنامج
         core.AddWebResourceRequestedFilter($"https://{ReaderHost}/*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += OnResource;
         core.WebMessageReceived += OnMessage;

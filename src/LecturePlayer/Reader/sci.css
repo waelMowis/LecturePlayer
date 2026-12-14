@@ -143,3 +143,30 @@ body.sci-busy, body.sci-busy * { cursor: progress !important; }
 .sci-pc img { width: 100%; max-height: 220px; object-fit: contain; background: #fff; border-radius: 8px; }
 .sci-pc small { color: #adb5bd; word-break: break-word; }
 .sci-pc button { height: 30px; border-radius: 8px; } .sci-pc button.pri { background: #1971c2; color: #fff; }
+
+/* ===================== ثيمات البرنامج (فاتح / أزرق / ورقي): لوحات أدوات العلوم بألوان الثيم ===================== */
+html[data-theme]:not([data-theme=dark]) .sci-head, html[data-theme]:not([data-theme=dark]) .sci-dlg-h { border-bottom: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .sci-sec-t { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-tile { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .sci-tile small { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-dlg { background: var(--th-panel); color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) .sci-sw .sw { border: 2px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .sci-prev .ph { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-foot small { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-grid button { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .sci-row input[type=text] { border: 1px solid var(--th-border); background: var(--th-window); color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .sci-lib-q { border: 1px solid var(--th-border); background: var(--th-window); color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .sci-lib-cats button { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .sci-lib-it { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .sci-lib-msg { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-credit { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-win { background: var(--th-panel); color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) .sci-win-h { border-bottom: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .sci-win-msg { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-win-credit { color: var(--th-muted); border-top: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .pt-row { border-bottom: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .pt-row span { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .m3-side { border-inline-end: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .m3-list small { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .mo-bar .sep { background: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .sci-pc small { color: var(--th-muted); }

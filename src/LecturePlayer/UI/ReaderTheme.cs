@@ -9,7 +9,7 @@ internal static class ReaderTheme
     public readonly record struct Colors(Color Back, Color Card, Color Text, Color Muted, Color Gold, Color Hover, Color Mark, Color MarkRing, Color Play, Color Rule);
 
     public static readonly Colors Dark = new(
-        Back: Theme.Window, Card: Theme.Panel, Text: Theme.Text, Muted: Theme.Muted,
+        Back: Palette.Dark.Window, Card: Palette.Dark.Panel, Text: Palette.Dark.Text, Muted: Palette.Dark.Muted,
         Gold: Color.FromArgb(201, 180, 122), Hover: Color.FromArgb(42, 47, 56),
         Mark: Color.FromArgb(47, 74, 51), MarkRing: Color.FromArgb(76, 122, 82),
         Play: Color.FromArgb(28, 58, 92), Rule: Color.FromArgb(68, 68, 68));

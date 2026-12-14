@@ -39,6 +39,8 @@ internal static class SmokeTest
     {
         Active = true;
         LecturePlayer.Data.Storage.SmokeDataDir = IsolatedDataDir();
+        // «تلقائي» في الفحص = غامق دايمًا (مايعتمدش على إعداد ويندوز في جهاز CI)؛ فحوص TH بتجرب الباقي
+        LecturePlayer.UI.ThemeManager.SystemLightOverride = false;
         Exception? failure = null;
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => { failure ??= e.Exception; Application.ExitThread(); };

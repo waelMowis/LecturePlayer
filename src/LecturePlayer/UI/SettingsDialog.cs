@@ -5,12 +5,24 @@ namespace LecturePlayer.UI;
 /// <summary>الإعدادات: المذاكرة (الهدف، التذكير، بومودورو) والذكاء الاصطناعي.</summary>
 internal static class SettingsDialog
 {
+    /// <summary>للفحص: بطاقات الثيم في الإعدادات المفتوحة.</summary>
+    internal static ThemePicker? ThemePickerForTest;
+    /// <summary>للفحص: بيعرض الشباك ويتحكم فيه بدل ما يستنى المستخدم.</summary>
+    internal static Func<FormKit, DialogResult>? SmokeShow;
+
     public static bool Show(IWin32Window owner, AppSettings s)
     {
         using var kit = new FormKit("الإعدادات", 600);
         bool adv = s.AdvancedMode == true;
 
-        kit.Header("شكل البرنامج");
+        kit.Header("المظهر");
+        string themeBefore = s.Theme ?? ThemeManager.Choice;
+        kit.Note("ثيم البرنامج", 22, Theme.Strong).Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        // الضغط على بطاقة يطبّق الثيم فورًا (والإعدادات مفتوحة)؛ «إلغاء» يرجّع اللي كان
+        var themes = kit.Full(new ThemePicker(themeBefore), 104);
+        themes.ValueChanged += key => ThemeManager.Apply(key);
+        kit.Note("«تلقائي» يتبع إعداد ويندوز (فاتح أو غامق) ويتغيّر معه أثناء العمل.");
+        ThemePickerForTest = themes;
         var advanced = kit.Row("الوضع المتقدم", new ToggleSwitch { Text = "اعرض شريط الحالة", Checked = adv });
         kit.Note("شريط الحالة في الأسفل: رسائل البرنامج، واسم ملف المكتبة، ومذاكرة اليوم والسلسلة. والأوامر كلها موجودة في القوائم في الحالتين.", 40);
 
@@ -183,7 +195,14 @@ internal static class SettingsDialog
         }
 
         kit.Buttons();
-        if (kit.Show(owner) != DialogResult.OK) return false;
+        if ((SmokeShow != null ? SmokeShow(kit) : kit.Show(owner)) != DialogResult.OK)
+        {
+            if (ThemeManager.Choice != themeBefore) ThemeManager.Apply(themeBefore);
+            ThemePickerForTest = null;
+            return false;
+        }
+        ThemePickerForTest = null;
+        s.Theme = themes.Value;
 
         s.AdvancedMode = advanced.Checked;
         s.DailyGoalMinutes = (int)goal.Value;

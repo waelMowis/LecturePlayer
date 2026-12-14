@@ -106,3 +106,20 @@ body.night .masar-hl-layer > div { mix-blend-mode: screen; opacity: 0.55; }
 /* زرار الإغلاق: واضح في أول الشريط */
 #toolbar .close-btn { width: auto; padding: 0 10px; font-weight: 600; color: #fff; background: rgba(224, 49, 49, .18); border: 1px solid rgba(224, 49, 49, .45); border-radius: 6px; }
 #toolbar .close-btn:hover { background: rgba(224, 49, 49, .4); }
+
+/* ===================== ثيمات البرنامج (فاتح / أزرق / ورقي) =====================
+   البرنامج بيحط data-theme ومتغيرات --th-* على <html> (ThemeManager). الغامق = الألوان اللي فوق من غير تغيير. */
+html[data-theme]:not([data-theme=dark]) {
+  --bg: var(--th-window); --panel: var(--th-panel); --panel-light: var(--th-panel-light);
+  --text: var(--th-text); --muted: var(--th-muted); --accent: var(--th-accent); color-scheme: light;
+}
+html[data-theme-dark="1"]:not([data-theme=dark]) { color-scheme: dark; }
+html[data-theme]:not([data-theme=dark]) #toolbar { border-bottom-color: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) button:hover { background: color-mix(in srgb, var(--th-panel-light) 82%, var(--th-text) 18%); }
+html[data-theme]:not([data-theme=dark]) button.on { background: var(--th-accent-dark); color: var(--th-sel-text); border-color: var(--th-accent); }
+html[data-theme]:not([data-theme=dark]) .sep { background: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) #findbar, html[data-theme]:not([data-theme=dark]) #hlbar { box-shadow: 0 4px 14px #0002; border: 1px solid var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .pdfViewer .page { box-shadow: 0 2px 10px #0003; }
+html[data-theme]:not([data-theme=dark]) #toolbar .close-btn { color: var(--th-danger); }
+html[data-theme]:not([data-theme=dark]) #toolbar .close-btn:hover { color: #fff; background: var(--th-danger); }
+html[data-theme]:not([data-theme=dark]) #hlbar .sw:hover { border-color: var(--th-text); }

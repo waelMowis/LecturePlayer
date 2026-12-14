@@ -668,7 +668,7 @@ internal partial class MainForm
         grid.DefaultCellStyle.BackColor = Theme.Input;
         grid.DefaultCellStyle.ForeColor = Theme.Text;
         grid.DefaultCellStyle.SelectionBackColor = Theme.AccentDark;
-        grid.DefaultCellStyle.SelectionForeColor = Color.White;
+        grid.DefaultCellStyle.SelectionForeColor = Theme.SelText;
         grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Panel;
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Muted;
         grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.Panel;

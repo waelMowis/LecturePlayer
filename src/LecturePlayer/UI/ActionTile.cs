@@ -66,7 +66,7 @@ internal sealed class ActionTile : Control
         float f = DeviceDpi / 96f;
         var r = new RectangleF(1, 1, Width - 3, Height - 3);
 
-        Color fill = _down ? Theme.AccentDark : _hover ? Theme.PanelLight : Color.FromArgb(40, 40, 44);
+        Color fill = _down ? Theme.AccentDark : _hover ? Theme.PanelLight : Theme.Tile;
         Modern.FillRound(g, fill, r, 10 * f);
         Modern.DrawRound(g, _hover || Focused ? Theme.Accent : Theme.Border, r, 10 * f, Focused ? 2f : 1f);
 
@@ -76,7 +76,7 @@ internal sealed class ActionTile : Control
         var circle = new Rectangle(Width - pad - icon, (Height - icon) / 2, icon, icon);
         using (var b = new SolidBrush(Color.FromArgb(_hover ? 70 : 45, IconColor))) g.FillEllipse(b, circle);
         using (var gf = Glyphs.Font((Compact ? 13f : 19f)))
-            TextRenderer.DrawText(g, Glyph, gf, circle, Color.White,
+            TextRenderer.DrawText(g, Glyph, gf, circle, Theme.IsDark ? Color.White : Modern.Blend(IconColor, Color.Black, 0.25),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         // العنوان والشرح على شمال الأيقونة (الكلام من اليمين)
@@ -89,7 +89,7 @@ internal sealed class ActionTile : Control
         int sh = Subtitle.Length > 0 ? TextRenderer.MeasureText(g, "Ag", subFont).Height : 0;
         int total = th + (sh > 0 ? sh + (int)(2 * f) : 0);
         int y = (Height - total) / 2;
-        TextRenderer.DrawText(g, Title, titleFont, new Rectangle(left, y, right - left, th), Color.White, flags);
+        TextRenderer.DrawText(g, Title, titleFont, new Rectangle(left, y, right - left, th), Theme.Strong, flags);
         if (sh > 0)
             TextRenderer.DrawText(g, Subtitle, subFont, new Rectangle(left, y + th + (int)(2 * f), right - left, sh), Theme.Muted, flags);
     }
