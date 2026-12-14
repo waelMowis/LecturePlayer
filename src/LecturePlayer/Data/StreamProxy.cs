@@ -150,6 +150,16 @@ public sealed class StreamProxy : IDisposable
         }
     }
 
+    /// <summary>يقفل أنبوبًا واحدًا برابطه (معاينة اتقفلت) ويشيله، من غير ما يمس أنبوب المشغّل الرئيسي.</summary>
+    public void StopPipe(string url)
+    {
+        int i = url.LastIndexOf("/s/", StringComparison.Ordinal);
+        if (i < 0 || !_sources.TryRemove(url[(i + 3)..], out var src)) return;
+        var p = src.Running;
+        src.Running = null;
+        try { if (p is { HasExited: false }) p.Kill(entireProcessTree: true); } catch { }
+    }
+
     /// <summary>بيقفل أي عملية أنبوب شغالة (لما الفيديو يتغير أو البرنامج يتقفل).</summary>
     public void StopPipes()
     {

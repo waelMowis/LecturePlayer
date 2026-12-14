@@ -23,8 +23,17 @@ internal sealed class YtSearchView : UserControl
     /// <summary>للفحص: آخر ما أُرسل إلى الصفحة.</summary>
     internal string LastSentForTest { get; private set; } = "";
 
-    public YtSearchView()
+    /// <summary>عنوان الصفحة داخل المتصفح: https على اسم وهمي يقابل مجلدها (لا file://)،
+    /// لأن مشغّل يوتيوب المضمَّن في المعاينة يرفض العمل في صفحة بلا عنوان (خطأ 153).</summary>
+    internal const string Host = "ytsearch.masar";
+    internal const string PageUrl = "https://" + Host + "/ytsearch.html";
+
+    /// <summary>true = تبويب «▶ معاينة» المستقل (الصفحة نفسها في وضع المعاينة الكبيرة فقط).</summary>
+    public bool IsPreviewTab { get; }
+
+    public YtSearchView(bool previewTab = false)
     {
+        IsPreviewTab = previewTab;
         BackColor = Theme.Panel;
         RightToLeft = RightToLeft.Yes;
         Controls.Add(_web);
@@ -77,10 +86,12 @@ internal sealed class YtSearchView : UserControl
             // الصفحة لا تنتقل إلى أي مكان آخر (رابط مسحوب إليها أو خطأ): تبقى شاشة البحث
             _web.CoreWebView2.NavigationStarting += (_, e) =>
             {
-                if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+                if (!e.Uri.StartsWith(PageUrl, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
             };
+            // روابط مشغّل يوتيوب (شعاره، «شاهد على يوتيوب»): لا نوافذ جديدة
             _web.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
-            _web.CoreWebView2.Navigate(new Uri(file).AbsoluteUri);
+            _web.CoreWebView2.SetVirtualHostNameToFolderMapping(Host, Path.GetDirectoryName(file)!, Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+            _web.CoreWebView2.Navigate(PageUrl + (IsPreviewTab ? "?tab=1" : ""));
         }
         catch (Exception ex)
         {
@@ -142,6 +153,13 @@ internal sealed class YtSearchView : UserControl
             catch (Exception ex) { Log.Error("ytsearch send", ex); }
         }
         _queue.Clear();
+    }
+
+    /// <summary>يوقف المعاينة مؤقتًا (الشاشة اختفت: الصوت لا يكمل في الخلفية).</summary>
+    public void PausePreview()
+    {
+        if (!PageReady || _web.CoreWebView2 == null) return;
+        try { _ = _web.CoreWebView2.ExecuteScriptAsync("window.masarYtPreviewPause && masarYtPreviewPause()"); } catch { }
     }
 
     /// <summary>ينقل التركيز إلى خانة البحث.</summary>

@@ -7,7 +7,8 @@ using Timer = System.Windows.Forms.Timer;
 namespace LecturePlayer.UI;
 
 /// <summary>
-/// معاينة نتيجة من «بحث في يوتيوب» في شاشة منبثقة فوق البرنامج: مشغّل مستقل (لا يمس المشغّل الرئيسي ولا المكتبة)،
+/// «شغّله في مشغّل مسار»: فيديو منع صاحبه عرضه خارج يوتيوب (فلا تعمل لوحة المعاينة الخفيفة) يُعرض هنا.
+/// شاشة منبثقة فوق البرنامج: مشغّل مستقل (لا يمس المشغّل الرئيسي ولا المكتبة)،
 /// بأزرار تشغيل وتقديم، و«أضف إلى …» و«نزّله…» و«✕ إغلاق». الإغلاق (أو Esc) يوقف التشغيل ويحرر المشغّل كله.
 /// </summary>
 internal sealed class YtPreviewForm : Form
@@ -43,6 +44,8 @@ internal sealed class YtPreviewForm : Form
     private CancellationTokenSource _cts = new();
     private Media? _media;
     private bool _triedPipe, _released, _closingNow;
+    /// <summary>رابط أنبوب أداة يوتيوب (الطريقة المضمونة) ليُقفل مع الإغلاق: كان يكمل التنزيل في الخلفية.</summary>
+    private string? _pipeUrl;
 
     public string Url { get; private set; } = "";
     public string VideoTitle { get; private set; } = "";
@@ -178,11 +181,17 @@ internal sealed class YtPreviewForm : Form
 
     private void PlayMedia(string mrl, List<string> opts)
     {
-        _media?.Dispose();
-        _media = MediaFiles.IsUrl(mrl) || mrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+        var old = _media;
+        var media = _media = MediaFiles.IsUrl(mrl) || mrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
             ? new Media(_libVLC, mrl, FromType.FromLocation, opts.ToArray())
             : new Media(_libVLC, mrl, FromType.FromPath, opts.ToArray());
-        _mp.Play(_media);
+        // Play يوقف الفيديو السابق أولًا، وإيقاف بث من الشبكة على خيط الواجهة كان يعلّق البرنامج ثواني: في الخلفية
+        var mp = _mp;
+        _ = Task.Run(() =>
+        {
+            try { if (!_closingNow) mp.Play(media); } catch (Exception ex) { Log.Error("yt preview play", ex); }
+            old?.Dispose();
+        });
         _tick.Start();
     }
 
@@ -199,6 +208,7 @@ internal sealed class YtPreviewForm : Form
         _triedPipe = true;
         string? local = _pipe(Url);
         if (local == null) return false;
+        _pipeUrl = local;
         Log.Info("yt preview: yt-dlp pipe");
         ShowOverlay("جارٍ تجهيز المعاينة…");
         PlayMedia(local, new List<string> { ":network-caching=2000" });
@@ -257,7 +267,7 @@ internal sealed class YtPreviewForm : Form
 
     private void TogglePause()
     {
-        if (_mp.State == VLCState.Ended && _media != null) { _mp.Stop(); _mp.Play(_media); return; }
+        if (_mp.State == VLCState.Ended && _media is { } m) { var mp = _mp; _ = Task.Run(() => { try { mp.Stop(); mp.Play(m); } catch { } }); return; }
         if (_mp.IsPlaying) _mp.SetPause(true); else _mp.SetPause(false);
     }
 
@@ -360,7 +370,9 @@ internal sealed class YtPreviewForm : Form
             _cts.Cancel();
             _tick.Stop();
             var mp = _mp;
-            Task.Run(() => { try { mp.Stop(); } catch { } }).ContinueWith(_ =>
+            string? pipe = _pipeUrl;
+            _pipeUrl = null;
+            Task.Run(() => { try { mp.Stop(); } catch { } if (pipe != null) StreamProxy.Shared.StopPipe(pipe); }).ContinueWith(_ =>
             {
                 try { BeginInvoke(() => { _released = true; Close(); }); }
                 catch { _released = true; }
