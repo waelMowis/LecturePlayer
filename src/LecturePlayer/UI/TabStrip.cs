@@ -37,7 +37,9 @@ internal sealed class TabStrip : Control
     internal Rectangle YtCloseRectForTest => _ytClose;
     internal static readonly Color YtAccent = Color.FromArgb(229, 57, 53);
     /// <summary>«◆ المخططات»: تبويب يُغلق بـ ✕ (أول التبويبات من اليمين).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string DgText { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool DgActive { get; set; }
     public event Action? DgClicked;
     public event Action? DgClosed;
