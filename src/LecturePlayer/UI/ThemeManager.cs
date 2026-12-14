@@ -281,7 +281,8 @@ internal static class ThemeManager
     {
         var p = Theme.Current;
         string vars = p.CssVars().Replace("'", "");
-        return "(function(){var d=document.documentElement;if(!d)return;d.dataset.theme='" + p.Key + "';d.dataset.themeDark='" + (p.IsDark ? "1" : "0") + "';" +
+        // لو الصفحة عليها الثيم ده أصلًا: ولا حاجة (من غير ما المتصفح يعيد حساب الألوان كل مرة الصفحة تحمّل)
+        return "(function(){var d=document.documentElement;if(!d||d.dataset.theme==='" + p.Key + "')return;d.dataset.theme='" + p.Key + "';d.dataset.themeDark='" + (p.IsDark ? "1" : "0") + "';" +
                "d.style.cssText=(d.style.cssText||'').replace(/--th-[^;]*;?/g,'')+'" + vars + "';" +
                "d.style.colorScheme='" + (p.IsDark ? "dark" : "light") + "';" +
                "try{window.dispatchEvent(new CustomEvent('masartheme',{detail:{theme:'" + p.Key + "',dark:" + (p.IsDark ? "true" : "false") + "}}));}catch(e){}})();";
@@ -300,7 +301,7 @@ internal static class ThemeManager
             if (_webs.Any(w => w.TryGetTarget(out var x) && ReferenceEquals(x, web))) { Push(web); return; }
             _webs.Add(new WeakReference<WebView2>(web));
         }
-        try { web.CoreWebView2.Profile.PreferredColorScheme = Theme.IsDark ? Microsoft.Web.WebView2.Core.CoreWebView2PreferredColorScheme.Dark : Microsoft.Web.WebView2.Core.CoreWebView2PreferredColorScheme.Light; } catch { }
+        SetScheme(web);
         // DOMContentLoaded بدري قبل أي رسم: السكربت يقرا الثيم الحالي من متغير بيتحدّث مع كل تبديل
         web.CoreWebView2.DOMContentLoaded += (_, _) => Push(web);
         _ = AddEarlyScriptAsync(web);
@@ -315,8 +316,20 @@ internal static class ThemeManager
         {
             if (_early.TryGetValue(web, out var id)) { web.CoreWebView2.RemoveScriptToExecuteOnDocumentCreated(id); _early.Remove(web); }
             string nid = await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                "document.addEventListener('readystatechange',function(){" + Script() + "},{once:true});" + Script());
+                Script());
             _early.AddOrUpdate(web, nid);
+        }
+        catch { }
+    }
+
+    /// <summary>لون أشرطة التمرير والعناصر الافتراضية في الصفحات: بيتغير بس لو مختلف (التغيير بيعيد رسم كل صفحات الملف الشخصي).</summary>
+    private static void SetScheme(WebView2 web)
+    {
+        try
+        {
+            var want = Theme.IsDark ? Microsoft.Web.WebView2.Core.CoreWebView2PreferredColorScheme.Dark : Microsoft.Web.WebView2.Core.CoreWebView2PreferredColorScheme.Light;
+            var profile = web.CoreWebView2.Profile;
+            if (profile.PreferredColorScheme != want) profile.PreferredColorScheme = want;
         }
         catch { }
     }
@@ -337,7 +350,7 @@ internal static class ThemeManager
         lock (_webs) list = _webs.Select(w => w.TryGetTarget(out var x) ? x : null).Where(x => x != null && !x.IsDisposed).Cast<WebView2>().ToList();
         foreach (var w in list)
         {
-            try { w.CoreWebView2.Profile.PreferredColorScheme = Theme.IsDark ? Microsoft.Web.WebView2.Core.CoreWebView2PreferredColorScheme.Dark : Microsoft.Web.WebView2.Core.CoreWebView2PreferredColorScheme.Light; } catch { }
+            SetScheme(w);
             _ = AddEarlyScriptAsync(w);
             Push(w);
         }
