@@ -136,8 +136,73 @@ public sealed class AudioFxSettings
 
     /// <summary>نُقل إعداد «توحيد مستوى الصوت» القديم مرة واحدة.</summary>
     public bool MigratedNormalize { get; set; }
+    /// <summary>وقت آخر نسخة مشتركة طُبِّقت أو أُرسلت (مزامنة الإعدادات بين الأجهزة عبر المكتبة).</summary>
+    public DateTime SharedUpdatedUtc { get; set; }
 
     internal static int Level(int v) => Math.Clamp(v, 0, 200);
+}
+
+/// <summary>
+/// إعدادات المؤثرات التي تنتقل بين أجهزة الحساب مع المكتبة: المؤثر المختار ومؤثراتي ومستويات الميكسر.
+/// لا تنتقل إعدادات الجهاز نفسه: السماعة المختارة وتأخيرها. الأحدث يغلب.
+/// </summary>
+public sealed class SharedAudioFx
+{
+    public DateTime UpdatedUtc { get; set; }
+    public string PresetId { get; set; } = FxPresets.OriginalId;
+    public string LastEffectId { get; set; } = "speech";
+    public FxParams? Custom { get; set; }
+    public List<FxPreset> UserPresets { get; set; } = new();
+    public int LectureLevel { get; set; } = 100;
+    public bool LectureMuted { get; set; }
+    public int WebLevel { get; set; } = 100;
+    public bool WebMuted { get; set; }
+    public int IbadaLevel { get; set; } = 100;
+    public bool IbadaMuted { get; set; }
+    public int MicLevel { get; set; } = 100;
+    public bool MicMuted { get; set; }
+    public bool MicClean { get; set; }
+    public int SystemLevel { get; set; } = 100;
+    public bool SystemMuted { get; set; }
+
+    public static SharedAudioFx From(AudioFxSettings a, DateTime stamp) => new()
+    {
+        UpdatedUtc = stamp, PresetId = a.PresetId, LastEffectId = a.LastEffectId, Custom = a.Custom?.Clone(),
+        UserPresets = (a.UserPresets ?? new()).Select(p => new FxPreset { Id = p.Id, Name = p.Name, Hint = p.Hint, Params = p.Params.Clone() }).ToList(),
+        LectureLevel = a.LectureLevel, LectureMuted = a.LectureMuted, WebLevel = a.WebLevel, WebMuted = a.WebMuted,
+        IbadaLevel = a.IbadaLevel, IbadaMuted = a.IbadaMuted, MicLevel = a.MicLevel, MicMuted = a.MicMuted, MicClean = a.MicClean,
+        SystemLevel = a.SystemLevel, SystemMuted = a.SystemMuted,
+    };
+
+    /// <summary>يطبّقها على إعدادات هذا الجهاز (بقيم سليمة).</summary>
+    public void ApplyTo(AudioFxSettings a)
+    {
+        a.UserPresets = (UserPresets ?? new()).Where(p => p?.Params != null && !string.IsNullOrEmpty(p.Id))
+            .Select(p => new FxPreset { Id = p.Id, Name = p.Name, Hint = p.Hint, Params = p.Params.Sanitized() }).ToList();
+        a.Custom = Custom?.Sanitized();
+        bool known = PresetId == FxPresets.CustomId ? a.Custom != null : FxPresets.Find(PresetId, a.UserPresets) != null;
+        a.PresetId = known ? PresetId : FxPresets.OriginalId;
+        a.LastEffectId = string.IsNullOrEmpty(LastEffectId) ? "speech" : LastEffectId;
+        a.LectureLevel = AudioFxSettings.Level(LectureLevel); a.LectureMuted = LectureMuted;
+        a.WebLevel = AudioFxSettings.Level(WebLevel); a.WebMuted = WebMuted;
+        a.IbadaLevel = AudioFxSettings.Level(IbadaLevel); a.IbadaMuted = IbadaMuted;
+        a.MicLevel = AudioFxSettings.Level(MicLevel); a.MicMuted = MicMuted; a.MicClean = MicClean;
+        a.SystemLevel = AudioFxSettings.Level(SystemLevel); a.SystemMuted = SystemMuted;
+        a.SharedUpdatedUtc = UpdatedUtc;
+    }
+
+    /// <summary>نفس الإعدادات (بغض النظر عن الوقت).</summary>
+    public bool SameAs(SharedAudioFx? o)
+    {
+        if (o == null) return false;
+        static string J(SharedAudioFx x)
+        {
+            var t = x.UpdatedUtc;
+            try { x.UpdatedUtc = default; return System.Text.Json.JsonSerializer.Serialize(x); }
+            finally { x.UpdatedUtc = t; }
+        }
+        return J(this) == J(o);
+    }
 }
 
 public static class FxPresets

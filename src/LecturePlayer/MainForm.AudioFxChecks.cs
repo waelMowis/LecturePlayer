@@ -567,6 +567,36 @@ internal sealed partial class MainForm
             Check(parsed.AudioFx.PresetId == "speech" && FxParams.Fix(parsed.AudioFx.Custom!.Eq).Length == 10, "AX-07 json");
             _settings.AudioFx = keep;
 
+            S("AX-11 sync between devices");
+            // AX-11 المزامنة بين أجهزة الحساب: الأحدث يغلب عند الدمج، ويُحفظ في المكتبة، ويُطبَّق هنا بلا سماعة الجهاز الآخر
+            {
+                var t1 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                var newer = new CourseLibrary { AudioFx = SharedAudioFx.From(new AudioFxSettings { PresetId = "night", LectureLevel = 150 }, t1.AddDays(1)) };
+                var older = new CourseLibrary { AudioFx = SharedAudioFx.From(new AudioFxSettings { PresetId = "speech" }, t1) };
+                LibrarySync.Merge(older, newer);
+                Check(older.AudioFx!.PresetId == "night" && older.AudioFx.LectureLevel == 150, "AX-11 newer wins in merge");
+                LibrarySync.Merge(newer, new CourseLibrary { AudioFx = SharedAudioFx.From(new AudioFxSettings { PresetId = "speech" }, t1) });
+                Check(newer.AudioFx!.PresetId == "night", "AX-11 older does not win");
+                var back = Storage.FromJson(Storage.Serialize(newer), libPath, resolve: false);
+                Check(back.AudioFx?.LectureLevel == 150 && back.AudioFx.UpdatedUtc == t1.AddDays(1), "AX-11 saved with the library");
+
+                c.AudioPreset = null;   // مؤثر الدورة يغلب العام؛ الفحص هنا للعام
+                string? dev = Afx.OutputDeviceId; int syncMs = Afx.SyncMs;
+                var mine = new FxPreset { Id = "user:sync", Name = "من الجهاز الآخر", Params = new FxParams { PresenceDb = 4 } };
+                var other = new AudioFxSettings { PresetId = mine.Id, IbadaLevel = 40, UserPresets = new() { mine }, OutputDeviceId = "جهاز آخر", SyncMs = 300 };
+                _library.AudioFx = SharedAudioFx.From(other, Stamp.Next(DateTime.UtcNow.AddMinutes(1)));
+                PullSharedAudioFx();
+                Check(Afx.PresetId == mine.Id && Afx.IbadaLevel == 40 && Afx.UserPresets.Any(p => p.Id == mine.Id), "AX-11 pulled: " + Afx.PresetId);
+                Check(Afx.OutputDeviceId == dev && Afx.SyncMs == syncMs, "AX-11 device settings must stay local");
+                Check(_fx.Chain.Params.PresenceDb == 4, "AX-11 pulled preset is heard");
+                var before = _library.AudioFx!.UpdatedUtc;
+                Afx.LectureLevel = 77;
+                AudioFxChanged();
+                Check(_library.AudioFx!.LectureLevel == 77 && _library.AudioFx.UpdatedUtc > before, "AX-11 change pushed to the library");
+                Afx.LectureLevel = 100; Afx.IbadaLevel = 100;
+                AudioFxChanged();
+            }
+
             S("AX-08");
             // AX-08 العبادة والتنبيهات
             Afx.IbadaLevel = 50;
@@ -597,7 +627,7 @@ internal sealed partial class MainForm
             else Console.WriteLine("SMOKE audio fx: ffmpeg not found, AX-09 ffmpeg run skipped");
 
             StopPlaybackCore(clearCurrent: true);
-            Console.WriteLine("SMOKE audio fx: ok (AX-01..10)");
+            Console.WriteLine("SMOKE audio fx: ok (AX-01..11)");
         }
         finally
         {
