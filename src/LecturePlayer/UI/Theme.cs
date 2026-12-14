@@ -3,12 +3,22 @@ using System.Runtime.InteropServices;
 
 namespace LecturePlayer.UI;
 
-/// <summary>ألوان الثيم الغامق + أيقونات الشجرة + رسم المنيوهات.</summary>
+/// <summary>
+/// ألوان الثيم الحالي + أيقونات الشجرة + رسم المنيوهات. الثيمات: غامق (الأصلي) وفاتح وأزرق وورقي (<see cref="Palette"/>).
+/// الألوان خصائص تقرأ من <see cref="Current"/>، فكود الرسم يأخذ الثيم الجديد عند أول إعادة رسم؛
+/// والألوان المحفوظة في الأدوات تبدّلها <see cref="ThemeManager"/> عند التبديل.
+/// </summary>
 internal static class Theme
 {
-    // ثيم غامق بروح محررات الأكواد الحديثة: الجانب أغمق من منطقة العرض، تحديد أزرق، وحدود رفيعة
-    // التصميم «كروت عايمة»: خلفية الشباك أغمق، وكل لوحة كارت أفتح منها بحواف مدورة وحد رفيع وظل خفيف
-    public static readonly Color Window = Color.FromArgb(17, 17, 18);      // الفراغ بين الكروت والمنيو
+    private static Palette _current = Palette.Dark;
+    /// <summary>الثيم المطبَّق الآن (لا يكون «تلقائي»: ده بيتحوّل لفاتح أو غامق قبل التطبيق).</summary>
+    public static Palette Current => _current;
+    /// <summary>يغيّر الباليتة فقط. التبديل وأنت شغال (وإعادة تلوين الشبابيك المفتوحة) في <see cref="ThemeManager.Apply"/>.</summary>
+    internal static void Use(Palette p) => _current = p;
+    public static bool IsDark => _current.IsDark;
+
+    // التصميم «كروت عايمة»: خلفية الشباك أغمق/أفتح، وكل لوحة كارت بحواف مدورة وحد رفيع
+    public static Color Window => _current.Window;      // الفراغ بين الكروت والمنيو
     private static Icon? _appIcon;
 
     /// <summary>أيقونة البرنامج (من جوه الـ exe) لكل الشبابيك.</summary>
@@ -27,28 +37,45 @@ internal static class Theme
         }
     }
 
-    public static readonly Color Back = Color.FromArgb(27, 27, 29);        // محتوى غامق جوه الكروت
-    public static readonly Color Panel = Color.FromArgb(32, 32, 34);       // لون الكارت
-    public static readonly Color PanelLight = Color.FromArgb(48, 48, 52);  // hover
-    public static readonly Color Border = Color.FromArgb(54, 54, 58);
-    public static readonly Color Text = Color.FromArgb(204, 204, 204);
-    public static readonly Color Muted = Color.FromArgb(157, 157, 157);
-    public static readonly Color Accent = Color.FromArgb(0, 120, 212);
-    public static readonly Color AccentDark = Color.FromArgb(14, 62, 104); // التحديد
-    public static readonly Color Success = Color.FromArgb(137, 209, 133);
-    public static readonly Color Folder = Color.FromArgb(220, 182, 122);
-    public static readonly Color Danger = Color.FromArgb(241, 76, 76);
-    public static readonly Color CourseColor = Color.FromArgb(177, 128, 215);
+    public static Color Back => _current.Back;              // المحتوى جوه الكروت
+    public static Color Panel => _current.Panel;            // لون الكارت
+    public static Color PanelLight => _current.PanelLight;  // hover
+    public static Color Border => _current.Border;
+    public static Color Text => _current.Text;
+    public static Color Muted => _current.Muted;
+    /// <summary>نص بارز (العناوين، التبويب النشط): أبيض في الغامق والأزرق، وشبه أسود في الفاتح والورقي.</summary>
+    public static Color Strong => _current.Strong;
+    /// <summary>نص فوق خلفية التحديد <see cref="AccentDark"/>.</summary>
+    public static Color SelText => _current.SelText;
+    public static Color Accent => _current.Accent;
+    public static Color AccentDark => _current.AccentDark;  // التحديد
+    public static Color Success => _current.Success;
+    public static Color Folder => _current.Folder;
+    public static Color Danger => _current.Danger;
+    public static Color CourseColor => _current.CourseColor;
     /// <summary>لون «المصدر» في الشجرة.</summary>
-    public static readonly Color PlaceColor = Color.FromArgb(86, 182, 194);
+    public static Color PlaceColor => _current.PlaceColor;
 
-    public static readonly Color Input = Color.FromArgb(24, 24, 26);
-    public static readonly Color InputBorder = Color.FromArgb(66, 66, 72);
-    public static readonly Color SelectionInactive = Color.FromArgb(52, 52, 58);
-    public static readonly Color Badge = Color.FromArgb(78, 78, 84);
-    public static readonly Color IndentGuide = Color.FromArgb(58, 58, 62);
-    public static readonly Color MenuBack = Color.FromArgb(38, 38, 40);
-    public static readonly Color MenuBorder = Color.FromArgb(70, 70, 74);
+    public static Color Input => _current.Input;
+    public static Color InputBorder => _current.InputBorder;
+    public static Color SelectionInactive => _current.SelectionInactive;
+    public static Color Badge => _current.Badge;
+    public static Color IndentGuide => _current.IndentGuide;
+    public static Color MenuBack => _current.MenuBack;
+    public static Color MenuBorder => _current.MenuBorder;
+    /// <summary>خلفية بلاطات الشاشة الرئيسية.</summary>
+    public static Color Tile => _current.Tile;
+    /// <summary>تحذير (برتقالي): نص على خلفية الكارت.</summary>
+    public static Color Warning => _current.Warning;
+
+    /// <summary>
+    /// لون hover/ضغط «أفتح» من اللون ده بدرجة t: في الثيمات الغامقة يقرّب للأبيض، وفي الفاتحة يقرّب للأسود
+    /// (عشان الـ hover يبان في الاتنين).
+    /// </summary>
+    public static Color Lift(Color c, double t) => Modern.Blend(c, IsDark ? Color.White : Color.Black, IsDark ? t : t * 0.6);
+
+    /// <summary>لون CSS «#rrggbb».</summary>
+    public static string Hex(Color c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 
     public static void StyleButton(Button b)
     {
@@ -361,38 +388,83 @@ internal static class NativeMethods
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-    /// <summary>سكرول بار وأسهم غامقة للشجرة (ويندوز 10/11).</summary>
+    // الأدوات اللي اتطلب لها سكرول/رأس/شريط عنوان بلون الثيم: بيتعاد تطبيقها لما الثيم يتغير
+    private static readonly List<(WeakReference<Control> Ctl, int Kind)> _tracked = new();
+    private const int KindExplorer = 0, KindHeader = 1, KindTitle = 2;
+
+    private static void Track(Control c, int kind)
+    {
+        lock (_tracked)
+        {
+            _tracked.RemoveAll(t => !t.Ctl.TryGetTarget(out var x) || x.IsDisposed);
+            foreach (var t in _tracked) if (t.Kind == kind && t.Ctl.TryGetTarget(out var x) && ReferenceEquals(x, c)) return;
+            _tracked.Add((new WeakReference<Control>(c), kind));
+        }
+    }
+
+    /// <summary>سكرول بار وأسهم الشجرة بلون الثيم (ويندوز 10/11). الاسم القديم باقي: بيمشي مع الثيم الحالي.</summary>
     public static void UseDarkExplorerTheme(Control c)
     {
-        try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { }
+        Track(c, KindExplorer);
+        try { SetWindowTheme(c.Handle, Theme.IsDark ? "DarkMode_Explorer" : "Explorer", null); } catch { }
     }
 
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     /// <summary>
-    /// رأس جدول غامق: المساحة الفارغة بعد آخر عمود يرسمها ويندوز نفسه (مش الرسم الخاص)،
+    /// رأس جدول بلون الثيم: المساحة الفارغة بعد آخر عمود يرسمها ويندوز نفسه (مش الرسم الخاص)،
     /// فكانت تظهر مربعًا أبيض في أول الرأس.
     /// </summary>
     public static void UseDarkHeader(ListView lv)
     {
+        Track(lv, KindHeader);
         try
         {
             IntPtr header = SendMessage(lv.Handle, 0x101F /* LVM_GETHEADER */, IntPtr.Zero, IntPtr.Zero);
-            if (header != IntPtr.Zero) SetWindowTheme(header, "DarkMode_ItemsView", null);
+            if (header != IntPtr.Zero) SetWindowTheme(header, Theme.IsDark ? "DarkMode_ItemsView" : "ItemsView", null);
         }
         catch { }
     }
 
-    /// <summary>شريط عنوان غامق للنافذة (ويندوز 10 20H1+ / 11).</summary>
+    /// <summary>شريط عنوان النافذة بلون الثيم: غامق في الغامق والأزرق، وفاتح في الفاتح والورقي (ويندوز 10 20H1+ / 11).</summary>
     public static void UseDarkTitleBar(Form f)
     {
+        Track(f, KindTitle);
         try
         {
-            int on = 1;
+            int on = Theme.IsDark ? 1 : 0;
             if (DwmSetWindowAttribute(f.Handle, 20, ref on, sizeof(int)) != 0)
                 DwmSetWindowAttribute(f.Handle, 19, ref on, sizeof(int)); // إصدارات ويندوز 10 القديمة
+            // ويندوز 11: الأزرق والورقي ليهم لون شريط من المعاينة (DWMWA_CAPTION_COLOR / TEXT_COLOR)؛ الغامق والفاتح = لون ويندوز نفسه.
+            // ويندوز 10 بيتجاهلهم.
+            const int Default = unchecked((int)0xFFFFFFFF);
+            int cap = Theme.Current.Key switch { "blue" => ColorTranslator.ToWin32(Color.FromArgb(14, 28, 48)), "sepia" => ColorTranslator.ToWin32(Color.FromArgb(239, 230, 208)), _ => Default };
+            int text = Theme.Current.Key switch { "blue" => ColorTranslator.ToWin32(Color.FromArgb(227, 236, 247)), "sepia" => ColorTranslator.ToWin32(Color.FromArgb(46, 38, 24)), _ => Default };
+            DwmSetWindowAttribute(f.Handle, 35, ref cap, sizeof(int));
+            DwmSetWindowAttribute(f.Handle, 36, ref text, sizeof(int));
         }
         catch { }
     }
+
+    /// <summary>بعد تبديل الثيم: كل اللي اتسجّل بياخد اللون الجديد.</summary>
+    internal static void ReapplyAll()
+    {
+        List<(WeakReference<Control> Ctl, int Kind)> list;
+        lock (_tracked) list = _tracked.ToList();
+        foreach (var (w, kind) in list)
+        {
+            if (!w.TryGetTarget(out var c) || c.IsDisposed || !c.IsHandleCreated) continue;
+            try
+            {
+                if (kind == KindExplorer) UseDarkExplorerTheme(c);
+                else if (kind == KindHeader && c is ListView lv) UseDarkHeader(lv);
+                else if (kind == KindTitle && c is Form f) UseDarkTitleBar(f);
+            }
+            catch { }
+        }
+    }
+
+    /// <summary>للفحص: عدد الأدوات المسجّلة.</summary>
+    internal static int TrackedCount { get { lock (_tracked) return _tracked.Count(t => t.Ctl.TryGetTarget(out var c) && !c.IsDisposed); } }
 }

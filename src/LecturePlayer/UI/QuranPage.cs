@@ -364,13 +364,14 @@ internal sealed partial class QuranPage : Panel
         return ":root{" + Vars(dark) + "}html.light{" + Vars(ReaderTheme.Light) + "}";
     }
 
-    private bool Light => _h.Settings().ReaderLight;
+    private bool Light => _h.Settings().ReaderLightFor(Theme.IsDark);
     internal bool LightForTest => Light;
     internal void ToggleThemeForTest() => ToggleTheme();
 
     private void ToggleTheme()
     {
         _h.Settings().ReaderLight = !Light;
+        _h.Settings().ReaderThemeChosen = true;
         _h.SaveSettings();
         ApplyTheme();
         Exec($"masarTheme({(Light ? "true" : "false")})");
@@ -379,6 +380,14 @@ internal sealed partial class QuranPage : Panel
         if (q != null && HtmlForTest.Length > 0)
             HtmlForTest = HtmlForTest.Replace("<html lang=\"ar\" dir=\"rtl\" class=\"light\">", "<html lang=\"ar\" dir=\"rtl\">")
                                      .Replace("<html lang=\"ar\" dir=\"rtl\">", Light ? "<html lang=\"ar\" dir=\"rtl\" class=\"light\">" : "<html lang=\"ar\" dir=\"rtl\">");
+    }
+
+    /// <summary>ثيم البرنامج اتغير: لو المستخدم ما اختارش لون القراءة بنفسه، المصحف بيمشي معاه.</summary>
+    internal void SyncAppTheme()
+    {
+        ApplyTheme();
+        try { Exec($"masarTheme({(Light ? "true" : "false")})"); } catch { }
+        UpdateBars();
     }
 
     /// <summary>ألوان الأشرطة حول الصفحة وخلفية WebView2 حسب «فاتح/غامق».</summary>

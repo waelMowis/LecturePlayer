@@ -45,6 +45,7 @@ internal sealed class CalendarView : UserControl
         try
         {
             await UdemyWeb.InitAsync(_web);
+            ThemeManager.Attach(_web);
             var core = _web.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping(Host, Dir, CoreWebView2HostResourceAccessKind.DenyCors);
             core.Settings.AreDefaultContextMenusEnabled = false;

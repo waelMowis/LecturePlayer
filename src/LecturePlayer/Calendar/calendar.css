@@ -142,3 +142,33 @@ body.noside #side { display: none; }
 #rpBody th { color: var(--muted); font-weight: 500; }
 
 #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #2d2d31; border: 1px solid #4a4a50; color: var(--white); padding: 8px 16px; border-radius: 10px; z-index: 200; }
+
+/* ===================== ثيمات البرنامج (فاتح / أزرق / ورقي) =====================
+   البرنامج بيحط data-theme ومتغيرات --th-* على <html> (ThemeManager). الغامق = الألوان اللي فوق من غير تغيير. */
+html[data-theme]:not([data-theme=dark]) {
+  color-scheme: light;
+  --win: var(--th-window); --back: var(--th-back); --panel: var(--th-panel); --panel2: var(--th-panel-light);
+  --hover: color-mix(in srgb, var(--th-panel-light) 82%, var(--th-text) 18%);
+  --border: var(--th-border); --text: var(--th-text); --muted: var(--th-muted); --white: var(--th-strong);
+  --accent: var(--th-accent); --accent-dark: var(--th-accent-dark); --danger: var(--th-danger); --ok: var(--th-success);
+  --fc-border-color: var(--th-border); --fc-page-bg-color: var(--th-back); --fc-neutral-bg-color: var(--th-panel);
+  --fc-neutral-text-color: var(--th-muted); --fc-list-event-hover-bg-color: var(--th-panel-light);
+  --fc-now-indicator-color: var(--th-danger);
+  --fc-today-bg-color: color-mix(in srgb, var(--th-accent) 12%, transparent);
+  --fc-highlight-color: color-mix(in srgb, var(--th-accent) 22%, transparent);
+}
+html[data-theme-dark="1"]:not([data-theme=dark]) { color-scheme: dark; }
+html[data-theme]:not([data-theme=dark]) button.primary:hover { background: color-mix(in srgb, var(--th-accent) 85%, #000 15%); }
+html[data-theme]:not([data-theme=dark]) button.danger { border-color: color-mix(in srgb, var(--th-danger) 50%, transparent); color: var(--th-danger); }
+html[data-theme]:not([data-theme=dark]) button.danger:hover, html[data-theme]:not([data-theme=dark]) button.close:hover { background: color-mix(in srgb, var(--th-danger) 14%, transparent); border-color: color-mix(in srgb, var(--th-danger) 50%, transparent); }
+html[data-theme]:not([data-theme=dark]) input, html[data-theme]:not([data-theme=dark]) select, html[data-theme]:not([data-theme=dark]) textarea { background: var(--th-input); border-color: var(--th-input-border); }
+html[data-theme]:not([data-theme=dark]) .seg button.on { color: var(--th-sel-text); }
+html[data-theme]:not([data-theme=dark]) .menu, html[data-theme]:not([data-theme=dark]) .pop, html[data-theme]:not([data-theme=dark]) .fc .fc-popover { background: var(--th-menu); border-color: var(--th-menu-border); box-shadow: 0 12px 32px rgba(0,0,0,.18); }
+html[data-theme]:not([data-theme=dark]) .sheet { background: var(--th-panel); border-color: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .fc .fc-popover-header { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .lec .bar, html[data-theme]:not([data-theme=dark]) #rpBody .meter { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .fc .fc-day-other .fc-daygrid-day-number { color: color-mix(in srgb, var(--th-muted) 60%, var(--th-back)); }
+html[data-theme]:not([data-theme=dark]) .fc .fc-more-link { color: var(--th-accent); }
+html[data-theme]:not([data-theme=dark]) .chip.on { color: var(--th-sel-text); }
+html[data-theme]:not([data-theme=dark]) #toast { background: var(--th-panel); border-color: var(--th-border); }
+html[data-theme]:not([data-theme=dark]) .modal { background: rgba(0,0,0,.35); }

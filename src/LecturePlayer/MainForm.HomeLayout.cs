@@ -32,7 +32,7 @@ internal sealed partial class MainForm
 
         var text = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
         _homeGreet.Dock = DockStyle.Top; _homeGreet.Height = S(36);
-        _homeGreet.Font = new Font("Segoe UI", 17f, FontStyle.Bold); _homeGreet.ForeColor = Color.White;
+        _homeGreet.Font = new Font("Segoe UI", 17f, FontStyle.Bold); _homeGreet.ForeColor = Theme.Strong;
         _homeGreet.TextAlign = ContentAlignment.MiddleRight;
         _homeDate.Dock = DockStyle.Fill; _homeDate.ForeColor = Theme.Muted; _homeDate.Font = new Font("Segoe UI", 10f);
         _homeDate.TextAlign = ContentAlignment.TopRight;
@@ -86,7 +86,7 @@ internal sealed partial class MainForm
         card.RightToLeft = RightToLeft.Yes;
         card.Padding = new Padding(S(12), S(8), S(16), S(8));
         title.Dock = DockStyle.Top; title.Height = S(30); title.AutoEllipsis = true;
-        title.Font = new Font("Segoe UI", 12f, FontStyle.Bold); title.ForeColor = Color.White; title.TextAlign = ContentAlignment.MiddleRight;
+        title.Font = new Font("Segoe UI", 12f, FontStyle.Bold); title.ForeColor = Theme.Strong; title.TextAlign = ContentAlignment.MiddleRight;
         line.Dock = DockStyle.Fill; line.AutoEllipsis = true;
         line.Font = new Font("Segoe UI", 10f); line.ForeColor = Theme.Muted; line.TextAlign = ContentAlignment.TopRight;
         card.Controls.Add(line);

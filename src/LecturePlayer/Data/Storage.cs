@@ -173,7 +173,7 @@ public static class Storage
     }
 
     public static string DefaultLibraryPath => Path.Combine(AppDataDir, "مكتبتي" + LibraryExtension);
-    private static string SettingsPath => Path.Combine(AppDataDir, "settings.json");
+    internal static string SettingsPath => Path.Combine(AppDataDir, "settings.json");
 
     // ---------------- Library ----------------
 

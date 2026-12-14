@@ -339,9 +339,9 @@ internal partial class MainForm
         Count(videos.Count(v => v.Url != null), "🔗 رابط");
         kit.Note((counts.Count == 0 ? "الحصة فارغة." : string.Join("  ·  ", counts)) + $"\nحجم ملف «مسار» حوالي {YtDlp.FormatSize(bytes)}", 40, Theme.Text);
         if (bytes > 2L * 1024 * 1024 * 1024)
-            kit.Note("⚠ الملف أكبر من 2 جيجابايت: يصعب إرساله في المحادثات — ارفعه على Google Drive أو OneDrive وأرسل الرابط، أو أزل فيديو كبيرًا من «محتويات الحصة».", 40, Color.FromArgb(240, 180, 90));
+            kit.Note("⚠ الملف أكبر من 2 جيجابايت: يصعب إرساله في المحادثات — ارفعه على Google Drive أو OneDrive وأرسل الرابط، أو أزل فيديو كبيرًا من «محتويات الحصة».", 40, Theme.Warning);
         var missing = books.Where(x => !File.Exists(BookFile(x.Book))).Select(x => x.Book.Title).ToList();
-        if (missing.Count > 0) kit.Note("⚠ غير موجود على هذا الجهاز (لن يدخل): " + string.Join("، ", missing.Take(4)), 22, Color.FromArgb(240, 180, 90));
+        if (missing.Count > 0) kit.Note("⚠ غير موجود على هذا الجهاز (لن يدخل): " + string.Join("، ", missing.Take(4)), 22, Theme.Warning);
         kit.Header("ماذا تريد أن تصدّر؟");
         var pdf = kit.Row("ملف PDF", new ToggleSwitch { Text = "الحصة كاملة: السبورات والدفتر والشرائح والشرح والروابط والواجب", Checked = true });
         var full = kit.Row("الكتب", new ToggleSwitch { Text = "الكتاب كامل في PDF (لا صفحات الشرح فقط)", Checked = false });

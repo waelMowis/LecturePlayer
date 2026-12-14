@@ -139,7 +139,12 @@ internal sealed partial class MainForm : Form
     public MainForm(string? openPath, IReadOnlyList<string>? openFiles = null)
     {
         _pendingExternal = openFiles is { Count: > 0 } ? openFiles : null;
+        bool settingsExisted = File.Exists(Storage.SettingsPath);
         _settings = Storage.LoadSettings();
+        // الثيم قبل بناء أي أداة: كل الألوان بتتقري من Theme وقت الإنشاء
+        _settings.Theme ??= ThemeManager.DefaultChoice(settingsExisted);
+        ThemeManager.Init(_settings.Theme);
+        HookThemes();
         HealLessonLibrarySettings();
         MigrateAudioSettings();   // قبل VLC: «توحيد مستوى الصوت» القديم صار مؤثرًا
         Boot.Mark("settings");
@@ -962,6 +967,7 @@ internal sealed partial class MainForm : Form
             BuildTabsMenu(),
             new ToolStripSeparator(),
             seekPreview,
+            BuildThemeMenu(),
             new ToolStripSeparator(),
             _advancedItem = Item("الوضع المتقدم (شريط الحالة)", () => SetAdvancedMode(!AdvancedMode)));
 
@@ -1195,6 +1201,7 @@ internal sealed partial class MainForm : Form
             Perf.StartWatchdog(this);
             if (_recoverOnShown) { _recoverOnShown = false; BeginInvoke(new Action(async () => { try { await RecoverLeftoverSharedSessionAsync(); } catch (Exception ex) { Log.Error("leftover recovery", ex); } })); }
             if (_openRestoredOnShown is { } openTab) { _openRestoredOnShown = null; BeginInvoke(openTab); }
+            BeginInvoke(MaybeShowThemeHint);
             BeginInvoke(new Action(() =>
             {
                 try

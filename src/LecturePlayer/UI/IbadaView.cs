@@ -95,7 +95,7 @@ internal sealed class IbadaView : Panel
             var r = new Rectangle(0, 0, Width - 1, Height - 1);
             using (var b = new SolidBrush(_active ? Theme.AccentDark : _hot ? Theme.PanelLight : Theme.Panel)) g.FillRectangle(b, r);
             if (_active) using (var a = new SolidBrush(Theme.Success)) g.FillRectangle(a, Width - LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(4), Height);
-            TextRenderer.DrawText(g, _glyph + "   " + Text, Font, new Rectangle(LogicalToDeviceUnits(10), 0, Width - LogicalToDeviceUnits(22), Height), _active ? Color.White : Theme.Text,
+            TextRenderer.DrawText(g, _glyph + "   " + Text, Font, new Rectangle(LogicalToDeviceUnits(10), 0, Width - LogicalToDeviceUnits(22), Height), _active ? Theme.SelText : Theme.Text,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.SingleLine);
         }
     }
@@ -125,7 +125,7 @@ internal sealed class IbadaView : Panel
         _header.Height = LogicalToDeviceUnits(48);
         _header.Parts = () => new (string, Font, Color)[]
         {
-            (_nextName.Text, HeaderLine.Big, Color.White),
+            (_nextName.Text, HeaderLine.Big, Theme.Strong),
             (_countdown.Text, HeaderLine.Mid, Theme.Success),
             (_date.Text, HeaderLine.Small, Theme.Text),
             (_place.Text, HeaderLine.Small, Theme.Muted),
@@ -205,7 +205,7 @@ internal sealed class IbadaView : Panel
             _state.Text = state;
             BackColor = highlight ? Theme.AccentDark : Theme.Panel;
             foreach (Control c in Controls) c.BackColor = BackColor;
-            _name.ForeColor = _time.ForeColor = passed && !highlight ? Theme.Muted : Color.White;
+            _name.ForeColor = _time.ForeColor = passed && !highlight ? Theme.Muted : highlight ? Theme.SelText : Theme.Strong;
             if (mark == null) { _mark.Visible = false; return; }
             _mark.Text = mark;
             _mark.Style = mark.StartsWith("✓") ? PillStyle.Primary : PillStyle.Ghost;

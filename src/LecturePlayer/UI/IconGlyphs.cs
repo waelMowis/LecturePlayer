@@ -193,6 +193,8 @@ internal static partial class IconGlyphs
     public static Color Readable(Color c)
     {
         double lum = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
+        // الثيم الفاتح/الورقي: اللون الفاتح بيتغمّق عشان يتقري على الخلفية الفاتحة
+        if (!Theme.IsDark) return lum <= 0.45 ? c : Modern.Blend(c, Color.Black, Math.Min(0.6, (lum - 0.45) * 1.4 + 0.1));
         return lum >= 0.5 ? c : Modern.Blend(c, Color.White, Math.Min(0.7, (0.5 - lum) * 1.6 + 0.1));
     }
 }

@@ -65,6 +65,14 @@ public sealed class IbadaSettings
 
     /// <summary>لون شاشتي القراءة (الأذكار والمصحف): فاتح بدل الغامق.</summary>
     public bool ReaderLight { get; set; }
+    /// <summary>
+    /// المستخدم اختار لون القراءة بنفسه (زر «فاتح/غامق»). لو لأ: الشاشتين بيمشوا مع ثيم البرنامج
+    /// (فاتح مع الفاتح والورقي، غامق مع الغامق والأزرق). ReaderLight = true من نسخة قديمة بيتحسب اختيار.
+    /// </summary>
+    public bool ReaderThemeChosen { get; set; }
+
+    /// <summary>الفاتح ولا الغامق فعليًا، حسب اختيار المستخدم أو ثيم البرنامج.</summary>
+    public bool ReaderLightFor(bool appDark) => ReaderThemeChosen || ReaderLight ? ReaderLight : !appDark;
 
     /// <summary>المصحف المعلم: تكرار كل آية (1، 3، 5، 10)؛ 3 افتراضيًا لأن الغرض الحفظ بالترديد.</summary>
     public int MuallimRepeat { get; set; } = 3;

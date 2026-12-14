@@ -46,6 +46,7 @@ internal sealed class SciWebForm : Form
         _capture.BackColor = Theme.Accent;
         _capture.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
         _back.BackColor = Theme.Panel;
+        _back.ForeColor = Theme.Strong;
         _back.Font = new Font("Segoe UI", 12f);
         _capture.Click += async (_, _) => await CaptureAsync();
         _back.Click += (_, _) => { if (Web.CoreWebView2?.CanGoBack == true) Web.CoreWebView2.GoBack(); };

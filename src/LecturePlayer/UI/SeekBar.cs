@@ -384,7 +384,7 @@ internal sealed class LectureTreeView : TreeView
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             Modern.FillRound(g, info.Accent ? Theme.Accent : info.Done ? Modern.Blend(Theme.Success, Color.Black, 0.45) : Theme.Badge, br, bh / 2f);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-            TextRenderer.DrawText(g, badge, _metaFont, br, Color.White,
+            TextRenderer.DrawText(g, badge, _metaFont, br, info.Accent || info.Done || Theme.IsDark ? Color.White : Theme.Text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             right = br.Left - 8;
         }

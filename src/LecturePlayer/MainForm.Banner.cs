@@ -32,7 +32,7 @@ internal sealed partial class MainForm
         };
         _bannerText = new Label
         {
-            Dock = DockStyle.Fill, ForeColor = Color.White, Font = new Font("Segoe UI", 10f),
+            Dock = DockStyle.Fill, ForeColor = Theme.Strong, Font = new Font("Segoe UI", 10f),
             TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true, BackColor = Theme.PanelLight,
             RightToLeft = RightToLeft.Yes, UseMnemonic = false
         };
