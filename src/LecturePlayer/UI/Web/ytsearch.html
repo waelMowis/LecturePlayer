@@ -122,6 +122,65 @@ html[data-theme]:not([data-theme=dark]) .menu{box-shadow:0 14px 34px rgba(0,0,0,
 html[data-theme]:not([data-theme=dark]) .toast{background:color-mix(in srgb,var(--th-success) 14%,var(--th-panel));border-color:color-mix(in srgb,var(--th-success) 45%,transparent);color:var(--th-text)}
 html[data-theme]:not([data-theme=dark]) .toast.err{background:color-mix(in srgb,var(--th-danger) 12%,var(--th-panel));border-color:color-mix(in srgb,var(--th-danger) 45%,transparent);color:var(--th-text)}
 html[data-theme]:not([data-theme=dark]) .th{background:linear-gradient(135deg,color-mix(in srgb,var(--th-panel-light) 70%,#000 10%),var(--th-panel-light))}
+/* ===== لوحة المعاينة الخفيفة (داخل تبويب يوتيوب) ===== */
+.wrap{display:flex;flex:1;min-height:0}
+.wrap>.res{flex:1}
+.pv{flex:none;width:clamp(360px,46%,620px);border-inline-start:1px solid var(--bd);background:var(--bg);display:none;flex-direction:column;min-height:0;overflow-y:auto}
+.pane.pvon .pv{display:flex}
+.pvh{display:flex;align-items:center;gap:6px;padding:10px 12px 8px}
+.pvh .lb{color:var(--mu);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.pvh .lb i{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
+.pvh .sp{flex:1}
+.ib{height:30px;min-width:30px;border-radius:6px;border:1px solid var(--bd);background:var(--pl);color:var(--tx);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding-inline:9px;font-size:13px}
+.ib:hover{border-color:var(--ac);color:#fff}
+.ib svg{flex:none}
+.vid{color:#fff;position:relative;aspect-ratio:16/9;background:#000;margin:0 12px;border-radius:8px;overflow:hidden;flex:none}
+.vid .host,.vid .host>*{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vid video{object-fit:contain;background:#000}
+.vid .hit{position:absolute;inset:0;cursor:pointer}
+.vid .big{position:absolute;inset:0;display:grid;place-content:center;background:rgba(0,0,0,.38);pointer-events:none}
+.vid [hidden]{display:none!important}
+.vid .big b{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.72);display:grid;place-content:center;border:2px solid rgba(255,255,255,.85)}
+.vid .msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;color:#e8e8e8;background:#0c0c0d;padding:20px;font-size:13.5px}
+.vid .msg b{color:#fff;font-size:15px;font-weight:500}
+.vid .msg .spin{border-color:#3a3a3f;border-top-color:#2b8fe6}
+.ctl{display:flex;align-items:center;gap:8px;padding:10px 12px 4px;direction:rtl}
+.pp{width:44px;height:44px;border-radius:50%;border:0;background:var(--ac);color:#fff;display:grid;place-content:center;flex:none;padding:0}
+.pp:hover{filter:brightness(1.1)}
+.sk{width:34px;height:34px;border-radius:50%;border:1px solid var(--bd);background:var(--pl);color:var(--tx);display:grid;place-content:center;flex:none;font-size:10.5px;font-weight:600;position:relative;padding:0}
+.sk:hover{border-color:var(--ac)}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--pl);position:relative;direction:ltr;cursor:pointer;touch-action:none}
+.bar::before{content:"";position:absolute;inset:-8px 0}
+.bar u{position:absolute;inset-block:0;left:0;background:var(--ac);border-radius:3px}
+.bar s{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--ac)}
+.tm{color:var(--mu);font-size:12.5px;direction:ltr;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+.vol{display:flex;align-items:center;gap:6px;flex:none;direction:ltr}
+.vol .bar{width:70px;flex:none;height:4px}
+.vol .bar s{width:12px;height:12px;margin:-6px 0 0 -6px}
+.vol button{background:none;border:0;color:var(--tx);padding:2px;display:grid}
+.pvt{padding:8px 14px 2px}
+.pvt h3{margin:0 0 3px;font-size:15px;font-weight:500;color:#fff;unicode-bidi:plaintext;text-align:right;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pvt div{color:var(--mu);font-size:12.5px}
+.pva{display:flex;gap:8px;padding:12px 14px;flex-wrap:wrap;align-items:center}
+.pva .btn{height:36px}
+.pva .to{color:var(--mu);font-size:12.5px;flex-basis:100%;margin-top:-2px}
+.pva .to b{color:var(--tx);font-weight:500;unicode-bidi:plaintext}
+.keys{margin:auto 14px 12px;padding-top:10px;border-top:1px solid var(--bd);color:var(--mu);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+.keys kbd{font:inherit;border:1px solid var(--bd);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--tx);background:var(--pn)}
+.it.now{background:color-mix(in srgb,var(--ac) 16%,transparent);box-shadow:inset -3px 0 0 var(--ac)}
+.it.now .nowtag{color:var(--tx);font-size:12px;margin-top:3px;font-weight:500}
+.pane.pvon .it{grid-template-columns:22px 132px minmax(0,1fr) auto}
+/* شاشة ضيقة: المعاينة فوق النتائج */
+@media (max-width:760px){.wrap{flex-direction:column}.pv{order:-1;width:auto;border-inline-start:0;border-bottom:1px solid var(--bd);max-height:none;overflow:visible}.keys{display:none}.pane.pvon .it{grid-template-columns:22px 110px minmax(0,1fr) auto}}
+/* تبويب المعاينة المستقل */
+.tabpv .ph,.tabpv .res,.tabpv .foot{display:none!important}
+.tabpv .pv{display:flex;width:auto;flex:1;border:0;background:var(--pn)}
+.tabpv .pvbody{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;flex:1;min-height:0}
+.tabpv .side{border-inline-start:1px solid var(--bd);display:flex;flex-direction:column;background:var(--bg)}
+.tabpv .vid{margin:12px}
+html[data-theme]:not([data-theme=dark]) .ib:hover{color:var(--th-strong)}
+html[data-theme]:not([data-theme=dark]) .pvt h3{color:var(--th-strong)}
+html[data-theme]:not([data-theme=dark]) .bar s{background:var(--th-panel)}
 </style>
 </head>
 <body>
@@ -136,7 +195,7 @@ html[data-theme]:not([data-theme=dark]) .th{background:linear-gradient(135deg,co
    <span class="filt"><button class="chip" type="button" id="cdur">المدة: أي مدة</button><button class="chip" type="button" id="csort">الترتيب: الأنسب</button></span>
   </div>
  </div>
- <div class="res" id="res"></div>
+ <div class="wrap"><div class="res" id="res"></div><aside class="pv" id="pv" aria-label="معاينة"></aside></div>
  <div class="foot" id="foot">
   <span id="cnt">محدد: 0</span>
   <span class="dest">إلى: <button type="button" id="dest">المكتبة ▾</button></span>
@@ -151,7 +210,7 @@ html[data-theme]:not([data-theme=dark]) .th{background:linear-gradient(135deg,co
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const post = m => { try { window.chrome.webview.postMessage(JSON.stringify(m)); } catch (e) { (window.__sent = window.__sent || []).push(m); } };
+const post = m => { if (!m) return; try { window.chrome.webview.postMessage(JSON.stringify(m)); } catch (e) { (window.__sent = window.__sent || []).push(m); } };
 const CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>';
 const DURS = [['any','أي مدة'],['short','أقل من 4 دقائق'],['medium','من 4 إلى 20 دقيقة'],['long','أكثر من 20 دقيقة']];
 const SORTS = [['rel','الأنسب'],['date','الأحدث'],['views','الأكثر مشاهدة']];
@@ -176,11 +235,12 @@ function row(it, i) {
   if (pl) acts = '<button class="btn sm" type="button" data-a="open" data-i="' + i + '">افتح</button><button class="btn sm add" type="button" data-a="menu" data-i="' + i + '">أضف<span class="dd"> ▾</span></button>';
   else if (it.have) acts = '<button class="btn sm" type="button" data-a="play" data-i="' + i + '">▶ ' + (it.have.pct > 0 && !it.have.watched ? 'متابعة' : 'تشغيل') + '</button>';
   else acts = '<button class="btn sm" type="button" data-a="preview" data-i="' + i + '">▶ معاينة</button><button class="btn sm add" type="button" data-a="menu" data-i="' + i + '">أضف<span class="dd"> ▾</span></button>';
-  return '<div class="it' + (on ? ' chk' : '') + '" draggable="true" data-i="' + i + '">' +
+  const now = P && P.url === it.url;
+  return '<div class="it' + (on ? ' chk' : '') + (now ? ' now' : '') + '" draggable="true" data-i="' + i + '">' +
     '<button class="cb' + (on ? ' on' : '') + (it.have || pl ? ' off' : '') + '" type="button" data-a="sel" data-i="' + i + '" aria-label="تحديد">' + (on ? CHECK : '') + '</button>' +
     thumb(it) +
     '<div class="meta"><h4 title="' + esc(it.title) + '">' + esc(it.title) + '</h4><div>' + sub + '</div>' +
-    (it.have ? '<div class="have">✓ ' + esc(it.have.text) + '</div>' : '') + '</div>' +
+    (it.have ? '<div class="have">✓ ' + esc(it.have.text) + '</div>' : '') + (now ? '<div class="nowtag">▶ يُعرض الآن في المعاينة</div>' : '') + '</div>' +
     '<div class="acts">' + acts + '</div></div>';
 }
 
@@ -193,6 +253,7 @@ function render() {
   $('dest').title = S.dest;
   if (S.view === 'playlist' && S.pl) renderPlaylist(); else renderResults();
   foot();
+  syncPreview();
 }
 
 function renderResults() {
@@ -305,7 +366,16 @@ $('menu').addEventListener('click', e => {
   const f = menuFor; closeMenu(); f.onPick(f.items[+k.dataset.k]);
 });
 document.addEventListener('click', e => { if (menuFor && !e.target.closest('#menu')) closeMenu(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menuFor) closeMenu(); else if (S.view === 'playlist') post({ t:'back' }); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (menuFor) closeMenu(); else if (P) closePreview(); else if (S.view === 'playlist') post({ t:'back' }); return; }
+  // مفاتيح المعاينة (خارج خانة البحث)
+  if (!P || (e.target.closest && e.target.closest('input')) || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key;
+  if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); pvToggle(); }
+  else if (k === 'ArrowLeft') { e.preventDefault(); pvSeekBy(-5); }
+  else if (k === 'ArrowRight') { e.preventDefault(); pvSeekBy(5); }
+  else if (k === 'm' || k === 'M') { e.preventDefault(); pvMute(); }
+});
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
 
 $('res').addEventListener('click', e => {
@@ -315,7 +385,7 @@ $('res').addEventListener('click', e => {
     // الصورة المصغّرة: معاينة الفيديو (أو تشغيله من المكتبة)، وفتح القائمة
     const th = e.target.closest('.it .th'), r = th && th.closest('.it'), it = r && S.items[+r.dataset.i];
     if (it) post(it.kind === 'playlist' ? { t:'open', url:it.url, title:it.title, channel:it.channel, thumb:it.thumb }
-      : it.have ? { t:'play', url:it.url } : { t:'preview', url:it.url, title:it.title, ms:it.ms });
+      : it.have ? { t:'play', url:it.url } : (openPreview(it), null));
     return;
   }
   e.stopPropagation();
@@ -323,7 +393,7 @@ $('res').addEventListener('click', e => {
   const i = +b.dataset.i, it = current()[i];
   switch (b.dataset.a) {
     case 'sel': toggle(i); break;
-    case 'preview': post({ t:'preview', url:it.url, title:it.title, ms:it.ms }); break;
+    case 'preview': openPreview(it); break;
     case 'play': post({ t:'play', url:it.url }); break;
     case 'open': post({ t:'open', url:it.url, title:it.title, channel:it.channel, thumb:it.thumb }); break;
     case 'menu': rowMenu(b, it); break;
@@ -336,7 +406,7 @@ $('res').addEventListener('click', e => {
 $('res').addEventListener('dblclick', e => {
   const r = e.target.closest('.it, .rows .r'); if (!r || e.target.closest('button')) return;
   const it = current()[+r.dataset.i]; if (!it || it.kind === 'playlist') return;
-  post(it.have ? { t:'play', url:it.url } : { t:'preview', url:it.url, title:it.title, ms:it.ms });
+  if (it.have) post({ t:'play', url:it.url }); else openPreview(it);
 });
 $('res').addEventListener('dragstart', e => {
   const r = e.target.closest('.it'); if (!r) return;
@@ -344,6 +414,245 @@ $('res').addEventListener('dragstart', e => {
   e.dataTransfer.effectAllowed = 'copy';
   e.dataTransfer.setData('text/uri-list', it.url);
   e.dataTransfer.setData('text/plain', it.url);
+});
+
+// ---------- لوحة المعاينة ----------
+// مشغّل يوتيوب الرسمي (IFrame API) داخل الصفحة نفسها: لا VLC ولا أداة يوتيوب، فلا شيء يعلّق البرنامج.
+// أزرارنا تتحكم فيه (تشغيل/إيقاف، 10 ثوانٍ، شريط التقدم، الصوت)، والنقر على الفيديو يشغّله ويوقفه.
+// للفحص: P.src = ملف فيديو محلي بدل يوتيوب (عنصر <video> بالأزرار نفسها).
+const TAB = /[?&]tab=1\b/.test(location.search);
+if (TAB) document.body.classList.add('tabpv');
+let P = null, PL = null, pvBuilt = '', pvVol = 80, pvTimer = 0, ytApi = null;
+const IC = {
+  play:'<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  pause:'<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><rect x="5.5" y="4.5" width="4.5" height="15" rx="1"/><rect x="14" y="4.5" width="4.5" height="15" rx="1"/></svg>',
+  bigplay:'<svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
+  close:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  tab:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M14 2h7v7M21 2l-8 8"/></svg>',
+  vol:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  muted:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  dl:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+};
+const back10 = '<svg width="34" height="34" viewBox="0 0 34 34" style="position:absolute;inset:0" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 9.5A10 10 0 1 1 7 17" /><path d="M10 4.5v5h5"/></svg><span style="position:relative">10</span>';
+const fwd10 = '<svg width="34" height="34" viewBox="0 0 34 34" style="position:absolute;inset:0" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M24 9.5A10 10 0 1 0 27 17" /><path d="M24 4.5v5h-5"/></svg><span style="position:relative">10</span>';
+
+const ytId = url => { const m = /(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(url || ''); return m ? m[1] : null; };
+
+function loadYtApi() {
+  if (ytApi) return ytApi;
+  ytApi = new Promise((res, rej) => {
+    if (window.YT && window.YT.Player) { res(); return; }
+    window.onYouTubeIframeAPIReady = () => res();
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytApi = null; s.remove(); rej(new Error('net')); };
+    document.head.appendChild(s);
+    setTimeout(() => rej(new Error('net')), 20000);
+  });
+  return ytApi;
+}
+
+// مشغّل يوتيوب المضمَّن
+function ytPlayer(host, id, start, changed, failed) {
+  const div = document.createElement('div');
+  host.appendChild(div);
+  let p = null, dead = false, ready = false;
+  loadYtApi().then(() => {
+    if (dead) return;
+    p = new YT.Player(div, {
+      videoId: id, host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%',
+      playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, modestbranding: 1, hl: 'ar', start: Math.floor(start || 0), origin: location.origin },
+      events: {
+        onReady: () => { if (dead) return; ready = true; p.setVolume(pvVol); if (P && P.muted) p.mute(); p.playVideo(); changed(); },
+        onStateChange: () => changed(),
+        onError: e => failed(e.data),
+      },
+    });
+  }, () => { if (!dead) failed('net'); });
+  const ok = f => { try { return ready && p ? f() : undefined; } catch (e) { return undefined; } };
+  return {
+    play: () => ok(() => p.playVideo()), pause: () => ok(() => p.pauseVideo()),
+    seek: s => ok(() => p.seekTo(Math.max(0, s), true)),
+    time: () => ok(() => p.getCurrentTime()) || 0, dur: () => ok(() => p.getDuration()) || 0,
+    playing: () => ok(() => p.getPlayerState() === 1 || p.getPlayerState() === 3) || false,
+    ended: () => ok(() => p.getPlayerState() === 0) || false,
+    ready: () => ready,
+    vol: v => ok(() => p.setVolume(v)), mute: b => ok(() => b ? p.mute() : p.unMute()),
+    destroy: () => { dead = true; try { p && p.destroy(); } catch (e) { } host.innerHTML = ''; },
+  };
+}
+
+// ملف فيديو عادي (الفحص التلقائي بلا إنترنت)
+function filePlayer(host, src, start, changed, failed) {
+  const v = document.createElement('video');
+  // ملف الفحص قصير: يدور حتى يُختبر الإيقاف والتشغيل
+  v.src = src; v.autoplay = true; v.playsInline = true; v.loop = true; v.volume = pvVol / 100; v.muted = !!(P && P.muted);
+  host.appendChild(v);
+  let ready = false;
+  v.addEventListener('loadedmetadata', () => { ready = true; if (start) v.currentTime = start; changed(); });
+  ['play', 'playing', 'pause', 'ended', 'waiting', 'seeked'].forEach(n => v.addEventListener(n, () => changed()));
+  v.addEventListener('error', () => failed('media'));
+  v.play().catch(() => changed());
+  return {
+    play: () => { v.play().catch(() => { }); }, pause: () => v.pause(), seek: s => { v.currentTime = Math.max(0, s); },
+    time: () => v.currentTime || 0, dur: () => isFinite(v.duration) ? v.duration : 0,
+    playing: () => !v.paused && !v.ended, ended: () => v.ended, ready: () => ready,
+    vol: x => { v.volume = x / 100; }, mute: b => { v.muted = b; },
+    destroy: () => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } host.innerHTML = ''; },
+  };
+}
+
+/** يفتح المعاينة لفيديو (نتيجة بحث، أو من «مسار» في تبويب المعاينة). */
+function openPreview(it, fromMasar) {
+  if (!it || !it.url) return;
+  if (P && P.url === it.url && PL) { PL.play(); return; }
+  if (PL) { PL.destroy(); PL = null; }
+  P = { url: it.url, title: it.title || it.url, channel: it.channel || '', views: it.views || '', ms: it.ms || 0, at: (it.at || 0) / 1000,
+        state: 'loading', err: null, muted: !!it.muted, inLib: !!it.inLib, where: it.where || S.dest, src: it.src || window.__pvSmokeSrc || null };
+  if ('vol' in it) pvVol = Math.max(0, Math.min(100, +it.vol || 0));
+  render();
+  if (!fromMasar) post({ t: 'preview', url: it.url, title: it.title, ms: it.ms });
+}
+
+function closePreview(quiet) {
+  if (PL) { PL.destroy(); PL = null; }
+  clearInterval(pvTimer); pvTimer = 0;
+  const was = P; P = null; pvBuilt = '';
+  render();
+  if (was && !quiet) post({ t: 'pvclose', url: was.url });
+}
+
+function pvStart() {
+  const host = document.querySelector('#pv .host');
+  if (!host || !P) return;
+  const changed = () => { if (P && PL && PL.ready()) { if (P.state === 'loading') P.state = 'ready'; } pvUpdate(); };
+  const failed = code => {
+    if (!P) return;
+    P.state = 'fail';
+    P.err = code === 'net' ? 'net' : (code === 101 || code === 150 || code === 153) ? 'blocked' : 'error';
+    if (PL) { PL.destroy(); PL = null; }
+    pvUpdate();
+    post({ t: 'pverr', url: P.url, code: String(code) });
+  };
+  const id = ytId(P.url);
+  if (P.src) PL = filePlayer(host, P.src, P.at, changed, failed);
+  else if (id) PL = ytPlayer(host, id, P.at, changed, failed);
+  else { failed('error'); return; }
+  clearInterval(pvTimer);
+  pvTimer = setInterval(pvUpdate, 250);
+}
+
+function pvToggle() {
+  if (!P || !PL || P.state !== 'ready') return;
+  if (PL.ended()) { PL.seek(0); PL.play(); }
+  else if (PL.playing()) PL.pause(); else PL.play();
+  setTimeout(pvUpdate, 60);
+}
+function pvSeekBy(s) { if (PL && P && P.state === 'ready') { PL.seek(PL.time() + s); setTimeout(pvUpdate, 60); } }
+function pvMute() { if (!P) return; P.muted = !P.muted; if (PL) PL.mute(P.muted); pvUpdate(); }
+window.masarYtPreviewPause = () => { if (PL) PL.pause(); };
+window.masarYtPreviewState = () => P ? JSON.stringify({ url: P.url, state: P.state, err: P.err, playing: !!(PL && PL.playing()), t: PL ? PL.time() : 0, inLib: P.inLib, where: P.where, vol: pvVol, muted: P.muted, tab: TAB }) : '';
+
+/** يبني اللوحة مرة لكل فيديو (المشغّل لا يُعاد إنشاؤه مع كل تحديث للنتائج)، ثم يحدّث أجزاءها. */
+function syncPreview() {
+  const pane = $('pane'), pv = $('pv');
+  pane.classList.toggle('pvon', !!P);
+  if (!P) { if (pvBuilt) { pv.innerHTML = ''; pvBuilt = ''; } return; }
+  if (pvBuilt === P.url) { pvUpdate(); return; }
+  pvBuilt = P.url;
+  const head = '<div class="pvh"><span class="lb"><i></i>' + (TAB ? 'معاينة من يوتيوب' : 'معاينة') + '</span><span class="sp"></span>' +
+    (TAB ? '<button class="ib" type="button" data-p="results" title="ارجع إلى نتائج البحث">→ النتائج</button>'
+         : '<button class="ib" type="button" data-p="tab" title="افتح المعاينة في تبويب جديد بحجم أكبر">' + IC.tab + 'في تبويب جديد</button>') +
+    '<button class="ib" type="button" data-p="close" title="إغلاق المعاينة (Esc)" aria-label="إغلاق">' + IC.close + '</button></div>';
+  const vid = '<div class="vid"><div class="host"></div><div class="hit" data-p="toggle" title="انقر للتشغيل أو الإيقاف"></div><div class="big" hidden><b>' + IC.bigplay + '</b></div><div class="msg" hidden></div></div>';
+  const ctl = '<div class="ctl">' +
+    '<button class="sk" type="button" data-p="fwd" title="تقديم 10 ثوانٍ (→)">' + fwd10 + '</button>' +
+    '<button class="pp" type="button" data-p="toggle" id="pvpp"></button>' +
+    '<button class="sk" type="button" data-p="back" title="رجوع 10 ثوانٍ (←)">' + back10 + '</button>' +
+    '<span class="tm" id="pvtm"></span>' +
+    '<span class="bar" id="pvbar" title="انقر لتنتقل"><u></u><s></s></span>' +
+    '<span class="vol"><button type="button" data-p="mute" id="pvmute" title="كتم الصوت (M)"></button><span class="bar" id="pvvol" title="مستوى الصوت"><u></u><s></s></span></span></div>';
+  const info = '<div class="pvt"><h3 id="pvtitle"></h3><div id="pvsub"></div></div>';
+  const acts = '<div class="pva"><span id="pvadd"></span><button class="btn" type="button" data-p="dl" title="نزّله على جهازك (تختار الجودة أو MP3)">' + IC.dl + ' نزّله…</button><span class="to" id="pvto"></span></div>';
+  const keys = '<div class="keys"><span><kbd>مسافة</kbd> تشغيل/إيقاف</span><span><kbd>←</kbd><kbd>→</kbd> 5 ثوانٍ</span><span><kbd>Esc</kbd> إغلاق</span></div>';
+  pv.innerHTML = TAB ? head + '<div class="pvbody"><div>' + vid + ctl + '</div><div class="side">' + info + acts + keys + '</div></div>'
+                     : head + vid + ctl + info + acts + keys;
+  const bar = $('pvbar'), vb = $('pvvol');
+  barDrag(bar, (f, done) => { if (PL && P && P.state === 'ready' && PL.dur() > 0) { if (done) PL.seek(f * PL.dur()); bar.firstChild.style.width = f * 100 + '%'; bar.lastChild.style.left = f * 100 + '%'; } });
+  barDrag(vb, (f, done) => { if (!P) return; pvVol = Math.round(f * 100); if (PL) PL.vol(pvVol); if (P.muted && pvVol > 0) { P.muted = false; PL && PL.mute(false); } pvUpdate(); if (done) post({ t: 'pvvol', v: pvVol }); });
+  pvStart();
+  pvUpdate();
+}
+
+function pvUpdate() {
+  if (!P || pvBuilt !== P.url) return;
+  const pv = $('pv');
+  const ready = P.state === 'ready' && PL, playing = !!(ready && PL.playing());
+  const dur = ready && PL.dur() > 0 ? PL.dur() : P.ms / 1000, t = ready ? PL.time() : P.at;
+  const pct = dur > 0 ? Math.min(100, 100 * t / dur) : 0;
+  const pp = $('pvpp');
+  pp.innerHTML = playing ? IC.pause : IC.play;
+  pp.title = (playing ? 'إيقاف مؤقت' : 'تشغيل') + ' (مسافة)';
+  pp.setAttribute('aria-label', playing ? 'إيقاف مؤقت' : 'تشغيل');
+  pp.disabled = !ready;
+  $('pvtm').textContent = (time(t * 1000) || '0:00') + ' / ' + (time(dur * 1000) || '0:00');
+  const bar = $('pvbar');
+  if (!bar.dataset.drag) { bar.firstChild.style.width = pct + '%'; bar.lastChild.style.left = pct + '%'; }
+  const vv = P.muted ? 0 : pvVol, vb = $('pvvol');
+  vb.firstChild.style.width = vv + '%'; vb.lastChild.style.left = vv + '%';
+  $('pvmute').innerHTML = vv === 0 ? IC.muted : IC.vol;
+  pv.querySelector('.big').hidden = !(ready && !playing);
+  const msg = pv.querySelector('.msg');
+  let m = '';
+  if (P.state === 'loading') m = '<div class="spin"></div><span>جارٍ تجهيز المعاينة…</span>';
+  else if (P.state === 'fail') {
+    const vlc = '<span><button class="btn pri sm" type="button" data-p="vlc">▶ شغّله في مشغّل مسار</button></span>';
+    m = P.err === 'blocked' ? '<b>صاحب الفيديو منع عرضه خارج يوتيوب</b><span>تستطيع تشغيله في مشغّل مسار بلا إضافة إلى المكتبة.</span>' + vlc
+      : P.err === 'net' ? '<b>المعاينة تحتاج اتصالًا بالإنترنت</b><span>اتصل بالإنترنت ثم حاول مرة أخرى.</span><span><button class="btn sm" type="button" data-p="retry">حاول مرة أخرى</button></span>'
+      : '<b>تعذّرت المعاينة هنا</b><span>تستطيع تشغيله في مشغّل مسار بلا إضافة إلى المكتبة.</span>' + vlc;
+  }
+  if (msg.dataset.m !== m) { msg.dataset.m = m; msg.innerHTML = m; }
+  msg.hidden = !m;
+  const h = $('pvtitle');
+  if (h.textContent !== P.title) { h.textContent = P.title; h.title = P.title; }
+  $('pvsub').textContent = [P.channel, P.views].filter(Boolean).join(' · ');
+  const add = P.inLib ? '<button class="btn" type="button" disabled>✓ في مكتبتك</button>' : '<button class="btn pri" type="button" data-p="add">＋ أضف</button>';
+  const ad = $('pvadd'); if (ad.dataset.m !== add) { ad.dataset.m = add; ad.innerHTML = add; }
+  const to = (P.inLib ? 'في' : 'إلى') + ': <b>' + esc(P.where || 'المكتبة') + '</b>';
+  const te = $('pvto'); if (te.dataset.m !== to) { te.dataset.m = to; te.innerHTML = to; }
+}
+
+// شريطا التقدم والصوت: نقر أو سحب
+function barDrag(el, apply) {
+  const at = e => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.dataset.drag = '1'; try { el.setPointerCapture(e.pointerId); } catch (x) { } apply(at(e), false);
+    const mv = ev => apply(at(ev), false);
+    const up = ev => { delete el.dataset.drag; el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); apply(at(ev), true); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+$('pv').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]');
+  if (!b || !P) return;
+  switch (b.dataset.p) {
+    case 'toggle': pvToggle(); break;
+    case 'fwd': pvSeekBy(10); break;
+    case 'back': pvSeekBy(-10); break;
+    case 'mute': pvMute(); break;
+    case 'close': closePreview(); break;
+    case 'add': post({ t: 'pvadd', url: P.url, title: P.title, ms: P.ms }); break;
+    case 'dl': if (PL) PL.pause(); post({ t: 'dlonly', url: P.url }); break;
+    case 'vlc': post({ t: 'pvvlc', url: P.url, title: P.title }); break;
+    case 'retry': { const it = Object.assign({}, P, { at: P.at * 1000 }); closePreview(true); openPreview(it, true); break; }
+    case 'results': if (PL) PL.pause(); post({ t: 'pvresults' }); break;
+    case 'tab': {
+      const t = PL ? PL.time() : P.at, playing = !!(PL && PL.playing());
+      post({ t: 'pvtab', url: P.url, title: P.title, channel: P.channel, views: P.views, ms: P.ms, at: Math.round(t * 1000), vol: pvVol, muted: P.muted, playing, src: P.src });
+      closePreview(true);
+      break;
+    }
+  }
 });
 
 // ---------- من مسار ----------
@@ -357,7 +666,11 @@ window.masarYt = data => {
     const t = $('toast'); t.textContent = data.toast; t.title = data.toast; t.className = 'toast show' + (data.err ? ' err' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', 4500);
   }
-  if (data.focus) $('q').focus();
+  if (data.focus && !TAB) $('q').focus();
+  if ('pvVol' in data) pvVol = Math.max(0, Math.min(100, +data.pvVol || 0));
+  if (data.pvOpen) openPreview(data.pvOpen, true);
+  if (data.pv && P && data.pv.url === P.url) { P.inLib = !!data.pv.inLib; P.where = data.pv.where || P.where; pvUpdate(); }
+  if (data.pvClose && P) closePreview(true);
 };
 window.masarYtCount = () => document.querySelectorAll('.it').length + document.querySelectorAll('.rows .r').length;
 render();

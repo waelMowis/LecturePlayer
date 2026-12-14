@@ -7,7 +7,7 @@ namespace LecturePlayer;
 
 /// <summary>
 /// «🔎 بحث في يوتيوب» داخل مسار: شاشة تملأ مساحة العرض (مثل «عبادتي»)، والشجرة بجانبها.
-/// البحث بأداة يوتيوب نفسها (بلا مفتاح)، والمعاينة شاشة منبثقة بمشغّل مستقل خارج المكتبة، والإضافة بقواعد «إضافة رابط» نفسها:
+/// البحث بأداة يوتيوب نفسها (بلا مفتاح)، والمعاينة لوحة خفيفة داخل الصفحة (MainForm.YtPreviewPanel.cs)، والإضافة بقواعد «إضافة رابط» نفسها:
 /// إلى محاضرة أو دورة أو موضوع أو المكتبة. المضاف يُحفظ رابطًا في المكتبة فيتزامن ويُتابَع تقدّمه كأي محاضرة.
 /// </summary>
 internal sealed partial class MainForm
@@ -83,6 +83,7 @@ internal sealed partial class MainForm
     internal void HideYtSearchView()
     {
         if (_ytView is not { Visible: true } v) return;
+        v.PausePreview();   // المعاينة لا تكمل بصوتها خلف شاشة أخرى
         v.Visible = false;
         ControlChromeVisible = _ytChromeWas;
         RefreshTabStrip();
@@ -103,6 +104,7 @@ internal sealed partial class MainForm
         _ytQuery = ""; _ytMore = _ytLoading = _ytOffline = false; _ytError = null;
         _ytPl = null; _ytPlList = null; _ytPlError = null;
         _ytDestChosen = false; _ytDestNewCourse = false;
+        _ytPvUrl = null;
         _ytPreview?.Close();
         if (_ytView is { } v)
         {
@@ -110,7 +112,7 @@ internal sealed partial class MainForm
             _videoArea.Controls.Remove(v);
             try { v.Dispose(); } catch (Exception ex) { Log.Info("yt search dispose: " + ex.Message); }
         }
-        YtSearchView.DeletePageDir();
+        if (!_pvOpen) YtSearchView.DeletePageDir();   // تبويب المعاينة يستعمل الصفحة نفسها
         RefreshTabStrip();
         if (was && !IsActive && !ReaderShown && !PresentationShown) GoHome();
     }
@@ -304,6 +306,8 @@ internal sealed partial class MainForm
         _ytView.Send(new
         {
             reset, toast, err, added,
+            pv = _ytPvUrl != null ? YtPvInfo(_ytPvUrl) : null,
+            pvVol = YtPvVolume,
             state = new
             {
                 view = _ytPl != null ? "playlist" : "results", q = _ytQuery, kind = YtKind(_ytPlaylists), dur = YtDurKey(_ytDur), sort = YtSortKey(_ytSort),
@@ -327,6 +331,7 @@ internal sealed partial class MainForm
             ? a.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(MediaFiles.IsUrl).ToList()
             : new List<string>();
 
+        if (OnPvMessage(m, S("t"), fromTab: false)) return;
         switch (S("t"))
         {
             case "ready": PushYt(); break;
@@ -339,9 +344,6 @@ internal sealed partial class MainForm
                 _ = YtSearchAsync(more: false);
                 break;
             case "more": _ = YtSearchAsync(more: true); break;
-            case "preview":
-                YtPreview(S("url"), S("title"));
-                break;
             case "play": YtPlayFromLibrary(S("url")); break;
             case "open":
                 if (_ytHits.FirstOrDefault(h => h.Url == S("url")) is { IsPlaylist: true } hit) _ = YtOpenPlaylistAsync(hit);
@@ -543,7 +545,7 @@ internal sealed partial class MainForm
     }
 
     // =====================================================================
-    //  المعاينة: شاشة منبثقة بمشغّل مستقل (لا تمس المشغّل الرئيسي ولا المكتبة)
+    //  «شغّله في مشغّل مسار»: شاشة منبثقة بمشغّل مستقل (فيديو منع صاحبه عرضه خارج يوتيوب)
     // =====================================================================
 
     private YtPreviewForm? _ytPreview;

@@ -4,7 +4,7 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحوص «بحث في يوتيوب» (YS-01..YS-10): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
+/// فحوص «بحث في يوتيوب» (YS-01..YS-12): مرشّحات يوتيوب، قراءة النتائج، الشاشة والصفحة، الإضافة إلى كل نوع مكان
 /// بلا تكرار، القائمة كلها مربوطة برابطها، بلا إنترنت، والاختفاء عند فتح شاشة أخرى. بلا شبكة: نتائج جاهزة.
 /// </summary>
 internal sealed partial class MainForm
@@ -165,7 +165,7 @@ internal sealed partial class MainForm
                 finally { fail = null; }
             });
 
-            A("YS-07", "المعاينة شاشة منبثقة بمشغّل مستقل: تعمل دون أن تمس المشغّل الرئيسي أو المكتبة، و«أضف إلى» فيها يضيف إلى وجهة البحث، و✕ و Esc يغلقانها ويحرران المشغّل", () =>
+            A("YS-07", "«شغّله في مشغّل مسار» (فيديو ممنوع عرضه خارج يوتيوب) شاشة منبثقة بمشغّل مستقل: تعمل دون أن تمس المشغّل الرئيسي أو المكتبة، و«أضف إلى» فيها يضيف إلى وجهة البحث، و✕ و Esc يغلقانها ويحرران المشغّل", () =>
             {
                 string? formats = SmokeTest.RepoPath(Path.Combine("tests", "formats"));
                 if (formats == null) return "tests/formats غير موجود";
@@ -178,7 +178,7 @@ internal sealed partial class MainForm
                 {
                     _ytDest = course; _ytDestNewCourse = false;
                     const string u = "https://www.youtube.com/watch?v=ccccccccc07";
-                    OnYtMessage("""{"t":"preview","url":"https://www.youtube.com/watch?v=ccccccccc07","title":"معاينة LINQ","ms":10000}""");
+                    OnYtMessage("""{"t":"pvvlc","url":"https://www.youtube.com/watch?v=ccccccccc07","title":"معاينة LINQ"}""");
                     var f = _ytPreview;
                     if (f is not { Visible: true }) return "لم تظهر شاشة المعاينة";
                     if (f.Owner != this) return "ليست فوق البرنامج";
@@ -215,7 +215,7 @@ internal sealed partial class MainForm
                     if (!Until(() => f.IsDisposed, 10_000)) return "Esc لم يغلقها";
                     if (_ytPreview != null) return "بقيت مرجعًا بعد الإغلاق";
                     // فتحها ثانية ثم إغلاق البحث كله يغلقها
-                    OnYtMessage("""{"t":"preview","url":"https://www.youtube.com/watch?v=ccccccccc07","title":"معاينة LINQ","ms":10000}""");
+                    OnYtMessage("""{"t":"pvvlc","url":"https://www.youtube.com/watch?v=ccccccccc07","title":"معاينة LINQ"}""");
                     var f2 = _ytPreview;
                     if (f2 == null || f2 == f) return "لم تُفتح ثانية";
                     if (!f2.AddTextForTest.Contains("في مكتبتك")) return "الموجود في المكتبة: " + f2.AddTextForTest;
@@ -331,6 +331,104 @@ internal sealed partial class MainForm
                     return null;
                 }
                 finally { YtDownloadSeamForTest = null; if (_ytOpen) CloseYtSearch(); }
+            });
+
+            // ---------- لوحة المعاينة الخفيفة (ملف فيديو محلي بدل يوتيوب: لا إنترنت في الفحص) ----------
+            static string E(YtSearchView v, string js) { var t = v.EvalForTestAsync(js); Until(() => t.IsCompleted, 5000); return t.IsCompleted && !t.IsFaulted ? t.Result : ""; }
+            const string pvUrl = "https://www.youtube.com/shorts/bbbbbbbbbb2";
+            void ForgetPv() { foreach (var c in _library.Courses) foreach (var gg in c.Groups) gg.Videos.RemoveAll(v => Moodle.YouTubeIdIn(v.Path) is "bbbbbbbbbb2" or "aaaaaaaaaa1"); }
+            string? OpenPanel(out YtSearchView view)
+            {
+                view = null!;
+                string? formats = SmokeTest.RepoPath(Path.Combine("tests", "formats"));
+                if (formats == null) return "tests/formats غير موجود";
+                ForgetPv();
+                ShowYtSearch(course);
+                _ytDest = course; _ytDestNewCourse = false;
+                view = _ytView!;
+                var vw = view;
+                if (!Until(() => vw.PageReady, 45_000)) return "الصفحة لم تجهز";
+                OnYtMessage("""{"t":"search","q":"LINQ","kind":"video","dur":"any","sort":"rel"}""");
+                if (!Until(() => !_ytLoading && _ytHits.Count == 2, 5000)) return "النتائج: " + _ytHits.Count;
+                File.Copy(Path.Combine(formats, "h264-aac.mp4"), Path.Combine(YtSearchView.PageDir, "smoke.mp4"), true);
+                Until(() => false, 300);
+                E(view, "window.__pvSmokeSrc = 'smoke.mp4'; document.querySelector('.it[data-i=\"1\"] [data-a=preview]').click(); 'ok'");
+                if (!Until(() => _ytPvUrl == pvUrl, 5000)) return "مسار لم يعرف بفتح المعاينة: " + _ytPvUrl;
+                if (!Until(() => E(vw, "masarYtPreviewState()").Contains("\"playing\":true"), 15_000)) return "لم تعمل المعاينة: " + E(vw, "masarYtPreviewState()");
+                return null;
+            }
+
+            A("YS-11", "المعاينة لوحة خفيفة داخل صفحة البحث (لا شباك منفصل): تعمل دون أن تمس المشغّل الرئيسي أو المكتبة، وزر التشغيل/الإيقاف والنقر على الفيديو والمسافة تعمل، و«أضف» و«نزّله» وEsc، وتقف إذا اختفت الصفحة", () =>
+            {
+                var got = new List<string?>();
+                YtDownloadSeamForTest = (du, _) => got.Add(du);
+                var (oldV, wasPlaying) = (_currentVideo, PlayingNow);
+                try
+                {
+                    if (OpenPanel(out var view) is { } err) return err;
+                    string St() => E(view, "masarYtPreviewState()");
+                    if (_ytPreview != null) return "فُتحت الشاشة المنبثقة القديمة";
+                    if (_currentVideo != oldV || (PlayingNow && !wasPlaying)) return "مسّت المشغّل الرئيسي";
+                    if (_library.AllVideos.Any(x => x.Path == pvUrl)) return "أُضيفت إلى المكتبة وحدها";
+                    if (!St().Contains("\"inLib\":false") || !St().Contains(course.Name)) return "مكان الإضافة: " + St();
+                    var row = E(view, "document.querySelector('.it.now') ? document.querySelector('.it.now').dataset.i : ''");
+                    if (row != "1") return "النتيجة المعروضة غير معلَّمة: " + row;
+                    E(view, "document.getElementById('pvpp').click(); 'ok'");
+                    if (!Until(() => St().Contains("\"playing\":false"), 3000)) return "زر الإيقاف لم يوقفها: " + St();
+                    E(view, "document.querySelector('#pv .hit').click(); 'ok'");
+                    if (!Until(() => St().Contains("\"playing\":true"), 3000)) return "النقر على الفيديو لم يشغّلها";
+                    E(view, "document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); 'ok'");
+                    if (!Until(() => St().Contains("\"playing\":false"), 3000)) return "المسافة لم توقفها";
+                    Until(() => false, 600);
+                    SaveSmokeShot(this, "ytsearch-panel");
+                    E(view, "document.querySelector('#pv [data-p=dl]').click(); 'ok'");
+                    if (!Until(() => got.Count == 1, 3000) || got[0] != pvUrl) return "«نزّله» لم يفتح التنزيل بالرابط";
+                    E(view, "document.querySelector('#pv [data-p=add]').click(); 'ok'");
+                    if (!Until(() => course.Groups.SelectMany(g => g.Videos).Any(x => x.Path == pvUrl), 3000)) return "«أضف» لم يضفه إلى الدورة";
+                    if (!Until(() => St().Contains("\"inLib\":true"), 3000)) return "بعد الإضافة: " + St();
+                    // الصفحة تختفي (شاشة أخرى): المعاينة تقف ولا يكمل صوتها
+                    E(view, "document.getElementById('pvpp').click(); 'ok'");
+                    if (!Until(() => St().Contains("\"playing\":true"), 3000)) return "لم تعمل ثانية";
+                    HideYtSearchView();
+                    if (!Until(() => St().Contains("\"playing\":false"), 3000)) return "بقيت تعمل خلف شاشة أخرى";
+                    ShowYtSearch();
+                    E(view, "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 'ok'");
+                    if (!Until(() => _ytPvUrl == null && St() == "", 3000)) return "Esc لم يغلقها";
+                    return null;
+                }
+                finally { YtDownloadSeamForTest = null; ForgetPv(); if (_ytOpen) CloseYtSearch(); }
+            });
+
+            A("YS-12", "«في تبويب جديد»: المعاينة تنتقل إلى تبويب «▶ معاينة» بحجم أكبر من النقطة نفسها، وتقف إذا فُتح تبويب آخر، و«→ النتائج» يرجع إلى البحث، و✕ يغلقه كله", () =>
+            {
+                try
+                {
+                    if (OpenPanel(out var view) is { } err) return err;
+                    E(view, "document.querySelector('#pv [data-p=tab]').click(); 'ok'");
+                    if (!Until(() => PvTabShown && _pvView is { PageReady: true }, 45_000)) return "تبويب المعاينة لم يفتح";
+                    var pv = _pvView!;
+                    string T() => E(pv, "masarYtPreviewState()");
+                    if (YtSearchShown) return "صفحة البحث بقيت ظاهرة";
+                    if (_ytPvUrl != null || E(view, "masarYtPreviewState()") != "") return "اللوحة بقيت مفتوحة في البحث";
+                    if (_tabStrip is not { } ts || !ts.PvText.Contains("معاينة") || ts.PvRectForTest.IsEmpty || !ts.PvActive) return "التبويب في الشريط: " + _tabStrip?.PvText;
+                    if (!Until(() => T().Contains("\"playing\":true") && T().Contains("\"tab\":true"), 15_000)) return "المعاينة في التبويب: " + T();
+                    if (!T().Contains(course.Name)) return "مكان الإضافة في التبويب: " + T();
+                    Until(() => false, 600);
+                    SaveSmokeShot(this, "ytsearch-preview-tab");
+                    ShowYtSearch();
+                    if (PvTabShown || !_pvOpen || ts.PvText.Length == 0) return "فتح «يوتيوب» أغلق تبويب المعاينة أو لم يخفه";
+                    if (!Until(() => T().Contains("\"playing\":false"), 3000)) return "لم تقف لما اختفى التبويب";
+                    ShowPvTab();
+                    if (!PvTabShown || YtSearchShown) return "الرجوع إلى تبويب المعاينة";
+                    E(pv, "document.querySelector('#pv [data-p=results]').click(); 'ok'");
+                    if (!Until(() => YtSearchShown && !PvTabShown, 3000)) return "«→ النتائج» لم يرجع إلى البحث";
+                    ShowPvTab();
+                    E(pv, "document.querySelector('#pv [data-p=close]').click(); 'ok'");
+                    if (!Until(() => !_pvOpen && _pvView == null && pv.IsDisposed, 5000)) return "✕ لم يغلق التبويب";
+                    if (ts.PvText.Length > 0) return "التبويب بقي في الشريط";
+                    return null;
+                }
+                finally { if (_pvOpen) ClosePvTab(); ForgetPv(); if (_ytOpen) CloseYtSearch(); }
             });
         }
         finally

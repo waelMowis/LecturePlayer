@@ -86,6 +86,11 @@ const PAGES = [
         await page.evaluate(() => window.masarYt({ state: { view: "playlist", pl: { url: "p1", title: "دورة ASP.NET من الصفر", channel: "قناة الدروس", entries: [{ url: "e1", title: "المقدمة", ms: 300000 }, { url: "e2", title: "الإعداد", ms: 600000, have: { text: "x" } }] } } }));
         await page.click('.rows .r[data-i="0"] .cb');
       },
+      "لوحة المعاينة": async page => {
+        await page.evaluate(s => window.masarYt({ state: { view: "results", pl: null, offline: false, items: s, dest: "3 · Advanced C#" }, pvOpen: { url: "https://youtu.be/a1", title: s[0].title, channel: s[0].channel, views: s[0].views, ms: 1830000, at: 312000, src: "missing.mp4" } }), SAMPLE);
+        await page.waitForTimeout(400);
+      },
+      "لوحة المعاينة: في مكتبتك": async page => { await page.evaluate(() => window.masarYt({ pv: { url: "https://youtu.be/a1", inLib: true, where: "3 · Advanced C#" } })); },
       "بدون إنترنت": async page => { await page.evaluate(() => window.masarYt({ state: { view: "results", pl: null, offline: true, items: [] } })); },
     },
   },
