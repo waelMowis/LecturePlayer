@@ -39,6 +39,7 @@ internal sealed class DiagramView : UserControl
     }
 
     /// <summary>النمط الفاتح للمحرر والشريط (يتحدد قبل أول فتح؛ بعد كده الصفحة نفسها بتبدّل).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Light { get; set; }
 
     public Task EnsureAsync() => _init ??= InitAsync();
