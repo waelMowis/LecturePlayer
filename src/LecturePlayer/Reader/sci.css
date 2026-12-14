@@ -100,7 +100,7 @@ body.sci-busy, body.sci-busy * { cursor: progress !important; }
 .sci-win-act button.pri { background: #1971c2; color: #fff; font-weight: 600; }
 .sci-win-b { flex: 1; min-height: 0; display: flex; }
 .sci-win-b > * { flex: 1; min-width: 0; }
-.sci-win-credit { padding: 4px 12px; font-size: 11px; color: #868e96; border-top: 1px solid #ffffff10; }
+.sci-win-credit { padding: 4px 12px; font-size: 11px; color: #9aa1a8; border-top: 1px solid #ffffff10; }
 .sci-iframe { border: 0; width: 100%; height: 100%; background: #fff; }
 /* الجدول الدوري */
 .pt-wrap { display: flex; gap: 10px; padding: 10px; overflow: auto; }
@@ -170,3 +170,10 @@ html[data-theme]:not([data-theme=dark]) .m3-side { border-inline-end: 1px solid 
 html[data-theme]:not([data-theme=dark]) .m3-list small { color: var(--th-muted); }
 html[data-theme]:not([data-theme=dark]) .mo-bar .sep { background: var(--th-border); }
 html[data-theme]:not([data-theme=dark]) .sci-pc small { color: var(--th-muted); }
+/* تباين (فحص TH-09 / tests/themes): لوحة الأدوات العلمية كانت خلفيتها غامقة ثابتة في الثيمات الفاتحة */
+html[data-theme]:not([data-theme=dark]) .sci-panel { background: color-mix(in srgb, var(--th-panel) 97%, transparent); color: var(--th-text); box-shadow: 0 10px 30px #0003; }
+html[data-theme]:not([data-theme=dark]) .sci-tile:hover, html[data-theme]:not([data-theme=dark]) .sci-tpl button:hover, html[data-theme]:not([data-theme=dark]) .sci-grid button:hover, html[data-theme]:not([data-theme=dark]) .sci-lib-it:hover, html[data-theme]:not([data-theme=dark]) .m3-list button:hover { background: color-mix(in srgb, var(--th-panel-light) 82%, var(--th-text) 18%); }
+html[data-theme]:not([data-theme=dark]) .sci-grid small, html[data-theme]:not([data-theme=dark]) .sci-lib-it small { color: var(--th-muted); }
+html[data-theme]:not([data-theme=dark]) .sci-msg.ok, html[data-theme]:not([data-theme=dark]) .sci-win-msg.ok { color: var(--th-success); }
+html[data-theme]:not([data-theme=dark]) .sci-msg.warn, html[data-theme]:not([data-theme=dark]) .sci-win-msg.warn { color: var(--th-warning); }
+html[data-theme]:not([data-theme=dark]) .sci-msg.err, html[data-theme]:not([data-theme=dark]) .sci-win-msg.err { color: var(--th-danger); }

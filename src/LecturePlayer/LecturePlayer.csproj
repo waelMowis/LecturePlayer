@@ -71,6 +71,8 @@
     <EmbeddedResource Include="Help\ReadexPro.ttf" LogicalName="ReadexPro.ttf" />
     <!-- شاشة «بحث في يوتيوب» (HTML داخل WebView2) -->
     <EmbeddedResource Include="UI\Web\ytsearch.html" LogicalName="ytsearch.html" />
+    <!-- فحص تباين الألوان في صفحات WebView2 (TH-09)، ونفس الملف في tests/themes/contrast.mjs -->
+    <EmbeddedResource Include="UI\Web\contrast-audit.js" LogicalName="contrast-audit.js" />
     <EmbeddedResource Include="Ibada\adhkar.json" LogicalName="adhkar.json" Condition="Exists('Ibada\adhkar.json')" />
     <EmbeddedResource Include="Ibada\quran-uthmani.txt" LogicalName="quran-uthmani.txt" Condition="Exists('Ibada\quran-uthmani.txt')" />
     <EmbeddedResource Include="Ibada\quran-data.xml" LogicalName="quran-data.xml" Condition="Exists('Ibada\quran-data.xml')" />

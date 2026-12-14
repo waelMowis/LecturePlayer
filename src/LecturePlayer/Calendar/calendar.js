@@ -9,6 +9,22 @@
     ['task', 'مهمة', '#c48a2f'], ['lecture', 'محاضرة', '#3b82c4'], ['course', 'دورة', '#7c5cc4'],
     ['class', 'حضور', '#2f9e6e'], ['exam', 'اختبار', '#c4564a'], ['other', 'أخرى', '#6b7280']
   ];
+  // لون خلفية يُكتب عليه بالأبيض: لو اللون فاتح (أبيض عليه تباينه أقل من 4.5) نغمّقه لحد ما يتقري — نفس اللون بدرجة أغمق
+  function solid(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return hex;
+    let [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16));
+    const lum = (r, g, b) => [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    for (let i = 0; i < 40 && 1.05 / (lum(r, g, b) + 0.05) < 4.6; i++) { r *= 0.94; g *= 0.94; b *= 0.94; }
+    return '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  }
+  // موعد «تم»: نفس اللون مائل للرمادي (بدل الشفافية اللي كانت بتخلي الكلام باهت مش مقروء)
+  function doneColor(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return solid('#6b7280');
+    const c = [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)), g = [107, 114, 128];
+    return solid('#' + c.map((v, i) => Math.round(v * 0.45 + g[i] * 0.55).toString(16).padStart(2, '0')).join(''));
+  }
   const kindName = k => (KINDS.find(x => x[0] === k) || KINDS[0])[1];
   const kindColor = k => (KINDS.find(x => x[0] === k) || KINDS[0])[2];
   // السبت أولًا
@@ -178,7 +194,7 @@
   new FullCalendar.Draggable($('libList'), {
     itemSelector: '.lec',
     eventData: el => ({ title: el.dataset.title, duration: '01:00', create: true,
-      extendedProps: { kind: 'lecture', groupId: el.dataset.group, courseId: el.dataset.course }, backgroundColor: kindColor('lecture') })
+      extendedProps: { kind: 'lecture', groupId: el.dataset.group, courseId: el.dataset.course }, backgroundColor: solid(kindColor('lecture')) })
   });
 
   function renderToday(list) {
@@ -248,7 +264,8 @@
     for (const [k, n, c] of KINDS) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'chip' + (k === edKind ? ' on' : ''); b.textContent = n; b.dataset.kind = k;
-      b.style.setProperty('--chip', c);
+      b.style.setProperty('--chip', solid(c));
+      if (k === edKind) b.style.color = '#fff';
       b.onclick = () => { edKind = k; renderKinds(); syncEditor(); };
       $('edKinds').appendChild(b);
     }
@@ -435,7 +452,7 @@
       lastEvents = list;
       if (ok) ok(list.map(e => ({
         id: e.id, title: e.title, start: e.start, end: e.end, allDay: e.allDay,
-        backgroundColor: e.color, borderColor: e.color, textColor: '#fff',
+        backgroundColor: e.done ? doneColor(e.color) : solid(e.color), borderColor: e.done ? doneColor(e.color) : solid(e.color), textColor: '#fff',
         editable: !e.repeat, classNames: e.done ? ['done'] : [], extendedProps: e
       })));
       renderToday(list);

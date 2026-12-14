@@ -4,8 +4,9 @@ using LecturePlayer.UI;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحوص الثيمات (TH-01..TH-08): التباين، ما يفضلش لون من الثيم القديم بعد التبديل، الحفظ والرجوع،
-/// صفحات WebView2، الاختيار الافتراضي (تثبيت جديد/قديم)، سرعة التبديل، تفرّد الألوان، وشاشة «المظهر».
+/// فحوص الثيمات (TH-01..TH-10): التباين، ما يفضلش لون من الثيم القديم بعد التبديل، الحفظ والرجوع،
+/// صفحات WebView2، الاختيار الافتراضي (تثبيت جديد/قديم)، سرعة التبديل، تفرّد الألوان، وشاشة «المظهر»،
+/// وتباين كل نص ظاهر على خلفيته الفعلية في كل ثيم: أدوات الشبابيك (TH-09) وصفحات WebView2 (TH-10).
 /// وبتصوّر الشباك الرئيسي والإعدادات في كل ثيم (SMOKESHOT theme-…) عشان تتقارن بالمعاينة المعتمدة.
 /// </summary>
 internal sealed partial class MainForm
@@ -39,6 +40,96 @@ internal sealed partial class MainForm
         }
         foreach (var f in Application.OpenForms.Cast<Form>().ToList())
             if (!f.IsDisposed && f.Visible) Walk(f, "");
+        return bad;
+    }
+
+    // ---------------- TH-09 / TH-10: تباين كل نص ظاهر في الثيم الحالي ----------------
+
+    private static string? _contrastJs;
+    /// <summary>سكربت فحص التباين (UI/Web/contrast-audit.js، نفس اللي في tests/themes/contrast.mjs).</summary>
+    internal static string ContrastJs()
+    {
+        if (_contrastJs != null) return _contrastJs;
+        using var st = typeof(MainForm).Assembly.GetManifestResourceStream("contrast-audit.js");
+        if (st == null) return "";
+        using var r = new StreamReader(st);
+        return _contrastJs = r.ReadToEnd();
+    }
+
+    private static readonly Dictionary<Type, bool> _ownerDrawn = new();
+    /// <summary>أداة من «مسار» بترسم نفسها (OnPaint): لونها الحقيقي في كود الرسم، مش في ForeColor/BackColor.</summary>
+    private static bool OwnerDrawn(Type t)
+    {
+        if (_ownerDrawn.TryGetValue(t, out var v)) return v;
+        v = false;
+        for (var x = t; x != null && x != typeof(Control); x = x.BaseType)
+        {
+            if (x.Namespace?.StartsWith("LecturePlayer", StringComparison.Ordinal) != true) continue;
+            if (x.GetMethod("OnPaint", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly) != null) { v = true; break; }
+        }
+        return _ownerDrawn[t] = v;
+    }
+
+    /// <summary>الخلفية الفعلية تحت الأداة: لونها، ولو شفاف لون أول أب مصمت.</summary>
+    private static Color EffectiveBack(Control c)
+    {
+        for (var x = c; x != null; x = x.Parent)
+            if (x.BackColor.A == 255) return x.BackColor;
+        return Theme.Window;
+    }
+
+    /// <summary>
+    /// كل نص ظاهر في الشباك (عناوين، أزرار، خانات، اختيارات) تباينه مع خلفيته الفعلية 4.5 أو أكتر
+    /// (3 للخط الكبير والرموز). المعطّل مستثنى زي WCAG، والأدوات اللي بترسم نفسها ليها فحص الصور.
+    /// </summary>
+    internal static List<string> ContrastProblems(Control root, string name)
+    {
+        var bad = new List<string>();
+        void Walk(Control c, string path)
+        {
+            if (!c.Visible || c.Width <= 0 || c.Height <= 0) return;
+            string here = path + "/" + (c.Name is { Length: > 0 } n ? n : c.GetType().Name);
+            string t = c is TextBoxBase tb ? (tb.Text.Length > 0 ? tb.Text : "نص") : c.Text ?? "";
+            if (t.Trim().Length > 0 && c.Enabled && !OwnerDrawn(c.GetType())
+                && c is Label or ButtonBase or TextBoxBase or ComboBox or ListBox or CheckBox or RadioButton or GroupBox or NumericUpDown or DateTimePicker or TreeView or ListView
+                && c is not Form && c.GetType().Name != "WebView2")
+            {
+                var fg = c is LinkLabel ll ? ll.LinkColor : c.ForeColor;
+                var bg = EffectiveBack(c);
+                double r = Contrast(fg, bg);
+                bool icon = !t.Any(char.IsLetterOrDigit);
+                bool large = c.Font.SizeInPoints >= 18 || (c.Font.Bold && c.Font.SizeInPoints >= 14);
+                double min = icon || large ? 3 : 4.5;
+                if (r + 0.005 < min && bad.Count < 40)
+                    bad.Add($"{name}{here} «{(t.Length > 30 ? t[..30] + "…" : t).Replace("\n", " ")}» {Theme.Hex(fg)} على {Theme.Hex(bg)} = {r:0.00}");
+            }
+            foreach (Control ch in c.Controls) Walk(ch, here);
+        }
+        Walk(root, "");
+        return bad;
+    }
+
+    /// <summary>يشغّل فحص التباين في كل صفحة WebView2 ظاهرة ومسجّلة في الثيم. بيرجع الأخطاء.</summary>
+    private static List<string> WebContrastProblems()
+    {
+        static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(15); } return c(); }
+        var bad = new List<string>();
+        string js = ContrastJs();
+        if (js.Length == 0) { bad.Add("contrast-audit.js مش موجود جوه البرنامج"); return bad; }
+        foreach (var w in ThemeManager.WebViewsForTest())
+        {
+            if (!w.Visible || w.CoreWebView2 == null) continue;
+            string page = "";
+            try { page = new Uri(w.CoreWebView2.Source).AbsolutePath.Split('/').LastOrDefault() ?? ""; } catch { }
+            var t = w.CoreWebView2.ExecuteScriptAsync(js + ";JSON.stringify((window.__masarContrast ? window.__masarContrast() : []).map(b => b.ratio + ' < ' + b.min + ' ' + b.fg + ' على ' + b.bg + ' ' + b.sel + ' «' + b.text + '»'))");
+            if (!Until(() => t.IsCompleted, 8_000) || t.IsFaulted) { bad.Add(page + ": الصفحة ما ردّتش"); continue; }
+            try
+            {
+                var list = System.Text.Json.JsonSerializer.Deserialize<string[]>(UdemyWeb.Unwrap(t.Result) ?? t.Result ?? "[]") ?? Array.Empty<string>();
+                bad.AddRange(list.Take(12).Select(x => page + ": " + x));
+            }
+            catch (Exception ex) { bad.Add(page + ": " + ex.Message); }
+        }
         return bad;
     }
 
@@ -126,6 +217,36 @@ internal sealed partial class MainForm
                 return v.Contains($"rgb({w.R}, {w.G}, {w.B})", StringComparison.Ordinal) ? null : "خلفية الخطة " + v;
             });
             SaveSmokeShot(this, "theme-" + p.Key + "-main");
+
+            A("TH-09-" + p.Key, $"كل نص في الشباك الرئيسي مقروء على خلفيته في «{p.Name}» (تباين 4.5 أو أكتر)", () =>
+            {
+                var bad = ContrastProblems(this, "main");
+                return bad.Count == 0 ? null : string.Join("؛ ", bad.Take(12));
+            });
+
+            // صفحات WebView2 (الخطة + بحث يوتيوب بنص مكتوب في الخانة: ده كان أبيض على أبيض في الفاتح والورقي)
+            A("TH-10-" + p.Key, $"كل نص في صفحات البرنامج (الخطة، بحث يوتيوب) مقروء في «{p.Name}»", () =>
+            {
+                bool ytWas = YtSearchShown;
+                // الخطة الأول (مفتوحة من أول الفحوص)، وبعدين بحث يوتيوب فوقها
+                var bad = ytWas ? new List<string>() : WebContrastProblems();
+                try
+                {
+                    if (!ytWas) ShowYtSearch();
+                    Until(() => _ytView is { PageReady: true }, 20_000);
+                    if (_ytView is { PageReady: true } yv)
+                    {
+                        var typed = yv.EvalForTestAsync("document.getElementById('q').value = 'شسيشسيشسي سي شارب'; document.activeElement && document.activeElement.blur(); 'ok'");
+                        Until(() => typed.IsCompleted, 5_000);
+                        Pump(250);
+                        SaveSmokeShot(this, "theme-" + p.Key + "-ytsearch");
+                    }
+                    bad.AddRange(WebContrastProblems());
+                    if (_ytView is { PageReady: true } yv2) { var c = yv2.EvalForTestAsync("document.getElementById('q').value = ''; 'ok'"); Until(() => c.IsCompleted, 3_000); }
+                    return bad.Count == 0 ? null : string.Join("؛ ", bad.Take(14));
+                }
+                finally { if (!ytWas) try { HideYtSearchView(); ShowPlan(); } catch { } }
+            });
         }
 
         A("TH-08", "«المظهر» في الإعدادات: الضغط على بطاقة يطبّق فورًا، و«إلغاء» يرجّع الثيم اللي كان", () =>
@@ -147,6 +268,7 @@ internal sealed partial class MainForm
                     Pump(300);
                     if (Theme.Current.Key != key) err ??= $"«{key}» ما اتطبقش فورًا";
                     SaveSmokeShot(kit.Form, "theme-" + key + "-settings");
+                    foreach (var b in ContrastProblems(kit.Form, "settings-" + key).Take(6)) err ??= b;
                 }
                 kit.Form.Close();
                 return DialogResult.Cancel;

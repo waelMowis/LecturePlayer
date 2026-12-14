@@ -32,6 +32,17 @@ jobs:
         env:
           PLAYWRIGHT_PATH: ${{ github.workspace }}/tests/notebooks/node_modules/playwright
         run: node tests/audiofx/webfx.mjs
+      - name: تباين الألوان في كل الصفحات والثيمات (غامق، فاتح، أزرق، ورقي)
+        env:
+          PLAYWRIGHT_PATH: ${{ github.workspace }}/tests/notebooks/node_modules/playwright
+        run: node tests/themes/contrast.mjs --shots theme-shots
+      - name: صور فحص التباين (للمراجعة)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-shots
+          path: theme-shots
+          if-no-files-found: ignore
 
   build:
     runs-on: windows-latest

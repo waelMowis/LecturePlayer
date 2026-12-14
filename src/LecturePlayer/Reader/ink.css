@@ -79,7 +79,7 @@ body.night .ink-hl, body.night .ink-hl path { mix-blend-mode: screen; }
 }
 #inkbar[hidden] { display: none; }
 #inkbar.horizontal { flex-direction: row; max-height: none; max-width: calc(100vw - 20px); overflow-x: auto; }
-#inkbar .grip { height: 14px; cursor: grab; color: #888; font-size: 11px; text-align: center; line-height: 14px; }
+#inkbar .grip { height: 14px; cursor: grab; color: #9a9a9a; font-size: 11px; text-align: center; line-height: 14px; }
 #inkbar.horizontal .grip { height: auto; width: 14px; line-height: 30px; }
 #inkbar button {
   width: 34px; min-width: 34px; height: 34px; padding: 0; font-size: 17px; border-radius: 8px; position: relative; display: flex; align-items: center; justify-content: center;
@@ -222,7 +222,7 @@ body.inkbar-left .bd-pages { padding-left: 80px; }
 .nb-pages-h { margin-top: 10px; }
 .bd-card.nb-page { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-radius: 6px; background: #26282c; }
 .bd-card.nb-page b { font-size: 12.5px; color: #e9ecef; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bd-card.nb-page small { font-size: 10.5px; color: #868e96; }
+.bd-card.nb-page small { font-size: 10.5px; color: #9aa1a8; }
 .bd-page.nb::before { content: attr(data-title); position: absolute; top: calc(var(--bw) * 0.022); right: calc(var(--bw) * 0.1); left: calc(var(--bw) * 0.33); font: 700 calc(var(--bw) * 0.038) "Segoe UI", Tahoma, sans-serif; color: #1c3d6e; direction: rtl; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .bd-page.nb::after { content: attr(data-date); position: absolute; top: calc(var(--bw) * 0.036); left: calc(var(--bw) * 0.04); font: calc(var(--bw) * 0.02) "Segoe UI", Tahoma, sans-serif; color: #868e96; direction: rtl; pointer-events: none; }
 .bd-page.nb.dark::before { color: #a5d8ff; }
@@ -279,3 +279,13 @@ html[data-theme]:not([data-theme=dark]) .bd-page.nb::after { color: var(--th-mut
 html[data-theme]:not([data-theme=dark]) .ink-ai-dlg textarea { background: var(--th-window); }
 html[data-theme]:not([data-theme=dark]) .ink-ai-dlg button { background: var(--th-panel-light); border: 1px solid var(--th-border); }
 html[data-theme]:not([data-theme=dark]) .ink-ai-dlg .hint { color: var(--th-muted); }
+/* تباين (فحص TH-09 / tests/themes): لوحة الدفتر الجانبية ونافذة «إلى نص» كانت خلفيتها غامقة ثابتة والكلام فوقها غامق */
+html[data-theme]:not([data-theme=dark]) .bd-side { background: var(--th-panel-light); }
+html[data-theme]:not([data-theme=dark]) .nb-sec { color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) .bd-card.nb-page b { color: var(--th-strong); }
+html[data-theme]:not([data-theme=dark]) .pe-card.sel { background: var(--th-accent-dark); border-color: var(--th-accent); }
+html[data-theme]:not([data-theme=dark]) .pe-card.sel .pe-num { color: var(--th-sel-text); }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg { background: var(--th-panel); color: var(--th-text); border-color: var(--th-border); box-shadow: 0 12px 40px #0004; }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg textarea { color: var(--th-strong); border-color: var(--th-input-border); }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg button { color: var(--th-text); }
+html[data-theme]:not([data-theme=dark]) .ink-ai-dlg button.primary { background: var(--th-accent); border-color: var(--th-accent); color: #fff; }

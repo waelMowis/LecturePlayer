@@ -356,6 +356,12 @@ internal static class ThemeManager
         }
     }
 
+    /// <summary>للفحص: الصفحات المسجلة الحية.</summary>
+    internal static List<WebView2> WebViewsForTest()
+    {
+        lock (_webs) return _webs.Select(w => w.TryGetTarget(out var x) ? x : null).Where(x => x != null && !x.IsDisposed).Cast<WebView2>().ToList();
+    }
+
     /// <summary>للفحص: عدد الصفحات المسجلة.</summary>
     internal static int WebCount { get { lock (_webs) return _webs.Count(w => w.TryGetTarget(out var x) && !x.IsDisposed); } }
 }
