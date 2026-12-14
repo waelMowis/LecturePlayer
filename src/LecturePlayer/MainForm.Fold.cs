@@ -243,7 +243,8 @@ internal sealed partial class MainForm
         var msg = new Message();
         _tree.Focus();
         ProcessCmdKey(ref msg, Keys.Control | Keys.Shift | Keys.OemOpenBrackets);
-        Check(_library.Topics.All(t => !t.Expanded) && _tree.Nodes.Cast<TreeNode>().All(n => !n.IsExpanded), "Ctrl+Shift+[");
+        Check(_library.Topics.All(t => !t.Expanded) && _tree.Nodes.Cast<TreeNode>().All(n => !n.IsExpanded),
+            $"Ctrl+Shift+[ (focus={Control.FromHandle(GetFocus())?.GetType().Name ?? "none"} tree={_tree.Focused}/{_tree.CanFocus}/{_tree.Visible} shelf={_shelfMode} reader={ReaderShown} panel={!_split.Panel2Collapsed})");
         Directory.Delete(dir, true);
         Console.WriteLine("SMOKE fold OK");
     }

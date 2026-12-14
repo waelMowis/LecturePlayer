@@ -225,7 +225,7 @@ internal sealed partial class MainForm
             SmokeDiagramName = null;
             if (_dgOpen) CloseDiagrams();
             Until(() => !_dgOpen, 5_000);
-            if (ReaderShown && _currentBook is { } cb && made.Contains(cb)) GoHome();
+            if (_currentBook is { } cb && made.Contains(cb)) GoHome();
             foreach (var x in made)
             {
                 _library.Books.Remove(x);
@@ -236,6 +236,7 @@ internal sealed partial class MainForm
             if (WindowState == FormWindowState.Normal) Size = oldSize;
             if (panelWas == _split.Panel2Collapsed) ToggleSidePanel();
             RebuildShelf();
+            if (_tree.CanFocus) _tree.Focus();
         }
     }
 }
