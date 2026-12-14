@@ -318,7 +318,7 @@ internal sealed partial class MainForm
             var seed = SharedAudioFx.From(Afx, Afx.SharedUpdatedUtc > SeedStamp ? Afx.SharedUpdatedUtc : SeedStamp);
             _library.AudioFx = seed;
             if (Afx.SharedUpdatedUtc < seed.UpdatedUtc) Afx.SharedUpdatedUtc = seed.UpdatedUtc;
-            try { MarkDirty(); } catch (Exception ex) { Log.Error("fx share seed", ex); }
+            // بلا «تغيّرت»: فتح المكتبة وحده لا يكتب ملفها؛ تُحفظ النسخة مع أول حفظ قادم
             return;
         }
         if (s.UpdatedUtc <= Afx.SharedUpdatedUtc) return;
