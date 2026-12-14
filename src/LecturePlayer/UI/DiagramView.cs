@@ -38,6 +38,10 @@ internal sealed class DiagramView : UserControl
         Controls.Add(_empty);
     }
 
+    /// <summary>النمط الفاتح للمحرر والشريط (يتحدد قبل أول فتح؛ بعد كده الصفحة نفسها بتبدّل).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool Light { get; set; }
+
     public Task EnsureAsync() => _init ??= InitAsync();
 
     private async Task InitAsync()
@@ -65,7 +69,7 @@ internal sealed class DiagramView : UserControl
             {
                 if (!e.Uri.StartsWith("https://" + Host + "/", StringComparison.OrdinalIgnoreCase) && !e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
             };
-            core.Navigate($"https://{Host}/diagrams.html");
+            core.Navigate($"https://{Host}/diagrams.html" + (Light ? "?light=1" : ""));
         }
         catch (Exception ex)
         {

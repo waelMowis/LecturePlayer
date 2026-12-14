@@ -1037,6 +1037,8 @@ public sealed class AppSettings
     public bool WholePlaylist { get; set; } = true;
     /// <summary>آخر أماكن الإضافة من «بحث في يوتيوب» (g:/c:/p:/t:معرّف، أو lib).</summary>
     public List<string> YtRecent { get; set; } = new();
+    /// <summary>«المخططات» بالنمط الفاتح (الافتراضي غامق زي باقي البرنامج).</summary>
+    public bool DiagramLight { get; set; }
 
     // ---------- تتبع المذاكرة (المرحلة 2) ----------
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>

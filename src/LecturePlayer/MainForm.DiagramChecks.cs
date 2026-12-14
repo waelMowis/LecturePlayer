@@ -142,6 +142,29 @@ internal sealed partial class MainForm
                 return null;
             });
 
+            A("DG-11", "زرار «☀ فاتح / ☾ غامق»: المحرر والشريط يتحولوا بنفس المخطط من غير ما يضيع تعديل، والاختيار يتحفظ", () =>
+            {
+                if (b == null || !DiagramShown || _dgView == null) return "لا مخطط مفتوح";
+                bool was = _settings.DiagramLight;
+                try
+                {
+                    if (Eval("document.getElementById('theme').textContent") is not { } t0 || !t0.Contains(was ? "غامق" : "فاتح")) return "الزرار: " + Eval("document.getElementById('theme').textContent");
+                    foreach (bool light in new[] { !was, was })
+                    {
+                        Eval("document.getElementById('theme').click(); 'ok'");
+                        if (!Until(() => _settings.DiagramLight == light, 5_000)) return "الاختيار لم يتحفظ";
+                        if (!Until(() => Eval("masar.ready() && masar.loadedId() === " + System.Text.Json.JsonSerializer.Serialize(b.Id)) == "true", 60_000)) return "المحرر لم يرجع بالمخطط";
+                        string dark = Eval("(() => { const w = document.getElementById('f').contentWindow; return String(!!(w.Editor && w.Editor.isDarkMode && w.Editor.isDarkMode())); })()") ?? "";
+                        if (dark != (light ? "false" : "true")) return "نمط المحرر: " + dark;
+                        if (!Until(() => (Eval("document.getElementById('f').contentWindow.document.body.innerText") ?? "").Contains("المتصفح يرسل الطلب"), 10_000)) return "المخطط اختفى بعد التبديل";
+                        if (Eval("document.documentElement.dataset.theme") != (light ? "light" : "dark")) return "الشريط";
+                        if (light) Shot("diagram-light");
+                    }
+                    return File.ReadAllText(b.LocalPath).Contains("المتصفح يرسل الطلب") ? null : "الملف";
+                }
+                finally { _settings.DiagramLight = was; }
+            });
+
             A("DG-06", "«أرسل صورة إلى» سبورة: المخطط يصير صفحة جديدة فيها، وتبويب «المخططات» يبقى للرجوع", () =>
             {
                 if (b == null) return "لا مخطط";
