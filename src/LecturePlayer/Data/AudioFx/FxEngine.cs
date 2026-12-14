@@ -106,7 +106,15 @@ internal sealed class WasapiFxOutput : IFxOutput, IWaveProvider
     private Func<int, double, float[]?>? _pull;
     private float[] _tmp = new float[4096];
     public int SampleRate { get; }
-    public double LatencyMs { get; }
+    private readonly double _fixedLatencyMs;
+    private long _written;          // بايتات أعطيناها للجهاز (بصيغتنا)
+    private double _measuredMs = -1;
+    private int _reads;
+    /// <summary>
+    /// بعد كم مللي ثانية تُسمع العينة التي نكتبها الآن: يقاس من ساعة الجهاز نفسه (ما كُتب − ما سُمع فعلًا)، فيشمل تأخير
+    /// سماعات البلوتوث وغيرها. إن تعذّر القياس: قيمة ثابتة تقريبية.
+    /// </summary>
+    public double LatencyMs => _measuredMs >= 0 ? _measuredMs : _fixedLatencyMs;
     public string Name { get; }
     public WaveFormat WaveFormat { get; }
     public event Action<string>? Failed;
@@ -118,7 +126,7 @@ internal sealed class WasapiFxOutput : IFxOutput, IWaveProvider
         Name = dev.FriendlyName;
         SampleRate = dev.AudioClient.MixFormat.SampleRate;
         WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2);
-        LatencyMs = latencyMs + 10;
+        _fixedLatencyMs = latencyMs + 10;
         _out = new WasapiOut(dev, AudioClientShareMode.Shared, true, latencyMs);
         _out.PlaybackStopped += (_, e) => { if (e.Exception != null) Failed?.Invoke(e.Exception.Message); };
         _out.Init(this);
@@ -130,11 +138,32 @@ internal sealed class WasapiFxOutput : IFxOutput, IWaveProvider
     {
         int floats = count / 4;
         int frames = floats / 2;
+        Measure();
         var src = _pull?.Invoke(frames, LatencyMs);
-        if (src == null) { Array.Clear(buffer, offset, count); return count; }
-        Buffer.BlockCopy(src, 0, buffer, offset, frames * 2 * 4);
-        if (frames * 8 < count) Array.Clear(buffer, offset + frames * 8, count - frames * 8);
+        if (src == null) Array.Clear(buffer, offset, count);
+        else
+        {
+            Buffer.BlockCopy(src, 0, buffer, offset, frames * 2 * 4);
+            if (frames * 8 < count) Array.Clear(buffer, offset + frames * 8, count - frames * 8);
+        }
+        _written += count;
         return count;
+    }
+
+    /// <summary>التأخير الحقيقي = مدة ما كُتب − مدة ما شغّله الجهاز (ساعة IAudioClock)، مع تنعيم.</summary>
+    private void Measure()
+    {
+        if (_written <= 0) return;
+        try
+        {
+            long played = _out.GetPosition();
+            var of = _out.OutputWaveFormat ?? WaveFormat;
+            double ms = _written * 1000.0 / WaveFormat.AverageBytesPerSecond - played * 1000.0 / Math.Max(1, of.AverageBytesPerSecond);
+            if (ms < 0 || ms > 1500) return;   // قراءة غير معقولة (بداية التشغيل مثلًا)
+            _measuredMs = _measuredMs < 0 ? ms : _measuredMs * 0.95 + ms * 0.05;
+            if (++_reads == 400) Log.Info($"fx: output delay {_measuredMs:0} ms on «{Name}» (fixed guess was {_fixedLatencyMs:0} ms)");
+        }
+        catch { }
     }
 
     public void Dispose()

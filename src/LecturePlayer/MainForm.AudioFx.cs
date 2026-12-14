@@ -234,6 +234,7 @@ internal sealed partial class MainForm
             if (c?.AudioPreset != null) { c.AudioPreset = next == FxPresets.CustomId ? null : next; c.TouchInfo(); MarkFxCourseDirty(c); }
             if (c?.AudioPreset == null) Afx.PresetId = next;
         }
+        PushSharedAudioFx();
         SaveSettings();
         ApplyFx(restart: true);
         _fxForm?.RefreshAll();
@@ -278,11 +279,64 @@ internal sealed partial class MainForm
     {
         _fx.SyncMs = Math.Clamp(Afx.SyncMs, 0, 500);
         if (courseChanged && FxCourse() is { } c) { c.TouchInfo(); MarkFxCourseDirty(c); }
+        PushSharedAudioFx();
         SaveSettings();
         ApplyFx(restart: true);
         ApplyIbadaVolume();
         if (_udemyPane != null && _udemyPane.Visible) _udemyPane.SetVolume(_settings.Volume);
     }
+
+    // ---------------- المزامنة بين الأجهزة ----------------
+
+    /// <summary>المكتبة التي تحمل الإعدادات المشتركة (لا مكتبة حصة).</summary>
+    private bool SharedFxLibrary => HasLibrary && _library.LessonOf == null && !string.IsNullOrEmpty(_libraryPath);
+
+    /// <summary>تغيير في المؤثرات على هذا الجهاز: يُكتب في المكتبة فيصل إلى أجهزة الحساب الأخرى مع المزامنة.</summary>
+    internal void PushSharedAudioFx()
+    {
+        if (!SharedFxLibrary) return;
+        var cur = SharedAudioFx.From(Afx, default);
+        if (cur.SameAs(_library.AudioFx)) return;
+        var stamp = Stamp.Next(_library.AudioFx?.UpdatedUtc ?? DateTime.MinValue);
+        cur.UpdatedUtc = stamp;
+        _library.AudioFx = cur;
+        Afx.SharedUpdatedUtc = stamp;
+        Log.Info("fx: settings shared with the library");
+        try { MarkDirty(); } catch (Exception ex) { Log.Error("fx share", ex); }
+    }
+
+    /// <summary>
+    /// بعد فتح المكتبة أو دمج تغييرات جهاز آخر: إعدادات أحدث في المكتبة تُطبَّق هنا. مكتبة بلا إعدادات بعد تأخذ إعدادات
+    /// هذا الجهاز بوقت قديم، فأي تغيير حقيقي من جهاز آخر يغلبها.
+    /// </summary>
+    internal void PullSharedAudioFx()
+    {
+        if (!SharedFxLibrary) return;
+        var s = _library.AudioFx;
+        if (s == null)
+        {
+            var seed = SharedAudioFx.From(Afx, Afx.SharedUpdatedUtc > SeedStamp ? Afx.SharedUpdatedUtc : SeedStamp);
+            _library.AudioFx = seed;
+            if (Afx.SharedUpdatedUtc < seed.UpdatedUtc) Afx.SharedUpdatedUtc = seed.UpdatedUtc;
+            // بلا «تغيّرت»: فتح المكتبة وحده لا يكتب ملفها؛ تُحفظ النسخة مع أول حفظ قادم
+            return;
+        }
+        if (s.UpdatedUtc <= Afx.SharedUpdatedUtc) return;
+        if (!s.SameAs(SharedAudioFx.From(Afx, default)))
+        {
+            s.ApplyTo(Afx);
+            Log.Info("fx: settings from another device applied");
+            SaveSettings();
+            ApplyFx(restart: true);
+            ApplyIbadaVolume();
+            if (_udemyPane != null && _udemyPane.Visible) _udemyPane.SetVolume(_settings.Volume);
+            _fxForm?.RefreshAll();
+        }
+        else Afx.SharedUpdatedUtc = s.UpdatedUtc;
+    }
+
+    /// <summary>وقت قديم لأول نسخة تُكتب من جهاز لم يغيّر شيئًا بعد.</summary>
+    private static readonly DateTime SeedStamp = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     internal void ChangeFxDevice(string? id)
     {

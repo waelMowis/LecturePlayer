@@ -539,6 +539,8 @@ public sealed class CourseLibrary
     public List<CalendarEvent> Calendar { get; set; } = new();
     /// <summary>مزامنة «خطتي» مع تقويم Google (null = لم تُفعَّل على أي جهاز).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public GoogleCalendarState? GoogleCalendar { get; set; }
+    /// <summary>إعدادات المؤثرات الصوتية المشتركة بين أجهزة الحساب (الأحدث يغلب عند الدمج).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LecturePlayer.Data.AudioFx.SharedAudioFx? AudioFx { get; set; }
 
     // ---------------- الكتب ----------------
 

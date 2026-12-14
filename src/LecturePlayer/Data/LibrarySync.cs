@@ -154,6 +154,9 @@ public static class LibrarySync
         }
         if (remote.GoogleCalendar is { } rgc && (local.GoogleCalendar == null || rgc.UpdatedUtc > local.GoogleCalendar.UpdatedUtc))
             local.GoogleCalendar = rgc;
+        // إعدادات المؤثرات الصوتية: الأحدث يغلب (تُطبَّق على الجهاز بعد الدمج)
+        if (remote.AudioFx is { } rfx && (local.AudioFx == null || rfx.UpdatedUtc > local.AudioFx.UpdatedUtc))
+            local.AudioFx = rfx;
         local.Classes ??= new();
         foreach (var rc in remote.Classes ?? new List<ClassGroup>())
         {
