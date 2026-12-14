@@ -70,7 +70,9 @@ internal sealed partial class MainForm
                 C("Text/Panel", p.Text, p.Panel); C("Text/Back", p.Text, p.Back); C("Text/Window", p.Text, p.Window);
                 C("Muted/Panel", p.Muted, p.Panel); C("Muted/PanelLight", p.Muted, p.PanelLight); C("Muted/Back", p.Muted, p.Back);
                 C("Strong/Panel", p.Strong, p.Panel); C("SelText/AccentDark", p.SelText, p.AccentDark);
-                C("White/Accent", Color.White, p.Accent); C("Accent/Panel", p.Accent, p.Panel);
+                C("White/Accent", Color.White, p.Accent);
+                // لون الأزرار والتحديد (عنصر واجهة مش نص طويل): 3 أو أكتر زي الغامق الأصلي (3.59) — WCAG 1.4.11
+                if (Contrast(p.Accent, p.Panel) < 3) bad.Add($"{p.Key} Accent/Panel {Contrast(p.Accent, p.Panel):0.00}");
                 C("Success/Panel", p.Success, p.Panel); C("Danger/Panel", p.Danger, p.Panel); C("Warning/Panel", p.Warning, p.Panel);
                 C("Text/Badge", p.Text, p.Badge); C("Text/Input", p.Text, p.Input); C("Text/Menu", p.Text, p.MenuBack);
                 C("PinText/PinBack", p.PinText, p.PinBack);

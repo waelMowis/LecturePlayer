@@ -154,6 +154,8 @@ html[data-theme]:not([data-theme=dark]) {
   --fc-border-color: var(--th-border); --fc-page-bg-color: var(--th-back); --fc-neutral-bg-color: var(--th-panel);
   --fc-neutral-text-color: var(--th-muted); --fc-list-event-hover-bg-color: var(--th-panel-light);
   --fc-now-indicator-color: var(--th-danger);
+  --fc-today-bg-color: color-mix(in srgb, var(--th-accent) 12%, transparent);
+  --fc-highlight-color: color-mix(in srgb, var(--th-accent) 22%, transparent);
 }
 html[data-theme-dark="1"]:not([data-theme=dark]) { color-scheme: dark; }
 html[data-theme]:not([data-theme=dark]) button.primary:hover { background: color-mix(in srgb, var(--th-accent) 85%, #000 15%); }
