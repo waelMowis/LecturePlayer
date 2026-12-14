@@ -219,10 +219,12 @@ internal partial class MainForm
     {
         var s = _library.Shelves.FirstOrDefault(x => x.Kind == NotebooksShelfKind);
         if (s != null) return s;
-        s = AddShelf(NotebooksFolderName, null, checkpoint: false);
-        s.Kind = NotebooksShelfKind;
-        s.IconKey = "notebook";
+        // مباشرةً (مش AddShelf): AddShelf بيقلب اللوحة الجانبية لـ«الكتب» — ودفتر الدورة بيتعمل من شجرة الدورات
+        s = new Shelf { Name = NotebooksFolderName, Kind = NotebooksShelfKind, IconKey = "notebook" };
         s.TouchInfo();
+        _library.Shelves.Add(s);
+        MarkDirty();
+        if (_shelfMode) RebuildShelf();
         return s;
     }
 

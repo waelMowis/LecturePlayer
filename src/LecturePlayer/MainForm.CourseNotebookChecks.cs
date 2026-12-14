@@ -43,6 +43,9 @@ internal sealed partial class MainForm
         _library.Topics.Add(topic);
         _library.Courses.Add(course);
         Book? nb = null;
+        bool panelWas = !_split.Panel2Collapsed, shelfWas = _shelfMode;
+        string sideViewWas = _settings.SideView;
+        bool hadShelf = _library.Shelves.Any(s => s.Kind == NotebooksShelfKind);
         try
         {
             A("CN-01", "ربط الدفتر بالدورة يُحفظ في ملف المكتبة ويصل للجهاز الآخر بالدمج (ومعه ربط المخطط/السبورة بالمحاضرة)", () =>
@@ -71,6 +74,7 @@ internal sealed partial class MainForm
                 if (nb == null) return "لم يُنشأ";
                 made.Add(nb);
                 if (NotebookOf(course) != nb || nb.CourseId != course.Id || !nb.IsNotebook) return "الربط";
+                if (_shelfMode != shelfWas) return "اللوحة الجانبية انقلبت لـ«الكتب»";
                 if (_library.ShelfOf(nb)?.Kind != NotebooksShelfKind) return "ليس في «دفاتري»";
                 var secs = SectionsIn(nb);
                 if (Lecs(secs) != $"{l1.Id},{l2.Id},{l3.Id}") return "المقاطع: " + Lecs(secs);
@@ -160,9 +164,14 @@ internal sealed partial class MainForm
                 _library.Books.Remove(x);
                 try { if (File.Exists(x.LocalPath)) File.Delete(x.LocalPath); } catch { }
             }
+            if (!hadShelf) _library.Shelves.RemoveAll(s => s.Kind == NotebooksShelfKind && !_library.Books.Any(x => x.ShelfId == s.Id));
             _library.Courses.Remove(course);
             _library.Topics.Remove(topic);
             RebuildTree();
+            if (panelWas == _split.Panel2Collapsed) ToggleSidePanel();
+            RebuildShelf();
+            if (_shelfMode != shelfWas && !IsLessonLibrary) ShowShelf(shelfWas);
+            _settings.SideView = sideViewWas;
         }
     }
 }
