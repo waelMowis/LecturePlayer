@@ -22,6 +22,7 @@ internal sealed class ThemePicker : Control
     }
 
     /// <summary>الاختيار الحالي: auto / dark / light / blue / sepia.</summary>
+    [System.ComponentModel.Browsable(false), System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string Value
     {
         get => _value;
