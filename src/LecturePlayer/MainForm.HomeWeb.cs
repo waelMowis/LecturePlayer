@@ -56,7 +56,7 @@ internal sealed partial class MainForm
         _welcome.Padding = web ? Padding.Empty : LegacyHomePadding;
         if (web)
         {
-            foreach (Control c in _welcome.Controls) if (c != _homeWeb) c.Visible = false;
+            foreach (Control c in _welcome.Controls) if (c != _homeWeb) { HideTips(c); c.Visible = false; }
             _homeWeb.Visible = true;
             _homeWeb.BringToFront();
         }
@@ -66,6 +66,13 @@ internal sealed partial class MainForm
             foreach (var c in new Control[] { _homeTop, _homeSummary, _homeSection, _homePlan, _homeCards }) c.Visible = true;
         }
         _welcome.ResumeLayout(true);
+    }
+
+    /// <summary>يُغلق أي تلميح ظاهر من بطاقات الرئيسية القديمة حتى لا يبقى معلقًا فوق الصفحة الجديدة.</summary>
+    private void HideTips(Control c)
+    {
+        _toolTip.Hide(c);
+        foreach (Control k in c.Controls) HideTips(k);
     }
 
     /// <summary>يبني حالة الرئيسية كلها ويرسلها للصفحة (لا تُرسم ثانية إن لم يتغير شيء).</summary>
