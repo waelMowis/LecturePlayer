@@ -171,7 +171,19 @@ html[data-theme]:not([data-theme=dark]) .th{background:linear-gradient(135deg,co
 .it.now .nowtag{color:var(--tx);font-size:12px;margin-top:3px;font-weight:500}
 .pane.pvon .it{grid-template-columns:22px 132px minmax(0,1fr) auto}
 /* شاشة ضيقة: المعاينة فوق النتائج */
-@media (max-width:760px){.wrap{flex-direction:column}.pv{order:-1;width:auto;border-inline-start:0;border-bottom:1px solid var(--bd);max-height:none;overflow:visible}.keys{display:none}.pane.pvon .it{grid-template-columns:22px 110px minmax(0,1fr) auto}}
+/* مساحة ضيقة: المعاينة فوق النتائج، والاثنتان تتمرران معًا (النتائج لا تنضغط إلى لا شيء)، والفيديو لا يأخذ الارتفاع كله */
+@media (max-width:760px){
+.wrap{flex-direction:column;overflow-y:auto}
+.wrap>.res{flex:none;overflow:visible}
+.pv{order:-1;width:auto;border-inline-start:0;border-bottom:1px solid var(--bd);max-height:none;overflow:visible}
+.vid{width:min(calc(100% - 24px),calc(42vh * 16 / 9));margin-inline:auto}
+.keys{display:none}
+.pane.pvon .it{grid-template-columns:22px 110px minmax(0,1fr) auto}
+body.tabpv .pv{overflow-y:auto}
+body.tabpv .pvbody{grid-template-columns:minmax(0,1fr);flex:none}
+body.tabpv .side{border-inline-start:0;border-top:1px solid var(--bd)}
+body.tabpv .vid{width:min(calc(100% - 24px),calc(55vh * 16 / 9));margin:12px auto}
+}
 /* تبويب المعاينة المستقل */
 .tabpv .ph,.tabpv .res,.tabpv .foot{display:none!important}
 .tabpv .pv{display:flex;width:auto;flex:1;border:0;background:var(--pn)}
