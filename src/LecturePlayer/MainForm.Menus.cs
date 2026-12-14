@@ -303,6 +303,7 @@ internal sealed partial class MainForm
         items.Add(MenuItem("⏮  تشغيل من أول فيديو", () => { if (g.Videos.Count > 0) PlayVideo(g, g.Videos[0], 0); }));
         if (g.Attachments.Count > 0) items.Add(AttachmentsMenu(g));
         if (BoardOf(g) != null) items.Add(MenuItem("▶  سبورة المحاضرة (ما رسمته أثناء المذاكرة)", () => OpenLectureBoard(g)));
+        if (DiagramOf(g) != null) items.Add(MenuItem("◆  مخطط المحاضرة", () => OpenLectureDiagram(g)));
         items.Add(Sep());
         items.Add(MenuItem("➕  فيديوهات من الجهاز…", () => AddVideosDialog(g)));
         items.Add(MenuItem("➕  فيديوهات من يوتيوب…", () => AddUrlsDialog(null, g)));
@@ -310,6 +311,8 @@ internal sealed partial class MainForm
         items.Add(MenuItem("➕  مرفقات (PDF، شرائح، كود)…", () => AddAttachmentFiles(g)));
         items.Add(MenuItem("➕  محاضرة جديدة بعدها…", () => AddGroup(after: g)));
         if (BoardOf(g) == null) items.Add(MenuItem("➕  سبورة لهذه المحاضرة (اشرح/لخّص بالرسم)…", () => OpenLectureBoard(g)));
+        if (DiagramOf(g) == null) items.Add(MenuItem("➕  مخطط لهذه المحاضرة (انسيابي، خريطة ذهنية…)…", () => OpenLectureDiagram(g)));
+        if (_dgOpen && _dgBook is { } odb && odb.LectureId != g.Id) items.Add(MenuItem($"🔗  اربط المخطط المفتوح «{DgShort(odb.Title, 30)}» بهذه المحاضرة", () => LinkDiagram(odb, g)));
         if (g.IsPlaylist) items.Add(MenuItem("🔄  اجلب الجديد من يوتيوب", () => _ = SyncPlaylistsAsync(new[] { g }, quiet: false)));
         if (DriveLinkItem(g.Videos, null, g) is { } gdl) items.Add(gdl);
         if (BackToOnlineItem(g.Videos, $"«{g.Name}»") is { } gbo) items.Add(gbo);

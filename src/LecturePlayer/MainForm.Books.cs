@@ -349,6 +349,7 @@ internal sealed partial class MainForm
         bool current = b == _currentBook && ReaderShown;
         n.Text = Modern.Bidi(b.Title);
         string meta = b.IsBoard ? $"{Math.Max(1, b.PageCount)} ص" + InkMeta(b) : (b.IsDone && b.PageCount > 0 ? $"{b.PageCount} ص" : b.PageCount > 0 ? $"{Math.Max(1, b.LastPage)}/{b.PageCount}" : b.IsOnline ? "🌐" : "جديد") + InkMeta(b);
+        if (b.IsDiagram) { UpdateDiagramNode(n, b); return; }
         if (b.IsBoard) { _shelfTree.SetRow(n, new LectureTreeView.RowInfo(meta, null, false, current, -1)); n.ImageKey = n.SelectedImageKey = ShelfImageKey("book", b.IsNotebook ? "notebook" : "whiteboard", b.IconKey, b.ColorHex, Theme.CourseColor, false); n.ForeColor = current ? Theme.Accent : CustomNameColor(b.ColorHex) ?? Theme.Text; n.NodeFont = null; n.Text = Modern.Bidi(b.Title); n.ToolTipText = $"{b.Title}\n{(b.IsNotebook ? "دفتر" : "سبورة")} · {Math.Max(1, b.PageCount)} صفحة"; return; }
         _shelfTree.SetRow(n, new LectureTreeView.RowInfo(meta, null, b.IsDone, current, b.IsStarted && !b.IsDone ? b.Fraction : -1));
         bool missing = !b.IsOnline && !FileCache.Exists(b.LocalPath);
@@ -547,6 +548,7 @@ internal sealed partial class MainForm
     private void BuildBookMenu(Book b, ToolStripItemCollection items)
     {
         if (b.IsBoard) { BuildBoardMenu(b, items); return; }
+        if (b.IsDiagram) { BuildDiagramRowMenu(b, items); return; }
         items.Add(MenuItem(b.IsPresentation ? (b.LastPage > 1 ? $"▶  اعرض من الشريحة {b.LastPage}" : "▶  اعرض (بالحركات)") : b.IsStarted && b.LastPage > 1 && !b.IsDone ? $"▶  تابع من الصفحة {b.LastPage}" : "▶  افتح الكتاب", () => OpenBook(b), "Enter"));
         if (b.LastPage > 1) items.Add(MenuItem("⏮  افتحه من البداية", () => OpenBook(b, 1)));
         if (BookFiles.FormatOf(BookFile(b)) == "pdf")
@@ -1099,7 +1101,7 @@ internal sealed partial class MainForm
         foreach (var b in books.Where(x => x.IsPresentation && x.PageCount <= 0).ToList())
             if (ApplyPresentationInfo(b)) RefreshBookRowsOrTree(b);
         foreach (var b in books.Where(x => !x.IsPresentation))
-            if (b.PageCount <= 0 && !b.IsBoard && (b.IsOnline ? File.Exists(BookFile(b)) : !LibraryFiles.IsCloudPath(b.LocalPath)) && !_bookProbeQueue.Contains(b))
+            if (b.PageCount <= 0 && !b.IsBoard && !b.IsDiagram && (b.IsOnline ? File.Exists(BookFile(b)) : !LibraryFiles.IsCloudPath(b.LocalPath)) && !_bookProbeQueue.Contains(b))
                 _bookProbeQueue.Enqueue(b);
         if (!_bookProbing && _bookProbeQueue.Count > 0 && ReaderPane.Available) _ = BookProbeLoopAsync();
     }
@@ -1238,6 +1240,7 @@ internal sealed partial class MainForm
     {
         if (!EnsureLibrary()) return;
         if (b.IsPresentation) { OpenPresentation(b, page); return; }
+        if (b.IsDiagram) { OpenDiagram(b); return; }
         if (!ReaderPane.Available)
         {
             ShowBanner(UdemyWeb.RuntimeVersion == null
@@ -1360,6 +1363,7 @@ internal sealed partial class MainForm
         if (_inkOnOpen == b) { _inkOnOpen = null; _ = _reader?.SetInkModeAsync(true); }
         if (_peOnOpen == b) { _peOnOpen = null; _ = _reader?.OpenPageEditorAsync(); }
         if (_boardExportOnOpen == b) { _boardExportOnOpen = null; _ = _reader?.BoardExportAsync(_boardExportArgs.Which, _boardExportArgs.Send); }
+        ApplyBoardImageOnOpen(b);   // صورة مخطط تنتظر السبورة/الدفتر
         int sections = b.Sections().Count;
         ApplyDocInfo(b, info);
         if (b.LastPage > b.PageCount && b.PageCount > 0) b.LastPage = b.PageCount;

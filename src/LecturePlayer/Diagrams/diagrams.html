@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8">
+<title>المخططات</title>
+<!--
+  «المخططات» في «مسار»: شريط مسار فوق محرر المخططات مفتوح المصدر (drawio، ترخيص Apache 2.0) في إطار داخلي.
+  المحرر يعمل من فولدر drawio جنب البرنامج (بدون إنترنت)، وبيتكلم مع الصفحة دي ببروتوكول «embed» بتاعه (رسائل JSON).
+  الصفحة دي مابتحفظش حاجة: كل تعديل رسالة لـ «مسار» (chrome.webview.postMessage)، و«مسار» بيرد بـ masar.*.
+-->
+<style>
+@font-face{font-family:'Readex Pro';src:url(ReadexPro.ttf)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1e1e1e;color:#ccc;font-family:'Readex Pro',sans-serif;font-size:13px;overflow:hidden}
+body{display:flex;flex-direction:column}
+.dbar{height:40px;flex:none;border-top:1px solid #36363a;border-bottom:1px solid #36363a;background:#1b1b1d;display:flex;align-items:center;gap:10px;padding:0 10px;white-space:nowrap;user-select:none}
+.dbar .name{font-weight:600;color:#fff;font-size:14px;overflow:hidden;text-overflow:ellipsis;max-width:32%;cursor:pointer}
+.chip{background:#303034;border-radius:12px;padding:3px 10px;color:#bbb;font-size:12px;overflow:hidden;text-overflow:ellipsis;max-width:30%;cursor:pointer}
+.chip.link{color:#56b6c2}
+.ok{color:#89d185;font-size:12px}
+.ok.busy{color:#9d9d9d}.ok.bad{color:#f14c4c}
+.dbar .sp{flex:1}
+.btn{height:28px;border-radius:6px;background:#303034;border:1px solid #444;color:#eee;padding:0 12px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-family:inherit;cursor:pointer}
+.btn:hover{background:#3a3a3f}
+.btn[hidden]{display:none}
+iframe{flex:1;border:0;width:100%;background:#1e1e1e;display:block}
+#print{display:none}
+@media print{
+  @page{margin:0}
+  html,body{background:#fff;height:auto;overflow:visible}
+  .dbar,iframe{display:none}
+  #print{display:block}
+  #print img{display:block;width:100%;height:auto}
+}
+</style></head><body>
+<div class="dbar" id="bar">
+  <span class="name" id="name" title="إعادة التسمية"></span>
+  <span class="chip" id="link"></span>
+  <span class="ok" id="state"></span>
+  <span class="sp"></span>
+  <button class="btn" id="play" hidden>▶ شغّل المحاضرة</button>
+  <button class="btn" id="send">🖼 أرسل صورة إلى ▾</button>
+  <button class="btn" id="export">📤 صدّر ▾</button>
+  <button class="btn" id="files">📂 مخططاتي ▾</button>
+</div>
+<iframe id="f" src="about:blank"></iframe>
+<div id="print"><img id="printImg" alt=""></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const f = $('f');
+const post = m => { try { window.chrome.webview.postMessage(m); } catch (e) { } };
+const EDITOR = 'drawio/index.html?embed=1&proto=json&configure=1&lang=ar&dark=1&spin=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0&offline=1&stealth=1&pwa=0&splash=0';
+// إعدادات المحرر: خط «مسار»، ولا روابط خارجية ولا حفظ في خدمات أخرى (مسار هو اللي بيحفظ ويزامن)
+const CONFIG = {
+  css: "@font-face{font-family:'Readex Pro';src:url(/ReadexPro.ttf)}" +
+       ".geMenubarContainer,.geToolbarContainer,.geSidebarContainer,.geFormatContainer,.geDialog,.geFooterContainer,.geTabContainer,.geStatus,body" +
+       "{font-family:'Readex Pro',sans-serif!important}a[href*='github'],a[href*='drawio'],a[href*='diagrams.net']{display:none!important}",
+  defaultFonts: ['Readex Pro'],
+  plugins: []
+};
+
+let doc = null;          // {id, xml, title, link, canPlay}
+let editorReady = false; // المحرر بعت init
+let pending = null;      // آخر نسخة ماتبعتتش لسه لـ «مسار»
+let timer = 0, seq = 0, loadedId = null;
+const waits = {};        // طلبات التصدير المنتظرة
+
+function show(info) {
+  $('name').textContent = info.title || '';
+  const l = $('link');
+  l.textContent = info.link ? '🔗 ' + info.link : '🔗 اربطه بمحاضرة';
+  l.classList.toggle('link', !!info.link);
+  l.title = info.link ? 'المحاضرة المربوطة — اضغط لتغييرها أو فكّ الربط' : 'اربط المخطط بمحاضرة أو دورة';
+  $('play').hidden = !info.canPlay;
+}
+function state(text, cls) { const s = $('state'); s.textContent = text; s.className = 'ok' + (cls ? ' ' + cls : ''); }
+function toEditor(m) { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify(m), '*'); }
+function loadDoc() {
+  if (!editorReady || !doc || loadedId === doc.id) return;
+  loadedId = doc.id;
+  toEditor({ action: 'load', xml: doc.xml || '', autosave: 1, noExitBtn: 1 });
+  state('✓ حُفظ تلقائيًا');
+}
+function flushNow() {
+  clearTimeout(timer); timer = 0;
+  if (pending == null) return null;
+  const m = { t: 'save', id: loadedId, xml: pending, seq: ++seq };
+  pending = null;
+  post(m);
+  return m;
+}
+
+window.addEventListener('message', e => {
+  if (e.source !== f.contentWindow || typeof e.data !== 'string') return;
+  let m; try { m = JSON.parse(e.data); } catch { return; }
+  switch (m.event) {
+    case 'configure': toEditor({ action: 'configure', config: CONFIG }); break;
+    case 'init': editorReady = true; post({ t: 'editor-ready' }); loadDoc(); break;
+    case 'load': post({ t: 'loaded', id: loadedId }); break;
+    case 'autosave':
+      if (loadedId == null || typeof m.xml !== 'string') break;
+      pending = m.xml;
+      state('… يُحفظ', 'busy');
+      clearTimeout(timer);
+      timer = setTimeout(flushNow, 600);
+      break;
+    case 'export': {
+      const id = Object.keys(waits)[0];
+      if (id == null) break;
+      delete waits[id];
+      post({ t: 'export', id: id, data: m.data || '', format: m.format || '' });
+      break;
+    }
+  }
+});
+
+function menu(which, el) {
+  const r = el.getBoundingClientRect();
+  post({ t: 'menu', which: which, x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1 });
+}
+$('send').onclick = () => menu('send', $('send'));
+$('export').onclick = () => menu('export', $('export'));
+$('files').onclick = () => menu('files', $('files'));
+$('link').onclick = () => menu('link', $('link'));
+$('name').onclick = () => post({ t: 'rename' });
+$('play').onclick = () => post({ t: 'play' });
+
+window.masar = {
+  /** يفتح مخططًا: {id, xml, title, link, canPlay} */
+  open(d) { flushNow(); doc = d; show(d); loadDoc(); return 'ok'; },
+  /** يحدّث الشريط (اسم، ربط) من غير ما يعيد تحميل المخطط */
+  info(i) { show(i); return 'ok'; },
+  /** نتيجة الحفظ من «مسار» */
+  saved(ok, upTo) { if (!ok) state('⚠ تعذّر الحفظ', 'bad'); else if (pending == null && upTo === seq) state('✓ حُفظ تلقائيًا'); return 'ok'; },
+  /** آخر تعديل ماتبعتش لسه (قبل الإغلاق أو الإخفاء): بيتبعت دلوقتي، ويرجع رقمه */
+  flush() { const m = flushNow(); return m ? m.seq : 0; },
+  /** صورة للمخطط: png (بخلفية بيضاء) أو svg */
+  exportImage(id, format) {
+    waits[id] = true;
+    if (format === 'svg') toEditor({ action: 'export', format: 'xmlsvg', embedImages: true, border: 12, background: '#ffffff', keepTheme: false, currentPage: true });
+    else toEditor({ action: 'export', format: 'xmlpng', scale: 2, border: 12, background: '#ffffff', keepTheme: false, currentPage: true, spinKey: 'exporting' });
+    return 'ok';
+  },
+  /** للطباعة PDF: الصورة لوحدها في الصفحة */
+  preparePrint(dataUrl) {
+    return new Promise(res => { const img = $('printImg'); img.onload = () => res('ok'); img.onerror = () => res('error'); img.src = dataUrl; });
+  },
+  endPrint() { $('printImg').removeAttribute('src'); return 'ok'; },
+  ready() { return editorReady; },
+  loadedId() { return loadedId; }
+};
+
+state('');
+show({ title: '', link: '', canPlay: false });
+f.src = EDITOR;
+post({ t: 'ready' });
+}
+</script>
+</body></html>

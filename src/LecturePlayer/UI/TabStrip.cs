@@ -12,8 +12,8 @@ internal sealed class TabStrip : Control
 
     private List<Item> _items = new();
     private readonly List<(Rectangle Tab, Rectangle Close)> _rects = new();
-    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect, _extraRect, _extraClose, _ytRect, _ytClose, _radioRect, _radioClose, _radioPause;
-    private bool _hoverPin, _hoverExtra, _hoverExtraClose, _hoverYt, _hoverYtClose, _hoverRadio, _hoverRadioClose, _hoverRadioPause;
+    private Rectangle _sessionRect, _moreRect, _actionRect, _pinRect, _extraRect, _extraClose, _ytRect, _ytClose, _dgRect, _dgClose, _radioRect, _radioClose, _radioPause;
+    private bool _hoverPin, _hoverExtra, _hoverExtraClose, _hoverYt, _hoverYtClose, _hoverDg, _hoverDgClose, _hoverRadio, _hoverRadioClose, _hoverRadioPause;
 
     /// <summary>تبويب «خطتي» (التقويم): أول التبويبات من اليمين، يُغلق بـ ✕. فارغ = مغلق.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -36,6 +36,16 @@ internal sealed class TabStrip : Control
     internal Rectangle YtRectForTest => _ytRect;
     internal Rectangle YtCloseRectForTest => _ytClose;
     internal static readonly Color YtAccent = Color.FromArgb(229, 57, 53);
+    /// <summary>«◆ المخططات»: تبويب يُغلق بـ ✕ (أول التبويبات من اليمين).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string DgText { get; set; } = "";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool DgActive { get; set; }
+    public event Action? DgClicked;
+    public event Action? DgClosed;
+    internal Rectangle DgRectForTest => _dgRect;
+    internal Rectangle DgCloseRectForTest => _dgClose;
+    internal static readonly Color DgAccent = Color.FromArgb(86, 182, 194);
 
     /// <summary>
     /// الراديو يعمل في الخلفية (وأنت في «عبادتي» أو كتاب أو غيرهما): زر صغير «📻 المحطة ⏸ ✕».
@@ -166,7 +176,16 @@ internal sealed class TabStrip : Control
         _actionRect = ActionText.Length == 0 ? Rectangle.Empty
             : new Rectangle((_sessionRect.IsEmpty ? x0 - S(6) : _sessionRect.Right) + S(6), y, Math.Min(S(180), TextRenderer.MeasureText(ActionText, Font).Width + S(22)), h);
         int right = Width - S(4);
-        // «خطتي» (التقويم) أول التبويبات من اليمين
+        // «◆ المخططات» أول التبويبات من اليمين
+        _dgRect = _dgClose = Rectangle.Empty;
+        if (DgText.Length > 0)
+        {
+            int dw = Math.Clamp(TextRenderer.MeasureText(DgText, Font).Width + S(48), S(110), S(200));
+            _dgRect = new Rectangle(right - dw, y, dw, h);
+            _dgClose = new Rectangle(_dgRect.Left + S(6), _dgRect.Top + (h - S(18)) / 2, S(18), S(18));
+            right = _dgRect.Left - S(4);
+        }
+        // «خطتي» (التقويم) بعده
         _extraRect = _extraClose = Rectangle.Empty;
         if (ExtraText.Length > 0)
         {
@@ -280,6 +299,7 @@ internal sealed class TabStrip : Control
 
         DrawExtraTab(g, _extraRect, _extraClose, ExtraText, ExtraActive, _hoverExtra, _hoverExtraClose, ExtraAccent);
         DrawExtraTab(g, _ytRect, _ytClose, YtText, YtActive, _hoverYt, _hoverYtClose, YtAccent);
+        DrawExtraTab(g, _dgRect, _dgClose, DgText, DgActive, _hoverDg, _hoverDgClose, DgAccent);
         DrawRadioChip(g);
 
         for (int i = 0; i < _rects.Count && i < _items.Count; i++)
@@ -405,26 +425,28 @@ internal sealed class TabStrip : Control
         bool hp = !_pinRect.IsEmpty && _pinRect.Contains(e.Location);
         bool hx = !_extraRect.IsEmpty && _extraRect.Contains(e.Location), hxc = hx && _extraClose.Contains(e.Location);
         bool hy = !_ytRect.IsEmpty && _ytRect.Contains(e.Location), hyc = hy && _ytClose.Contains(e.Location);
+        bool hd = !_dgRect.IsEmpty && _dgRect.Contains(e.Location), hdc = hd && _dgClose.Contains(e.Location);
         bool hr = !_radioRect.IsEmpty && _radioRect.Contains(e.Location), hrc = hr && _radioClose.Contains(e.Location), hrp = hr && _radioPause.Contains(e.Location);
-        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin || hx != _hoverExtra || hxc != _hoverExtraClose || hy != _hoverYt || hyc != _hoverYtClose
+        if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin || hx != _hoverExtra || hxc != _hoverExtraClose || hy != _hoverYt || hyc != _hoverYtClose || hd != _hoverDg || hdc != _hoverDgClose
             || hr != _hoverRadio || hrc != _hoverRadioClose || hrp != _hoverRadioPause)
         {
-            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp; _hoverExtra = hx; _hoverExtraClose = hxc; _hoverYt = hy; _hoverYtClose = hyc;
+            _hover = h; _hoverClose = hc; _hoverSession = hs; _hoverMore = hm; _hoverAction = ha; _hoverPin = hp; _hoverExtra = hx; _hoverExtraClose = hxc; _hoverYt = hy; _hoverYtClose = hyc; _hoverDg = hd; _hoverDgClose = hdc;
             _hoverRadio = hr; _hoverRadioClose = hrc; _hoverRadioPause = hrp;
             Invalidate();
         }
         string tip = h >= 0 && h < _items.Count ? (hc ? "إغلاق التبويب (Ctrl+W)" : _items[h].Tip) : hs ? SessionTip : ha ? ActionTip : hp ? PinTip
             : hxc ? "إغلاق «خطتي»" : hx ? "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم"
             : hyc ? "إغلاق البحث في يوتيوب (تُمسح النتائج والصور من الذاكرة)" : hy ? "بحث في يوتيوب (Ctrl+Shift+Y)"
+            : hdc ? "إغلاق «المخططات» (يُحفظ آخر تعديل)" : hd ? "المخططات (Ctrl+Alt+D)"
             : hrc ? "إيقاف الراديو" : hrp ? (RadioPaused ? "تشغيل الراديو" : "إيقاف الراديو مؤقتًا") : hr ? "الراديو يعمل في الخلفية: اضغط للرجوع إليه" : "";
         if (tip != _lastTip) { _lastTip = tip; _tip.SetToolTip(this, tip); }
-        Cursor = h >= 0 || hs || hm || ha || hp || hx || hy || hr ? Cursors.Hand : Cursors.Default;
+        Cursor = h >= 0 || hs || hm || ha || hp || hx || hy || hd || hr ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = _hoverExtra = _hoverExtraClose = _hoverYt = _hoverYtClose = false;
+        _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = _hoverExtra = _hoverExtraClose = _hoverYt = _hoverYtClose = _hoverDg = _hoverDgClose = false;
         _hoverRadio = _hoverRadioClose = _hoverRadioPause = false;
         Invalidate();
     }
@@ -448,6 +470,12 @@ internal sealed class TabStrip : Control
         {
             if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _ytClose.Contains(e.Location))) YtClosed?.Invoke();
             else if (e.Button == MouseButtons.Left) YtClicked?.Invoke();
+            return;
+        }
+        if (!_dgRect.IsEmpty && _dgRect.Contains(e.Location))
+        {
+            if (e.Button == MouseButtons.Middle || (e.Button == MouseButtons.Left && _dgClose.Contains(e.Location))) DgClosed?.Invoke();
+            else if (e.Button == MouseButtons.Left) DgClicked?.Invoke();
             return;
         }
         if (!_radioRect.IsEmpty && _radioRect.Contains(e.Location))

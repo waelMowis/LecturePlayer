@@ -89,6 +89,13 @@ Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Audio"; ValueType: string; V
 Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Audio"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "ملف صوت"
 Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Audio\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\LecturePlayer.exe,0"
 Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Audio\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LecturePlayer.exe"" ""%1"""
+; «المخططات»: ملفات .drawio في «فتح بواسطة» (من غير ما «مسار» ياخد البرنامج الافتراضي)
+Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Diagram"; ValueType: string; ValueName: ""; ValueData: "مخطط"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Diagram"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "مخطط"
+Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Diagram\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\LecturePlayer.exe,0"
+Root: HKCU; Subkey: "Software\Classes\LecturePlayer.Diagram\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LecturePlayer.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.drawio\OpenWithProgids"; ValueType: string; ValueName: "LecturePlayer.Diagram"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Applications\LecturePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".drawio"; ValueData: ""
 ; صيغ الصوت كانت متسجلة «ملف فيديو» في الإصدارات القديمة: نشيل القديم عشان «مسار» مايظهرش مرتين في «فتح بواسطة»
 Root: HKCU; Subkey: "Software\Classes\.mp3\OpenWithProgids"; ValueType: none; ValueName: "LecturePlayer.Video"; Flags: deletevalue
 Root: HKCU; Subkey: "Software\Classes\.m4a\OpenWithProgids"; ValueType: none; ValueName: "LecturePlayer.Video"; Flags: deletevalue

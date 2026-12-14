@@ -139,7 +139,7 @@ internal sealed partial class MainForm
     {
         string file = BookFile(b);
         if (!File.Exists(file)) return null;
-        if (b.IsBoard) return null;
+        if (b.IsBoard || b.IsDiagram) return null;
         if (b.IsPresentation) { if (!BookText.Load(b).Complete) ApplyPresentationInfo(b); return BookText.Load(b); }
         var text = BookText.Load(b);
         if (b.PageCount > 0) to = Math.Min(to, b.PageCount);
@@ -261,7 +261,7 @@ internal sealed partial class MainForm
     /// <summary>بيجهّز نص الكتب اللي لسه ماتقريتش (من غير OCR) عشان البحث يلاقي فيها.</summary>
     private async Task IndexAllBooksAsync(BookSearchForm form)
     {
-        var todo = _library.Books.Where(b => !b.IsBoard && File.Exists(BookFile(b)) && BookText.Load(b) is var t && !t.Complete && (b.PageCount <= 0 || !t.HasAll(1, b.PageCount))).ToList();
+        var todo = _library.Books.Where(b => !b.IsBoard && !b.IsDiagram && File.Exists(BookFile(b)) && BookText.Load(b) is var t && !t.Complete && (b.PageCount <= 0 || !t.HasAll(1, b.PageCount))).ToList();
         int total = _library.Books.Count, done = total - todo.Count;
         form.SetStatus(todo.Count == 0 ? $"جارٍ البحث في {total} كتاب" : $"جارٍ تجهيز نص الكتب… {done}/{total}");
         foreach (var b in todo)

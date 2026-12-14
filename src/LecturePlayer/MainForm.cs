@@ -606,6 +606,8 @@ internal sealed partial class MainForm : Form
         UpdateActivityIndicators();
         _activityClasses = Act(Glyphs.People, "الحصص", "حصص اليوم: ابدأ حصة مجموعة من حيث توقفت، وأنهِها بالواجب والتصدير — والمجموعات وجدولها", () => ShowClassesActivityMenu(_activityClasses), top);
         _activityBoard = Act(Glyphs.Board, "سبورة", "السبورة البيضاء: سبورة جديدة أو افتح إحدى سبوراتك", () => ShowBoardActivityMenu(_activityBoard), top);
+        _activityDiagram = Act(Glyphs.Board, "مخططات", "المخططات: مخطط جديد أو افتح أحد مخططاتك — مخططات انسيابية وخرائط ذهنية وقواعد بيانات (Ctrl+Alt+D)", () => ShowDiagramActivityMenu(_activityDiagram), top);
+        _activityDiagram.PathIcon = DiagramIcon;
         _activityNotebook = Act(NotebookGlyph, "دفاتر", "الدفاتر: دفتر جديد أو افتح أحد دفاترك — وأوامر الدفتر المفتوح (صفحات، كتابة، صور، تحويل الخط إلى نص)", () => ShowNotebookActivityMenu(_activityNotebook), top);
         _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم، تضيف إليه المهام والمحاضرات ومواعيد الحضور", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, top);
         _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, top);
@@ -1003,7 +1005,7 @@ internal sealed partial class MainForm : Form
                 Item("الأدوات", () => OpenDataFolder("tools"))),
             new ToolStripSeparator(),
             Item("عن البرنامج", () => AboutDialog.Show(this, UpdateChecker.CurrentVersion.ToString(3) + (Application.ProductVersion.Contains("-test") ? " (نسخة تجريبية)" : ""),
-                "محرك التشغيل: VLC (LibVLCSharp)\nفيديوهات النت: yt-dlp + Deno\nمنصة التشغيل: .NET " + Environment.Version.ToString(2) +
+                "محرك التشغيل: VLC (LibVLCSharp)\nفيديوهات النت: yt-dlp + Deno\nالمخططات: محرر drawio مفتوح المصدر من JGraph (ترخيص Apache 2.0) — شكرًا لهم\nمنصة التشغيل: .NET " + Environment.Version.ToString(2) +
                 "\n\nملف المكتبة الحالية:\n" + _libraryPath +
                 "\n\nمجلد البيانات" + (Storage.IsPortable ? " (بجانب البرنامج)" : " (%AppData% — لا توجد صلاحية كتابة بجانب البرنامج)") +
                 ":\n" + Storage.AppDataDir)));
@@ -1027,6 +1029,10 @@ internal sealed partial class MainForm : Form
         _notebookMenu = BuildNotebookMenu();
         _notebookQuick = new ToolStripMenuItem("📓  دفتر") { ForeColor = Theme.Text, ToolTipText = "افتح آخر دفتر (أو دفترًا جديدًا إن لم يوجد) — وكل أوامر الدفاتر في قائمة «الدفاتر»", Margin = new Padding(4, 0, 0, 0) };
         _notebookQuick.Click += (_, _) => OpenLastNotebookOrNew();
+        // المخططات مستقلة: قائمة «المخططات» بعد «الدفاتر»، وزرار «◆ مخطط» بعد زرار الدفتر (Ctrl+Alt+D)
+        _diagramMenu = BuildDiagramMenu();
+        _diagramQuick = new ToolStripMenuItem("◆  مخطط") { ForeColor = Theme.Text, ToolTipText = "افتح آخر مخطط (أو مخططًا جديدًا إن لم يوجد) — Ctrl+Alt+D — وكل أوامر المخططات في قائمة «المخططات»", Margin = new Padding(4, 0, 0, 0) };
+        _diagramQuick.Click += (_, _) => OpenLastDiagramOrNew();
         // «شرح حصة» بعد «السبورة»، وزرارها السريع بعد زرار السبورة
         _lessonMenu = BuildLessonMenu();
         _lessonQuick = new ToolStripMenuItem("📘  شرح حصة") { ForeColor = Theme.Text, Margin = new Padding(4, 0, 0, 0) };
@@ -1035,7 +1041,7 @@ internal sealed partial class MainForm : Form
         // «🔎 يوتيوب» بعدها: يفتح البحث في يوتيوب (تبويبه يظهر في شريط التبويبات حتى تغلقه بـ ✕)
         _ytQuick = new ToolStripMenuItem("🔎  يوتيوب") { ForeColor = Theme.Text, ToolTipText = "ابحث في يوتيوب وأضف الفيديوهات أو القوائم إلى مكتبتك (Ctrl+Shift+Y) — وأغلقه من ✕ على تبويبه فتُمسح النتائج من الذاكرة", Margin = new Padding(4, 0, 0, 0) };
         _ytQuick.Click += (_, _) => ShowYtSearch();
-        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _notebookMenu, _lessonMenu, play, view, tools, help, _boardQuick, _notebookQuick, _lessonQuick, _ytQuick });
+        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _notebookMenu, _diagramMenu, _lessonMenu, play, view, tools, help, _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick });
         BuildTopBar();
     }
 

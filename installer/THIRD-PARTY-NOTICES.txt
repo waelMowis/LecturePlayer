@@ -21,6 +21,15 @@ License: SIL Open Font License, Version 1.1 — https://openfontlicense.org
 The font file is distributed unmodified.
 
 ------------------------------------------------------------
+drawio  (Diagrams\drawio — «المخططات»)
+https://github.com/jgraph/drawio  (release v32.8.3)
+Copyright (c) JGraph Ltd and contributors
+License: Apache License, Version 2.0 — Diagrams\drawio\LICENSE.txt
+The files are distributed unmodified (sources, server parts and most
+languages removed). "draw.io" and its logo are trademarks of JGraph Ltd;
+Masar does not use them: the feature is called «المخططات» inside Masar.
+
+------------------------------------------------------------
 yt-dlp  (yt-dlp.exe)
 https://github.com/yt-dlp/yt-dlp
 License: The Unlicense (public domain)
