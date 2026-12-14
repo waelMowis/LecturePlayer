@@ -23,6 +23,15 @@ internal sealed partial class MainForm
             return UdemyWeb.Unwrap(t.Result) ?? t.Result;
         }
 
+        // صورة بعرض أكبر (المكتبة مطوية): شاشة CI عرضها 1024 فقط، فالرئيسية بجوار المكتبة عمود واحد
+        void WideHomeShot(string name)
+        {
+            bool fold = !_split.Panel2Collapsed;
+            if (fold) ToggleSidePanel();
+            try { Pump(700); SaveSmokeShot(this, name); }
+            finally { if (fold) ToggleSidePanel(); }
+        }
+
         var riyadh = new IbadaPlace { Name = "الرياض", CountryCode = "SA", Latitude = 24.68773, Longitude = 46.72185, TimeZone = "Asia/Riyadh" };
         var oldIbada = _settings.Ibada; var oldNow = IbadaNowForTest; string oldFilter = _settings.HomeTopicFilter; string oldTheme = ThemeManager.Choice;
         try
@@ -128,8 +137,7 @@ internal sealed partial class MainForm
                 if (Eval("document.querySelector('.adhanTop .nm').textContent") != "أذان المغرب") return "النص: " + Eval("document.querySelector('.adhanTop .nm')?.textContent");
                 // «تقليل الحركة» في ويندوز (كما في أجهزة CI): تبقى العلامة ثابتة بلا حركة، وهذا مقصود
                 if (Eval("String(matchMedia('(prefers-reduced-motion: reduce)').matches || document.getAnimations().length > 0)") != "true") return "لا حركة فعلية";
-                Pump(600);
-                SaveSmokeShot(this, "home-adhan");
+                WideHomeShot("home-adhan");
                 At(day.Maghrib.AddMinutes(12));
                 RenderWebHome();
                 if (!Until(() => Eval("String(!!document.querySelector('.pray.adhan'))") == "false", 5_000)) return "الحركة لم تنتهِ بعد 10 دقائق";
@@ -156,7 +164,7 @@ internal sealed partial class MainForm
                     GoHome();
                     Pump(500);
                     if (Eval("document.documentElement.dataset.theme") != p.Key) return "الصفحة لم تأخذ الثيم";
-                    SaveSmokeShot(this, "home-web-" + p.Key);
+                    WideHomeShot("home-web-" + p.Key);
                     var bad = WebContrastProblems().Where(x => x.StartsWith("home.html", StringComparison.Ordinal)).ToList();
                     return bad.Count == 0 ? null : string.Join("؛ ", bad.Take(12));
                 });
