@@ -237,12 +237,14 @@ internal sealed partial class MainForm
     {
         var link = _library.LinkOf(c);
         items.Add(MenuItem("▶  تشغيل / متابعة الدورة", () => PlayCourse(c)));
+        if (CourseNotebookOpenItem(c) is { } cno) items.Add(cno);
         items.Add(Sep());
         items.Add(MenuItem("➕  محاضرة جديدة فارغة…", () => AddGroup(course: c)));
         items.Add(SubMenuOf("➕  إضافة إلى الدورة",
             MenuItem("📁  مجلد محاضرات من الجهاز…", () => ImportIntoCourseDialog(c)),
             MenuItem("🔎  ابحث في يوتيوب وأضف هنا…", () => ShowYtSearch(c)),
             MenuItem("🔗  فيديوهات أو قائمة من يوتيوب…", () => AddUrlsDialog(null, c))));
+        if (CourseNotebookAddItem(c) is { } cna) items.Add(cna);
         items.Add(MenuItem("➕  دورة جديدة بعدها…", () => AddCourse(after: c)));
         if (CourseRefreshItem(c) is { } r) items.Add(r);
         if (DriveLinkItem(c.AllVideos, c, null) is { } dl) items.Add(dl);
@@ -250,6 +252,7 @@ internal sealed partial class MainForm
         items.Add(MenuItem("✏  إعادة تسمية…", RenameSelected, "F2"));
         items.Add(AppearanceMenuItem(c));
         items.Add(MenuItem("📋  بيانات الدورة (الحالة، الموعد، الوسوم)…", () => EditCourseInfo(c), "F4"));
+        if (CourseNotebookLinkMenu(c) is { } cnl) items.Add(cnl);
         items.Add(Sep());
         items.Add(WithText(MoveCourseMenu(c), "↔  انقل إلى…"));
         items.Add(SubMenuOf("↕  ترتيب وعرض",
@@ -304,6 +307,7 @@ internal sealed partial class MainForm
         if (g.Attachments.Count > 0) items.Add(AttachmentsMenu(g));
         if (BoardOf(g) != null) items.Add(MenuItem("▶  سبورة المحاضرة (ما رسمته أثناء المذاكرة)", () => OpenLectureBoard(g)));
         if (DiagramOf(g) != null) items.Add(MenuItem("◆  مخطط المحاضرة", () => OpenLectureDiagram(g)));
+        if (LectureNotebookOpenItem(g) is { } lno) items.Add(lno);
         items.Add(Sep());
         items.Add(MenuItem("➕  فيديوهات من الجهاز…", () => AddVideosDialog(g)));
         items.Add(MenuItem("➕  فيديوهات من يوتيوب…", () => AddUrlsDialog(null, g)));
@@ -312,6 +316,7 @@ internal sealed partial class MainForm
         items.Add(MenuItem("➕  محاضرة جديدة بعدها…", () => AddGroup(after: g)));
         if (BoardOf(g) == null) items.Add(MenuItem("➕  سبورة لهذه المحاضرة (اشرح/لخّص بالرسم)…", () => OpenLectureBoard(g)));
         if (DiagramOf(g) == null) items.Add(MenuItem("➕  مخطط لهذه المحاضرة (انسيابي، خريطة ذهنية…)…", () => OpenLectureDiagram(g)));
+        if (LectureNotebookAddItem(g) is { } lna) items.Add(lna);
         if (_dgOpen && _dgBook is { } odb && odb.LectureId != g.Id) items.Add(MenuItem($"🔗  اربط المخطط المفتوح «{DgShort(odb.Title, 30)}» بهذه المحاضرة", () => LinkDiagram(odb, g)));
         if (g.IsPlaylist) items.Add(MenuItem("🔄  اجلب الجديد من يوتيوب", () => _ = SyncPlaylistsAsync(new[] { g }, quiet: false)));
         if (DriveLinkItem(g.Videos, null, g) is { } gdl) items.Add(gdl);

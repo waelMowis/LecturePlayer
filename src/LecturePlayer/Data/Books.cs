@@ -112,6 +112,8 @@ public sealed class Book
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? WorkCopyOf { get; set; }
     /// <summary>سبورة مربوطة بمحاضرة (رقم المحاضرة).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LectureId { get; set; }
+    /// <summary>دفتر خاص بدورة (رقم الدورة): يُفتح من قائمة الدورة ومحاضراتها، وفيه مقطع لكل محاضرة.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CourseId { get; set; }
 
     public DateTime AddedUtc { get; set; } = DateTime.UtcNow;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? LastOpenedUtc { get; set; }

@@ -755,6 +755,7 @@ window.masar = {
   sciCaptured: d => { Sci.webCaptured(d); return "ok"; },
   boardExport: (which, send) => { if (S.kind === "board") Board.exportPdf(which || "all", !!send); return "ok"; },
   /** لقطة شاشة جاية من البرنامج ← صفحة جديدة في السبورة. */
+  nbLectureSection: (lec, name, order) => { if (S.kind !== "board" || !Board.nb()) return ""; const id = Board.lectureSection(lec, name, order); Board.flush(); return id || ""; },
   boardSection: (name) => { if (S.kind !== "board" || !Board.nb()) return ""; const sec = Board.addSection(String(name || "")); Board.flush(); return sec ? sec.id : ""; },
   boardImage: (dataUrl, name) => { if (S.kind === "board") Board.addImagePage(dataUrl, name); return "ok"; },
   /** أوامر الدفتر من قائمة «الدفاتر» في «مسار». */
