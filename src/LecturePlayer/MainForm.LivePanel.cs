@@ -553,7 +553,7 @@ internal sealed partial class MainForm
             await gate.WaitAsync(ct);
             try
             {
-                bool ok = await IptvOrg.AliveAsync(c.Url, ct);
+                bool ok = await IptvOrg.AliveAsync(c, ct);
                 Ui(() =>
                 {
                     _iptvAlive[c.Id] = ok;
@@ -630,7 +630,7 @@ internal sealed partial class MainForm
     {
         var r = _settings.LiveRecent;
         r.RemoveAll(c => c.Id == ch.Id);
-        r.Insert(0, new LiveChannel { Id = ch.Id, Name = ch.Name, Url = ch.Url, Kind = ch.Kind, Group = ch.Group, Tags = ch.Tags, Logo = ch.Logo, StationUuid = ch.StationUuid });
+        r.Insert(0, new LiveChannel { Id = ch.Id, Name = ch.Name, Url = ch.Url, Kind = ch.Kind, Group = ch.Group, Tags = ch.Tags, Logo = ch.Logo, StationUuid = ch.StationUuid, Referrer = ch.Referrer, UserAgent = ch.UserAgent });
         if (r.Count > 15) r.RemoveRange(15, r.Count - 15);
     }
 

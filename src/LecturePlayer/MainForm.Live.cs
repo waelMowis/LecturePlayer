@@ -204,10 +204,14 @@ internal sealed partial class MainForm
         RenderLivePanel();   // «🕘 الأخيرة» تغيّرت
     }
 
+    /// <summary>خيارات VLC لآخر قناة بدأ تشغيلها (للفحص LV-18).</summary>
+    internal string[]? LastLiveOptions;
+
     private async Task StartLiveAsync(LiveChannel ch, int request, bool useResolver)
     {
         string url = ch.Url;
-        string? userAgent = null, referer = null, audio = null;
+        // ترويسات القناة نفسها (قنوات rotana.net مثلًا)؛ رابط يوتيوب المستخرج بـ yt-dlp يأتي بترويساته هو
+        string? userAgent = ch.UserAgent, referer = ch.Referrer, audio = null;
         bool manifest = false;
         try
         {
@@ -268,7 +272,8 @@ internal sealed partial class MainForm
             if (userAgent != null) options.Add(":http-user-agent=" + userAgent);
             if (referer != null) options.Add(":http-referrer=" + referer);
 
-            var media = new Media(_libVLC, url, FromType.FromLocation, options.ToArray());
+            LastLiveOptions = options.ToArray();
+            var media = new Media(_libVLC, url, FromType.FromLocation, LastLiveOptions);
             media.MetaChanged += (_, e) =>
             {
                 if (e.MetadataType is not (MetadataType.NowPlaying or MetadataType.Title)) return;

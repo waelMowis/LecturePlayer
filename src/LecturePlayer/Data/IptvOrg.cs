@@ -50,15 +50,17 @@ public static class IptvOrg
     }
 
     /// <summary>
-    /// قائمة البلد: القنوات التي تحتاج ترويسات خاصة (EXTVLCOPT) أو المحجوبة جغرافيًا أو للبالغين لا تُعرض،
-    /// والاسم بلا «(1080p)» و«[Not 24/7]».
+    /// قائمة البلد: القنوات التي تحتاج Referer أو User-Agent (EXTVLCOPT) تُعرض وتُشغَّل بهما (مثل قنوات rotana.net)،
+    /// وما يحتاج خيارات أخرى أو للبالغين لا يُعرض. «المحجوبة جغرافيًا» تُعرض: كثير منها يعمل داخل المنطقة،
+    /// وفحص الرابط من جهاز المستخدم يضع ما لا يستجيب آخرًا بعلامة ⚠. والاسم بلا «(1080p)» و«[Not 24/7]» و«[Geo-blocked]».
     /// </summary>
     internal static List<LiveChannel> Parse(string text, string countryName)
     {
         var list = new List<LiveChannel>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string? name = null, logo = null, group = null;
+        string? name = null, logo = null, group = null, referrer = null, userAgent = null;
         bool skip = false;
+        var quality = new Dictionary<string, string>();
         foreach (string raw in text.Replace("\r", "").Split('\n'))
         {
             string line = raw.Trim();
@@ -75,11 +77,16 @@ public static class IptvOrg
                 int q = line.LastIndexOf('"');
                 int comma = line.IndexOf(',', q >= 0 ? q : 0);
                 name = comma >= 0 ? line[(comma + 1)..].Trim() : null;
-                skip = name == null || name.Contains("Geo-blocked", StringComparison.OrdinalIgnoreCase)
+                skip = name == null
                     || (group ?? "").Contains("XXX", StringComparison.OrdinalIgnoreCase) || (group ?? "").Contains("Adult", StringComparison.OrdinalIgnoreCase);
+                referrer = userAgent = null;
                 continue;
             }
-            if (line.StartsWith("#EXTVLCOPT", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#KODIPROP", StringComparison.OrdinalIgnoreCase)) { skip = true; continue; }
+            if (line.StartsWith("#EXTVLCOPT", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#KODIPROP", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!M3u.TakeOption(line, ref referrer, ref userAgent)) skip = true;
+                continue;
+            }
             if (line.StartsWith('#')) continue;
             if (!skip && name != null && M3u.IsAllowedUrl(line) && seen.Add(line))
             {
@@ -87,6 +94,8 @@ public static class IptvOrg
                     .Where(c => !c.Equals("Undefined", StringComparison.OrdinalIgnoreCase)).ToList();
                 var ar = cats.Select(c => Categories.TryGetValue(c, out var a) ? a : null).Where(a => a != null).Distinct().ToList();
                 string clean = Noise.Replace(name, "").Trim();
+                var res = Regex.Match(name, @"\((\d{3,4}[pi])\)");
+                if (res.Success) quality[line] = res.Groups[1].Value;
                 list.Add(new LiveChannel
                 {
                     Id = "iptv:" + Hash(line),
@@ -96,23 +105,36 @@ public static class IptvOrg
                     Group = ar.Count > 0 ? $"{countryName} · {ar[0]!.Split('،')[0].Trim()}" : countryName,
                     Tags = string.Join("، ", ar.Concat(cats)),
                     Logo = string.IsNullOrWhiteSpace(logo) ? null : logo,
+                    Referrer = referrer, UserAgent = userAgent,
                     InfoUpdatedUtc = DateTime.UtcNow
                 });
             }
-            name = logo = group = null;
+            name = logo = group = referrer = userAgent = null;
             skip = false;
         }
+        // نفس القناة بأكثر من رابط (روتانا: 540p عام و1080p من موقعها): الجودة بجانب الاسم ليفرّق بينهما
+        foreach (var same in list.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            foreach (var c in same)
+                if (quality.TryGetValue(c.Url, out var q)) c.Name += " · " + q;
         return list;
+    }
+
+    /// <summary>ترويسات القناة (Referer و User-Agent) على طلب HTTP: فحص الرابط والتسجيل كما يرسلها VLC.</summary>
+    internal static void AddHeaders(HttpRequestMessage req, LiveChannel c)
+    {
+        if (c.Referrer is { Length: > 0 } r) req.Headers.TryAddWithoutValidation("Referer", r);
+        if (c.UserAgent is { Length: > 0 } ua) { req.Headers.UserAgent.Clear(); req.Headers.TryAddWithoutValidation("User-Agent", ua); }
     }
 
     private static string Hash(string s) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(s)), 0, 8).ToLowerInvariant();
 
     /// <summary>فحص سريع: هل يستجيب رابط البث الآن؟ (ست ثوانٍ، بلا تنزيل البث)</summary>
-    public static async Task<bool> AliveAsync(string url, CancellationToken ct)
+    public static async Task<bool> AliveAsync(LiveChannel c, CancellationToken ct)
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            using var req = new HttpRequestMessage(HttpMethod.Get, c.Url);
+            AddHeaders(req, c);
             using var resp = await Probe.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
             return (int)resp.StatusCode < 400;
         }

@@ -169,6 +169,15 @@ public sealed class LiveChannel
     public string? Logo { get; set; }
     /// <summary>رقم المحطة في Radio Browser (لو جاية من الدليل).</summary>
     public string? StationUuid { get; set; }
+    /// <summary>
+    /// ترويسة Referer يطلبها خادم البث (من سطر #EXTVLCOPT:http-referrer في ملفات M3U)، مثل قنوات rotana.net
+    /// التي لا تبث إلا لطلب يبدو قادمًا من موقعها.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Referrer { get; set; }
+    /// <summary>ترويسة User-Agent يطلبها خادم البث (#EXTVLCOPT:http-user-agent).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserAgent { get; set; }
     public bool Favorite { get; set; }
     /// <summary>مجموعة القناة داخل المفضلة (قرآن، أخبار…)، أو بلا مجموعة.</summary>
     public string? FavGroup { get; set; }

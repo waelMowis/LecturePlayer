@@ -161,7 +161,7 @@ public static class LivePresets
     /// <summary>نسخة جديدة (عشان التعديل عليها مايغيّرش القايمة الثابتة).</summary>
     public static LiveChannel Copy(LiveChannel p) => new()
     {
-        Id = p.Id, Name = p.Name, Url = p.Url, Kind = p.Kind, Group = p.Group, Tags = p.Tags, Logo = p.Logo
+        Id = p.Id, Name = p.Name, Url = p.Url, Kind = p.Kind, Group = p.Group, Tags = p.Tags, Logo = p.Logo, Referrer = p.Referrer, UserAgent = p.UserAgent
     };
 }
 
@@ -170,10 +170,28 @@ public static class M3u
 {
     private static readonly Regex Attr = new("([\\w-]+)=\"([^\"]*)\"", RegexOptions.Compiled);
 
+    /// <summary>
+    /// سطر #EXTVLCOPT أو #KODIPROP: الـ Referer والـ User-Agent نحفظهما مع القناة (يرسلهما VLC وفحص الرابط والتسجيل)،
+    /// وأي خيار آخر (مفاتيح تشفير، بروكسي…) لا نعرف تشغيله فالقناة تُستبعد. يرجع false لو القناة لا تُقبل.
+    /// </summary>
+    internal static bool TakeOption(string line, ref string? referrer, ref string? userAgent)
+    {
+        int colon = line.IndexOf(':');
+        string opt = colon >= 0 ? line[(colon + 1)..].Trim() : "";
+        int eq = opt.IndexOf('=');
+        if (eq <= 0) return false;
+        string key = opt[..eq].Trim().ToLowerInvariant(), val = opt[(eq + 1)..].Trim();
+        if (val.Length == 0 || val.IndexOfAny(new[] { '\n', '\r' }) >= 0) return false;
+        if (key is "http-referrer" or "http-referer" && Uri.TryCreate(val, UriKind.Absolute, out var r) && r.Scheme is "http" or "https") { referrer = val; return true; }
+        if (key == "http-user-agent" && val.Length <= 300) { userAgent = val; return true; }
+        return false;
+    }
+
     public static List<LiveChannel> Parse(string text)
     {
         var list = new List<LiveChannel>();
-        string? name = null, logo = null, group = null;
+        string? name = null, logo = null, group = null, referrer = null, userAgent = null;
+        bool skip = false;
         foreach (string raw in text.Replace("\r", "").Split('\n'))
         {
             string line = raw.Trim();
@@ -189,17 +207,23 @@ public static class M3u
                 }
                 int comma = NameComma(line);
                 name = comma >= 0 ? line[(comma + 1)..].Trim() : null;
+                referrer = userAgent = null; skip = false;
+                continue;
+            }
+            if (line.StartsWith("#EXTVLCOPT", StringComparison.OrdinalIgnoreCase) || line.StartsWith("#KODIPROP", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TakeOption(line, ref referrer, ref userAgent)) skip = true;
                 continue;
             }
             if (line.StartsWith('#')) continue;
-            if (!IsAllowedUrl(line)) { name = null; continue; }   // مخططات الشبكة فقط (لا file ولا smb ولا كاميرا)
+            if (skip || !IsAllowedUrl(line)) { name = referrer = userAgent = null; skip = false; continue; }   // مخططات الشبكة فقط (لا file ولا smb ولا كاميرا)
             list.Add(new LiveChannel
             {
                 Name = string.IsNullOrWhiteSpace(name) ? line : name!,
                 Url = line, Kind = LiveKind.Tv, Group = string.IsNullOrWhiteSpace(group) ? null : group,
-                Logo = string.IsNullOrWhiteSpace(logo) ? null : logo, InfoUpdatedUtc = DateTime.UtcNow
+                Logo = string.IsNullOrWhiteSpace(logo) ? null : logo, Referrer = referrer, UserAgent = userAgent, InfoUpdatedUtc = DateTime.UtcNow
             });
-            name = logo = group = null;
+            name = logo = group = referrer = userAgent = null;
         }
         return list;
     }

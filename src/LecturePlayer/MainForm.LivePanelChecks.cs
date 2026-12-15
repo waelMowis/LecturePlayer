@@ -174,17 +174,27 @@ internal sealed partial class MainForm
             Check(Until(() => Eval("String(document.querySelectorAll('.ghead').length)") == "0", 5_000), "LV-15 empty group disappears");
             foreach (var c in chans) { c.FavGroup = null; c.FavOrder = 0; }
 
-            // LV-16: تلفزيون البلد من الدليل المفتوح (iptv-org): بلا قنوات تحتاج ترويسات أو محجوبة أو للبالغين، والفلاتر، وعلامة «لا يستجيب»
+            // LV-16: تلفزيون البلد من الدليل المفتوح (iptv-org): بلا قنوات للبالغين أو بخيارات لا نعرف تشغيلها، والقنوات التي تحتاج
+            // Referer/User-Agent (روتانا) تُقبل بترويساتها، و«المحجوبة جغرافيًا» تُعرض (الفحص من جهاز المستخدم يحكم)، والفلاتر، وعلامة «لا يستجيب»
             IptvOrg.SmokeText = "#EXTM3U\n#EXTINF:-1 tvg-id=\"a\" tvg-logo=\"https://example.invalid/a.png\" group-title=\"News\",Smoke News (720p) [Not 24/7]\nhttps://example.invalid/a.m3u8\n" +
                 "#EXTINF:-1 group-title=\"Religious\",Smoke Quran\nhttps://example.invalid/b.m3u8\n#EXTINF:-1 group-title=\"XXX\",Bad\nhttps://example.invalid/c.m3u8\n" +
-                "#EXTINF:-1 group-title=\"News\",Needs Ref\n#EXTVLCOPT:http-referrer=https://example.invalid/\nhttps://example.invalid/d.m3u8\n#EXTINF:-1 group-title=\"News\",Blocked [Geo-blocked]\nhttps://example.invalid/e.m3u8\n";
+                "#EXTINF:-1 group-title=\"News\",Needs Ref\n#EXTVLCOPT:http-referrer=https://example.invalid/\nhttps://example.invalid/d.m3u8\n#EXTINF:-1 group-title=\"News\",Blocked [Geo-blocked]\nhttps://example.invalid/e.m3u8\n" +
+                "#EXTINF:-1 group-title=\"News\",Licensed\n#KODIPROP:inputstream.adaptive.license_key=x\nhttps://example.invalid/f.mpd\n" +
+                "#EXTINF:-1 group-title=\"Movies\",Twin (540p)\nhttps://example.invalid/g.m3u8\n" +
+                "#EXTINF:-1 group-title=\"Movies\",Twin (1080p) [Geo-blocked]\n#EXTVLCOPT:http-referrer=https://twin.invalid/\n#EXTVLCOPT:http-user-agent=SmokeAgent/1\nhttps://example.invalid/h.m3u8\n";
             var parsed = IptvOrg.Parse(IptvOrg.SmokeText, "مصر");
-            Check(parsed.Count == 2 && parsed[0].Name == "Smoke News" && parsed[0].Group == "مصر · أخبار" && (parsed[1].Tags ?? "").Contains("قرآن") && parsed.All(c => c.Id.StartsWith("iptv:")),
-                "LV-16 parse: " + string.Join(" | ", parsed.Select(c => c.Name + "/" + c.Group)));
+            Check(parsed.Count == 6 && parsed[0].Name == "Smoke News" && parsed[0].Group == "مصر · أخبار" && (parsed[1].Tags ?? "").Contains("قرآن") && parsed.All(c => c.Id.StartsWith("iptv:"))
+                && parsed[2].Name == "Needs Ref" && parsed[2].Referrer == "https://example.invalid/" && parsed[2].UserAgent == null && parsed[0].Referrer == null
+                && parsed[3].Name == "Blocked" && parsed[4].Name == "Twin · 540p" && parsed[5].Name == "Twin · 1080p" && parsed[5].Referrer == "https://twin.invalid/" && parsed[5].UserAgent == "SmokeAgent/1",
+                "LV-16 parse: " + string.Join(" | ", parsed.Select(c => c.Name + "/" + c.Group + "/" + c.Referrer + "/" + c.UserAgent)));
+            // ملف قنوات يستورده المستخدم: نفس القاعدة
+            var imported = M3u.Parse(IptvOrg.SmokeText);
+            Check(imported.Count == 7 && imported.Single(c => c.Name == "Needs Ref").Referrer == "https://example.invalid/" && !imported.Any(c => c.Name == "Licensed")
+                && imported.Single(c => c.Url.EndsWith("h.m3u8")).UserAgent == "SmokeAgent/1", "LV-16 M3U import keeps Referer/User-Agent: " + string.Join(" | ", imported.Select(c => c.Name + "/" + c.Referrer)));
             SmokeNoProbe = true;
             _liveIptvCountry = null; _liveCountry = "EG"; _liveGenre = ""; _liveKind = "tv"; _liveTab = "all";
             RefreshLivePanel();
-            Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"iptv:\"]').length)") == "2", 8_000), "LV-16 country TV listed: " + Eval("String(document.querySelectorAll('.card').length)"));
+            Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"iptv:\"]').length)") == "6", 8_000), "LV-16 country TV listed: " + Eval("String(document.querySelectorAll('.card').length)"));
             _liveGenre = "quran";
             RefreshLivePanel();
             Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"iptv:\"]').length)") == "1", 5_000), "LV-16 genre filter on country TV");
@@ -196,6 +206,16 @@ internal sealed partial class MainForm
             IptvOrg.SmokeText = null; SmokeNoProbe = false; _liveIptv = new(); _iptvAlive.Clear(); _liveIptvCountry = null;
             _liveCountry = ""; _liveKind = ""; _liveTab = "fav";
             RefreshLivePanel();
+
+            // LV-18: قناة تطلب Referer و User-Agent (قنوات rotana.net): يرسلهما VLC مع البث
+            chans[2].Referrer = "https://example.invalid/"; chans[2].UserAgent = "SmokeAgent/1";
+            LastLiveOptions = null;
+            PlayLiveFromUser(chans[2]);
+            Check(Until(() => _currentLive?.Id == "smoke:lv3" && LastLiveOptions != null, 20_000)
+                && LastLiveOptions!.Contains(":http-referrer=https://example.invalid/") && LastLiveOptions.Contains(":http-user-agent=SmokeAgent/1"),
+                "LV-18 stream headers sent to VLC: " + string.Join(" ", LastLiveOptions ?? Array.Empty<string>()));
+            Check(Until(() => _mp.State == VLCState.Playing, 20_000), "LV-18 channel with headers plays");
+            chans[2].Referrer = chans[2].UserAgent = null;
 
             // LV-17: تسجيل الراديو في «تسجيلاتي»
             PlayLiveFromUser(chans[0]);
