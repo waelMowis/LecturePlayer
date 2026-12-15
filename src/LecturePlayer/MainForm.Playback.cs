@@ -584,6 +584,8 @@ internal sealed partial class MainForm
 
     private void PlayNext(bool auto)
     {
+        // أثناء البث: ⏭ وPageDown = القناة التالية
+        if (_currentLive != null && _currentVideo == null) { if (!auto) StepLive(1); return; }
         if (_currentVideo == null || _currentGroup == null)
         {
             if (!auto) PlaySelected();
@@ -636,6 +638,7 @@ internal sealed partial class MainForm
 
     private void PlayPrevious()
     {
+        if (_currentLive != null && _currentVideo == null) { StepLive(-1); return; }   // ⏮ وPageUp = القناة السابقة
         if (_currentVideo == null || _currentGroup == null) { PlaySelected(); return; }
 
         // لو عدّى أكتر من 5 ثواني ← يرجع لأول الفيديو (زي أي مشغل)

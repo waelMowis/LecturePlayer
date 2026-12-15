@@ -1,4 +1,3 @@
-using System.Reflection;
 using LecturePlayer.Data;
 using LecturePlayer.UI;
 
@@ -6,7 +5,7 @@ namespace LecturePlayer;
 
 /// <summary>
 /// فحص شاشة البث: الراديو لا يحتاج أداة يوتيوب، وأعمدة الجداول المعكوسة تُرسم في أماكنها،
-/// والنقر المزدوج على المحطة يشغّلها وتُميَّز في القائمة، وتنزيل الأدوات لا يتصادم مع نفسه.
+/// وقائمة القنوات مكان المكتبة (MainForm.LivePanelChecks)، وتنزيل الأدوات لا يتصادم مع نفسه.
 /// </summary>
 internal sealed partial class MainForm
 {
@@ -34,32 +33,7 @@ internal sealed partial class MainForm
             Check(name.Left > quality.Left && name.Left == item.Bounds.Left + 90 + 120 + 160 && name.Width == 300, $"name column on the right: {name} vs {quality}");
         }
 
-        // شاشة البث: المفضلة، والنقر المزدوج يشغّل، والمحطة الشغالة مميزة
-        var lib = new CourseLibrary();
-        var fav = new LiveChannel { Name = "إذاعة الفحص", Url = "https://radio.example.com/stream.php", Kind = LiveKind.Radio, Group = "Egypt", Tags = "quran", Favorite = true };
-        var fav2 = new LiveChannel { Name = "قناة الفحص", Url = "https://cdn.example.com/x.m3u8", Kind = LiveKind.Tv, Favorite = true };
-        lib.Live.Add(fav);
-        lib.Live.Add(fav2);
-        LiveChannel? playing = null;
-        using (var form = new LiveForm(new LiveForm.Host(() => lib, c => playing = c, _ => { }, _ => { }, () => { }, () => playing, () => playing = null)))
-        {
-            form.Show(this);
-            Application.DoEvents();
-            var list = (ListView)typeof(LiveForm).GetField("_list", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
-            Check(list.Items.Count == 2, "favorites listed: " + list.Items.Count);
-            var row = list.Items[1];
-            var at = DarkList.CellBounds(list, row, 0, row.Bounds);
-            var dbl = typeof(Control).GetMethod("OnMouseDoubleClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            dbl.Invoke(list, new object[] { new MouseEventArgs(MouseButtons.Left, 2, at.Left + 20, at.Top + at.Height / 2, 0) });
-            Check(playing == fav2, "double click plays the row: " + playing?.Name);
-            typeof(LiveForm).GetMethod("MarkPlaying", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null);
-            Check(row.SubItems[0].Text.StartsWith("🔊 ") && row.ForeColor == Theme.Success && !list.Items[0].SubItems[0].Text.StartsWith("🔊"), "playing row marked: " + row.SubItems[0].Text);
-            SaveSmokeShot(form, "live-form");
-            playing = null;
-            typeof(LiveForm).GetMethod("MarkPlaying", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null);
-            Check(!row.SubItems[0].Text.StartsWith("🔊"), "mark removed after stop");
-            form.Close();
-        }
+        RunLivePanelChecks();
         // القنوات الجاهزة: بث رسمي على يوتيوب، أرقام فريدة، وكلها تمر بأداة يوتيوب
         var presets = LivePresets.Tv;
         Check(presets.Count >= 12 && presets.Select(p => p.Id).Distinct().Count() == presets.Count, "presets unique: " + presets.Count);

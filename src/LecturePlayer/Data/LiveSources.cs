@@ -69,9 +69,10 @@ public static class RadioBrowser
         throw new InvalidOperationException("تعذّر الوصول إلى دليل الراديو. تأكد من اتصال الإنترنت.", last);
     }
 
-    public static async Task<List<RadioStation>> SearchAsync(string? name, string? countryCode, string? tag, int limit, CancellationToken ct)
+    /// <param name="order">votes (الأعلى تقييمًا) أو clickcount (الأكثر استماعًا الآن، لـ«مقترحة»).</param>
+    public static async Task<List<RadioStation>> SearchAsync(string? name, string? countryCode, string? tag, int limit, CancellationToken ct, string order = "votes")
     {
-        var q = new List<string> { "order=votes", "reverse=true", "hidebroken=true", "limit=" + limit };
+        var q = new List<string> { "order=" + order, "reverse=true", "hidebroken=true", "limit=" + limit };
         if (!string.IsNullOrWhiteSpace(name)) q.Add("name=" + Uri.EscapeDataString(name.Trim()));
         if (!string.IsNullOrWhiteSpace(countryCode)) q.Add("countrycode=" + countryCode);
         if (!string.IsNullOrWhiteSpace(tag)) q.Add("tag=" + Uri.EscapeDataString(tag));
