@@ -585,6 +585,7 @@ internal sealed partial class MainForm : Form
     private Action? _fitRail;
     private readonly Dictionary<GlyphButton, string?> _railCaptions = new();
     private bool _railCompact;
+    private RailPanel _rail = null!;
 
     /// <summary>شريط الأيقونات على طرف الشاشة (زي المحررات الحديثة): القايمة، البحث، المراجعة، الإحصائيات…</summary>
     private void BuildActivityBar()
@@ -592,38 +593,40 @@ internal sealed partial class MainForm : Form
         _activity.Dock = DockStyle.Fill;
         _activity.Width = LogicalToDeviceUnits(64);
         _activity.BackColor = Theme.Panel;
-        var top = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Panel,
-            Padding = new Padding(0, 4, 0, 0)
-        };
-        GlyphButton Act(string glyph, string caption, string tip, Action click, Control parent)
+        var top = _rail = new RailPanel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
+        GlyphButton Act(string glyph, string caption, string tip, Action click, Control? parent)
         {
             var b = new GlyphButton(glyph, 15f)
             {
-                Size = new Size(LogicalToDeviceUnits(64), LogicalToDeviceUnits(56)), Margin = Padding.Empty,
+                Size = new Size(LogicalToDeviceUnits(64), LogicalToDeviceUnits(52)), Margin = Padding.Empty,
                 ShowIndicator = true, IndicatorOnRight = true, Caption = caption
             };
             b.Click += (_, _) => click();
             SetTip(b, tip);
-            parent.Controls.Add(b);
+            parent?.Controls.Add(b);
             return b;
         }
-        // الشريط الجانبي (واحد للجميع): الرئيسية · المكتبة · الحصص · سبورة · المراجعة · بث · الأدوات
+        // الشريط الجانبي (واحد للجميع) بمجموعات بارزة (طلب المستخدم 2026-12-15):
+        // [عبادتي] · [الرئيسية، المكتبة، خطتي، المراجعة] · [سبورة، دفاتر، مخططات، الحصص] · [بث] · [الأدوات]
         // (التسجيل في قائمة «السبورة»، والإحصائيات من الرئيسية ومن «الأدوات ← المذاكرة»)
-        _activityHome = Act(Glyphs.Home, "الرئيسية", "الشاشة الرئيسية: أكمل ما بدأته، وأضف محتوى (Alt+Home)", GoHome, top);
-        _activityExplorer = Act(Glyphs.Library, "المكتبة", "المكتبة: الفيديوهات، والكتب والعروض والسبورات، والحصص — اضغط لإخفائها أو إظهارها (F6)", OnExplorerActivity, top);
+        _activityHome = Act(Glyphs.Home, "الرئيسية", "الشاشة الرئيسية: أكمل ما بدأته، وأضف محتوى (Alt+Home)", GoHome, null);
+        _activityExplorer = Act(Glyphs.Library, "المكتبة", "المكتبة: الفيديوهات، والكتب والعروض والسبورات، والحصص — اضغط لإخفائها أو إظهارها (F6)", OnExplorerActivity, null);
         UpdateActivityIndicators();
-        _activityClasses = Act(Glyphs.People, "الحصص", "حصص اليوم: ابدأ حصة مجموعة من حيث توقفت، وأنهِها بالواجب والتصدير — والمجموعات وجدولها", () => ShowClassesActivityMenu(_activityClasses), top);
-        _activityBoard = Act(Glyphs.Board, "سبورة", "السبورة البيضاء: سبورة جديدة أو افتح إحدى سبوراتك", () => ShowBoardActivityMenu(_activityBoard), top);
-        _activityDiagram = Act(Glyphs.Board, "مخططات", "المخططات: مخطط جديد أو افتح أحد مخططاتك — مخططات انسيابية وخرائط ذهنية وقواعد بيانات (Ctrl+Alt+D)", () => ShowDiagramActivityMenu(_activityDiagram), top);
+        _activityClasses = Act(Glyphs.People, "الحصص", "حصص اليوم: ابدأ حصة مجموعة من حيث توقفت، وأنهِها بالواجب والتصدير — والمجموعات وجدولها", () => ShowClassesActivityMenu(_activityClasses), null);
+        _activityBoard = Act(Glyphs.Board, "سبورة", "السبورة البيضاء: سبورة جديدة أو افتح إحدى سبوراتك", () => ShowBoardActivityMenu(_activityBoard), null);
+        _activityDiagram = Act(Glyphs.Board, "مخططات", "المخططات: مخطط جديد أو افتح أحد مخططاتك — مخططات انسيابية وخرائط ذهنية وقواعد بيانات (Ctrl+Alt+D)", () => ShowDiagramActivityMenu(_activityDiagram), null);
         _activityDiagram.PathIcon = DiagramIcon;
-        _activityNotebook = Act(NotebookGlyph, "دفاتر", "الدفاتر: دفتر جديد أو افتح أحد دفاترك — وأوامر الدفتر المفتوح (صفحات، كتابة، صور، تحويل الخط إلى نص)", () => ShowNotebookActivityMenu(_activityNotebook), top);
-        _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم، تضيف إليه المهام والمحاضرات ومواعيد الحضور", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, top);
-        _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, top);
-        _activityLive = Act(Glyphs.Radio, "بث", "القنوات: راديو وتلفزيون مكان المكتبة — المفضلة والأخيرة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, top);
-        _activityIbada = Act(Glyphs.Moon, "عبادتي", "عبادتي: مواقيت الصلاة والتذكير بها", () => ShowIbada(), top);
-        _activityTools = Act(Glyphs.Tools, "الأدوات", "كل الأدوات: عرض PowerPoint، أقلام الشاشة، المراجعة، الإحصائيات، التركيز، البث المباشر، التنزيل… — وابحث عن أي أمر (Ctrl+Shift+Space)", () => ShowToolsMenu(_activityTools), top);
+        _activityNotebook = Act(NotebookGlyph, "دفاتر", "الدفاتر: دفتر جديد أو افتح أحد دفاترك — وأوامر الدفتر المفتوح (صفحات، كتابة، صور، تحويل الخط إلى نص)", () => ShowNotebookActivityMenu(_activityNotebook), null);
+        _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم، تضيف إليه المهام والمحاضرات ومواعيد الحضور", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, null);
+        _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, null);
+        _activityLive = Act(Glyphs.Radio, "بث", "القنوات: راديو وتلفزيون مكان المكتبة — المفضلة والأخيرة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, null);
+        _activityIbada = Act(Glyphs.Moon, "عبادتي", "عبادتي: مواقيت الصلاة والتذكير بها", () => ShowIbada(), null);
+        _activityTools = Act(Glyphs.Tools, "الأدوات", "كل الأدوات: عرض PowerPoint، أقلام الشاشة، المراجعة، الإحصائيات، التركيز، البث المباشر، التنزيل… — وابحث عن أي أمر (Ctrl+Shift+Space)", () => ShowToolsMenu(_activityTools), null);
+        top.AddGroup(true, _activityIbada);
+        top.AddGroup(false, _activityHome, _activityExplorer, _activityPlan, _activityReview);
+        top.AddGroup(false, _activityBoard, _activityNotebook, _activityDiagram, _activityClasses);
+        top.AddGroup(false, _activityLive);
+        top.AddGroup(false, _activityTools);
 
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(112), BackColor = Theme.Panel };
         var settings = Act(Glyphs.Settings, "الإعدادات", "الإعدادات (Ctrl+,)", SettingsDialog, bottom);
@@ -635,14 +638,12 @@ internal sealed partial class MainForm : Form
         // الشباك صغير؟ الزراير تصغر عشان آخر زرار مايتغطاش بالإعدادات (والكلام تحت الأيقونة يختفي لو المكان ضيق قوي)
         void FitRail()
         {
-            var buttons = top.Controls.OfType<GlyphButton>().Where(b => b.Visible).ToList();
-            if (buttons.Count == 0) return;
-            int full = LogicalToDeviceUnits(56), min = LogicalToDeviceUnits(36);
-            int h = Math.Clamp((top.ClientSize.Height - top.Padding.Vertical) / buttons.Count, min, full);
-            _railCompact = h < LogicalToDeviceUnits(46);
-            foreach (var b in buttons)
+            top.Relayout();
+            if (top.ButtonHeight == 0) return;
+            // الاسم تحت الأيقونة يبقى ما دام الزر 40 أو أكثر (الأيقونة 20 والاسم 13)
+            _railCompact = top.ButtonHeight < LogicalToDeviceUnits(40);
+            foreach (var b in top.Buttons.Where(b => b.Visible))
             {
-                if (b.Height != h) b.Height = h;
                 if (!_railCaptions.ContainsKey(b)) _railCaptions[b] = b.Caption;
                 b.Caption = _railCompact ? null : _railCaptions[b];
                 b.Invalidate();
@@ -927,12 +928,20 @@ internal sealed partial class MainForm : Form
         };
         var skip = Item("تخطي الصمت تلقائيًا", ToggleSkipSilence, display: "Shift+S");
         var sleep = BuildSleepMenu();
+        var nextItem = Item("الفيديو التالي", () => PlayNext(false), display: "PageDown");
+        var liveRecItem = Item("⏺  سجّل الراديو في «تسجيلاتي»", ToggleLiveRecording);
+        var prevItem = Item("الفيديو السابق", PlayPrevious, display: "PageUp");
         var play = SubMenu("التشغيل",
             Item("تشغيل / إيقاف مؤقت", TogglePlay, display: "Space"),
             Item("أكمل الدورة المحددة من آخر موضع", () => { if (SelectedCourse() is { } c) PlayCourse(c); }),
-            Item("الفيديو التالي", () => PlayNext(false), display: "PageDown"),
-            Item("الفيديو السابق", PlayPrevious, display: "PageUp"),
+            nextItem,
+            prevItem,
             Item("إيقاف", StopPlayback),
+            new ToolStripSeparator(),
+            // القنوات هنا مع التشغيل (كانت مدفونة في الأدوات › الإنترنت والمنصات)
+            Item("📻  القنوات: راديو وتلفزيون", ShowLiveWindow, display: "Ctrl+Shift+L"),
+            BuildLiveMenu(),
+            liveRecItem,
             new ToolStripSeparator(),
             Item("أسرع", () => ChangeRate(+1), display: "C"),
             Item("أبطأ", () => ChangeRate(-1), display: "X"),
@@ -946,6 +955,12 @@ internal sealed partial class MainForm : Form
             sleep);
         play.DropDownOpening += (_, _) =>
         {
+            // أثناء البث: PageDown/PageUp تنتقل بين القنوات
+            bool liveNav = _currentLive != null && _currentVideo == null;
+            nextItem.Text = liveNav ? "القناة التالية" : "الفيديو التالي";
+            prevItem.Text = liveNav ? "القناة السابقة" : "الفيديو السابق";
+            liveRecItem.Text = LiveRecording ? $"⏹  أوقف تسجيل الراديو واحفظه ({LiveRecordingText()})" : "⏺  سجّل الراديو في «تسجيلاتي»";
+            liveRecItem.Enabled = LiveRecording || (_currentLive is { } lc && CanRecordLive(lc));
             skip.Checked = _settings.SkipSilence;
             fxToggle.Checked = FxOn;
             sleep.Text = _sleepAtUtc is { } at ? $"مؤقت النوم ({Math.Max(1, (int)Math.Ceiling((at - DateTime.UtcNow).TotalMinutes))} د)" : "مؤقت النوم";
@@ -1032,7 +1047,6 @@ internal sealed partial class MainForm : Form
         tools.DropDownItems.Add(smart);
         tools.DropDownItems.Add(online);
 
-        // ملف · تحرير · المكتبة · السبورة · الحصص · التشغيل · عرض · الأدوات · مساعدة — وبعدها زرارا «سبورة» و«شرح حصة» السريعان
         _boardMenu = BuildBoardMenu();
         _boardQuick = new ToolStripMenuItem("🧑‍🏫  سبورة") { ForeColor = Theme.Text, ToolTipText = "افتح آخر سبورة (أو سبورة جديدة إن لم توجد) — وكل أوامر السبورات وأدوات الشرح في قائمة «السبورة»", Margin = new Padding(14, 0, 0, 0) };
         _boardQuick.Click += (_, _) => OpenLastBoardOrNew();
@@ -1052,8 +1066,36 @@ internal sealed partial class MainForm : Form
         // «🔎 يوتيوب» بعدها: يفتح البحث في يوتيوب (تبويبه يظهر في شريط التبويبات حتى تغلقه بـ ✕)
         _ytQuick = new ToolStripMenuItem("🔎  يوتيوب") { ForeColor = Theme.Text, ToolTipText = "ابحث في يوتيوب وأضف الفيديوهات أو القوائم إلى مكتبتك (Ctrl+Shift+Y) — وأغلقه من ✕ على تبويبه فتُمسح النتائج من الذاكرة", Margin = new Padding(4, 0, 0, 0) };
         _ytQuick.Click += (_, _) => ShowYtSearch();
-        _menu.Items.AddRange(new ToolStripItem[] { file, edit, library, _boardMenu, _notebookMenu, _diagramMenu, _lessonMenu, play, view, tools, help, _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick });
+        // مجموعات خفيفة (طلب المستخدم 2026-12-15): كل قائمة بجانب زرها السريع، و«مساعدة» آخر شيء
+        // [ملف تحرير عرض] | [المكتبة 🔎يوتيوب] | [التشغيل] | [السبورة سبورة] | [الدفاتر دفتر] | [المخططات مخطط] | [الحصص شرح حصة] | [الأدوات] | [مساعدة]
+        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick }) q.Margin = file.Margin;
+        _menu.Items.AddRange(new ToolStripItem[]
+        {
+            file, edit, view, new MenuBarDivider(),
+            library, _ytQuick, new MenuBarDivider(),
+            play, new MenuBarDivider(),
+            _boardMenu, _boardQuick, new MenuBarDivider(),
+            _notebookMenu, _notebookQuick, new MenuBarDivider(),
+            _diagramMenu, _diagramQuick, new MenuBarDivider(),
+            _lessonMenu, _lessonQuick, new MenuBarDivider(),
+            tools, new MenuBarDivider(),
+            help
+        });
+        // نافذة ضيقة: الفواصل ترفع (4 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
+        _menu.SizeChanged += (_, _) => FitMenuDividers();
+        _menu.ItemAdded += (_, _) => FitMenuDividers();
         BuildTopBar();
+    }
+
+    private void FitMenuDividers()
+    {
+        var divs = _menu.Items.OfType<MenuBarDivider>().ToList();
+        if (divs.Count == 0) return;
+        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(4);
+        int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
+            .Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal);
+        int w = used + divs.Count * wide <= _menu.ClientSize.Width ? wide : thin;
+        foreach (var d in divs) if (d.Width != w) d.Width = w;
     }
 
     private static ToolStripMenuItem SubMenu(string text, params ToolStripItem[] items)
@@ -1405,7 +1447,7 @@ internal sealed partial class MainForm : Form
             case Keys.F when !tree: ToggleFullscreen(); return true;
             case Keys.Escape when _fullscreen: ToggleFullscreen(); return true;
             case Keys.Escape when _miniMode: ToggleMiniMode(); return true;
-            case Keys.F6: ToggleSidePanel(); return true;
+            case Keys.F6: if (!LiveF6()) ToggleSidePanel(); return true;
             case Keys.Alt | Keys.Home: GoHome(); return true;
             case Keys.F1: HelpGuide.Open(this); return true;
             case Keys.Control | Keys.Shift | Keys.L: ShowLiveWindow(); return true;
@@ -1631,6 +1673,7 @@ internal sealed partial class MainForm : Form
         Boot.CloseMark("requested");
 
         if (Recording) { try { await StopRecordingAsync(save: true, quick: true); } catch (Exception ex) { Log.Error("recording close", ex); } }
+        try { await FinishLiveRecordingForCloseAsync(); } catch (Exception ex) { Log.Error("live recording close", ex); }
         try { _screenInk?.Close(); _hotkeys?.Dispose(); _hotkeys = null; } catch { }
         // العرض المفتوح (لا المعلَّق فقط) يُغلق فعلًا: وإلا يبقى PowerPoint في الخلفية ممسكًا بالملف
         try { if (PresentationShown) EndPresentation(showHome: false); } catch (Exception ex) { Log.Error("presentation close", ex); }

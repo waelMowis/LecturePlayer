@@ -66,8 +66,6 @@ internal sealed partial class MainForm
             Item("⬇  تنزيل من يوتيوب (فيديو MP4 أو صوت MP3)…", () => OpenDownloadDialog(null), Keys.Control | Keys.D),
             Item("التنزيلات…", ShowDownloadsPanel),
             new ToolStripSeparator(),
-            BuildLiveMenu(),
-            new ToolStripSeparator(),
             quality,
             whole,
             SubMenu("أدوات يوتيوب والفيديو",

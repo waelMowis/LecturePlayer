@@ -170,6 +170,10 @@ public sealed class LiveChannel
     /// <summary>رقم المحطة في Radio Browser (لو جاية من الدليل).</summary>
     public string? StationUuid { get; set; }
     public bool Favorite { get; set; }
+    /// <summary>مجموعة القناة داخل المفضلة (قرآن، أخبار…)، أو بلا مجموعة.</summary>
+    public string? FavGroup { get; set; }
+    /// <summary>ترتيبها في المفضلة (بالسحب)؛ 0 = حسب ترتيب الإضافة.</summary>
+    public int FavOrder { get; set; }
     public DateTime InfoUpdatedUtc { get; set; }
     public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }
@@ -1047,6 +1051,10 @@ public sealed class AppSettings
     public bool WholePlaylist { get; set; } = true;
     /// <summary>آخر أماكن الإضافة من «بحث في يوتيوب» (g:/c:/p:/t:معرّف، أو lib).</summary>
     public List<string> YtRecent { get; set; } = new();
+    /// <summary>«إخفاء ›» في قائمة القنوات: البث القادم يبدأ والقائمة مخفية (F6 أو «بث» يُظهرها).</summary>
+    public bool LivePanelHidden { get; set; }
+    /// <summary>قنوات فشل تشغيلها (المعرّف ← وقت الفشل): علامة ⚠ في القائمة وPageDown يتخطاها، لمدة يوم أو حتى تعمل.</summary>
+    public Dictionary<string, DateTime> LiveBroken { get; set; } = new();
     /// <summary>آخر القنوات التي شُغّلت (الأحدث أولًا، 15 بحد أقصى): تبويب «🕘 الأخيرة» في قائمة القنوات. على هذا الجهاز فقط.</summary>
     public List<LiveChannel> LiveRecent { get; set; } = new();
 

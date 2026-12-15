@@ -71,16 +71,18 @@ internal sealed partial class MainForm
 
             A("DG-02", "قائمة «المخططات» مستقلة بعد «الدفاتر»، وزرار «◆ مخطط» بعد «📓 دفتر»، وأيقونة «مخططات» في الشريط الجانبي، والاختصار Ctrl+Alt+D", () =>
             {
-                var tops = _menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
+                var tops = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardQuick && i != _notebookQuick && i != _diagramQuick && i != _lessonQuick && i != _ytQuick).Select(i => i.Text).ToList();
                 int nb = tops.IndexOf("الدفاتر"), dg = tops.IndexOf("المخططات");
                 if (nb < 0 || dg != nb + 1) return "ترتيب القوائم: " + string.Join(" | ", tops);
                 var bar = _menu.Items.Cast<ToolStripItem>().ToList();
-                if (bar.IndexOf(_diagramQuick) != bar.IndexOf(_notebookQuick) + 1 || !_diagramQuick.Text!.Contains("مخطط") || !_diagramQuick.Available) return "الزرار السريع";
+                if (bar.IndexOf(_diagramQuick) != bar.IndexOf(_diagramMenu) + 1 || !_diagramQuick.Text!.Contains("مخطط") || !_diagramQuick.Available) return "الزرار السريع (بجانب «المخططات»)";
                 var shortcut = _diagramMenu.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.D));
                 if (shortcut == null) return "لا اختصار Ctrl+Alt+D في القائمة";
-                if (_activityDiagram is not { Caption: "مخططات", PathIcon: DiagramIcon } || !IconGlyphs.Exists(DiagramIcon)) return "أيقونة الشريط الجانبي";
+                // على الشاشات القصيرة يختفي الاسم تحت الأيقونة (يبقى محفوظًا لعودته)
+                string? cap = _activityDiagram.Caption ?? _railCaptions.GetValueOrDefault(_activityDiagram);
+                if (cap != "مخططات" || _activityDiagram.PathIcon != DiagramIcon || !IconGlyphs.Exists(DiagramIcon)) return "أيقونة الشريط الجانبي: " + cap;
                 var rail = _activityDiagram.Parent!.Controls.Cast<Control>().ToList();
-                if (rail.IndexOf(_activityDiagram) != rail.IndexOf(_activityBoard) + 1) return "مكان الأيقونة (بعد «سبورة»)";
+                if (rail.IndexOf(_activityDiagram) != rail.IndexOf(_activityNotebook) + 1 || _activityDiagram.Top != _activityNotebook.Bottom) return "مكان الأيقونة (بعد «دفاتر» في مجموعة الشرح)";
                 var texts = DiagramMenuItems().Select(i => i.Text ?? "").ToList();
                 foreach (string w in new[] { "مخطط جديد", "مخطط للمحاضرة", "افتح ملف مخطط", "آخر المخططات", "كل المخططات", "أرسل صورة إلى", "صدّر", "الربط بمحاضرة", "أغلق المخططات" })
                     if (!texts.Any(t => t.Contains(w))) return "القائمة بدون: " + w;

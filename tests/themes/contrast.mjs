@@ -94,7 +94,8 @@ const LIVE = {
   view: "main", tab: "fav", cur: "rb:1", curState: "playing", q: "", found: null, more: 0, busy: false, tip: "", sugStatus: "", all: null,
   fav: [LIVE_CH("rb:1", "إذاعة القرآن الكريم (مكة المكرمة)", "Saudi Arabia · quran", 1), LIVE_CH("rb:2", "Al Arabiya FM", "Saudi Arabia · news", 1), LIVE_CH("rb:3", "إذاعة نداء الإسلام", "Saudi Arabia", 1), LIVE_CH("rb:4", "Rotana FM", "Saudi Arabia", 1)],
   recent: [LIVE_CH("rb:2", "Al Arabiya FM", "Saudi Arabia · news", 1)],
-  sug: [LIVE_CH("rb:9", "MBC FM", "الأكثر استماعًا"), LIVE_CH("preset:makkah", "مكة المكرمة — المسجد الحرام", "بث رسمي")],
+  all: [LIVE_CH("rb:9", "MBC FM", "Saudi Arabia · منوعات"), LIVE_CH("preset:makkah", "مكة المكرمة — المسجد الحرام", "بث رسمي")],
+  filters: { countries: [["", "كل الدول"], ["SA", "السعودية"]], genres: [["", "كل الأنواع"], ["quran", "قرآن"]], country: "SA", genre: "" },
 };
 const PAGES = [
   {
@@ -107,13 +108,25 @@ const PAGES = [
         await page.fill("#q", "قرآن");
         await page.evaluate(() => window.masarLive({ q: "قرآن", found: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · في مفضلتك", fav: true, saved: true }, { k: "rb:7", n: "Saudi Quran1", s: "Saudi Arabia · من الدليل" }], more: 12 }));
       },
-      "مقترحة لمستخدم جديد": async page => { await page.fill("#q", ""); await page.evaluate(() => window.masarLive({ q: "", found: null, more: 0, tab: "sug", fav: [], tip: "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" })); },
+      "كل القنوات لمستخدم جديد": async page => { await page.fill("#q", ""); await page.evaluate(() => window.masarLive({ q: "", found: null, more: 0, tab: "all", fav: [], tip: "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" })); },
       "مفضلة فارغة": async page => { await page.evaluate(() => window.masarLive({ tab: "fav", tip: "" })); },
-      "كل القنوات": async page => {
-        await page.evaluate(() => window.masarLive({ view: "all", all: { kind: "radio", countries: [["", "كل الدول"], ["SA", "السعودية"]], genres: [["", "كل الأنواع"], ["quran", "قرآن"]], country: "SA", genre: "", q: "", busy: false, status: "2 محطة",
-          items: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia", fav: true, saved: true }, { k: "rb:5", n: "UFM 95.5", s: "Saudi Arabia" }] } }));
-        await page.hover('.card[data-k="rb:1"]');
+      "كل القنوات + تلفزيون": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "all", kind: "tv", allBusy: true, allStatus: "" }));
+        await page.hover('.card[data-k="rb:9"]');
       },
+      "يذاع الآن + قناة معطلة": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", cur: "rb:1", curState: "playing", now: "برنامج القرآن الكريم — سورة البقرة",
+          fav: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · قرآن", fav: true, saved: true }, { k: "rb:2", n: "Al Arabiya FM", s: "⚠ لم تعمل آخر مرة", fav: true, saved: true, bad: true }] }));
+      },
+      "مجموعات المفضلة + تسجيل": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", cur: "rb:1", curState: "playing", now: "", rec: "02:13",
+          fav: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · قرآن", fav: true, saved: true, rec: true }, { k: "rb:2", n: "Al Arabiya FM", s: "Saudi Arabia · أخبار", fav: true, saved: true, g: "أخبار" }, { k: "rb:3", n: "MBC FM", s: "Saudi Arabia", fav: true, saved: true, g: "أخبار" }] }));
+        await page.hover('.card[data-k="rb:2"]');
+      },
+      "تلفزيون البلد": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "all", kind: "tv", rec: "", cur: null, all: [{ k: "iptv:1", n: "Al Masriya", s: "مصر · أخبار" }, { k: "iptv:2", n: "Dead TV", s: "⚠ لا يستجيب الآن", bad: true }] }));
+      },
+      "إخفاء + مرور": async page => { await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", allBusy: false })); await page.hover('[data-a="hide"]'); },
     },
   },
   {
