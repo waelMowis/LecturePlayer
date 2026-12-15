@@ -55,7 +55,9 @@ internal sealed partial class MainForm
             Eval("document.querySelector('.card[data-k=\"smoke:lv2\"]').click(); 'ok'");
             Check(Until(() => _currentLive?.Id == "smoke:lv2" && _mp.State == VLCState.Playing, 20_000), $"LV-02 one click plays ({_currentLive?.Id}, {_mp.State})");
             Check(Until(() => Eval("masarLiveCurrent()") == "smoke:lv2", 5_000) && LivePanelShown, "LV-02 playing card marked, list stays: " + Eval("masarLiveCurrent()"));
-            Check(Eval("document.querySelector('.card.on .s').textContent").Contains("يعمل الآن"), "LV-02 «يعمل الآن»");
+            // الحالة تصل الصفحة مع مؤقت الواجهة (4 مرات في الثانية)
+            Check(Until(() => Eval("document.querySelector('.card.on .s') ? document.querySelector('.card.on .s').textContent : ''").Contains("يعمل الآن"), 5_000),
+                "LV-02 «يعمل الآن»: " + Eval("document.querySelector('.card.on .s') ? document.querySelector('.card.on .s').textContent : ''") + " / " + LiveCurState());
             Check(_settings.LiveRecent.Count > 0 && _settings.LiveRecent[0].Id == "smoke:lv2", "LV-02 remembered in «الأخيرة»");
 
             // LV-03: ⏭/PageDown = التالية، ⏮/PageUp = السابقة (في ترتيب المفضلة)
