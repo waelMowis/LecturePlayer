@@ -1,8 +1,7 @@
 namespace LecturePlayer.UI;
 
 /// <summary>
-/// فاصل رفيع بين مجموعات شريط القوائم (طلب المستخدم 2026-12-15: «جروبات خفيفة»):
-/// خط عمودي بلون حدود القوائم، لا يُضغط ولا يظهر في البحث عن الأوامر.
+/// الحد بين مجموعات شريط القوائم: مسافة بين إطاراتها (DarkRenderer.MenuGroupRects)، لا يُضغط ولا يظهر في البحث عن الأوامر.
 /// </summary>
 internal sealed class MenuBarDivider : ToolStripItem
 {
@@ -17,11 +16,6 @@ internal sealed class MenuBarDivider : ToolStripItem
 
     public override Size GetPreferredSize(Size constrainingSize) => Size;
 
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        int x = Width / 2;
-        int inset = Math.Max(3, Height / 5);
-        using var pen = new Pen(Theme.MenuBorder, 1);
-        e.Graphics.DrawLine(pen, x, inset, x, Height - inset);
-    }
+    // لا يرسم شيئًا: هو المسافة بين إطارات المجموعات (يرسمها DarkRenderer على خلفية الشريط)
+    protected override void OnPaint(PaintEventArgs e) { }
 }

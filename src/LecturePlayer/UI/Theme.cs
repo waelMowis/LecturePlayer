@@ -343,6 +343,45 @@ internal sealed class DarkRenderer : ToolStripProfessionalRenderer
         if (e.ToolStrip is ToolStripDropDown) base.OnRenderToolStripBorder(e);
     }
 
+    /// <summary>
+    /// شريط القوائم بمجموعات (طلب المستخدم 2026-12-15: «جروبات بحدود وتباين»): كل مجموعة بين فاصلين
+    /// داخل إطار مدوّر بلون حدود القوائم وخلفية PanelLight، والفاصل نفسه مسافة بين الإطارات.
+    /// </summary>
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+    {
+        base.OnRenderToolStripBackground(e);
+        if (e.ToolStrip is ToolStripDropDown || !e.ToolStrip.Items.OfType<MenuBarDivider>().Any()) return;
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        foreach (var r in MenuGroupRects(e.ToolStrip))
+        {
+            using var path = Theme.RoundRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 6);
+            using var fill = new SolidBrush(Theme.PanelLight);
+            using var pen = new Pen(Theme.MenuBorder, 1);
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+        }
+    }
+
+    /// <summary>إطار كل مجموعة: من أول عنصر ظاهر إلى آخره، ونصف الفاصل ناقص 3 على كل جانب.</summary>
+    internal static List<Rectangle> MenuGroupRects(ToolStrip strip)
+    {
+        var rects = new List<Rectangle>();
+        Rectangle? cur = null;
+        int pad = 3;
+        var div = strip.Items.OfType<MenuBarDivider>().FirstOrDefault();
+        if (div != null) pad = Math.Max(0, (div.Width - 6) / 2);
+        void Close() { if (cur is { } c) rects.Add(Rectangle.FromLTRB(c.Left - pad, c.Top - 2, c.Right + pad, c.Bottom - 1)); cur = null; }
+        foreach (ToolStripItem it in strip.Items)
+        {
+            if (it is MenuBarDivider) { Close(); continue; }
+            if (!it.Available || it.Alignment != ToolStripItemAlignment.Left || it is not ToolStripMenuItem) continue;
+            cur = cur is { } c ? Rectangle.Union(c, it.Bounds) : it.Bounds;
+        }
+        Close();
+        return rects;
+    }
+
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         bool dropSelected = e.Item.Selected && e.Item.IsOnDropDown && e.Item.Enabled;
@@ -353,15 +392,17 @@ internal sealed class DarkRenderer : ToolStripProfessionalRenderer
     // الأزرار في المنيو الرئيسي: hover رمادي (مش أزرق) زي المحررات الحديثة
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
+        bool grouped = !e.Item.IsOnDropDown && e.Item.Owner is { } own && own.Items.OfType<MenuBarDivider>().Any();
         if (!e.Item.IsOnDropDown && (e.Item.Selected || e.Item.Pressed))
         {
-            // hover مدور على عناصر الشريط اللي فوق
+            // hover مدور على عناصر الشريط اللي فوق (داخل إطار المجموعة: درجة أغمق من خلفيتها)
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var path = Theme.RoundRect(new RectangleF(1, 2, e.Item.Width - 2, e.Item.Height - 4), 5);
-            using var b = new SolidBrush(e.Item.Pressed ? Theme.Border : Theme.PanelLight);
+            using var b = new SolidBrush(grouped ? (e.Item.Pressed ? Theme.InputBorder : Theme.Border) : e.Item.Pressed ? Theme.Border : Theme.PanelLight);
             e.Graphics.FillPath(b, path);
             return;
         }
+        if (grouped) return;   // خلفية المجموعة مرسومة تحته: لا لون فوقها
         if (e.Item.IsOnDropDown && e.Item.Selected && e.Item.Enabled)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;

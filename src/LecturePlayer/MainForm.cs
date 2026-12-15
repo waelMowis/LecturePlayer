@@ -1081,7 +1081,7 @@ internal sealed partial class MainForm : Form
             tools, new MenuBarDivider(),
             help
         });
-        // نافذة ضيقة: الفواصل ترفع (4 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
+        // نافذة ضيقة: المسافات بين المجموعات تضيق (6 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
         _menu.SizeChanged += (_, _) => FitMenuDividers();
         _menu.ItemAdded += (_, _) => FitMenuDividers();
         BuildTopBar();
@@ -1091,11 +1091,13 @@ internal sealed partial class MainForm : Form
     {
         var divs = _menu.Items.OfType<MenuBarDivider>().ToList();
         if (divs.Count == 0) return;
-        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(4);
+        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(6);
         int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
             .Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal);
         int w = used + divs.Count * wide <= _menu.ClientSize.Width ? wide : thin;
-        foreach (var d in divs) if (d.Width != w) d.Width = w;
+        bool changed = false;
+        foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
+        if (changed) _menu.Invalidate();
     }
 
     private static ToolStripMenuItem SubMenu(string text, params ToolStripItem[] items)
