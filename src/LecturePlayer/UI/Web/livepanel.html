@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>القنوات</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+/* الألوان من ثيم البرنامج (--th-* من Palette.CssVars). القيم هنا = الغامق */
+:root{color-scheme:dark;
+  --th-back:#1b1b1d;--th-panel:#202022;--th-panel-light:#303034;--th-border:#36363a;
+  --th-text:#cccccc;--th-muted:#9d9d9d;--th-strong:#ffffff;--th-accent:#0078d4;
+  --th-success:#89d185;--th-danger:#f14c4c;--th-warning:#f0b45a;--th-input:#18181a;--th-input-border:#424248;
+  --hair:color-mix(in srgb,var(--th-strong) 9%,transparent);
+  --tint:color-mix(in srgb,var(--th-accent) 16%,transparent);
+  --card:color-mix(in srgb,var(--th-panel-light) 45%,var(--th-panel));
+  --live:color-mix(in srgb,var(--th-accent) 62%,var(--th-strong));
+}
+html[data-theme-dark="0"]{color-scheme:light;--card:var(--th-back)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--th-panel);color:var(--th-text);font:13.5px/1.45 "Readex Pro",Tahoma,sans-serif;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased;visibility:hidden}
+body.ready{visibility:visible}
+button{font:inherit;cursor:pointer;color:inherit}
+.side{height:100%;display:flex;flex-direction:column;padding:12px;gap:10px;position:relative}
+.shead{display:flex;align-items:center;gap:8px;flex:none}
+.ttl{font-weight:600;color:var(--th-strong);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.note{font-size:11.5px;color:var(--th-muted);flex:none}
+.gbtn{height:30px;padding:0 11px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--th-text);border:1px solid var(--th-border);background:var(--th-back);white-space:nowrap;flex:none}
+.gbtn:hover{border-color:var(--th-input-border);color:var(--th-strong)}
+.gbtn.pri{background:var(--th-accent);border-color:var(--th-accent);color:#fff}
+.seg{display:flex;background:var(--th-back);border:1px solid var(--th-border);border-radius:10px;padding:3px;gap:2px;flex:none}
+.seg button{flex:1;height:28px;border:0;background:none;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;color:var(--th-muted);font-weight:500;white-space:nowrap;padding:0 4px}
+.seg button:hover{color:var(--th-strong)}
+.seg button.on{background:var(--th-accent);color:#fff}
+.seg em{font-style:normal;font-size:11px}
+.search{height:34px;border-radius:10px;background:var(--th-input);border:1px solid var(--th-input-border);display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--th-muted);font-size:13px;white-space:nowrap;flex:none}
+.search:focus-within{border-color:var(--th-accent);box-shadow:0 0 0 3px var(--tint)}
+.search input{flex:1;background:transparent;border:0;outline:0;color:var(--th-strong);font:inherit;height:100%;user-select:text}
+.search input::placeholder{color:var(--th-muted)}
+.search kbd{font:11px "Readex Pro",Tahoma,sans-serif;color:var(--th-muted);border:1px solid var(--th-border);border-radius:5px;padding:0 5px}
+.sels{display:flex;gap:8px;flex:none}
+.sels select{flex:1;height:32px;border-radius:9px;background:var(--th-input);border:1px solid var(--th-input-border);color:var(--th-strong);font:inherit;font-size:13px;padding:0 8px}
+.sels select option{background:var(--th-panel);color:var(--th-text)}
+.list{flex:1;display:flex;flex-direction:column;gap:5px;overflow-y:auto;overflow-x:hidden;margin-inline-end:-6px;padding-inline-end:6px;scrollbar-gutter:stable}
+.list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-thumb{background:var(--th-panel-light);border-radius:4px}
+.card{flex:none;height:50px;border-radius:11px;background:var(--card);border:1px solid var(--hair);display:flex;align-items:center;gap:10px;padding:0 10px;position:relative;cursor:pointer;text-align:start;width:100%}
+.card .lg{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none;overflow:hidden;background-size:cover;background-position:center}
+.card .lg img{width:100%;height:100%;object-fit:contain;background:#fff}
+.card .t{min-width:0;flex:1}
+.card .n{color:var(--th-strong);font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{color:var(--th-muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card:hover{border-color:var(--th-input-border);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.card.on{border:2px solid var(--th-accent);background:var(--tint);padding:0 9px}
+.card.on .s{color:var(--live);font-weight:600}
+.card .act{display:none;gap:2px;flex:none}
+.card:hover .act{display:flex}
+.card .act button{width:26px;height:26px;border-radius:7px;border:0;background:none;color:var(--th-muted);font-size:14px;display:grid;place-items:center;padding:0}
+.card .act button:hover{background:var(--th-panel-light);color:var(--th-strong)}
+.card .act button.del:hover{color:var(--th-danger)}
+.card .star{position:absolute;bottom:4px;left:7px;font-size:13px;color:var(--th-warning)}
+.card:hover .star{display:none}
+.card .act button.fav{color:var(--th-warning)}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:10px;margin-inline-end:4px}
+.eq i{width:2.5px;background:var(--live);border-radius:1px;display:block;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{height:3px}50%{height:10px}}
+.spin{width:11px;height:11px;border-radius:50%;border:2px solid var(--th-warning);border-top-color:transparent;display:inline-block;margin-inline-end:4px;vertical-align:-1px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+mark{background:color-mix(in srgb,var(--th-warning) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.empty{color:var(--th-muted);font-size:12.5px;padding:4px 6px;line-height:1.6}
+.empty a{color:var(--live);cursor:pointer}
+.tipbox{background:var(--th-panel-light);color:var(--th-strong);border:1px solid var(--th-border);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex:none}
+.hint{font-size:11.5px;color:var(--th-muted);display:flex;flex-direction:column;gap:3px;border-top:1px solid var(--th-border);padding-top:8px;flex:none}
+.hint b{font-weight:500;color:var(--th-text)}
+.foot{display:flex;gap:8px;flex:none}
+.foot .gbtn{flex:1;height:32px}
+.status{font-size:12px;color:var(--th-muted);flex:none;min-height:17px}
+</style>
+</head>
+<body>
+<div class="side" id="root"></div>
+<script>
+'use strict';
+const post = m => { try { window.chrome.webview.postMessage(JSON.stringify(m)); } catch (e) { (window.__sent = window.__sent || []).push(m); } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLORS = ['#0b7a43', '#b5452b', '#1f6fd1', '#7a3fb0', '#0f7f86', '#94650f', '#c0306b', '#3a5a8a', '#2f7d32'];
+function colorOf(k) { let h = 0; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) | 0; return COLORS[Math.abs(h) % COLORS.length]; }
+// حرف الشعار: أول كلمة لها معنى (لا «إذاعة» ولا «قناة» ولا «Radio»)، بلا «ال»، والألف بأشكالها «ا»
+const STOP = new Set(['إذاعة', 'اذاعة', 'قناة', 'راديو', 'radio', 'fm', 'tv', 'the']);
+function monoOf(n) {
+  const words = String(n || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  let w = words.find(x => !STOP.has(x.toLowerCase())) || words[0] || '';
+  if (w.length > 3 && w.startsWith('ال')) w = w.slice(2);
+  const c = w.charAt(0);
+  return c ? c.replace(/[أإآ]/, 'ا').toUpperCase() : '•';
+}
+
+// الحالة كلها من «مسار» (masarLive)، ما عدا الكتابة في البحث (محلية حتى تتوقف لحظة)
+let S = { view: 'main', tab: 'fav', fav: [], recent: [], sug: [], sugStatus: '', cur: null, curState: null, q: '', found: null, more: 0, busy: false, tip: '', all: null };
+let typed = null;   // آخر ما كُتب في خانة البحث (لا يُستبدل بما يرسله «مسار» أثناء الكتابة)
+let qTimer = 0;
+
+function card(it, opt) {
+  const on = S.cur && it.k === S.cur;
+  let sub = esc(it.s || '');
+  if (on && S.curState === 'connecting') sub = '<span class="spin"></span>جارٍ الاتصال…';
+  else if (on) sub = '<span class="eq"><i></i><i></i><i></i></span>' + (S.curState === 'paused' ? 'متوقف مؤقتًا' : 'يعمل الآن');
+  let name = esc(it.n);
+  const q = opt && opt.q;
+  if (q) { const i = it.n.toLowerCase().indexOf(q.toLowerCase()); if (i >= 0) name = esc(it.n.slice(0, i)) + '<mark>' + esc(it.n.slice(i, i + q.length)) + '</mark>' + esc(it.n.slice(i + q.length)); }
+  const logo = it.logo ? `<img src="${esc(it.logo)}" alt="" onerror="this.parentNode.textContent='${esc(monoOf(it.n))}'">` : esc(monoOf(it.n));
+  const del = opt && opt.del && it.saved ? `<button class="del" data-a="del" title="حذف">🗑</button>` : '';
+  return `<div class="card${on ? ' on' : ''}" data-k="${esc(it.k)}" title="${esc(it.n)}">` +
+    `<div class="lg" style="background:${colorOf(it.k)}">${logo}</div>` +
+    `<div class="t"><div class="n">${name}</div><div class="s">${sub}</div></div>` +
+    `<span class="act"><button class="${it.fav ? 'fav' : ''}" data-a="fav" title="${it.fav ? 'أزل من المفضلة' : 'أضف إلى المفضلة'}">${it.fav ? '★' : '☆'}</button>${del}</span>` +
+    (it.fav && opt && opt.star ? '<span class="star">★</span>' : '') + `</div>`;
+}
+
+function mainView() {
+  const q = (typed != null ? typed : S.q) || '';
+  const tabs = [['fav', '⭐ المفضلة', S.fav.length], ['recent', '🕘 الأخيرة', 0], ['sug', '✨ مقترحة', 0]]
+    .map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k && !q ? 'on' : ''}">${t}${c ? ` <em>${c}</em>` : ''}</button>`).join('');
+  let list;
+  if (q) {
+    const items = S.found || [];
+    list = items.map(it => card(it, { q, star: true })).join('');
+    if (S.busy) list += `<div class="empty">جارٍ البحث في دليل الراديو…</div>`;
+    else if (!items.length) list += `<div class="empty">لا توجد قناة بهذا الاسم. <a data-a="all">ابحث في كل القنوات ›</a></div>`;
+    if (S.more > 0) list += `<div class="empty">و${S.more} نتيجة أخرى · <a data-a="all">اعرضها كلها ›</a></div>`;
+  } else {
+    const items = S[S.tab] || [];
+    list = items.map(it => card(it, {})).join('');
+    if (!items.length) list = `<div class="empty">${S.tab === 'fav' ? 'لا توجد مفضلة بعد: اضغط ☆ على أي قناة لتظهر هنا.' : S.tab === 'recent' ? 'القنوات التي تسمعها تظهر هنا.' : esc(S.sugStatus || 'جارٍ جلب أكثر المحطات استماعًا…')}</div>`;
+    else if (S.tab === 'sug' && S.sugStatus) list += `<div class="empty">${esc(S.sugStatus)}</div>`;
+  }
+  return `
+    <div class="shead"><span class="ttl">📻 القنوات</span><div class="sp"></div><button class="gbtn" data-a="library">📚 المكتبة</button></div>
+    <div class="note">المكتبة ترجع مكانها أول ما توقف البث أو تشغّل محاضرة.</div>
+    <div class="seg">${tabs}</div>
+    <label class="search">🔎 <input id="q" placeholder="ابحث عن محطة أو قناة…" autocomplete="off" spellcheck="false"><kbd id="qk">${q ? 'Esc' : '/'}</kbd></label>
+    ${S.tip && !q ? `<div class="tipbox">${esc(S.tip)}</div>` : ''}
+    <div class="list" id="list">${list}</div>
+    <div class="hint"><span>ضغطة واحدة على القناة تشغّلها فورًا</span><span>القناة السابقة <b>PageUp</b> · التالية <b>PageDown</b></span></div>
+    <div class="foot"><button class="gbtn" data-a="all">☰ كل القنوات… (إضافة وحذف)</button></div>`;
+}
+
+function allView() {
+  const A = S.all || {};
+  const kinds = [['radio', '📻 راديو'], ['tv', '📺 تلفزيون']].map(([k, t]) => `<button data-kind="${k}" class="${A.kind === k ? 'on' : ''}">${t}</button>`).join('');
+  const opts = (arr, v) => (arr || []).map(([c, n]) => `<option value="${esc(c)}"${c === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const q = typed != null ? typed : (A.q || '');
+  const items = (A.items || []).map(it => card(it, { del: true, star: true, q: A.kind === 'radio' ? q : '' })).join('');
+  return `
+    <div class="shead"><button class="gbtn" data-a="back">→ رجوع</button><span class="ttl">كل القنوات</span></div>
+    <div class="seg">${kinds}</div>
+    ${A.kind === 'radio' ? `<div class="sels"><select id="country" title="البلد">${opts(A.countries, A.country)}</select><select id="genre" title="النوع">${opts(A.genres, A.genre)}</select></div>
+    <label class="search">🔎 <input id="q" placeholder="اسم المحطة…" autocomplete="off" spellcheck="false"><kbd id="qk">${q ? 'Esc' : '/'}</kbd></label>` : ''}
+    <div class="list" id="list">${items || `<div class="empty">${esc(A.busy ? 'جارٍ البحث في دليل الراديو…' : (A.status || 'لا توجد قنوات.'))}</div>`}</div>
+    <div class="status">${items ? esc(A.status || '') : ''}</div>
+    <div class="foot"><button class="gbtn" data-a="addlink">＋ قناة برابط…</button><button class="gbtn" data-a="import">استيراد ملف قنوات…</button></div>`;
+}
+
+function render() {
+  const root = document.getElementById('root');
+  const had = document.activeElement && document.activeElement.id === 'q';
+  const caret = had ? document.activeElement.selectionStart : null;
+  const scroll = document.getElementById('list') ? document.getElementById('list').scrollTop : 0;
+  const sameView = root.dataset.view === S.view;
+  root.dataset.view = S.view;
+  root.innerHTML = S.view === 'all' ? allView() : mainView();
+  const qi = document.getElementById('q');
+  if (qi) {
+    qi.value = typed != null ? typed : (S.view === 'all' ? ((S.all || {}).q || '') : (S.q || ''));
+    if (had) { qi.focus(); try { qi.setSelectionRange(caret, caret); } catch (e) { } }
+  }
+  if (sameView) document.getElementById('list').scrollTop = scroll;
+}
+
+function scrollToCurrent() {
+  const el = document.querySelector('.card.on');
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab],[data-kind],[data-a],.card');
+  if (!t) return;
+  if (t.dataset.tab) { typed = ''; S.q = ''; S.found = null; post({ t: 'q', q: '' }); S.tab = t.dataset.tab; post({ t: 'tab', v: S.tab }); render(); return; }
+  if (t.dataset.kind) { typed = null; post({ t: 'kind', v: t.dataset.kind }); return; }
+  const a = t.dataset.a;
+  const c = t.closest('.card');
+  if (a === 'fav' && c) { e.stopPropagation(); post({ t: 'fav', k: c.dataset.k }); return; }
+  if (a === 'del' && c) { e.stopPropagation(); post({ t: 'del', k: c.dataset.k }); return; }
+  if (a === 'all') { const q = typed != null ? typed : S.q; typed = null; post({ t: 'all', q: q || '' }); return; }
+  if (a === 'back') { typed = null; post({ t: 'back' }); return; }
+  if (a) { post({ t: a }); return; }
+  if (c) post({ t: 'play', k: c.dataset.k });
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  typed = e.target.value;
+  const k = document.getElementById('qk'); if (k) k.textContent = typed ? 'Esc' : '/';
+  clearTimeout(qTimer);
+  // الكتابة: بحث واحد بعد أن تتوقف لحظة، لا بحث مع كل حرف
+  qTimer = setTimeout(() => { post({ t: 'q', q: typed }); if (S.view === 'main') { S.q = typed; render(); } }, 250);
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'country' || e.target.id === 'genre')
+    post({ t: 'filter', country: document.getElementById('country').value, genre: document.getElementById('genre').value });
+});
+document.addEventListener('keydown', e => {
+  const inBox = e.target && e.target.id === 'q';
+  if (e.key === '/' && !inBox) { e.preventDefault(); const q = document.getElementById('q'); if (q) q.focus(); return; }
+  if (e.key === 'Escape' && inBox) {
+    e.preventDefault();
+    if (e.target.value) { e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); }
+    else e.target.blur();
+    return;
+  }
+  if (e.key === 'Enter' && inBox) { clearTimeout(qTimer); post({ t: 'q', q: e.target.value, now: true }); const f = document.querySelector('.card'); if (f && S.view === 'main') post({ t: 'play', k: f.dataset.k }); return; }
+  // القناة السابقة/التالية من داخل القائمة أيضًا (التركيز هنا لا في المشغّل)
+  if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); post({ t: 'step', d: e.key === 'PageDown' ? 1 : -1 }); return; }
+  if (e.key === ' ' && !inBox) { e.preventDefault(); post({ t: 'toggle' }); }
+});
+
+window.masarLive = data => {
+  const prevCur = S.cur;
+  if (data.reset) typed = null;
+  Object.assign(S, data);
+  if (S.view === 'main' && typed != null && typed === S.q) typed = null;
+  render();
+  if (data.cur !== undefined && data.cur !== prevCur) scrollToCurrent();
+  if (!document.body.classList.contains('ready')) document.body.classList.add('ready');
+};
+window.masarLiveFocusSearch = () => { const q = document.getElementById('q'); if (q) q.focus(); };
+window.masarLiveCount = () => document.querySelectorAll('.card').length;
+window.masarLiveCurrent = () => { const c = document.querySelector('.card.on'); return c ? c.dataset.k : ''; };
+
+const ready = () => post({ t: 'ready' });
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { render(); ready(); });
+</script>
+</body>
+</html>

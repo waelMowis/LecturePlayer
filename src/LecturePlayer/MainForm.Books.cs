@@ -169,7 +169,9 @@ internal sealed partial class MainForm
     private void UpdateActivityIndicators()
     {
         bool visible = !_split.Panel2Collapsed;
-        if (_activityExplorer is { } ex) ex.Active = visible;   // «المكتبة» واحدة: الدورات والكتب جواها
+        bool channels = _livePanel is { Visible: true } && visible;
+        if (_activityExplorer is { } ex) ex.Active = visible && !channels;   // «المكتبة» واحدة: الدورات والكتب جواها
+        if (_activityLive is { } lv) lv.Active = channels;                   // «بث»: القنوات مكان المكتبة
         if (_segCourses != null) _segCourses.Style = !_shelfMode && !_lessonsMode ? PillStyle.Primary : PillStyle.Ghost;
         if (_segBooks != null) _segBooks.Style = _shelfMode ? PillStyle.Primary : PillStyle.Ghost;
         if (_segLessons != null) _segLessons.Style = _lessonsMode ? PillStyle.Primary : PillStyle.Ghost;
@@ -189,6 +191,8 @@ internal sealed partial class MainForm
     private void OnExplorerActivity()
     {
         if (_fullscreen) return;
+        // القنوات مكان المكتبة أثناء البث: «المكتبة» ترجّعها (والبث مستمر)
+        if (LivePanelShown) { _libraryPeek = true; SyncLivePanel(); return; }
         ToggleSidePanel();
     }
 

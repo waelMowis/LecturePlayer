@@ -14,7 +14,6 @@ internal sealed partial class MainForm
     private string? _liveNowPlaying;
     private int _liveRetries;
     private bool _liveTriedResolver;
-    private LiveForm? _liveForm;
     private DateTime? _sleepAtUtc;
     private readonly RadioVisual _radioVisual = new();
     private bool _liveReconnecting;
@@ -25,6 +24,8 @@ internal sealed partial class MainForm
     /// بتتنادى من التايمر (4 مرات في الثانية).
     /// </summary>
     private const int MaxLiveRetries = 5;
+    /// <summary>مخزون الراديو قبل أن يبدأ الصوت (بالمللي ثانية).</summary>
+    internal const int LiveRadioCachingMs = 2500;
 
     /// <summary>البث المباشر: 720 بحد أقصى (أثبت كتير من 1080 في البث، والفرق في الشكل بسيط).</summary>
     private int LiveMaxHeight => _settings.OnlineMaxHeight is > 0 and < 720 ? _settings.OnlineMaxHeight : 720;
@@ -133,6 +134,7 @@ internal sealed partial class MainForm
         }
         if (_radioVisual.Visible != show) _radioVisual.Visible = show;
         UpdateRadioChip();   // ⏸/▶ في زر الراديو يتبع الحالة (المسافة، الأذان، المصحف المعلم)
+        SyncLivePanel();     // القنوات مكان المكتبة أثناء البث، والمكتبة ترجع بعده
     }
 
     private async Task LoadLogoAsync(LiveChannel ch)
@@ -152,27 +154,6 @@ internal sealed partial class MainForm
         catch { /* اللوجو مش مهم */ }
     }
 
-    private void ShowLiveWindow()
-    {
-        if (_liveForm == null || _liveForm.IsDisposed)
-        {
-            _liveForm = new LiveForm(new LiveForm.Host(
-                Library: () => _library,
-                Play: PlayLiveFromUser,
-                Checkpoint: Checkpoint,
-                Forget: c => _deletedKeys.Add(LibrarySync.LiveKey(c)),
-                Changed: () => { MarkDirty(); SaveLibrary(); },
-                Current: () => _currentLive,
-                Stop: () => { if (_currentLive != null) CloseActiveTab(); }));
-            _liveForm.Show(this);
-        }
-        else
-        {
-            if (_liveForm.WindowState == FormWindowState.Minimized) _liveForm.WindowState = FormWindowState.Normal;
-            _liveForm.Activate();
-        }
-    }
-
     /// <summary>من المستخدم (قائمة القنوات أو لوحة البث): أثناء انتقال (إنهاء حصة، فتح مكتبة) يبدأ البث فور انتهائه، فلا يوقفه الانتقال.</summary>
     internal void PlayLiveFromUser(LiveChannel ch) => RunWhenIdle("تشغيل البث", () => PlayLive(ch));
 
@@ -186,6 +167,7 @@ internal sealed partial class MainForm
         StopPlaybackCore(clearCurrent: true);
         _welcome.Visible = false; HideIbadaView();
         _currentLive = ch;
+        RememberRecentLive(ch);
         UpdateBookmarkButton();
         _liveNowPlaying = null;
         _liveRetries = 0;
@@ -201,6 +183,7 @@ internal sealed partial class MainForm
         UpdateNowPlaying();
         UpdateTitle();
         if (ch.StationUuid != null) _ = RadioBrowser.ClickAsync(ch.StationUuid);
+        SyncLivePanel();
     }
 
     private async Task StartLiveAsync(LiveChannel ch, int request, bool useResolver)
@@ -234,9 +217,12 @@ internal sealed partial class MainForm
             }
             if (request != _playRequest || _closing || _currentLive != ch) return;
 
+            // الراديو: مخزون ثانيتين ونصف يكفي للصوت وحده، فيبدأ بسرعة عند التنقل بين المحطات
+            // (8 ثوانٍ كانت انتظارًا مع كل محطة). التلفزيون كما كان: الصورة تحتاج مخزونًا أكبر.
+            bool radioOnly = ch.Kind == LiveKind.Radio && !useResolver;
             var options = new List<string>
             {
-                ":network-caching=8000", ":http-reconnect",
+                ":network-caching=" + (radioOnly ? LiveRadioCachingMs : 8000), ":http-reconnect",
                 // بث HLS: مخزون أكبر وتأخير أكبر شوية عن اللحظة الحالية = تقطيع أقل
                 ":adaptive-livedelay=20000", ":adaptive-maxbuffer=60000",
                 // فك الفيديو بالمعالج بدل كارت الشاشة: فك كارت الشاشة مع البث المباشر بيعلّق الصورة والصوت كمّل
@@ -402,7 +388,7 @@ internal sealed partial class MainForm
         menu.DropDownOpening += (_, _) =>
         {
             menu.DropDownItems.Clear();
-            menu.DropDownItems.Add(Item("📻 راديو وتلفزيون…", ShowLiveWindow, display: "Ctrl+Shift+L"));
+            menu.DropDownItems.Add(Item("📻 القنوات: راديو وتلفزيون", ShowLiveWindow, display: "Ctrl+Shift+L"));
             var favs = _library.Live.Where(l => l.Favorite).Take(20).ToList();
             if (favs.Count > 0)
             {

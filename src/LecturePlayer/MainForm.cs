@@ -621,7 +621,7 @@ internal sealed partial class MainForm : Form
         _activityNotebook = Act(NotebookGlyph, "دفاتر", "الدفاتر: دفتر جديد أو افتح أحد دفاترك — وأوامر الدفتر المفتوح (صفحات، كتابة، صور، تحويل الخط إلى نص)", () => ShowNotebookActivityMenu(_activityNotebook), top);
         _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم، تضيف إليه المهام والمحاضرات ومواعيد الحضور", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, top);
         _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, top);
-        _activityLive = Act(Glyphs.Radio, "بث", "بث مباشر: راديو وتلفزيون — المفضلة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, top);
+        _activityLive = Act(Glyphs.Radio, "بث", "القنوات: راديو وتلفزيون مكان المكتبة — المفضلة والأخيرة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, top);
         _activityIbada = Act(Glyphs.Moon, "عبادتي", "عبادتي: مواقيت الصلاة والتذكير بها", () => ShowIbada(), top);
         _activityTools = Act(Glyphs.Tools, "الأدوات", "كل الأدوات: عرض PowerPoint، أقلام الشاشة، المراجعة، الإحصائيات، التركيز، البث المباشر، التنزيل… — وابحث عن أي أمر (Ctrl+Shift+Space)", () => ShowToolsMenu(_activityTools), top);
 

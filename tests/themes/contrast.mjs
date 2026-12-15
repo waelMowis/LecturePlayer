@@ -52,7 +52,8 @@ function serve() {
       let u = decodeURIComponent(q.url.split("?")[0]);
       if (u === "/ytsearch/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
       if (u.startsWith("/ytsearch/")) u = "/UI/Web/" + u.slice(10);
-      if (u === "/home/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u === "/home/ReadexPro.ttf" || u === "/live/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u.startsWith("/live/")) u = "/UI/Web/" + u.slice(6);
       if (u.startsWith("/home/")) u = "/UI/Web/" + u.slice(6);
       const f = path.join(SRC, u);
       if (!f.startsWith(SRC)) { res.statusCode = 403; res.end(); return; }
@@ -88,7 +89,33 @@ const HOME = {
   },
   notes: [{ a: "review", icon: "review", html: "<b>3</b> مراجعات مستحقة اليوم" }, { a: "deadline", icon: "warn", html: "<b>فات موعد</b> إنهاء <bdi>SQL</bdi>" }],
 };
+const LIVE_CH = (k, n, s, fav) => ({ k, n, s, logo: null, fav: !!fav, saved: !!fav });
+const LIVE = {
+  view: "main", tab: "fav", cur: "rb:1", curState: "playing", q: "", found: null, more: 0, busy: false, tip: "", sugStatus: "", all: null,
+  fav: [LIVE_CH("rb:1", "إذاعة القرآن الكريم (مكة المكرمة)", "Saudi Arabia · quran", 1), LIVE_CH("rb:2", "Al Arabiya FM", "Saudi Arabia · news", 1), LIVE_CH("rb:3", "إذاعة نداء الإسلام", "Saudi Arabia", 1), LIVE_CH("rb:4", "Rotana FM", "Saudi Arabia", 1)],
+  recent: [LIVE_CH("rb:2", "Al Arabiya FM", "Saudi Arabia · news", 1)],
+  sug: [LIVE_CH("rb:9", "MBC FM", "الأكثر استماعًا"), LIVE_CH("preset:makkah", "مكة المكرمة — المسجد الحرام", "بث رسمي")],
+};
 const PAGES = [
+  {
+    name: "livepanel", url: "/live/livepanel.html",
+    ready: () => !!window.masarLive,
+    states: {
+      "المفضلة": async page => { await page.evaluate(m => window.masarLive(m), LIVE); },
+      "جارٍ الاتصال + مرور": async page => { await page.evaluate(() => window.masarLive({ cur: "rb:2", curState: "connecting" })); await page.hover('.card[data-k="rb:3"]'); },
+      "بحث": async page => {
+        await page.fill("#q", "قرآن");
+        await page.evaluate(() => window.masarLive({ q: "قرآن", found: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · في مفضلتك", fav: true, saved: true }, { k: "rb:7", n: "Saudi Quran1", s: "Saudi Arabia · من الدليل" }], more: 12 }));
+      },
+      "مقترحة لمستخدم جديد": async page => { await page.fill("#q", ""); await page.evaluate(() => window.masarLive({ q: "", found: null, more: 0, tab: "sug", fav: [], tip: "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" })); },
+      "مفضلة فارغة": async page => { await page.evaluate(() => window.masarLive({ tab: "fav", tip: "" })); },
+      "كل القنوات": async page => {
+        await page.evaluate(() => window.masarLive({ view: "all", all: { kind: "radio", countries: [["", "كل الدول"], ["SA", "السعودية"]], genres: [["", "كل الأنواع"], ["quran", "قرآن"]], country: "SA", genre: "", q: "", busy: false, status: "2 محطة",
+          items: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia", fav: true, saved: true }, { k: "rb:5", n: "UFM 95.5", s: "Saudi Arabia" }] } }));
+        await page.hover('.card[data-k="rb:1"]');
+      },
+    },
+  },
   {
     name: "ytsearch", url: "/ytsearch/ytsearch.html",
     ready: () => !!window.masarYt,

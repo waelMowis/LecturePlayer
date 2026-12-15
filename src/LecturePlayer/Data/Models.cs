@@ -1047,6 +1047,8 @@ public sealed class AppSettings
     public bool WholePlaylist { get; set; } = true;
     /// <summary>آخر أماكن الإضافة من «بحث في يوتيوب» (g:/c:/p:/t:معرّف، أو lib).</summary>
     public List<string> YtRecent { get; set; } = new();
+    /// <summary>آخر القنوات التي شُغّلت (الأحدث أولًا، 15 بحد أقصى): تبويب «🕘 الأخيرة» في قائمة القنوات. على هذا الجهاز فقط.</summary>
+    public List<LiveChannel> LiveRecent { get; set; } = new();
 
     // ---------- تتبع المذاكرة (المرحلة 2) ----------
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>
