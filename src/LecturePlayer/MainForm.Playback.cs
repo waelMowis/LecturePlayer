@@ -79,6 +79,14 @@ internal sealed partial class MainForm
     /// <summary>للفحص: إيقاف بطيء مصطنع (مثل ملف على Drive لا يرد).</summary>
     internal static int SlowStopForTestMs;
 
+    /// <summary>
+    /// VLC يُوقف الوسيط السابق في الخلفية الآن. أثناء ذلك أي سؤال للمشغّل يحتاج «الإدخال» (Time وLength وVideoTrackCount
+    /// وSetPause…) ينتظر قفل VLC حتى ينتهي الإيقاف، وإيقاف بث HLS قد يأخذ 8-19 ثانية (روتانا من الدليل)، فكانت النافذة
+    /// تتجمد «Not Responding» لأن المراقب الدوري يسأل عن الوقت. الأسئلة الدورية تتخطى المشغّل حتى ينتهي الإيقاف.
+    /// (State وIsPlaying لا تحتاج قفل الإدخال.)
+    /// </summary>
+    internal bool VlcStopping => !_vlcStop.IsCompleted;
+
     private void StopVlcInBackground()
     {
         if (_vlcStop.IsCompleted && _mp.State is VLCState.NothingSpecial or VLCState.Stopped) return;
@@ -821,7 +829,7 @@ internal sealed partial class MainForm
         var v = _currentVideo;
 
         if (v != null && UdemyActive) UdemyTick(v);
-        else if (v != null && IsActive)
+        else if (v != null && IsActive && !VlcStopping)
         {
             long len = _mp.Length, t = _mp.Time;
             if (len > 0 && t >= 0)

@@ -59,7 +59,8 @@ internal sealed partial class MainForm
     /// </summary>
     private void LiveWatchdog()
     {
-        if (_currentLive == null || _liveReconnecting) { _liveLastProgressUtc = DateTime.UtcNow; return; }
+        // إيقاف القناة السابقة جارٍ في الخلفية: سؤال المشغّل عن الوقت ينتظره ويجمّد النافذة، ولا مراقبة قبل أن تبدأ الجديدة
+        if (_currentLive == null || _liveReconnecting || VlcStopping) { _liveLastProgressUtc = DateTime.UtcNow; return; }
         var state = _mp.State;
         var now = DateTime.UtcNow;
         if (state is not (VLCState.Playing or VLCState.Buffering or VLCState.Opening))
@@ -134,7 +135,7 @@ internal sealed partial class MainForm
         {
             var state = _mp.State;
             bool playing = state == VLCState.Playing;
-            show = ch.Kind == LiveKind.Radio || !playing || _mp.VideoTrackCount <= 0;
+            show = ch.Kind == LiveKind.Radio || !playing || VlcStopping || _mp.VideoTrackCount <= 0;
             _radioVisual.SetStatus(_liveReconnecting ? RadioVisual.Status.Reconnecting
                 : playing ? RadioVisual.Status.Playing
                 : state == VLCState.Paused ? RadioVisual.Status.Paused
