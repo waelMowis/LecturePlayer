@@ -176,6 +176,8 @@ internal sealed partial class MainForm
         // روابط البث من الشبكة فقط: قائمة قنوات من الإنترنت لا تفتح ملفًا محليًا ولا كاميرا ولا مشاركة شبكية
         if (!M3u.IsAllowedUrl(ch.Url) && !(M3u.SmokeLocalFile != null && ch.Url == M3u.SmokeLocalFile)) { ShowBanner("هذا ليس رابط بث من الإنترنت، لذا لن يُشغَّل: " + ch.Url, BannerKind.Warning, seconds: 10, key: "live"); return; }
 
+        // تسجيل قناة أخرى يُحفظ قبل الانتقال
+        if (_liveRec != null && _liveRec.Channel.Id != ch.Id) StopLiveRecording();
         // نقفل الفيديو الحالي (بعد ما نحفظ مكانه) ونشغّل البث مكانه
         StopPlaybackCore(clearCurrent: true);
         _welcome.Visible = false; HideIbadaView();

@@ -5,7 +5,7 @@ using LibVLCSharp.Shared;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحص «📻 القنوات» (LV-01..14): القائمة تأخذ مكان المكتبة أثناء البث وترجع المكتبة بعده،
+/// فحص «📻 القنوات» (LV-01..17): القائمة تأخذ مكان المكتبة أثناء البث وترجع المكتبة بعده،
 /// ضغطة واحدة تشغّل، وPageDown/PageUp و⏭ ⏮ تنتقل بين القنوات، والمفضلة و«الأخيرة» والبحث،
 /// و«📚 المكتبة» أثناء البث، وصورة القائمة في الثيمات الأربعة وتباين نصوصها.
 /// </summary>
@@ -156,6 +156,63 @@ internal sealed partial class MainForm
                 && LiveLogos.Sniff(System.Text.Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'/>"), null) == ".svg", "LV-14 logo type check");
             Check(LogoSrc("file:///C:/x.png") == null && LogoSrc(null) == null, "LV-14 only web logos");
             Check(LivePanelView.PageDir == Path.GetDirectoryName(LiveLogos.Dir), "LV-14 logos beside the page (relative path)");
+
+            // LV-15: ترتيب المفضلة بالسحب، ومجموعات داخلها
+            _liveTab = "fav"; _liveKind = ""; _liveQuery = "";
+            RefreshLivePanel();
+            Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"smoke:lv\"]').length)") == "3", 5_000);
+            OnLivePanelMessage("{\"t\":\"move\",\"k\":\"smoke:lv3\",\"to\":\"smoke:lv1\"}");
+            int Fi(string id) => LiveFavorites.FindIndex(c => c.Id == id);
+            Check(Fi("smoke:lv3") == Fi("smoke:lv1") - 1, $"LV-15 move before ({Fi("smoke:lv3")}, {Fi("smoke:lv1")})");
+            MoveLiveFavorite(chans[1], null, "أخبار");
+            Check(Until(() => Eval("Array.from(document.querySelectorAll('.ghead')).map(x=>x.dataset.group).join()") == "أخبار", 5_000)
+                && Eval("document.querySelector('.ghead').nextElementSibling.dataset.k") == "smoke:lv2", "LV-15 group header: " + Eval("document.getElementById('list').innerText.slice(0,200)"));
+            Eval("const s=document.querySelector('.card[data-k=\"smoke:lv2\"]'), t=document.querySelector('.card[data-k=\"smoke:lv1\"]'), dt=new DataTransfer();" +
+                 "s.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt})); t.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt}));" +
+                 "t.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt})); s.dispatchEvent(new DragEvent('dragend',{bubbles:true})); 'ok'");
+            Check(Until(() => chans[1].FavGroup == null && Fi("smoke:lv2") == Fi("smoke:lv1") - 1, 5_000), $"LV-15 drag onto a card ({chans[1].FavGroup}, {Fi("smoke:lv2")}, {Fi("smoke:lv1")})");
+            Check(Until(() => Eval("String(document.querySelectorAll('.ghead').length)") == "0", 5_000), "LV-15 empty group disappears");
+            foreach (var c in chans) { c.FavGroup = null; c.FavOrder = 0; }
+
+            // LV-16: تلفزيون البلد من الدليل المفتوح (iptv-org): بلا قنوات تحتاج ترويسات أو محجوبة أو للبالغين، والفلاتر، وعلامة «لا يستجيب»
+            IptvOrg.SmokeText = "#EXTM3U\n#EXTINF:-1 tvg-id=\"a\" tvg-logo=\"https://example.invalid/a.png\" group-title=\"News\",Smoke News (720p) [Not 24/7]\nhttps://example.invalid/a.m3u8\n" +
+                "#EXTINF:-1 group-title=\"Religious\",Smoke Quran\nhttps://example.invalid/b.m3u8\n#EXTINF:-1 group-title=\"XXX\",Bad\nhttps://example.invalid/c.m3u8\n" +
+                "#EXTINF:-1 group-title=\"News\",Needs Ref\n#EXTVLCOPT:http-referrer=https://example.invalid/\nhttps://example.invalid/d.m3u8\n#EXTINF:-1 group-title=\"News\",Blocked [Geo-blocked]\nhttps://example.invalid/e.m3u8\n";
+            var parsed = IptvOrg.Parse(IptvOrg.SmokeText, "مصر");
+            Check(parsed.Count == 2 && parsed[0].Name == "Smoke News" && parsed[0].Group == "مصر · أخبار" && (parsed[1].Tags ?? "").Contains("قرآن") && parsed.All(c => c.Id.StartsWith("iptv:")),
+                "LV-16 parse: " + string.Join(" | ", parsed.Select(c => c.Name + "/" + c.Group)));
+            SmokeNoProbe = true;
+            _liveIptvCountry = null; _liveCountry = "EG"; _liveGenre = ""; _liveKind = "tv"; _liveTab = "all";
+            RefreshLivePanel();
+            Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"iptv:\"]').length)") == "2", 8_000), "LV-16 country TV listed: " + Eval("String(document.querySelectorAll('.card').length)"));
+            _liveGenre = "quran";
+            RefreshLivePanel();
+            Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"iptv:\"]').length)") == "1", 5_000), "LV-16 genre filter on country TV");
+            _liveGenre = "";
+            _iptvAlive[parsed[0].Id] = false;
+            RefreshLivePanel();
+            Check(Until(() => Eval($"(document.querySelector('.card.bad[data-k=\"{parsed[0].Id}\"] .s')||{{}}).textContent||''").Contains("لا يستجيب"), 5_000)
+                && Eval("Array.from(document.querySelectorAll('.card[data-k^=\"iptv:\"]')).pop().dataset.k") == parsed[0].Id, "LV-16 dead link marked and listed last");
+            IptvOrg.SmokeText = null; SmokeNoProbe = false; _liveIptv = new(); _iptvAlive.Clear(); _liveIptvCountry = null;
+            _liveCountry = ""; _liveKind = ""; _liveTab = "fav";
+            RefreshLivePanel();
+
+            // LV-17: تسجيل الراديو في «تسجيلاتي»
+            PlayLiveFromUser(chans[0]);
+            Check(Until(() => _currentLive?.Id == "smoke:lv1" && _mp.State == VLCState.Playing, 20_000), "LV-17 radio plays");
+            ToggleLiveRecording();
+            Check(LiveRecording && Until(() => Eval("document.querySelector('.card.on .s') ? document.querySelector('.card.on .s').textContent : ''").Contains("يُسجَّل"), 5_000), "LV-17 recording shown on the card");
+            Pump(1200);
+            ToggleLiveRecording();
+            Check(Until(() => LastLiveRecording is { } lr && File.Exists(lr.Path) && lr.Path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase), 10_000) && !LiveRecording,
+                "LV-17 saved to the library: " + LastLiveRecording?.Path);
+            var recCourse = _library.Courses.First(c => c.Name == "تسجيلاتي");
+            Check(recCourse.Groups.Any(g => g.Name == "📻 تسجيلات الراديو" && g.Videos.Contains(LastLiveRecording!)), "LV-17 in «تسجيلاتي › 📻 تسجيلات الراديو»");
+            foreach (var g in recCourse.Groups) g.Videos.Remove(LastLiveRecording!);
+            recCourse.Groups.RemoveAll(g => g.Videos.Count == 0);
+            if (recCourse.Groups.Count == 0) _library.Courses.Remove(recCourse);
+            try { File.Delete(LastLiveRecording!.Path); } catch { }
+            RebuildTree();
 
 
             // LV-09: الثيمات الأربعة: الصفحة تأخذ الثيم، والتباين سليم، وصورة لكل ثيم

@@ -75,8 +75,9 @@ internal sealed partial class MainForm
         bool live = _currentLive != null;
         if (_wasLive && !live)
         {
-            // البث وقف (✕، أو محاضرة، أو الرئيسية): المكتبة ترجع
+            // البث وقف (✕، أو محاضرة، أو الرئيسية): المكتبة ترجع، والتسجيل يُحفظ
             _livePanelOpen = false;
+            StopLiveRecording();
             _libraryPeek = false;
         }
         if (live && !_wasLive) _livePanelOpen = false;   // من هنا البث نفسه يُبقيها
@@ -142,7 +143,7 @@ internal sealed partial class MainForm
     //  الحالة التي تُرسل إلى الصفحة
     // =====================================================================
 
-    private sealed record LiveItem(string k, string n, string s, string? logo, bool fav, bool saved, bool bad);
+    private sealed record LiveItem(string k, string n, string s, string? logo, bool fav, bool saved, bool bad, string? g, bool rec);
 
     /// <summary>مصدر الشعار في هذه الجلسة: الملف المحفوظ إن وُجد، وإلا الرابط (ويُحفظ في الخلفية للمرة القادمة).
     /// يثبت طوال الجلسة فلا تومض الصورة عند اكتمال الحفظ.</summary>
@@ -177,10 +178,11 @@ internal sealed partial class MainForm
     {
         c = Saved(c);
         _liveShown[c.Id] = c;
-        sub ??= string.Join(" · ", new[] { c.Group, FirstTag(c.Tags) }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        bool bad = IsLiveBroken(c);
-        if (bad && _currentLive?.Id != c.Id) sub = "⚠ لم تعمل آخر مرة";
-        return new LiveItem(c.Id, c.Name, sub, LogoSrc(c.Logo), c.Favorite, _library.Live.Contains(c), bad);
+        sub ??= c.Id.StartsWith("iptv:", StringComparison.Ordinal) ? c.Group ?? ""
+            : string.Join(" · ", new[] { c.Group, FirstTag(c.Tags) }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        bool bad = IsLiveBroken(c) || IptvDead(c);
+        if (bad && _currentLive?.Id != c.Id) sub = IsLiveBroken(c) ? "⚠ لم تعمل آخر مرة" : "⚠ لا يستجيب الآن";
+        return new LiveItem(c.Id, c.Name, sub, LogoSrc(c.Logo), c.Favorite, _library.Live.Contains(c), bad, c.Favorite ? c.FavGroup : null, CanRecordLive(c));
     }
 
     private static string? FirstTag(string? tags) =>
@@ -193,14 +195,78 @@ internal sealed partial class MainForm
         _ => true
     };
 
-    private List<LiveChannel> LiveFavorites => _library.Live.Where(l => l.Favorite && KindOk(l)).ToList();
+    /// <summary>المفضلة بترتيبك (بالسحب): بلا مجموعة أولًا، ثم كل مجموعة بترتيب أول ظهور لها.</summary>
+    private List<LiveChannel> LiveFavorites
+    {
+        get
+        {
+            var favs = _library.Live.Select((l, i) => (l, i)).Where(x => x.l.Favorite && KindOk(x.l))
+                .OrderBy(x => x.l.FavOrder).ThenBy(x => x.i).Select(x => x.l).ToList();
+            var groups = favs.Select(l => l.FavGroup ?? "").Distinct().ToList();
+            groups.Remove(""); groups.Insert(0, "");
+            return favs.OrderBy(l => groups.IndexOf(l.FavGroup ?? "")).ToList();
+        }
+    }
+
+    /// <summary>سحب قناة في المفضلة وإفلاتها قبل قناة أخرى (فتأخذ مجموعتها) أو على عنوان مجموعة.</summary>
+    private void MoveLiveFavorite(LiveChannel c, LiveChannel? before, string? group)
+    {
+        c = Saved(c);
+        if (!c.Favorite) return;
+        Checkpoint("ترتيب المفضلة");
+        var order = LiveFavorites;   // الترتيب الظاهر
+        order.Remove(c);
+        if (before != null && before.Id != c.Id)
+        {
+            before = Saved(before);
+            c.FavGroup = before.FavGroup;
+            int at = order.FindIndex(x => x.Id == before.Id);
+            order.Insert(at < 0 ? order.Count : at, c);
+        }
+        else
+        {
+            c.FavGroup = string.IsNullOrWhiteSpace(group) ? null : group;
+            int last = order.FindLastIndex(x => (x.FavGroup ?? "") == (c.FavGroup ?? ""));
+            order.Insert(last < 0 ? order.Count : last + 1, c);
+        }
+        // الترتيب يُحفظ رقمًا في كل قناة (فيتزامن بين أجهزتك مثل باقي بياناتها)
+        for (int i = 0; i < order.Count; i++)
+            if (order[i].FavOrder != (i + 1) * 10 || order[i] == c) { order[i].FavOrder = (i + 1) * 10; order[i].TouchInfo(); }
+        MarkDirty();
+        SaveLibrary();
+        RenderLivePanel();
+    }
+
+    /// <summary>«📁» على قناة في المفضلة: ضعها في مجموعة (موجودة أو جديدة) أو أخرجها منها.</summary>
+    private void SetLiveFavoriteGroup(LiveChannel c)
+    {
+        c = Saved(c);
+        if (!c.Favorite) return;
+        var existing = _library.Live.Where(l => l.Favorite && !string.IsNullOrWhiteSpace(l.FavGroup)).Select(l => l.FavGroup!).Distinct().ToList();
+        using var kit = new FormKit("مجموعة في المفضلة", 460);
+        kit.Header(c.Name);
+        var box = kit.Row("المجموعة", new SelectBox { Editable = true });
+        box.Items.Add("بلا مجموعة");
+        box.Items.AddRange(existing);
+        box.Text = c.FavGroup ?? "";
+        kit.Note("اكتب اسمًا جديدًا (مثل: قرآن، أخبار، السيارة) أو اختر مجموعة موجودة. ويمكنك أيضًا سحب القناة إلى مجموعة في القائمة.");
+        kit.Buttons("حفظ");
+        if (kit.Show(this) != DialogResult.OK) return;
+        string g = box.Text.Trim();
+        if (g == "بلا مجموعة") g = "";
+        MoveLiveFavorite(c, null, g);
+    }
     private List<LiveChannel> LiveRecent => _settings.LiveRecent.Select(Saved).Where(KindOk).ToList();
 
     /// <summary>تلفزيون «كل القنوات»: البث الرسمي الجاهز وقنواتك، بالبلد والتصنيف (من المجموعة والكلمات).</summary>
     private List<LiveChannel> LiveTvDirectory()
     {
+        var mine = _library.Live.Where(l => l.Kind == LiveKind.Tv && !l.Id.StartsWith("preset:", StringComparison.Ordinal)).ToList();
+        var ids = new HashSet<string>(mine.Select(l => l.Id));
         var all = LivePresets.Tv.Select(p => _library.Live.FirstOrDefault(l => l.Id == p.Id) ?? LivePresets.Copy(p))
-            .Concat(_library.Live.Where(l => l.Kind == LiveKind.Tv && !l.Id.StartsWith("preset:", StringComparison.Ordinal)));
+            .Concat(mine)
+            // دليل البلد المفتوح: ما يستجيب أولًا، وما لا يستجيب آخرًا
+            .Concat(_liveIptv.Where(c => !ids.Contains(c.Id)).OrderBy(c => IptvDead(c) ? 1 : 0));
         string country = RadioBrowser.Countries.FirstOrDefault(c => c.Code == (_liveCountry ?? "")).Name ?? "";
         string genre = RadioBrowser.Genres.FirstOrDefault(g => g.Tag == (_liveGenre ?? "")).Name ?? "";
         bool Has(LiveChannel c, string w) => w.Length == 0
@@ -254,10 +320,11 @@ internal sealed partial class MainForm
             tip = noFav && _liveTab == "all" && _liveQuery.Length == 0 ? "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" : "",
             cur = _currentLive?.Id,
             curState = LiveCurState(),
-            now = _liveNowPlaying ?? ""
+            now = _liveNowPlaying ?? "",
+            rec = LiveRecordingText()
         };
         string json = JsonSerializer.Serialize(state);
-        _liveSentStatus = JsonSerializer.Serialize(new { cur = state.cur, curState = state.curState, now = state.now });
+        _liveSentStatus = JsonSerializer.Serialize(new { cur = state.cur, curState = state.curState, now = state.now, rec = state.rec });
         if (json == _liveSentState) return;
         _liveSentState = json;
         p.Render(state);
@@ -269,7 +336,7 @@ internal sealed partial class MainForm
     private void RenderLiveStatus()
     {
         if (_livePanel is not { Visible: true } p) return;
-        var st = new { cur = _currentLive?.Id, curState = LiveCurState(), now = _liveNowPlaying ?? "" };
+        var st = new { cur = _currentLive?.Id, curState = LiveCurState(), now = _liveNowPlaying ?? "", rec = LiveRecordingText() };
         string json = JsonSerializer.Serialize(st);
         if (json == _liveSentStatus) return;
         _liveSentStatus = json;
@@ -333,6 +400,11 @@ internal sealed partial class MainForm
                 _liveGenre = Str("genre") ?? "";
                 if (_liveQuery.Length > 0) _ = LiveSearchAsync(_liveQuery); else RenderLivePanel();
                 break;
+            case "move":
+                if (Ch() is { } mc) MoveLiveFavorite(mc, Str("to") is { } to && _liveShown.TryGetValue(to, out var tc) ? tc : null, Str("group"));
+                break;
+            case "group": if (Ch() is { } gc) SetLiveFavoriteGroup(gc); break;
+            case "rec": ToggleLiveRecording(); break;
             case "addlink": AddLiveByLink(); break;
             case "import": ImportLiveM3u(); break;
         }
@@ -382,30 +454,33 @@ internal sealed partial class MainForm
         return result;
     }
 
-    /// <summary>«🌍 كل القنوات»: يجلب راديو البلد والتصنيف مرة واحدة لكل اختيار (والنتيجة محفوظة نصف ساعة).</summary>
+    /// <summary>«🌍 كل القنوات»: يجلب راديو البلد والتصنيف وتلفزيون البلد مرة واحدة لكل اختيار (والنتائج محفوظة).</summary>
     private void EnsureLiveDirectory()
     {
         _liveCountry ??= DefaultLiveCountry();
         _liveGenre ??= "";
-        string key = _liveKind == "tv" ? "tv" : $"{_liveCountry}|{_liveGenre}";
-        if (key == _liveAllRadioKey) return;
-        _liveAllRadioKey = key;
-        _liveAllBusy = _liveKind != "tv" && !SmokeNoNetwork;
-        // بعد انتهاء الرسم الحالي (لا رسم داخل رسم)
-        BeginInvoke(new Action(() => _ = LiveDirectoryAsync()));
+        if (_liveKind != "tv")
+        {
+            string key = $"{_liveCountry}|{_liveGenre}";
+            if (key != _liveAllRadioKey)
+            {
+                _liveAllRadioKey = key;
+                _liveAllBusy = !SmokeNoNetwork;
+                // بعد انتهاء الرسم الحالي (لا رسم داخل رسم)
+                BeginInvoke(new Action(() => _ = LiveDirectoryAsync()));
+            }
+        }
+        if (_liveKind != "radio" && _liveCountry != _liveIptvCountry)
+        {
+            _liveIptvCountry = _liveCountry;
+            BeginInvoke(new Action(() => _ = LiveIptvAsync()));
+        }
     }
 
     private async Task LiveDirectoryAsync()
     {
         _liveAllCts?.Cancel();
-        if (_liveKind == "tv" || SmokeNoNetwork)
-        {
-            _liveAllBusy = false;
-            _liveAllStatus = "";
-            if (_liveKind == "tv" && LiveTvDirectory().Count == 0) _liveAllStatus = "لا توجد قنوات تلفزيون بهذا الاختيار. أضف قنواتك: «＋ قناة برابط» أو «استيراد ملف قنوات».";
-            RenderLivePanel();
-            return;
-        }
+        if (SmokeNoNetwork) { _liveAllBusy = false; _liveAllStatus = ""; RenderLivePanel(); return; }
         var cts = _liveAllCts = new CancellationTokenSource();
         string country = _liveCountry!, genre = _liveGenre!;
         _liveAllBusy = true;
@@ -429,6 +504,69 @@ internal sealed partial class MainForm
         _liveAllBusy = false;
         RenderLivePanel();
     }
+
+    // ---------- تلفزيون البلد (iptv-org) ----------
+    private string? _liveIptvCountry;
+    private List<LiveChannel> _liveIptv = new();
+    /// <summary>نتيجة الفحص السريع لكل رابط: true يستجيب، false لا يستجيب.</summary>
+    private readonly Dictionary<string, bool> _iptvAlive = new();
+    private CancellationTokenSource? _liveIptvCts;
+    /// <summary>للفحص: لا فحص روابط من الإنترنت.</summary>
+    internal static bool SmokeNoProbe;
+
+    private async Task LiveIptvAsync()
+    {
+        _liveIptvCts?.Cancel();
+        var cts = _liveIptvCts = new CancellationTokenSource();
+        string code = _liveCountry ?? "";
+        _liveIptv = new();
+        if (code.Length == 0 || (SmokeNoNetwork && IptvOrg.SmokeText == null)) { RenderLivePanel(); return; }
+        string name = RadioBrowser.Countries.FirstOrDefault(c => c.Code == code).Name ?? code;
+        try
+        {
+            var list = await IptvOrg.CountryAsync(code, name, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _liveIptv = list;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            Log.Info("iptv directory: " + ex.Message);
+            _liveIptvCountry = null;   // يُعاد المحاولة عند الفتح التالي
+        }
+        RenderLivePanel();
+        if (!SmokeNoProbe) await ProbeIptvAsync(_liveIptv, cts.Token);
+    }
+
+    /// <summary>
+    /// فحص الروابط في الخلفية (ستة معًا، أول 80 قناة): ما يستجيب يُعرض أولًا، وما لا يستجيب آخرًا بعلامة ⚠ ويتخطاه التنقل.
+    /// القائمة تُرسم مرة كل ثانيتين على الأكثر أثناء الفحص.
+    /// </summary>
+    private async Task ProbeIptvAsync(List<LiveChannel> list, CancellationToken ct)
+    {
+        var todo = list.Where(c => !_iptvAlive.ContainsKey(c.Id)).Take(80).ToList();
+        if (todo.Count == 0) return;
+        using var gate = new SemaphoreSlim(6);
+        var last = DateTime.UtcNow;
+        var tasks = todo.Select(async c =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                bool ok = await IptvOrg.AliveAsync(c.Url, ct);
+                Ui(() =>
+                {
+                    _iptvAlive[c.Id] = ok;
+                    if (DateTime.UtcNow - last > TimeSpan.FromSeconds(2)) { last = DateTime.UtcNow; RenderLivePanel(); }
+                });
+            }
+            finally { gate.Release(); }
+        });
+        try { await Task.WhenAll(tasks); } catch (OperationCanceledException) { return; }
+        Ui(RenderLivePanel);
+    }
+
+    private bool IptvDead(LiveChannel c) => _iptvAlive.TryGetValue(c.Id, out bool ok) && !ok;
 
     /// <summary>«إخفاء ›» وF6: أثناء البث تختفي القائمة ويملأ البث المساحة (ويُحفظ للبث القادم)، وبلا بث ترجع المكتبة.</summary>
     private void HideLivePanel()
@@ -478,7 +616,7 @@ internal sealed partial class MainForm
     {
         // القنوات التي لم تعمل آخر مرة يتخطاها التنقل (تبقى في القائمة بعلامة ⚠ وتعمل بالضغط عليها)
         var all = LiveStepList();
-        var list = all.Where(c => !IsLiveBroken(c) || c.Id == _currentLive?.Id).ToList();
+        var list = all.Where(c => !(IsLiveBroken(c) || IptvDead(c)) || c.Id == _currentLive?.Id).ToList();
         if (list.Count == 0) list = all;
         if (list.Count == 0) { ShowStatus("أضف قنوات إلى «المفضلة» لتتنقل بينها", 4); return; }
         int i = _currentLive == null ? -1 : list.FindIndex(c => c.Id == _currentLive.Id);
@@ -515,7 +653,7 @@ internal sealed partial class MainForm
             c.Favorite = false;
             c.TouchInfo();
             // محطة من الدليل أو قناة جاهزة مالهاش لازمة في المكتبة لو مش مفضلة
-            if ((c.StationUuid != null && c.Kind == LiveKind.Radio) || c.Id.StartsWith("preset:", StringComparison.Ordinal))
+            if ((c.StationUuid != null && c.Kind == LiveKind.Radio) || c.Id.StartsWith("preset:", StringComparison.Ordinal) || c.Id.StartsWith("iptv:", StringComparison.Ordinal))
             {
                 _library.Live.Remove(c);
                 _deletedKeys.Add(LibrarySync.LiveKey(c));

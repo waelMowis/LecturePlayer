@@ -170,6 +170,10 @@ public sealed class LiveChannel
     /// <summary>رقم المحطة في Radio Browser (لو جاية من الدليل).</summary>
     public string? StationUuid { get; set; }
     public bool Favorite { get; set; }
+    /// <summary>مجموعة القناة داخل المفضلة (قرآن، أخبار…)، أو بلا مجموعة.</summary>
+    public string? FavGroup { get; set; }
+    /// <summary>ترتيبها في المفضلة (بالسحب)؛ 0 = حسب ترتيب الإضافة.</summary>
+    public int FavOrder { get; set; }
     public DateTime InfoUpdatedUtc { get; set; }
     public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
 }

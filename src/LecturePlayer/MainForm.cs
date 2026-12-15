@@ -928,6 +928,7 @@ internal sealed partial class MainForm : Form
         var skip = Item("تخطي الصمت تلقائيًا", ToggleSkipSilence, display: "Shift+S");
         var sleep = BuildSleepMenu();
         var nextItem = Item("الفيديو التالي", () => PlayNext(false), display: "PageDown");
+        var liveRecItem = Item("⏺  سجّل الراديو في «تسجيلاتي»", ToggleLiveRecording);
         var prevItem = Item("الفيديو السابق", PlayPrevious, display: "PageUp");
         var play = SubMenu("التشغيل",
             Item("تشغيل / إيقاف مؤقت", TogglePlay, display: "Space"),
@@ -939,6 +940,7 @@ internal sealed partial class MainForm : Form
             // القنوات هنا مع التشغيل (كانت مدفونة في الأدوات › الإنترنت والمنصات)
             Item("📻  القنوات: راديو وتلفزيون", ShowLiveWindow, display: "Ctrl+Shift+L"),
             BuildLiveMenu(),
+            liveRecItem,
             new ToolStripSeparator(),
             Item("أسرع", () => ChangeRate(+1), display: "C"),
             Item("أبطأ", () => ChangeRate(-1), display: "X"),
@@ -956,6 +958,8 @@ internal sealed partial class MainForm : Form
             bool liveNav = _currentLive != null && _currentVideo == null;
             nextItem.Text = liveNav ? "القناة التالية" : "الفيديو التالي";
             prevItem.Text = liveNav ? "القناة السابقة" : "الفيديو السابق";
+            liveRecItem.Text = LiveRecording ? $"⏹  أوقف تسجيل الراديو واحفظه ({LiveRecordingText()})" : "⏺  سجّل الراديو في «تسجيلاتي»";
+            liveRecItem.Enabled = LiveRecording || (_currentLive is { } lc && CanRecordLive(lc));
             skip.Checked = _settings.SkipSilence;
             fxToggle.Checked = FxOn;
             sleep.Text = _sleepAtUtc is { } at ? $"مؤقت النوم ({Math.Max(1, (int)Math.Ceiling((at - DateTime.UtcNow).TotalMinutes))} د)" : "مؤقت النوم";
@@ -1654,6 +1658,7 @@ internal sealed partial class MainForm : Form
         Boot.CloseMark("requested");
 
         if (Recording) { try { await StopRecordingAsync(save: true, quick: true); } catch (Exception ex) { Log.Error("recording close", ex); } }
+        try { await FinishLiveRecordingForCloseAsync(); } catch (Exception ex) { Log.Error("live recording close", ex); }
         try { _screenInk?.Close(); _hotkeys?.Dispose(); _hotkeys = null; } catch { }
         // العرض المفتوح (لا المعلَّق فقط) يُغلق فعلًا: وإلا يبقى PowerPoint في الخلفية ممسكًا بالملف
         try { if (PresentationShown) EndPresentation(showHome: false); } catch (Exception ex) { Log.Error("presentation close", ex); }

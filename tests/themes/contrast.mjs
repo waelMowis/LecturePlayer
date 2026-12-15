@@ -118,6 +118,14 @@ const PAGES = [
         await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", cur: "rb:1", curState: "playing", now: "برنامج القرآن الكريم — سورة البقرة",
           fav: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · قرآن", fav: true, saved: true }, { k: "rb:2", n: "Al Arabiya FM", s: "⚠ لم تعمل آخر مرة", fav: true, saved: true, bad: true }] }));
       },
+      "مجموعات المفضلة + تسجيل": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", cur: "rb:1", curState: "playing", now: "", rec: "02:13",
+          fav: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · قرآن", fav: true, saved: true, rec: true }, { k: "rb:2", n: "Al Arabiya FM", s: "Saudi Arabia · أخبار", fav: true, saved: true, g: "أخبار" }, { k: "rb:3", n: "MBC FM", s: "Saudi Arabia", fav: true, saved: true, g: "أخبار" }] }));
+        await page.hover('.card[data-k="rb:2"]');
+      },
+      "تلفزيون البلد": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "all", kind: "tv", rec: "", cur: null, all: [{ k: "iptv:1", n: "Al Masriya", s: "مصر · أخبار" }, { k: "iptv:2", n: "Dead TV", s: "⚠ لا يستجيب الآن", bad: true }] }));
+      },
       "إخفاء + مرور": async page => { await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", allBusy: false })); await page.hover('[data-a="hide"]'); },
     },
   },

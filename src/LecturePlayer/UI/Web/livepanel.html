@@ -57,6 +57,15 @@ button{font:inherit;cursor:pointer;color:inherit}
 .card.on{border:2px solid var(--th-accent);background:var(--tint);padding:0 9px}
 .card.on .s{color:var(--live);font-weight:600}
 .card.bad .s{color:var(--th-warning)}
+.recdot{width:8px;height:8px;border-radius:50%;background:var(--th-danger);display:inline-block;margin-inline-end:5px;animation:rb 1s steps(2,start) infinite}
+@keyframes rb{to{visibility:hidden}}
+.card.on.rec .act{display:flex}
+.card .act button.recon{color:var(--th-danger)}
+.card.over{box-shadow:inset 0 3px 0 var(--th-accent)}
+.card.drag{opacity:.5}
+.ghead{flex:none;display:flex;align-items:center;gap:6px;padding:8px 4px 2px;font-size:12px;font-weight:600;color:var(--th-muted)}
+.ghead em{font-style:normal;font-weight:400}
+.ghead.over{color:var(--th-strong);box-shadow:inset 0 -2px 0 var(--th-accent)}
 .card .act{display:none;gap:2px;flex:none}
 .card:hover .act{display:flex}
 .card .act button{width:26px;height:26px;border-radius:7px;border:0;background:none;color:var(--th-muted);font-size:14px;display:grid;place-items:center;padding:0}
@@ -100,7 +109,7 @@ function monoOf(n) {
 }
 
 // الحالة كلها من «مسار» (masarLive)، ما عدا الكتابة في البحث (محلية حتى تتوقف لحظة)
-let S = { now: '', tab: 'fav', kind: '', fav: [], recent: [], all: [], allStatus: '', allBusy: false, filters: null, cur: null, curState: null, q: '', found: null, more: 0, busy: false, tip: '' };
+let S = { now: '', rec: '', tab: 'fav', kind: '', fav: [], recent: [], all: [], allStatus: '', allBusy: false, filters: null, cur: null, curState: null, q: '', found: null, more: 0, busy: false, tip: '' };
 let typed = null;   // آخر ما كُتب في خانة البحث (لا يُستبدل بما يرسله «مسار» أثناء الكتابة)
 let qTimer = 0;
 
@@ -110,15 +119,19 @@ function card(it, opt) {
   if (on && S.curState === 'connecting') sub = '<span class="spin"></span>جارٍ الاتصال…';
   // الشغالة: «يعمل الآن» أو ما تذيعه المحطة الآن (اسم البرنامج أو المقطع)
   else if (on) sub = '<span class="eq"><i></i><i></i><i></i></span>' + (S.curState === 'paused' ? 'متوقف مؤقتًا' : S.now ? '🎵 ' + esc(S.now) : 'يعمل الآن');
+  if (on && S.rec) sub = `<span class="recdot"></span>يُسجَّل ${esc(S.rec)}` + (S.now ? ' · 🎵 ' + esc(S.now) : '');
+  const recBtn = on && it.rec ? `<button class="${S.rec ? 'recon' : ''}" data-a="rec" title="${S.rec ? 'أوقف التسجيل واحفظه' : 'سجّل الراديو في «تسجيلاتي»'}">${S.rec ? '⏹' : '⏺'}</button>` : '';
   let name = esc(it.n);
   const q = opt && opt.q;
   if (q) { const i = it.n.toLowerCase().indexOf(q.toLowerCase()); if (i >= 0) name = esc(it.n.slice(0, i)) + '<mark>' + esc(it.n.slice(i, i + q.length)) + '</mark>' + esc(it.n.slice(i + q.length)); }
   const logo = it.logo ? `<img src="${esc(it.logo)}" alt="" onerror="this.parentNode.textContent='${esc(monoOf(it.n))}'">` : esc(monoOf(it.n));
   const del = it.saved ? `<button class="del" data-a="del" title="حذف">🗑</button>` : '';
-  return `<div class="card${on ? ' on' : ''}${it.bad && !on ? ' bad' : ''}" data-k="${esc(it.k)}" title="${esc(it.n)}">` +
+  const drag = opt && opt.drag;
+  const grp = drag ? `<button data-a="group" title="مجموعة…">📁</button>` : '';
+  return `<div class="card${on ? ' on' : ''}${on && S.rec ? ' rec' : ''}${it.bad && !on ? ' bad' : ''}"${drag ? ' draggable="true"' : ''} data-k="${esc(it.k)}" title="${esc(it.n)}">` +
     `<div class="lg" style="background:${colorOf(it.k)}">${logo}</div>` +
     `<div class="t"><div class="n">${name}</div><div class="s">${sub}</div></div>` +
-    `<span class="act"><button class="${it.fav ? 'fav' : ''}" data-a="fav" title="${it.fav ? 'أزل من المفضلة' : 'أضف إلى المفضلة'}">${it.fav ? '★' : '☆'}</button>${del}</span>` +
+    `<span class="act"><button class="${it.fav ? 'fav' : ''}" data-a="fav" title="${it.fav ? 'أزل من المفضلة' : 'أضف إلى المفضلة'}">${it.fav ? '★' : '☆'}</button>${recBtn}${grp}${del}</span>` +
     (it.fav && opt && opt.star ? '<span class="star">★</span>' : '') + `</div>`;
 }
 
@@ -131,7 +144,14 @@ function mainView() {
   const opts = (arr, v) => (arr || []).map(([c, n]) => `<option value="${esc(c)}"${c === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const F = S.filters || {};
   const items = q ? (S.found || []) : (S[S.tab] || []);
-  let list = items.map(it => card(it, { q, star: !!q })).join('');
+  // المفضلة: ترتيبك بالسحب، ومجموعاتك بعناوين (بلا مجموعة أولًا)
+  const drag = S.tab === 'fav' && !q;
+  let prevG = '';
+  let list = items.map(it => {
+    let head = '';
+    if (drag && (it.g || '') !== prevG) { prevG = it.g || ''; const n = items.filter(x => (x.g || '') === prevG).length; head = `<div class="ghead" data-group="${esc(prevG)}">📁 ${esc(prevG)} <em>${n}</em></div>`; }
+    return head + card(it, { q, star: !!q, drag });
+  }).join('');
   const busy = q ? S.busy : (S.tab === 'all' && S.allBusy);
   if (busy) list += `<div class="empty">جارٍ البحث في دليل الراديو…</div>`;
   else if (!items.length) list += `<div class="empty">${q ? 'لا توجد قناة بهذا الاسم.' : S.tab === 'fav' ? 'لا توجد مفضلة بعد: اضغط ☆ على أي قناة لتظهر هنا.' : S.tab === 'recent' ? 'القنوات التي تسمعها تظهر هنا.' : esc(S.allStatus || 'لا توجد قنوات.')}</div>`;
@@ -179,9 +199,35 @@ document.addEventListener('click', e => {
   const c = t.closest('.card');
   if (a === 'fav' && c) { e.stopPropagation(); post({ t: 'fav', k: c.dataset.k }); return; }
   if (a === 'del' && c) { e.stopPropagation(); post({ t: 'del', k: c.dataset.k }); return; }
+  if (a === 'group' && c) { e.stopPropagation(); post({ t: 'group', k: c.dataset.k }); return; }
   if (a) { post({ t: a }); return; }
   if (c) post({ t: 'play', k: c.dataset.k });
 });
+// سحب القنوات في المفضلة: قبل قناة أخرى، أو على عنوان مجموعة
+let dragK = null;
+document.addEventListener('dragstart', e => {
+  const c = e.target.closest && e.target.closest('.card[draggable]');
+  if (!c) return;
+  dragK = c.dataset.k; c.classList.add('drag');
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', dragK); } catch (x) { }
+});
+const dropOf = e => e.target.closest && e.target.closest('.card[draggable],.ghead');
+document.addEventListener('dragover', e => {
+  const t = dragK && dropOf(e);
+  document.querySelectorAll('.over').forEach(x => { if (x !== t) x.classList.remove('over'); });
+  if (!t || t.dataset.k === dragK) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move'; t.classList.add('over');
+});
+document.addEventListener('drop', e => {
+  const t = dragK && dropOf(e);
+  if (!t) return;
+  e.preventDefault();
+  if (t.dataset.k && t.dataset.k !== dragK) post({ t: 'move', k: dragK, to: t.dataset.k });
+  else if (t.classList.contains('ghead')) post({ t: 'move', k: dragK, group: t.dataset.group });
+});
+document.addEventListener('dragend', () => { dragK = null; document.querySelectorAll('.over,.drag').forEach(x => x.classList.remove('over', 'drag')); });
+
 document.addEventListener('input', e => {
   if (e.target.id !== 'q') return;
   typed = e.target.value;
