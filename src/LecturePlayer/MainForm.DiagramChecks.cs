@@ -78,7 +78,9 @@ internal sealed partial class MainForm
                 if (bar.IndexOf(_diagramQuick) != bar.IndexOf(_diagramMenu) + 1 || !_diagramQuick.Text!.Contains("مخطط") || !_diagramQuick.Available) return "الزرار السريع (بجانب «المخططات»)";
                 var shortcut = _diagramMenu.DropDownItems.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.ShortcutKeys == (Keys.Control | Keys.Alt | Keys.D));
                 if (shortcut == null) return "لا اختصار Ctrl+Alt+D في القائمة";
-                if (_activityDiagram is not { Caption: "مخططات", PathIcon: DiagramIcon } || !IconGlyphs.Exists(DiagramIcon)) return "أيقونة الشريط الجانبي";
+                // على الشاشات القصيرة يختفي الاسم تحت الأيقونة (يبقى محفوظًا لعودته)
+                string? cap = _activityDiagram.Caption ?? _railCaptions.GetValueOrDefault(_activityDiagram);
+                if (cap != "مخططات" || _activityDiagram.PathIcon != DiagramIcon || !IconGlyphs.Exists(DiagramIcon)) return "أيقونة الشريط الجانبي: " + cap;
                 var rail = _activityDiagram.Parent!.Controls.Cast<Control>().ToList();
                 if (rail.IndexOf(_activityDiagram) != rail.IndexOf(_activityNotebook) + 1 || _activityDiagram.Top != _activityNotebook.Bottom) return "مكان الأيقونة (بعد «دفاتر» في مجموعة الشرح)";
                 var texts = DiagramMenuItems().Select(i => i.Text ?? "").ToList();
