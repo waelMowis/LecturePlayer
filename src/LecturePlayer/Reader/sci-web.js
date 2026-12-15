@@ -90,7 +90,15 @@ export async function commonsSearch(q) {
   if (/[؀-ۿ]/.test(q)) { const g = queryTerms(q).filter(x => !x[0].startsWith("\u0000")); if (g.length) en = g.map(x => x[0]).join(" "); }
   const params = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrlimit: "30", gsrsearch: `${en} filetype:bitmap|drawing`,
     prop: "imageinfo", iiprop: "url|extmetadata|size|mime", iiurlwidth: "320", iiextmetadatafilter: "LicenseShortName|Artist|ObjectName|UsageTerms" });
-  const ask = async () => { const r = await fetch("/scipack/wiki/api?" + params); if (!r.ok) throw new Error("تعذّر الاتصال بـ Wikimedia Commons"); return r.json(); };
+  // «البحث مشغول الآن» (cirrussearch-too-busy-error) عارض في Commons: نعيد المحاولة مرتين بعد ثانية ثم ثانيتين
+  const ask = async () => {
+    for (let i = 0; ; i++) {
+      const r = await fetch("/scipack/wiki/api?" + params); if (!r.ok) throw new Error("تعذّر الاتصال بـ Wikimedia Commons");
+      const j = await r.json();
+      if (!/too-busy|maxlag|ratelimited/.test(j?.error?.code || "") || i >= 2) return j;
+      await new Promise(ok => setTimeout(ok, 1000 * (i + 1)));
+    }
+  };
   let d = await ask();
   if (!Object.keys(d?.query?.pages || {}).length) { params.set("gsrsearch", en); d = await ask(); }   // بلا شرط نوع الملف
   const pages = Object.values(d?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
