@@ -1066,22 +1066,20 @@ internal sealed partial class MainForm : Form
         // «🔎 يوتيوب» بعدها: يفتح البحث في يوتيوب (تبويبه يظهر في شريط التبويبات حتى تغلقه بـ ✕)
         _ytQuick = new ToolStripMenuItem("🔎  يوتيوب") { ForeColor = Theme.Text, ToolTipText = "ابحث في يوتيوب وأضف الفيديوهات أو القوائم إلى مكتبتك (Ctrl+Shift+Y) — وأغلقه من ✕ على تبويبه فتُمسح النتائج من الذاكرة", Margin = new Padding(4, 0, 0, 0) };
         _ytQuick.Click += (_, _) => ShowYtSearch();
-        // مجموعات خفيفة (طلب المستخدم 2026-12-15): كل قائمة بجانب زرها السريع، و«مساعدة» آخر شيء
-        // [ملف تحرير عرض] | [المكتبة 🔎يوتيوب] | [التشغيل] | [السبورة سبورة] | [الدفاتر دفتر] | [المخططات مخطط] | [الحصص شرح حصة] | [الأدوات] | [مساعدة]
-        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick }) q.Margin = file.Margin;
+        // مجموعات بإطار وأيقونة في أولها على اليمين (طلب المستخدم 2026-12-15، التصميم المعتمد designs/menu-groups/v3):
+        // [📄 ملف تحرير عرض] | [🎬 المكتبة 🔎يوتيوب التشغيل] | [✏️ السبورة سبورة الدفاتر دفتر المخططات مخطط] | [👤 الحصص شرح حصة] | [⚙️ الأدوات مساعدة]
+        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick }) { q.Margin = file.Margin; q.Name = "quick"; }
         _menu.Items.AddRange(new ToolStripItem[]
         {
-            file, edit, view, new MenuBarDivider(),
-            library, _ytQuick, new MenuBarDivider(),
-            play, new MenuBarDivider(),
-            _boardMenu, _boardQuick, new MenuBarDivider(),
-            _notebookMenu, _notebookQuick, new MenuBarDivider(),
-            _diagramMenu, _diagramQuick, new MenuBarDivider(),
-            _lessonMenu, _lessonQuick, new MenuBarDivider(),
-            tools, new MenuBarDivider(),
-            help
+            new MenuGroupHead("ملف", "document_text", "accent"), file, edit, view, new MenuBarDivider(),
+            new MenuGroupHead("مشاهدة", "movies_and_tv", "ok"), library, _ytQuick, play, new MenuBarDivider(),
+            new MenuGroupHead("شرح", "pen", "warn"), _boardMenu, _boardQuick, _notebookMenu, _notebookQuick, _diagramMenu, _diagramQuick, new MenuBarDivider(),
+            new MenuGroupHead("حصص", "presenter", "purple"), _lessonMenu, _lessonQuick, new MenuBarDivider(),
+            new MenuGroupHead("أدوات", "settings", "muted"), tools, help
         });
-        // نافذة ضيقة: الفواصل ترفع (4 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
+        // مسافات التصميم المعتمد: القوائم بلا حشو جانبي، والأزرار السريعة بحشو 4 لكبسولتها
+        foreach (var it in _menu.Items.OfType<ToolStripMenuItem>()) it.Padding = it.Name == "quick" ? new Padding(4, 0, 4, 0) : Padding.Empty;
+        // نافذة ضيقة: المسافات بين المجموعات تضيق (6 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
         _menu.SizeChanged += (_, _) => FitMenuDividers();
         _menu.ItemAdded += (_, _) => FitMenuDividers();
         BuildTopBar();
@@ -1091,12 +1089,35 @@ internal sealed partial class MainForm : Form
     {
         var divs = _menu.Items.OfType<MenuBarDivider>().ToList();
         if (divs.Count == 0) return;
-        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(4);
+        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(6), headW = LogicalToDeviceUnits(30);
+        var quicks = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Name == "quick" && i.Available).ToList();
+        // العرض الكامل (GetPreferredSize يقيس النص كله حتى لو الزر مضغوط)
         int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
-            .Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal);
-        int w = used + divs.Count * wide <= _menu.ClientSize.Width ? wide : thin;
-        foreach (var d in divs) if (d.Width != w) d.Width = w;
+            .Sum(i => (i is MenuGroupHead ? headW : i.GetPreferredSize(Size.Empty).Width) + i.Margin.Horizontal);
+        int avail = _menu.ClientSize.Width;
+        int w = used + divs.Count * wide <= avail ? wide : thin;
+        // نافذة أضيق من التصميم (شاشة 1024 مثلًا): الأزرار السريعة رمزها فقط، واسمها في التلميح، بدل أن تختفي «مساعدة»
+        bool compact = used + divs.Count * thin > avail;
+        bool changed = false;
+        foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
+        int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
+        hh = Math.Max(hh, LogicalToDeviceUnits(22));
+        var hs = new Size(headW, hh);
+        foreach (var h in _menu.Items.OfType<MenuGroupHead>()) if (h.Size != hs) { h.Size = hs; changed = true; }
+        foreach (var q in quicks)
+        {
+            if (compact)
+            {
+                var qs = new Size(LogicalToDeviceUnits(32), hh);
+                if (q.AutoSize || q.Size != qs) { q.AutoSize = false; q.Size = qs; changed = true; }
+            }
+            else if (!q.AutoSize) { q.AutoSize = true; changed = true; }
+        }
+        if (changed) { _menu.PerformLayout(); _menu.Invalidate(); }
     }
+
+    /// <summary>الأزرار السريعة مضغوطة (رمزها فقط) لأن النافذة أضيق من الشريط كاملًا.</summary>
+    internal bool MenuQuickCompact => _menu.Items.OfType<ToolStripMenuItem>().Any(i => i.Name == "quick" && i.Available && !i.AutoSize);
 
     private static ToolStripMenuItem SubMenu(string text, params ToolStripItem[] items)
     {

@@ -343,8 +343,56 @@ internal sealed class DarkRenderer : ToolStripProfessionalRenderer
         if (e.ToolStrip is ToolStripDropDown) base.OnRenderToolStripBorder(e);
     }
 
+    /// <summary>
+    /// شريط القوائم بمجموعات (طلب المستخدم 2026-12-15، التصميم المعتمد designs/menu-groups/v3): كل مجموعة تبدأ
+    /// بـ <see cref="MenuGroupHead"/> (أيقونتها على اليمين) داخل إطار مدوّر بخلفية PanelLight وحد ممزوج بلونها،
+    /// والفاصل <see cref="MenuBarDivider"/> مسافة بين الإطارات.
+    /// </summary>
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+    {
+        base.OnRenderToolStripBackground(e);
+        if (e.ToolStrip is ToolStripDropDown || !e.ToolStrip.Items.OfType<MenuGroupHead>().Any()) return;
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        foreach (var (r, head) in MenuGroupRects(e.ToolStrip))
+        {
+            using var path = Theme.RoundRect(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 7);
+            using var fill = new SolidBrush(Theme.PanelLight);
+            using var pen = new Pen(Modern.Blend(Theme.MenuBorder, head.Color, 0.35), 1);
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+        }
+    }
+
+    /// <summary>إطار كل مجموعة: من خلية أيقونتها إلى آخر عنصر ظاهر قبل الفاصل التالي.</summary>
+    internal static List<(Rectangle Rect, MenuGroupHead Head)> MenuGroupRects(ToolStrip strip)
+    {
+        var rects = new List<(Rectangle, MenuGroupHead)>();
+        Rectangle? cur = null;
+        MenuGroupHead? head = null;
+        void Close() { if (cur is { } c && head != null) rects.Add((Rectangle.FromLTRB(c.Left, c.Top - 2, c.Right, c.Bottom - 1), head)); cur = null; head = null; }
+        foreach (ToolStripItem it in strip.Items)
+        {
+            if (it is MenuBarDivider) { Close(); continue; }
+            if (!it.Available || it.Alignment != ToolStripItemAlignment.Left || it.Bounds.Width == 0) continue;
+            if (it is MenuGroupHead h) { Close(); head = h; }
+            else if (it is not ToolStripMenuItem || head == null) continue;
+            cur = cur is { } c ? Rectangle.Union(c, it.Bounds) : it.Bounds;
+        }
+        Close();
+        return rects;
+    }
+
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
+        // زر سريع مضغوط (نافذة ضيقة): رمزه فقط في الوسط، واسمه كاملًا في التلميح
+        if (!e.Item.IsOnDropDown && e.Item.Name == "quick" && !e.Item.AutoSize && !string.IsNullOrEmpty(e.Text))
+        {
+            string glyph = System.Globalization.StringInfo.GetNextTextElement(e.Text.Trim());
+            TextRenderer.DrawText(e.Graphics, glyph, e.TextFont, new Rectangle(Point.Empty, e.Item.Size), Theme.Text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            return;
+        }
         bool dropSelected = e.Item.Selected && e.Item.IsOnDropDown && e.Item.Enabled;
         e.TextColor = !e.Item.Enabled ? Theme.Muted : dropSelected ? Color.White : Theme.Text;
         base.OnRenderItemText(e);
@@ -353,13 +401,27 @@ internal sealed class DarkRenderer : ToolStripProfessionalRenderer
     // الأزرار في المنيو الرئيسي: hover رمادي (مش أزرق) زي المحررات الحديثة
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
+        bool grouped = !e.Item.IsOnDropDown && e.Item.Owner is { } own && own.Items.OfType<MenuGroupHead>().Any();
         if (!e.Item.IsOnDropDown && (e.Item.Selected || e.Item.Pressed))
         {
-            // hover مدور على عناصر الشريط اللي فوق
+            // hover مدور على عناصر الشريط اللي فوق (داخل إطار المجموعة: درجة أغمق من خلفيتها)
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var path = Theme.RoundRect(new RectangleF(1, 2, e.Item.Width - 2, e.Item.Height - 4), 5);
-            using var b = new SolidBrush(e.Item.Pressed ? Theme.Border : Theme.PanelLight);
+            using var b = new SolidBrush(grouped ? (e.Item.Pressed ? Theme.InputBorder : Theme.Border) : e.Item.Pressed ? Theme.Border : Theme.PanelLight);
             e.Graphics.FillPath(b, path);
+            return;
+        }
+        if (grouped)
+        {
+            // الأزرار السريعة (+سبورة، يوتيوب…) كبسولة بلون التمييز الخفيف داخل المجموعة؛ الباقي بلا خلفية فوق الإطار
+            if (e.Item.Name == "quick")
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                float k = e.Item.Owner!.DeviceDpi / 96f;
+                using var path = Theme.RoundRect(new RectangleF(1, 4 * k, e.Item.Width - 2, e.Item.Height - 8 * k), 5);
+                using var b = new SolidBrush(Modern.Blend(Theme.PanelLight, Theme.Accent, 0.16));
+                e.Graphics.FillPath(b, path);
+            }
             return;
         }
         if (e.Item.IsOnDropDown && e.Item.Selected && e.Item.Enabled)
