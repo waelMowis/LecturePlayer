@@ -192,7 +192,7 @@ internal sealed partial class MainForm
     {
         if (_fullscreen) return;
         // القنوات مكان المكتبة أثناء البث: «المكتبة» ترجّعها (والبث مستمر)
-        if (LivePanelShown) { _libraryPeek = true; SyncLivePanel(); return; }
+        if (LivePanelShown || (_currentLive != null && _liveCollapsed)) { _libraryPeek = true; SyncLivePanel(); return; }
         ToggleSidePanel();
     }
 

@@ -18,11 +18,12 @@ internal partial class MainForm
             c.OfType<ToolStripMenuItem>().SelectMany(i => new[] { i }.Concat(All(i.DropDownItems)));
 
         // ---------- القوائم ----------
-        var top = _menu.Items.OfType<ToolStripMenuItem>().Select(i => i.Text).ToList();
-        Check(top.Take(11).SequenceEqual(new[] { "ملف", "تحرير", "المكتبة", "السبورة", "الدفاتر", "المخططات", "الحصص", "التشغيل", "عرض", "الأدوات", "مساعدة" }), "menu bar order: " + string.Join(" | ", top));
+        // مجموعات خفيفة: كل قائمة وبجانبها زرها السريع، وفاصل بين المجموعات، و«مساعدة» آخرًا
         var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
-        Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر") && bar.IndexOf(_boardQuick) == bar.Count - 5 && bar.IndexOf(_notebookQuick) == bar.Count - 4 && bar.IndexOf(_diagramQuick) == bar.Count - 3 && bar.IndexOf(_lessonQuick) == bar.Count - 2 && bar.IndexOf(_ytQuick) == bar.Count - 1,
-            "quick board, notebook, diagram, lesson and YouTube buttons after the menus");
+        string Name(ToolStripItem i) => i is MenuBarDivider ? "|" : i == _boardQuick ? "+سبورة" : i == _notebookQuick ? "+دفتر" : i == _diagramQuick ? "+مخطط" : i == _lessonQuick ? "+شرح حصة" : i == _ytQuick ? "+يوتيوب" : i.Text ?? "";
+        string layout = string.Join(" ", bar.Select(Name));
+        Check(layout == "ملف تحرير عرض | المكتبة +يوتيوب | التشغيل | السبورة +سبورة | الدفاتر +دفتر | المخططات +مخطط | الحصص +شرح حصة | الأدوات | مساعدة", "menu bar groups: " + layout);
+        Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر"), "quick board and notebook buttons");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
         var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _diagramMenu && i != _diagramQuick && i != _lessonMenu && i != _lessonQuick && i != _ytQuick).ToList();
         foreach (var m in others) m.ShowDropDown();

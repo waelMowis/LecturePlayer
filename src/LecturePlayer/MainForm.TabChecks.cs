@@ -199,6 +199,12 @@ internal sealed partial class MainForm
             RefreshHome();
             var rail = new[] { _activityHome, _activityExplorer, _activityClasses, _activityBoard, _activityDiagram, _activityNotebook, _activityPlan!, _activityReview, _activityLive, _activityIbada, _activityTools };
             Check(rail.All(b => b.Visible) && _activityExplorer.Parent!.Controls.OfType<GlyphButton>().Count(b => b.Visible) == rail.Length, "one rail for everyone: home, library, lessons, board, diagrams, notebooks, plan, review, live, ibada, tools");
+            // الشريط بمجموعات بارزة: عبادتي أولًا، ثم [الرئيسية المكتبة خطتي المراجعة] [سبورة دفاتر مخططات الحصص] [بث] [الأدوات]
+            var order = new[] { _activityIbada, _activityHome, _activityExplorer, _activityPlan!, _activityReview, _activityBoard, _activityNotebook, _activityDiagram, _activityClasses, _activityLive, _activityTools };
+            Check(order.Zip(order.Skip(1)).All(pr => pr.First.Top < pr.Second.Top), "rail order: " + string.Join(" ", order.OrderBy(rb => rb.Top).Select(rb => rb.Caption ?? "?")));
+            Check(_activityHome.Top - _activityIbada.Bottom >= LogicalToDeviceUnits(8) && _activityBoard.Top - _activityReview.Bottom >= LogicalToDeviceUnits(8)
+                && _activityLive.Top - _activityClasses.Bottom >= LogicalToDeviceUnits(8) && _activityTools.Top - _activityLive.Bottom >= LogicalToDeviceUnits(8)
+                && _activityExplorer.Top == _activityHome.Bottom, "rail groups separated by a gap, buttons inside a group touch");
             Check(_boardQuick.Available && _notebookQuick.Available && _diagramQuick.Available && _lessonQuick.Available && _lessonQuick.Text!.Contains("شرح حصة"), "quick buttons «سبورة» «دفتر» and «شرح حصة» for everyone");
             // لا مجموعات ولا جلسات: عنوان واحد وأزرار صغيرة — ومن غير زر «المجموعات» (مكانها قائمة «الحصص»)
             // منذ 4.3.137: لا شيء يُعرض = لا قسم (كان ثلاثة أزرار عامة تزحم الرئيسية)، وأوامرها في «الحصص»

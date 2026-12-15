@@ -381,18 +381,17 @@ internal sealed partial class MainForm
         ShowBanner("😴 أوقف مؤقت النوم التشغيل", BannerKind.Info, seconds: 0);
     }
 
-    /// <summary>«📻 بث مباشر ▸» جوه «إنترنت»: الراديو والتليفزيون، ومفضّلاتك، وإيقاف البث.</summary>
+    /// <summary>«⭐ قنواتك المفضلة ▸» في «التشغيل» (تحت «📻 القنوات»): مفضّلاتك وإيقاف البث.</summary>
     private ToolStripMenuItem BuildLiveMenu()
     {
-        var menu = SubMenu("📻  بث مباشر");
+        var menu = SubMenu("⭐  قنواتك المفضلة");
         menu.DropDownOpening += (_, _) =>
         {
             menu.DropDownItems.Clear();
-            menu.DropDownItems.Add(Item("📻 القنوات: راديو وتلفزيون", ShowLiveWindow, display: "Ctrl+Shift+L"));
             var favs = _library.Live.Where(l => l.Favorite).Take(20).ToList();
+            if (favs.Count == 0) menu.DropDownItems.Add(new ToolStripMenuItem("لا توجد مفضلة بعد: اضغط ☆ على أي قناة") { Enabled = false });
             if (favs.Count > 0)
             {
-                menu.DropDownItems.Add(new ToolStripSeparator());
                 foreach (var f in favs)
                 {
                     var it = Item((f.Kind == LiveKind.Radio ? "📻 " : "📺 ") + f.Name, () => PlayLiveFromUser(f));

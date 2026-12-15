@@ -1047,6 +1047,8 @@ public sealed class AppSettings
     public bool WholePlaylist { get; set; } = true;
     /// <summary>آخر أماكن الإضافة من «بحث في يوتيوب» (g:/c:/p:/t:معرّف، أو lib).</summary>
     public List<string> YtRecent { get; set; } = new();
+    /// <summary>«إخفاء ›» في قائمة القنوات: البث القادم يبدأ والقائمة مخفية (F6 أو «بث» يُظهرها).</summary>
+    public bool LivePanelHidden { get; set; }
     /// <summary>آخر القنوات التي شُغّلت (الأحدث أولًا، 15 بحد أقصى): تبويب «🕘 الأخيرة» في قائمة القنوات. على هذا الجهاز فقط.</summary>
     public List<LiveChannel> LiveRecent { get; set; } = new();
 

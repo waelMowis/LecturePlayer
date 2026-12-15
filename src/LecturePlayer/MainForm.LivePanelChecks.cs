@@ -5,7 +5,7 @@ using LibVLCSharp.Shared;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحص «📻 القنوات» (LV-01..10): القائمة تأخذ مكان المكتبة أثناء البث وترجع المكتبة بعده،
+/// فحص «📻 القنوات» (LV-01..11): القائمة تأخذ مكان المكتبة أثناء البث وترجع المكتبة بعده،
 /// ضغطة واحدة تشغّل، وPageDown/PageUp و⏭ ⏮ تنتقل بين القنوات، والمفضلة و«الأخيرة» والبحث،
 /// و«📚 المكتبة» أثناء البث، وصورة القائمة في الثيمات الأربعة وتباين نصوصها.
 /// </summary>
@@ -47,7 +47,7 @@ internal sealed partial class MainForm
             ShowLiveWindow();
             Check(Until(() => _livePanel is { PageReady: true }, 25_000), "LV-01 the page never got ready" + (_livePanel?.Failed == true ? " (WebView2 failed)" : ""));
             Check(LivePanelShown && !_sidePanel.Visible && _activityLive.Active && !_activityExplorer.Active, "LV-01 channels take the library's place");
-            _liveTab = "fav"; _liveQuery = ""; _liveView = "main";
+            _liveTab = "fav"; _liveQuery = ""; _liveKind = "";
             RefreshLivePanel();
             Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"smoke:lv\"]').length)") == "3", 5_000), "LV-01 favorites listed: " + Eval("String(document.querySelectorAll('.card').length)"));
 
@@ -92,24 +92,46 @@ internal sealed partial class MainForm
             ShowLiveWindow();
             Check(Until(() => LivePanelShown && !_sidePanel.Visible, 5_000), "LV-06 «بث» brings the channels back");
 
-            // LV-07: «كل القنوات» (الإدارة) ورجوع
-            Eval("document.querySelector('[data-a=\"all\"]').click(); 'ok'");
-            Check(Until(() => _liveView == "all" && Eval("document.querySelector('.ttl').textContent") == "كل القنوات", 5_000), "LV-07 all channels view");
+            // LV-07: «🌍 كل القنوات» بالبلد والتصنيف، وفلتر النوع في كل التبويبات
+            _liveCountry = ""; _liveGenre = "";
+            Eval("document.querySelector('[data-tab=\"all\"]').click(); 'ok'");
+            Check(Until(() => _liveTab == "all" && Eval("String(!!document.getElementById('country') && !!document.getElementById('genre'))") == "true", 5_000), "LV-07 all tab with country and genre");
             Eval("document.querySelector('[data-kind=\"tv\"]').click(); 'ok'");
-            Check(Until(() => Eval("String(document.querySelectorAll('.card[data-k^=\"preset:\"]').length)") == LivePresets.Tv.Count.ToString(), 5_000), "LV-07 official TV presets listed");
-            Eval("document.querySelector('[data-a=\"back\"]').click(); 'ok'");
-            Check(Until(() => _liveView == "main", 5_000), "LV-07 back");
+            Check(Until(() => _liveKind == "tv" && Eval("String(document.querySelectorAll('.card[data-k^=\"preset:\"]').length)") == LivePresets.Tv.Count.ToString(), 5_000), "LV-07 official TV presets listed");
+            Eval("const g=document.getElementById('genre'); g.value='news'; g.dispatchEvent(new Event('change',{bubbles:true})); 'ok'");
+            int news = LivePresets.Tv.Count(c => (c.Tags ?? "").Contains("أخبار") || (c.Group ?? "").Contains("أخبار"));
+            Check(Until(() => _liveGenre == "news" && Eval("String(document.querySelectorAll('.card').length)") == news.ToString(), 5_000), "LV-07 genre filter: " + Eval("String(document.querySelectorAll('.card').length)") + " ≠ " + news);
+            Eval("const c=document.getElementById('country'); c.value='EG'; c.dispatchEvent(new Event('change',{bubbles:true})); 'ok'");
+            Check(Until(() => _liveCountry == "EG" && Eval("Array.from(document.querySelectorAll('.card')).map(x=>x.dataset.k).join()") == "preset:alqahera", 5_000), "LV-07 country filter: " + Eval("Array.from(document.querySelectorAll('.card')).map(x=>x.dataset.k).join()"));
+            _liveCountry = ""; _liveGenre = "";
+            Eval("document.querySelector('[data-tab=\"fav\"]').click(); 'ok'");
+            Check(Until(() => _liveTab == "fav" && Eval("String(document.querySelectorAll('.card[data-k^=\"smoke:lv\"]').length)") == "0", 5_000), "LV-07 TV filter hides the radio favorites");
+            Eval("document.querySelector('[data-kind=\"radio\"]').click(); 'ok'");
+            Check(Until(() => _liveKind == "radio" && Eval("String(document.querySelectorAll('.card[data-k^=\"smoke:lv\"]').length)") == "3", 5_000), "LV-07 radio filter");
+            Eval("document.querySelector('[data-kind=\"\"]').click(); 'ok'");
+            Check(Until(() => _liveKind == "", 5_000), "LV-07 back to all kinds");
+            Check(Eval("String(!!document.querySelector('[data-a=\"addlink\"]') && !!document.querySelector('[data-a=\"import\"]'))") == "true", "LV-07 add buttons always at the bottom");
 
-            // LV-08: مستخدم جديد بلا مفضلة: «مقترحة» ورسالة تشرح ☆
+            // LV-08: مستخدم جديد بلا مفضلة: يفتح على «كل القنوات» ورسالة تشرح ☆
             var favIds = _library.Live.Where(c => c.Favorite).Select(c => c.Id).ToHashSet();
             foreach (var c in _library.Live) c.Favorite = false;
-            _liveTab = "sug";
+            _liveTab = "all";
             RefreshLivePanel();
             Check(Until(() => Eval("document.querySelector('.tipbox') ? document.querySelector('.tipbox').textContent : ''").Contains("مفضلتك فارغة"), 5_000), "LV-08 empty favorites tip");
-            Check(Eval("String(document.querySelectorAll('.card[data-k^=\"preset:\"]').length)") == LivePresets.Tv.Count.ToString(), "LV-08 suggestions include the official live TV");
+            Check(Eval("String(document.querySelectorAll('.card[data-k^=\"preset:\"]').length)") == LivePresets.Tv.Count.ToString(), "LV-08 all channels include the official live TV");
             foreach (var c in _library.Live) c.Favorite = favIds.Contains(c.Id);
             _liveTab = "fav";
             RefreshLivePanel();
+
+            // LV-11: «إخفاء ›»: البث يملأ المساحة، والاختيار يبقى للقناة التالية، وF6 يُظهرها
+            bool oldHidden = _settings.LivePanelHidden;
+            Eval("document.querySelector('[data-a=\"hide\"]').click(); 'ok'");
+            Check(Until(() => !LivePanelShown && _split.Panel2Collapsed && _settings.LivePanelHidden, 5_000) && _currentLive != null, "LV-11 hide: the stream fills the space");
+            StepLive(1);
+            Pump(600);
+            Check(!LivePanelShown && _split.Panel2Collapsed, "LV-11 next channel keeps the list hidden");
+            Check(LiveF6() && Until(() => LivePanelShown && !_settings.LivePanelHidden, 5_000), "LV-11 F6 shows the channels again");
+            _settings.LivePanelHidden = oldHidden;
 
             // LV-09: الثيمات الأربعة: الصفحة تأخذ الثيم، والتباين سليم، وصورة لكل ثيم
             foreach (var p in Palette.All)
@@ -140,7 +162,7 @@ internal sealed partial class MainForm
             _settings.LiveRecent.AddRange(oldRecent);
             SmokeNoNetwork = false;
             M3u.SmokeLocalFile = oldSmoke;
-            _liveView = "main"; _liveQuery = ""; _liveTab = "";
+            _liveKind = ""; _liveQuery = ""; _liveTab = ""; _liveCountry = null; _liveGenre = null; _liveAllRadioKey = "";
             SyncLivePanel();
         }
         Console.WriteLine("SMOKE live panel: ok");

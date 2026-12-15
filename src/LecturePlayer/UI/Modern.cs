@@ -149,7 +149,17 @@ internal sealed class GlyphButton : Control
     protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
     protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
 
+    /// <summary>رسم فوق الزر بعد رسمه (إطار مجموعة الشريط الجانبي يمر فوقه).</summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Action<Graphics, GlyphButton>? Overlay { get; set; }
+
     protected override void OnPaint(PaintEventArgs e)
+    {
+        PaintCore(e);
+        if (Overlay != null) { e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; Overlay(e.Graphics, this); }
+    }
+
+    private void PaintCore(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;

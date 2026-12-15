@@ -22,27 +22,25 @@ internal sealed partial class MainForm
     private bool _wasLive;
 
     private string _liveTab = "";
-    private string _liveView = "main";
+    /// <summary>فلتر النوع في كل التبويبات والبحث: "" الكل، radio، tv.</summary>
+    private string _liveKind = "";
     private string _liveQuery = "";
     private List<LiveChannel> _liveFound = new();
     private int _liveMore;
     private bool _liveBusy;
     private CancellationTokenSource? _liveSearchCts;
 
-    private List<LiveChannel> _liveSug = new();
-    private string _liveSugStatus = "";
-    private bool _liveSugLoading;
-
-    // «كل القنوات»
-    private string _liveAllKind = "radio";
-    private string? _liveAllCountry, _liveAllGenre;
-    private string _liveAllQuery = "";
+    // «🌍 كل القنوات»: الدليل بالبلد والتصنيف
+    private string? _liveCountry, _liveGenre;
     private List<LiveChannel> _liveAllRadio = new();
+    private string _liveAllRadioKey = "";
     private string _liveAllStatus = "";
     private bool _liveAllBusy;
     private CancellationTokenSource? _liveAllCts;
-    /// <summary>نتائج الدليل في هذه الجلسة (نفس البلد/النوع/الاسم لا يُطلب مرتين).</summary>
+    /// <summary>نتائج الدليل في هذه الجلسة (نفس البلد/التصنيف/الاسم لا يُطلب مرتين).</summary>
     private static readonly Dictionary<string, (DateTime At, List<RadioStation> Items)> RadioCache = new();
+    /// <summary>«إخفاء ›»: طوت القائمة اللوحة الجانبية أثناء البث (ترجع كما كانت بعده).</summary>
+    private bool _liveCollapsed;
 
     /// <summary>القنوات الظاهرة الآن في الصفحة بمفتاحها (للتشغيل والمفضلة والحذف).</summary>
     private readonly Dictionary<string, LiveChannel> _liveShown = new();
@@ -61,6 +59,7 @@ internal sealed partial class MainForm
         if (LivePanelShown) { _libraryPeek = true; SyncLivePanel(); return; }
         _libraryPeek = false;
         _livePanelOpen = true;
+        _settings.LivePanelHidden = false;
         if (_split.Panel2Collapsed)
         {
             _livePanelExpanded = true;
@@ -84,7 +83,28 @@ internal sealed partial class MainForm
         _wasLive = live;
         if (_currentVideo != null) _livePanelOpen = false; // محاضرة: المكتبة
 
-        bool want = !_fullscreen && !_libraryPeek && ((live && !RadioInBackground) || _livePanelOpen);
+        // «إخفاء ›»: البث يملأ المساحة كلها، والاختيار محفوظ للبث القادم (F6 أو «بث» يُظهرها)
+        bool hide = live && !RadioInBackground && _settings.LivePanelHidden && !_livePanelOpen && !_libraryPeek && !_fullscreen;
+        if (hide && !_split.Panel2Collapsed)
+        {
+            _liveCollapsed = true;
+            _split.Panel2Collapsed = true;
+            FixSplitPanelSize();
+            UpdateActivityIndicators();
+        }
+        else if (!hide && _liveCollapsed)
+        {
+            _liveCollapsed = false;
+            bool open = live ? !RadioInBackground || _settings.SidePanelVisible : _settings.SidePanelVisible;
+            if (_split.Panel2Collapsed && !_fullscreen && (open || _libraryPeek))
+            {
+                _split.Panel2Collapsed = false;
+                ApplySidePanelWidth();
+            }
+            UpdateActivityIndicators();
+        }
+
+        bool want = !hide && !_fullscreen && !_libraryPeek && ((live && !RadioInBackground) || _livePanelOpen);
         if (want == (_livePanel is { Visible: true })) { if (want) RenderLivePanel(); return; }
 
         if (want)
@@ -115,7 +135,7 @@ internal sealed partial class MainForm
         _livePanel.MessageReceived += msg => Ui(() => OnLivePanelMessage(msg));
         _split.Panel2.Controls.Add(_livePanel);
         _ = _livePanel.EnsureAsync();
-        if (_liveTab.Length == 0) _liveTab = _library.Live.Any(l => l.Favorite) ? "fav" : "sug";
+        if (_liveTab.Length == 0) _liveTab = _library.Live.Any(l => l.Favorite) ? "fav" : "all";
     }
 
     // =====================================================================
@@ -139,10 +159,37 @@ internal sealed partial class MainForm
     private static string? FirstTag(string? tags) =>
         string.IsNullOrWhiteSpace(tags) ? null : tags.Split(new[] { ',', '،' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
 
-    private List<LiveChannel> LiveFavorites => _library.Live.Where(l => l.Favorite).ToList();
-    private List<LiveChannel> LiveRecent => _settings.LiveRecent.Select(Saved).ToList();
-    /// <summary>«مقترحة»: الأكثر استماعًا في بلدك من الدليل، ثم البث الرسمي الجاهز (الحرمان والأخبار).</summary>
-    private List<LiveChannel> LiveSuggested => _liveSug.Concat(LivePresets.Tv.Select(p => _library.Live.FirstOrDefault(l => l.Id == p.Id) ?? LivePresets.Copy(p))).ToList();
+    private bool KindOk(LiveChannel c) => _liveKind switch
+    {
+        "radio" => c.Kind == LiveKind.Radio,
+        "tv" => c.Kind == LiveKind.Tv,
+        _ => true
+    };
+
+    private List<LiveChannel> LiveFavorites => _library.Live.Where(l => l.Favorite && KindOk(l)).ToList();
+    private List<LiveChannel> LiveRecent => _settings.LiveRecent.Select(Saved).Where(KindOk).ToList();
+
+    /// <summary>تلفزيون «كل القنوات»: البث الرسمي الجاهز وقنواتك، بالبلد والتصنيف (من المجموعة والكلمات).</summary>
+    private List<LiveChannel> LiveTvDirectory()
+    {
+        var all = LivePresets.Tv.Select(p => _library.Live.FirstOrDefault(l => l.Id == p.Id) ?? LivePresets.Copy(p))
+            .Concat(_library.Live.Where(l => l.Kind == LiveKind.Tv && !l.Id.StartsWith("preset:", StringComparison.Ordinal)));
+        string country = RadioBrowser.Countries.FirstOrDefault(c => c.Code == (_liveCountry ?? "")).Name ?? "";
+        string genre = RadioBrowser.Genres.FirstOrDefault(g => g.Tag == (_liveGenre ?? "")).Name ?? "";
+        bool Has(LiveChannel c, string w) => w.Length == 0
+            || (c.Group?.Contains(w, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (c.Tags?.Contains(w, StringComparison.OrdinalIgnoreCase) ?? false);
+        return all.Where(c => (_liveCountry is null or "" || Has(c, country)) && (_liveGenre is null or "" || Has(c, genre))).ToList();
+    }
+
+    /// <summary>«🌍 كل القنوات» حسب النوع: الراديو من الدليل ثم التلفزيون.</summary>
+    private List<LiveChannel> LiveAllList()
+    {
+        var list = new List<LiveChannel>();
+        if (_liveKind != "tv") list.AddRange(_liveAllRadio);
+        if (_liveKind != "radio") list.AddRange(LiveTvDirectory());
+        return list;
+    }
 
     private string LiveCurState()
     {
@@ -154,47 +201,30 @@ internal sealed partial class MainForm
     private void RenderLivePanel()
     {
         if (_livePanel is not { Visible: true } p) return;
-        if (_liveTab == "sug" || !_library.Live.Any(l => l.Favorite)) _ = LoadLiveSuggestionsAsync();
+        if (_liveTab == "all") EnsureLiveDirectory();
         _liveShown.Clear();
-        var sugIds = new HashSet<string>(_liveSug.Select(s => s.Id));
-        object? all = null;
-        if (_liveView == "all")
-        {
-            IEnumerable<LiveItem> items = _liveAllKind == "tv"
-                ? LivePresets.Tv.Select(x => LiveRow(_library.Live.FirstOrDefault(l => l.Id == x.Id) ?? LivePresets.Copy(x)))
-                    .Concat(_library.Live.Where(l => l.Kind == LiveKind.Tv && !l.Id.StartsWith("preset:", StringComparison.Ordinal)).Select(l => LiveRow(l)))
-                : _liveAllRadio.Select(c => LiveRow(c, c.Group));
-            var list = items.ToList();
-            all = new
-            {
-                kind = _liveAllKind,
-                countries = RadioBrowser.Countries.Select(c => new[] { c.Code, c.Name }),
-                genres = RadioBrowser.Genres.Select(g => new[] { g.Tag, g.Name }),
-                country = _liveAllCountry ??= DefaultLiveCountry(),
-                genre = _liveAllGenre ??= "",
-                q = _liveAllQuery,
-                items = list,
-                busy = _liveAllBusy,
-                status = _liveAllKind == "tv"
-                    ? (list.Count <= LivePresets.Tv.Count ? "أضف قنواتك من مصادرها الرسمية: «＋ قناة برابط» أو «استيراد ملف قنوات»." : $"{list.Count} قناة")
-                    : (_liveAllStatus.Length > 0 ? _liveAllStatus : $"{list.Count} محطة")
-            };
-        }
         bool noFav = !_library.Live.Any(l => l.Favorite);
         var state = new
         {
-            view = _liveView,
             tab = _liveTab,
+            kind = _liveKind,
             fav = LiveFavorites.Select(c => LiveRow(c)).ToList(),
             recent = LiveRecent.Select(c => LiveRow(c)).ToList(),
-            sug = LiveSuggested.Select(c => LiveRow(c, sugIds.Contains(c.Id) ? "الأكثر استماعًا" : null)).ToList(),
-            sugStatus = _liveSugStatus,
+            all = _liveTab == "all" ? LiveAllList().Select(c => LiveRow(c)).ToList() : new List<LiveItem>(),
+            allStatus = _liveAllStatus,
+            allBusy = _liveAllBusy,
+            filters = new
+            {
+                countries = RadioBrowser.Countries.Select(c => new[] { c.Code, c.Name }),
+                genres = RadioBrowser.Genres.Select(g => new[] { g.Tag, g.Name }),
+                country = _liveCountry ??= DefaultLiveCountry(),
+                genre = _liveGenre ??= ""
+            },
             q = _liveQuery,
-            found = _liveQuery.Length > 0 ? _liveFound.Select(c => LiveRow(c, FoundSub(c))).ToList() : null,
+            found = _liveQuery.Length > 0 ? _liveFound.Where(KindOk).Select(c => LiveRow(c, FoundSub(c))).ToList() : null,
             more = _liveMore,
             busy = _liveBusy,
-            tip = noFav && _liveTab == "sug" ? "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" : "",
-            all,
+            tip = noFav && _liveTab == "all" && _liveQuery.Length == 0 ? "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" : "",
             cur = _currentLive?.Id,
             curState = LiveCurState()
         };
@@ -224,29 +254,6 @@ internal sealed partial class MainForm
         return "EG";
     }
 
-    /// <summary>مرة في الجلسة: الأكثر استماعًا في بلدك (للمستخدم الجديد بلا مفضلة، ولتبويب «مقترحة»).</summary>
-    private async Task LoadLiveSuggestionsAsync()
-    {
-        if (_liveSugLoading || _liveSug.Count > 0 || SmokeNoNetwork) return;
-        _liveSugLoading = true;
-        try
-        {
-            var list = await RadioBrowser.SearchAsync(null, DefaultLiveCountry(), null, 20, CancellationToken.None, order: "clickcount");
-            _liveSug = list.Select(s => s.ToChannel()).ToList();
-            _liveSugStatus = _liveSug.Count == 0 ? "لا توجد محطات مقترحة الآن." : "";
-        }
-        catch (Exception ex)
-        {
-            Log.Info("live suggestions: " + ex.Message);
-            _liveSugStatus = "تعذّر الوصول إلى دليل الراديو. تأكد من اتصال الإنترنت.";
-            _ = Task.Delay(TimeSpan.FromMinutes(1)).ContinueWith(_ => Ui(() => { _liveSugLoading = false; }));
-            RenderLivePanel();
-            return;
-        }
-        _liveSugLoading = false;
-        RenderLivePanel();
-    }
-
     /// <summary>للفحص: لا طلبات إلى الدليل من الإنترنت.</summary>
     internal static bool SmokeNoNetwork;
 
@@ -267,20 +274,22 @@ internal sealed partial class MainForm
             case "play": if (Ch() is { } pc) PlayLiveFromUser(pc); break;
             case "fav": if (Ch() is { } fc) ToggleLiveFavorite(fc); break;
             case "del": if (Ch() is { } dc) DeleteLiveChannel(dc); break;
-            case "tab": _liveTab = Str("v") ?? "fav"; RenderLivePanel(); break;
+            case "tab": _liveTab = Str("v") is "recent" or "all" ? Str("v")! : "fav"; _liveQuery = ""; _liveFound.Clear(); RenderLivePanel(); break;
             case "q": _ = LiveSearchAsync(Str("q") ?? ""); break;
             case "step": if (m.TryGetProperty("d", out var d)) StepLive(d.GetInt32()); break;
             case "toggle": if (_currentLive != null) { ToggleLive(); } break;
             case "library": _libraryPeek = true; SyncLivePanel(); break;
-            case "all":
-                _liveView = "all";
-                _liveAllQuery = Str("q") ?? "";
-                if (_liveAllQuery.Length > 0) { _liveAllKind = "radio"; _liveAllCountry = ""; }
-                _ = LiveDirectoryAsync();
+            case "hide": HideLivePanel(); break;
+            case "kind":
+                _liveKind = Str("v") is "radio" or "tv" ? Str("v")! : "";
+                _liveAllRadioKey = "";
+                if (_liveQuery.Length > 0) _ = LiveSearchAsync(_liveQuery); else RenderLivePanel();
                 break;
-            case "back": _liveView = "main"; RenderLivePanel(); break;
-            case "kind": _liveAllKind = Str("v") == "tv" ? "tv" : "radio"; if (_liveAllKind == "radio") _ = LiveDirectoryAsync(); else RenderLivePanel(); break;
-            case "filter": _liveAllCountry = Str("country") ?? ""; _liveAllGenre = Str("genre") ?? ""; _ = LiveDirectoryAsync(); break;
+            case "filter":
+                _liveCountry = Str("country") ?? "";
+                _liveGenre = Str("genre") ?? "";
+                if (_liveQuery.Length > 0) _ = LiveSearchAsync(_liveQuery); else RenderLivePanel();
+                break;
             case "addlink": AddLiveByLink(); break;
             case "import": ImportLiveM3u(); break;
         }
@@ -290,22 +299,23 @@ internal sealed partial class MainForm
     private async Task LiveSearchAsync(string q)
     {
         q = q.Trim();
-        if (_liveView == "all") { _liveAllQuery = q; await LiveDirectoryAsync(); return; }
         _liveQuery = q;
         _liveSearchCts?.Cancel();
         if (q.Length == 0) { _liveFound.Clear(); _liveMore = 0; _liveBusy = false; RenderLivePanel(); return; }
         bool Match(LiveChannel c) => c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || (c.Tags?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
-        var local = _library.Live.Concat(LiveRecent).Concat(LiveSuggested).Where(Match).GroupBy(c => c.Id).Select(g => Saved(g.First()))
+        var local = _library.Live.Concat(LiveRecent).Concat(_liveAllRadio).Concat(LiveTvDirectory()).Where(c => Match(c) && KindOk(c)).GroupBy(c => c.Id).Select(g => Saved(g.First()))
             .OrderByDescending(c => c.Favorite).ToList();
         _liveFound = local.Take(8).ToList();
         _liveMore = Math.Max(0, local.Count - 8);
-        _liveBusy = q.Length >= 2 && !SmokeNoNetwork;
+        _liveBusy = q.Length >= 2 && !SmokeNoNetwork && _liveKind != "tv";
         RenderLivePanel();
         if (!_liveBusy) return;
         var cts = _liveSearchCts = new CancellationTokenSource();
         try
         {
-            var found = await SearchRadioCachedAsync(q, "", "", 60, cts.Token);
+            // في «كل القنوات» البحث داخل البلد والتصنيف المختارين، وفي غيرها في الدليل كله
+            bool inAll = _liveTab == "all";
+            var found = await SearchRadioCachedAsync(q, inAll ? _liveCountry ?? "" : "", inAll ? _liveGenre ?? "" : "", 60, cts.Token);
             if (cts.IsCancellationRequested || _liveQuery != q) return;
             var ids = new HashSet<string>(local.Select(c => c.Id));
             var dir = found.Select(s => s.ToChannel()).Where(c => ids.Add(c.Id)).ToList();
@@ -320,41 +330,89 @@ internal sealed partial class MainForm
         RenderLivePanel();
     }
 
-    private static async Task<List<RadioStation>> SearchRadioCachedAsync(string? name, string code, string tag, int limit, CancellationToken ct)
+    private static async Task<List<RadioStation>> SearchRadioCachedAsync(string? name, string code, string tag, int limit, CancellationToken ct, string order = "votes")
     {
-        string key = $"{code}|{tag}|{(name ?? "").Trim().ToLowerInvariant()}|{limit}";
+        string key = $"{code}|{tag}|{(name ?? "").Trim().ToLowerInvariant()}|{limit}|{order}";
         if (RadioCache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30)) return hit.Items;
-        var result = await RadioBrowser.SearchAsync(name, code, tag, limit, ct);
+        var result = await RadioBrowser.SearchAsync(name, code, tag, limit, ct, order);
         RadioCache[key] = (DateTime.UtcNow, result);
         return result;
     }
 
-    /// <summary>«كل القنوات › راديو»: الدليل بالبلد والنوع والاسم.</summary>
+    /// <summary>«🌍 كل القنوات»: يجلب راديو البلد والتصنيف مرة واحدة لكل اختيار (والنتيجة محفوظة نصف ساعة).</summary>
+    private void EnsureLiveDirectory()
+    {
+        _liveCountry ??= DefaultLiveCountry();
+        _liveGenre ??= "";
+        string key = _liveKind == "tv" ? "tv" : $"{_liveCountry}|{_liveGenre}";
+        if (key == _liveAllRadioKey) return;
+        _liveAllRadioKey = key;
+        _liveAllBusy = _liveKind != "tv" && !SmokeNoNetwork;
+        // بعد انتهاء الرسم الحالي (لا رسم داخل رسم)
+        BeginInvoke(new Action(() => _ = LiveDirectoryAsync()));
+    }
+
     private async Task LiveDirectoryAsync()
     {
         _liveAllCts?.Cancel();
-        _liveAllCountry ??= DefaultLiveCountry();
-        _liveAllGenre ??= "";
-        if (_liveAllKind != "radio" || SmokeNoNetwork) { _liveAllBusy = false; RenderLivePanel(); return; }
+        if (_liveKind == "tv" || SmokeNoNetwork)
+        {
+            _liveAllBusy = false;
+            _liveAllStatus = "";
+            if (_liveKind == "tv" && LiveTvDirectory().Count == 0) _liveAllStatus = "لا توجد قنوات تلفزيون بهذا الاختيار. أضف قنواتك: «＋ قناة برابط» أو «استيراد ملف قنوات».";
+            RenderLivePanel();
+            return;
+        }
         var cts = _liveAllCts = new CancellationTokenSource();
+        string country = _liveCountry!, genre = _liveGenre!;
         _liveAllBusy = true;
-        _liveAllStatus = "جارٍ البحث في دليل الراديو…";
+        _liveAllStatus = "";
         RenderLivePanel();
         try
         {
-            var result = await SearchRadioCachedAsync(_liveAllQuery, _liveAllCountry, _liveAllGenre, 200, cts.Token);
+            // بلا تصنيف: الأكثر استماعًا الآن، وبتصنيف: الأعلى تقييمًا فيه
+            var result = await SearchRadioCachedAsync(null, country, genre, 150, cts.Token, genre.Length == 0 ? "clickcount" : "votes");
             if (cts.IsCancellationRequested) return;
             _liveAllRadio = result.Select(s => s.ToChannel()).ToList();
-            _liveAllStatus = result.Count == 0 ? "لا توجد محطات بهذا البحث. جرّب دولة أو نوعًا آخر." : "";
+            _liveAllStatus = result.Count == 0 ? "لا توجد محطات بهذا الاختيار. جرّب بلدًا أو تصنيفًا آخر." : "";
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
         {
-            Log.Error("radio-search", ex);
-            _liveAllStatus = "⚠ " + ex.Message;
+            Log.Info("radio directory: " + ex.Message);
+            _liveAllStatus = "تعذّر الوصول إلى دليل الراديو. تأكد من اتصال الإنترنت.";
+            _liveAllRadioKey = "";   // يُعاد المحاولة عند الفتح التالي
         }
         _liveAllBusy = false;
         RenderLivePanel();
+    }
+
+    /// <summary>«إخفاء ›» وF6: أثناء البث تختفي القائمة ويملأ البث المساحة (ويُحفظ للبث القادم)، وبلا بث ترجع المكتبة.</summary>
+    private void HideLivePanel()
+    {
+        if (_currentLive != null)
+        {
+            _settings.LivePanelHidden = true;
+            _livePanelOpen = false;
+            _libraryPeek = false;
+            SyncLivePanel();
+            ShowStatus("أُخفيت قائمة القنوات: F6 أو «بث» لإظهارها", 4);
+        }
+        else
+        {
+            _livePanelOpen = false;
+            SyncLivePanel();
+        }
+        Focus();
+    }
+
+    /// <summary>F6 أثناء البث: يُخفي القنوات أو يُظهرها (وغير ذلك: المكتبة كالمعتاد).</summary>
+    private bool LiveF6()
+    {
+        if (_fullscreen) return false;
+        if (LivePanelShown) { HideLivePanel(); return true; }
+        if (_currentLive != null && _liveCollapsed) { ShowLiveWindow(); return true; }
+        return false;
     }
 
     // =====================================================================
@@ -364,10 +422,10 @@ internal sealed partial class MainForm
     /// <summary>القائمة التي يتنقل فيها PageUp/PageDown: الظاهرة الآن (بحث أو تبويب)، وإلا المفضلة ثم الأخيرة.</summary>
     private List<LiveChannel> LiveStepList()
     {
-        if (_liveView == "main" && _liveQuery.Length > 0 && _liveFound.Count > 0) return _liveFound.Select(Saved).ToList();
-        var tab = _liveTab switch { "recent" => LiveRecent, "sug" => LiveSuggested, _ => LiveFavorites };
+        if (_liveQuery.Length > 0 && _liveFound.Count > 0) return _liveFound.Select(Saved).Where(KindOk).ToList();
+        var tab = _liveTab switch { "recent" => LiveRecent, "all" => LiveAllList(), _ => LiveFavorites };
         if (tab.Count > 1 && _currentLive != null && tab.Any(c => c.Id == _currentLive.Id)) return tab;
-        foreach (var l in new[] { tab, LiveFavorites, LiveRecent, LiveSuggested })
+        foreach (var l in new[] { tab, LiveFavorites, LiveRecent, LiveAllList() })
             if (l.Count > 1 && (_currentLive == null || l.Any(c => c.Id == _currentLive.Id))) return l;
         return tab.Count > 0 ? tab : LiveFavorites.Count > 0 ? LiveFavorites : LiveRecent;
     }
@@ -444,7 +502,7 @@ internal sealed partial class MainForm
         var url = kit.Row("الرابط", new TextBox { RightToLeft = RightToLeft.No });
         var kind = kit.Row("النوع", new SelectBox());
         kind.Items.AddRange(new[] { "📺 تلفزيون", "📻 راديو" });
-        kind.SelectedIndex = _liveView == "all" && _liveAllKind == "radio" ? 1 : 0;
+        kind.SelectedIndex = _liveKind == "radio" ? 1 : 0;
         var group = kit.Row("المجموعة (اختياري)", new TextBox { RightToLeft = RightToLeft.Yes });
         kit.Note("يمكن أن يكون الرابط: رابط بث (m3u8 أو mp3…)، أو صفحة بث مباشر على يوتيوب، أو رابط البث من موقع القناة الرسمي.");
         kit.Buttons("إضافة");
@@ -465,7 +523,6 @@ internal sealed partial class MainForm
         _library.Live.Add(c);
         MarkDirty();
         SaveLibrary();
-        _liveView = "main";
         _liveTab = "fav";
         RenderLivePanel();
     }
@@ -488,8 +545,9 @@ internal sealed partial class MainForm
             _library.Live.AddRange(fresh);
             MarkDirty();
             SaveLibrary();
-            _liveView = "all";
-            _liveAllKind = "tv";
+            _liveTab = "all";
+            _liveKind = fresh.All(c => c.Kind == LiveKind.Tv) ? "tv" : "";
+            _liveAllRadioKey = "";
             RenderLivePanel();
             ShowStatus($"أُضيفت {fresh.Count} قناة ✓", 5);
         }
