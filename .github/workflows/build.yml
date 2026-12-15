@@ -184,6 +184,7 @@ jobs:
           & $iscc /Q "/DSourceDir=$PWD\pub" /DAppVersion=9.9.9 /DCompress=none "/O$env:RUNNER_TEMP\upg" /Fnew-setup installer\LecturePlayer.iss
           if ($LASTEXITCODE -ne 0) { throw "بناء المثبّت فشل (exit $LASTEXITCODE)" }
           Install "$env:RUNNER_TEMP\upg\new-setup.exe" 'new'
+          Get-ChildItem $dir -Filter 'unins*' | Format-Table Name, Length -AutoSize | Out-String | Write-Host
           $u3 = (Get-Item "$dir\unins000.dat").Length
           Write-Host "سجل إلغاء التثبيت بعد التحديث الجديد: $([math]::Round($u3/1MB,1)) MB"
 
@@ -193,7 +194,7 @@ jobs:
           foreach ($f in $keep) { Must (Test-Path $f) "بيانات المستخدم موجودة: $($f.Substring($dir.Length + 1))" }
           Must (Test-Path "$dir\arduino\arduino-cli.exe") 'أدوات أردوينو رجعت كاملة'
           Must (Test-Path "$dir\libvlc\win-x64\libvlc.dll") 'مكتبات VLC رجعت كاملة'
-          Must (-not (Test-Path "$dir\unins000.dat.bak")) 'السجل القديم اتشال'
+          Must (-not (Test-Path "$dir\unins001.*")) 'مفيش برنامج إلغاء تثبيت تاني (unins001)'
           if ($u2 -gt $u1 * 1.5) { Must ($u3 -lt $u2 * 0.75) "سجل إلغاء التثبيت مابقاش يكبر مع كل تحديث ($u3 < $u2)" }
           else { Write-Host "::warning::سجل إلغاء التثبيت لم يكبر مع التحديث في الإصدار المنشور ($u1 → $u2)" }
 

@@ -47,6 +47,9 @@ UninstallDisplayIcon={app}\LecturePlayer.exe
 CloseApplications=yes
 RestartApplications=no
 UsePreviousAppDir=yes
+; سجل إلغاء التثبيت (unins000.dat): الافتراضي إن Inno يضيف قايمة الملفات كلها عليه مع كل تحديث من غير ما يشيل القديم،
+; فوصل 89 ميجا عند المستخدمين. overwrite = يتكتب جديد بملفات الإصدار ده بس (البقايا القديمة بتتشال في [InstallDelete]).
+UninstallLogMode=overwrite
 
 [Languages]
 Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
@@ -274,46 +277,6 @@ Filename: "{app}\LecturePlayer.exe"; Flags: nowait; Check: IsAutoUpdate
 function IsAutoUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
-end;
-
-// سجل إلغاء التثبيت (unins000.dat): Inno بيضيف عليه قايمة الملفات كلها مع كل تحديث من غير ما يشيل القديم،
-// فوصل لـ 89 ميجا. قبل التثبيت بنركنه على جنب (.bak) فيتكتب جديد بملفات الإصدار ده بس،
-// ولو التثبيت فشل بنرجّعه زي ما كان عشان إلغاء التثبيت يفضل شغال.
-var
-  UninsLogParked: Boolean;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  UninsDat, Bak: String;
-begin
-  UninsDat := ExpandConstant('{app}\unins000.dat');
-  Bak := UninsDat + '.bak';
-  if CurStep = ssInstall then
-  begin
-    if FileExists(UninsDat) then
-    begin
-      DeleteFile(Bak);
-      UninsLogParked := RenameFile(UninsDat, Bak);
-    end;
-  end
-  else if CurStep = ssPostInstall then
-  begin
-    if UninsLogParked and FileExists(UninsDat) then DeleteFile(Bak);
-    UninsLogParked := False;
-  end;
-end;
-
-procedure DeinitializeSetup();
-var
-  UninsDat, Bak: String;
-begin
-  // التثبيت اتلغى أو فشل بعد ما ركنّا السجل: نرجّعه
-  if UninsLogParked then
-  begin
-    UninsDat := ExpandConstant('{app}\unins000.dat');
-    Bak := UninsDat + '.bak';
-    if FileExists(Bak) and not FileExists(UninsDat) then RenameFile(Bak, UninsDat);
-  end;
 end;
 
 [UninstallDelete]
