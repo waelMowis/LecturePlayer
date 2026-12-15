@@ -21,12 +21,20 @@ internal static class UdemyWeb
         get { try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { return null; } }
     }
 
-    public static Task<CoreWebView2Environment> EnvironmentAsync() =>
-        _env ??= CoreWebView2Environment.CreateAsync(null, ProfileDir, new CoreWebView2EnvironmentOptions
+    public static Task<CoreWebView2Environment> EnvironmentAsync() => _env ??= CreateEnvironmentAsync();
+
+    private static async Task<CoreWebView2Environment> CreateEnvironmentAsync()
+    {
+        // كاش قديم كبير (من قبل حد الكاش) يُحذف قبل أن يفتح المتصفح ملفاته
+        await Task.Run(() => LecturePlayer.Data.DiskCleanup.TrimWebCache(ProfileDir));
+        return await CoreWebView2Environment.CreateAsync(null, ProfileDir, new CoreWebView2EnvironmentOptions
         {
             // التشغيل التلقائي للفيديو من غير ما تدوس جوه الصفحة (إنت أصلًا اخترت الدرس)
-            AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required"
+            // وحد لكاش القرص: من غيره كان يكبر لمئات الميجا داخل فولدر البرنامج
+            AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required --disk-cache-size=" +
+                LecturePlayer.Data.DiskCleanup.WebCacheLimitBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
         });
+    }
 
     /// <summary>بيجهّز WebView2 على البيئة المشتركة.</summary>
     public static async Task InitAsync(WebView2 web)

@@ -66,6 +66,9 @@ internal static class Program
         if (!instance.IsFirst && libraryFile != null && LecturePlayer.Data.SingleInstance.Send(new[] { Path.GetFullPath(libraryFile) }))
             return 0;
 
+        // نسخ مكررة من الأدوات بقيت من إصدارات قديمة (في الخلفية، لا تؤخر الفتح)
+        if (instance.IsFirst) _ = Task.Run(LecturePlayer.Data.DiskCleanup.Run);
+
         MainForm form;
         LecturePlayer.UI.Splash? splash = null;
         try
