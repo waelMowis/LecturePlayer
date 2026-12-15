@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# push جديد على نفس الـ PR يوقف الفحص القديم بدل ما يشتغلوا الاتنين
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # 100 سيناريو للدفاتر (50 استخدام عادي + 50 خطأ متعمد) على القارئ الحقيقي في Chrome — tests/notebooks
   notebooks:
@@ -132,6 +137,7 @@ jobs:
         # ثم يحدّث بمثبّت هذا البناء: البقايا تُشال، والسجل يرجع لحجمه، وبيانات Data لا تُلمس، وإلغاء التثبيت يشتغل.
         # يشتغل حتى لو فحص الفتح فشل (طالما البرنامج اتبنى)، عشان نتيجته تبان لوحدها
         if: ${{ !cancelled() && hashFiles('smoke/LecturePlayer.exe') != '' }}
+        timeout-minutes: 40
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -140,9 +146,17 @@ jobs:
           choco install innosetup -y --no-progress --version=6.7.1 --allow-downgrade | Out-Null
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           $dir = Join-Path $env:RUNNER_TEMP 'masar-upgrade'
+          # كل تثبيت له مهلة: شباك رسالة مخفي (مثلًا من البرنامج نفسه في خطوة --vlc-cache) مايعلّقش الفحص ساعات
           function Install($exe, $tag) {
-            $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"", "/LOG=`"$env:RUNNER_TEMP\setup-$tag.log`"" -PassThru -Wait
-            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup-$tag.log" -Tail 40; throw "التثبيت ($tag) فشل: exit $($p.ExitCode)" }
+            $log = "$env:RUNNER_TEMP\setup-$tag.log"
+            $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"", "/LOG=`"$log`"" -PassThru
+            if (-not $p.WaitForExit(600000)) {
+              Get-Content $log -Tail 40 -ErrorAction SilentlyContinue
+              Get-Process | Where-Object { $_.Path -like "$dir*" -or $_.Name -like 'is-*' -or $_.Name -like '*setup*' } | Format-Table Id, Name, Path, MainWindowTitle -AutoSize | Out-String | Write-Host
+              throw "التثبيت ($tag) علّق أكتر من 10 دقايق"
+            }
+            if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "التثبيت ($tag) فشل: exit $($p.ExitCode)" }
+            Write-Host "✓ تثبيت $tag"
           }
           function Must($ok, $what) { if (-not $ok) { throw "فحص التحديث: $what" } else { Write-Host "✓ $what" } }
 
@@ -161,7 +175,13 @@ jobs:
           $keep = "$dir\Data\مكتبتي.lpl", "$dir\Data\offline\درس.mp4", "$dir\Data\tools\models\ggml-base.bin", "$dir\Data\webview\EBWebView\Default\Cookies", "$dir\Data\arduino\sketch.ino"
           foreach ($f in $stale + $keep) { New-Item -ItemType File -Force $f -Value 'x' | Out-Null }
 
-          & $iscc /Q "/DSourceDir=$PWD\smoke" /DAppVersion=9.9.9 /DCompress=none "/O$env:RUNNER_TEMP\upg" /Fnew-setup installer\LecturePlayer.iss
+          # المثبّت الجديد من نشر حقيقي (self-contained زي الإصدار)، مش من مخرجات فحص الفتح
+          dotnet publish src/LecturePlayer/LecturePlayer.csproj -c Release -r win-x64 --self-contained true -o pub -nologo -v:q
+          if ($LASTEXITCODE -ne 0) { throw "النشر فشل" }
+          Copy-Item Releases/_tools/arduino pub/arduino -Recurse -Force
+          Copy-Item Releases/_tools/scratch pub/scratch -Recurse -Force
+          Copy-Item Releases/_tools/drawio pub/Diagrams/drawio -Recurse -Force
+          & $iscc /Q "/DSourceDir=$PWD\pub" /DAppVersion=9.9.9 /DCompress=none "/O$env:RUNNER_TEMP\upg" /Fnew-setup installer\LecturePlayer.iss
           if ($LASTEXITCODE -ne 0) { throw "بناء المثبّت فشل (exit $LASTEXITCODE)" }
           Install "$env:RUNNER_TEMP\upg\new-setup.exe" 'new'
           $u3 = (Get-Item "$dir\unins000.dat").Length
@@ -178,7 +198,7 @@ jobs:
           else { Write-Host "::warning::سجل إلغاء التثبيت لم يكبر مع التحديث في الإصدار المنشور ($u1 → $u2)" }
 
           # إلغاء التثبيت بالسجل الجديد: البرنامج يتشال، وData تفضل
-          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' | Out-Null
           $until = (Get-Date).AddMinutes(3)
           while ((Test-Path "$dir\LecturePlayer.exe") -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
           Must (-not (Test-Path "$dir\LecturePlayer.exe")) 'إلغاء التثبيت شال البرنامج'
