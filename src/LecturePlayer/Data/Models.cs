@@ -1049,6 +1049,8 @@ public sealed class AppSettings
     public List<string> YtRecent { get; set; } = new();
     /// <summary>«إخفاء ›» في قائمة القنوات: البث القادم يبدأ والقائمة مخفية (F6 أو «بث» يُظهرها).</summary>
     public bool LivePanelHidden { get; set; }
+    /// <summary>قنوات فشل تشغيلها (المعرّف ← وقت الفشل): علامة ⚠ في القائمة وPageDown يتخطاها، لمدة يوم أو حتى تعمل.</summary>
+    public Dictionary<string, DateTime> LiveBroken { get; set; } = new();
     /// <summary>آخر القنوات التي شُغّلت (الأحدث أولًا، 15 بحد أقصى): تبويب «🕘 الأخيرة» في قائمة القنوات. على هذا الجهاز فقط.</summary>
     public List<LiveChannel> LiveRecent { get; set; } = new();
 

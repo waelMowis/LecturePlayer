@@ -56,6 +56,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 .card:hover{border-color:var(--th-input-border);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .card.on{border:2px solid var(--th-accent);background:var(--tint);padding:0 9px}
 .card.on .s{color:var(--live);font-weight:600}
+.card.bad .s{color:var(--th-warning)}
 .card .act{display:none;gap:2px;flex:none}
 .card:hover .act{display:flex}
 .card .act button{width:26px;height:26px;border-radius:7px;border:0;background:none;color:var(--th-muted);font-size:14px;display:grid;place-items:center;padding:0}
@@ -99,7 +100,7 @@ function monoOf(n) {
 }
 
 // الحالة كلها من «مسار» (masarLive)، ما عدا الكتابة في البحث (محلية حتى تتوقف لحظة)
-let S = { tab: 'fav', kind: '', fav: [], recent: [], all: [], allStatus: '', allBusy: false, filters: null, cur: null, curState: null, q: '', found: null, more: 0, busy: false, tip: '' };
+let S = { now: '', tab: 'fav', kind: '', fav: [], recent: [], all: [], allStatus: '', allBusy: false, filters: null, cur: null, curState: null, q: '', found: null, more: 0, busy: false, tip: '' };
 let typed = null;   // آخر ما كُتب في خانة البحث (لا يُستبدل بما يرسله «مسار» أثناء الكتابة)
 let qTimer = 0;
 
@@ -107,13 +108,14 @@ function card(it, opt) {
   const on = S.cur && it.k === S.cur;
   let sub = esc(it.s || '');
   if (on && S.curState === 'connecting') sub = '<span class="spin"></span>جارٍ الاتصال…';
-  else if (on) sub = '<span class="eq"><i></i><i></i><i></i></span>' + (S.curState === 'paused' ? 'متوقف مؤقتًا' : 'يعمل الآن');
+  // الشغالة: «يعمل الآن» أو ما تذيعه المحطة الآن (اسم البرنامج أو المقطع)
+  else if (on) sub = '<span class="eq"><i></i><i></i><i></i></span>' + (S.curState === 'paused' ? 'متوقف مؤقتًا' : S.now ? '🎵 ' + esc(S.now) : 'يعمل الآن');
   let name = esc(it.n);
   const q = opt && opt.q;
   if (q) { const i = it.n.toLowerCase().indexOf(q.toLowerCase()); if (i >= 0) name = esc(it.n.slice(0, i)) + '<mark>' + esc(it.n.slice(i, i + q.length)) + '</mark>' + esc(it.n.slice(i + q.length)); }
   const logo = it.logo ? `<img src="${esc(it.logo)}" alt="" onerror="this.parentNode.textContent='${esc(monoOf(it.n))}'">` : esc(monoOf(it.n));
   const del = it.saved ? `<button class="del" data-a="del" title="حذف">🗑</button>` : '';
-  return `<div class="card${on ? ' on' : ''}" data-k="${esc(it.k)}" title="${esc(it.n)}">` +
+  return `<div class="card${on ? ' on' : ''}${it.bad && !on ? ' bad' : ''}" data-k="${esc(it.k)}" title="${esc(it.n)}">` +
     `<div class="lg" style="background:${colorOf(it.k)}">${logo}</div>` +
     `<div class="t"><div class="n">${name}</div><div class="s">${sub}</div></div>` +
     `<span class="act"><button class="${it.fav ? 'fav' : ''}" data-a="fav" title="${it.fav ? 'أزل من المفضلة' : 'أضف إلى المفضلة'}">${it.fav ? '★' : '☆'}</button>${del}</span>` +

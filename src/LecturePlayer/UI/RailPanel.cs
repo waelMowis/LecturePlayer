@@ -88,13 +88,13 @@ internal sealed class RailPanel : Panel
         bool accent = _groups[gi].Accent;
         int radius = Px(10);
         using (var path = Round(f, radius))
-        using (var pen = new Pen(accent ? Theme.PinBorder : Theme.MenuBorder, 1))
+        using (var pen = new Pen(accent ? Theme.Current.PinBorder : Theme.MenuBorder, 1))
             g.DrawPath(pen, path);
         if (!accent) return;
         // «عبادتي»: خط ثانٍ للداخل (إطار بعرض 2)
         var inner = Rectangle.FromLTRB(f.Left + 1, f.Top + 1, f.Right - 1, f.Bottom - 1);
         using (var path = Round(inner, radius - 1))
-        using (var pen = new Pen(Theme.PinBorder, 1))
+        using (var pen = new Pen(Theme.Current.PinBorder, 1))
             g.DrawPath(pen, path);
     }
 

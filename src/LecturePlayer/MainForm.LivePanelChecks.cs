@@ -5,7 +5,7 @@ using LibVLCSharp.Shared;
 namespace LecturePlayer;
 
 /// <summary>
-/// فحص «📻 القنوات» (LV-01..11): القائمة تأخذ مكان المكتبة أثناء البث وترجع المكتبة بعده،
+/// فحص «📻 القنوات» (LV-01..14): القائمة تأخذ مكان المكتبة أثناء البث وترجع المكتبة بعده،
 /// ضغطة واحدة تشغّل، وPageDown/PageUp و⏭ ⏮ تنتقل بين القنوات، والمفضلة و«الأخيرة» والبحث،
 /// و«📚 المكتبة» أثناء البث، وصورة القائمة في الثيمات الأربعة وتباين نصوصها.
 /// </summary>
@@ -133,6 +133,31 @@ internal sealed partial class MainForm
             Check(LiveF6() && Until(() => LivePanelShown && !_settings.LivePanelHidden, 5_000), "LV-11 F6 shows the channels again");
             _settings.LivePanelHidden = oldHidden;
 
+            // LV-12: قناة لم تعمل: علامة ⚠ في القائمة، وPageDown يتخطاها، وتزول العلامة حين تعمل
+            PlayLiveFromUser(chans[2]);
+            Check(Until(() => _currentLive?.Id == "smoke:lv3", 10_000), "LV-12 play lv3");
+            MarkLiveBroken(chans[0], true);
+            Check(Until(() => Eval("String(!!document.querySelector('.card.bad[data-k=\"smoke:lv1\"]'))") == "true", 5_000), "LV-12 ⚠ on the broken channel");
+            var fl = LiveFavorites;
+            int i3 = fl.FindIndex(c => c.Id == "smoke:lv3");
+            string exp = Enumerable.Range(1, fl.Count).Select(k => fl[(i3 + k) % fl.Count]).First(c => !IsLiveBroken(c)).Id;
+            StepLive(1);
+            Check(Until(() => _currentLive?.Id == exp, 10_000) && exp != "smoke:lv1", $"LV-12 PageDown skips the broken channel ({_currentLive?.Id} ≠ {exp})");
+            PlayLiveFromUser(chans[0]);
+            Check(Until(() => _currentLive?.Id == "smoke:lv1" && _mp.State == VLCState.Playing, 20_000) && Until(() => !IsLiveBroken(chans[0]), 5_000), "LV-12 the mark goes once it plays");
+
+            // LV-13: ما تذيعه المحطة الآن يظهر تحت اسمها في القائمة
+            _liveNowPlaying = "نشرة أخبار الفحص";
+            Check(Until(() => Eval("document.querySelector('.card.on .s') ? document.querySelector('.card.on .s').textContent : ''").Contains("نشرة أخبار الفحص"), 5_000), "LV-13 now playing in the list");
+            _liveNowPlaying = null;
+
+            // LV-14: الشعارات تُحفظ على القرص (صور فقط) وتظهر من الملف
+            Check(LiveLogos.Sniff(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0, 0 }, null) == ".png" && LiveLogos.Sniff(System.Text.Encoding.UTF8.GetBytes("<html>x</html>"), "text/html") == null
+                && LiveLogos.Sniff(System.Text.Encoding.UTF8.GetBytes("<svg xmlns='http://www.w3.org/2000/svg'/>"), null) == ".svg", "LV-14 logo type check");
+            Check(LogoSrc("file:///C:/x.png") == null && LogoSrc(null) == null, "LV-14 only web logos");
+            Check(LivePanelView.PageDir == Path.GetDirectoryName(LiveLogos.Dir), "LV-14 logos beside the page (relative path)");
+
+
             // LV-09: الثيمات الأربعة: الصفحة تأخذ الثيم، والتباين سليم، وصورة لكل ثيم
             foreach (var p in Palette.All)
             {
@@ -160,6 +185,7 @@ internal sealed partial class MainForm
             foreach (var c in chans) _library.Live.Remove(c);
             _settings.LiveRecent.Clear();
             _settings.LiveRecent.AddRange(oldRecent);
+            foreach (var c in chans) _settings.LiveBroken.Remove(c.Id);
             SmokeNoNetwork = false;
             M3u.SmokeLocalFile = oldSmoke;
             _liveKind = ""; _liveQuery = ""; _liveTab = ""; _liveCountry = null; _liveGenre = null; _liveAllRadioKey = "";

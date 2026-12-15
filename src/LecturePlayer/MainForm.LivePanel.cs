@@ -105,7 +105,7 @@ internal sealed partial class MainForm
         }
 
         bool want = !hide && !_fullscreen && !_libraryPeek && ((live && !RadioInBackground) || _livePanelOpen);
-        if (want == (_livePanel is { Visible: true })) { if (want) RenderLivePanel(); return; }
+        if (want == (_livePanel is { Visible: true })) { if (want) RenderLiveStatus(); return; }
 
         if (want)
         {
@@ -142,7 +142,33 @@ internal sealed partial class MainForm
     //  الحالة التي تُرسل إلى الصفحة
     // =====================================================================
 
-    private sealed record LiveItem(string k, string n, string s, string? logo, bool fav, bool saved);
+    private sealed record LiveItem(string k, string n, string s, string? logo, bool fav, bool saved, bool bad);
+
+    /// <summary>مصدر الشعار في هذه الجلسة: الملف المحفوظ إن وُجد، وإلا الرابط (ويُحفظ في الخلفية للمرة القادمة).
+    /// يثبت طوال الجلسة فلا تومض الصورة عند اكتمال الحفظ.</summary>
+    private readonly Dictionary<string, string?> _logoSrc = new();
+
+    private string? LogoSrc(string? url)
+    {
+        if (!LiveLogos.IsWebUrl(url)) return null;
+        if (_logoSrc.TryGetValue(url!, out var src)) return src;
+        if (LiveLogos.Cached(url) is { } file) src = "logos/" + Path.GetFileName(file);
+        else { src = url; LiveLogos.Fetch(url!, null); }
+        return _logoSrc[url!] = src;
+    }
+
+    /// <summary>فشل تشغيلها خلال آخر يوم ولم تعمل بعده.</summary>
+    private bool IsLiveBroken(LiveChannel c) =>
+        _settings.LiveBroken.TryGetValue(c.Id, out var at) && DateTime.UtcNow - at < TimeSpan.FromDays(1);
+
+    private void MarkLiveBroken(LiveChannel c, bool broken)
+    {
+        bool changed = broken ? !IsLiveBroken(c) : _settings.LiveBroken.Remove(c.Id);
+        if (broken) _settings.LiveBroken[c.Id] = DateTime.UtcNow;
+        foreach (var old in _settings.LiveBroken.Where(kv => DateTime.UtcNow - kv.Value > TimeSpan.FromDays(1)).Select(kv => kv.Key).ToList())
+            _settings.LiveBroken.Remove(old);
+        if (changed) RenderLivePanel();
+    }
 
     /// <summary>القناة كما في المكتبة إن كانت محفوظة (المفضلة الصحيحة)، وإلا كما هي.</summary>
     private LiveChannel Saved(LiveChannel c) => _library.Live.FirstOrDefault(l => l.Id == c.Id) ?? c;
@@ -152,8 +178,9 @@ internal sealed partial class MainForm
         c = Saved(c);
         _liveShown[c.Id] = c;
         sub ??= string.Join(" · ", new[] { c.Group, FirstTag(c.Tags) }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        string? logo = Uri.TryCreate(c.Logo, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? c.Logo : null;
-        return new LiveItem(c.Id, c.Name, sub, logo, c.Favorite, _library.Live.Contains(c));
+        bool bad = IsLiveBroken(c);
+        if (bad && _currentLive?.Id != c.Id) sub = "⚠ لم تعمل آخر مرة";
+        return new LiveItem(c.Id, c.Name, sub, LogoSrc(c.Logo), c.Favorite, _library.Live.Contains(c), bad);
     }
 
     private static string? FirstTag(string? tags) =>
@@ -226,12 +253,28 @@ internal sealed partial class MainForm
             busy = _liveBusy,
             tip = noFav && _liveTab == "all" && _liveQuery.Length == 0 ? "مفضلتك فارغة: هذه أكثر المحطات استماعًا في بلدك. اضغط ☆ لتحفظ أي قناة" : "",
             cur = _currentLive?.Id,
-            curState = LiveCurState()
+            curState = LiveCurState(),
+            now = _liveNowPlaying ?? ""
         };
         string json = JsonSerializer.Serialize(state);
+        _liveSentStatus = JsonSerializer.Serialize(new { cur = state.cur, curState = state.curState, now = state.now });
         if (json == _liveSentState) return;
         _liveSentState = json;
         p.Render(state);
+    }
+
+    private string? _liveSentStatus;
+
+    /// <summary>كل ربع ثانية: حالة القناة الشغالة فقط (لا القوائم كلها)، وحين تتغير فقط.</summary>
+    private void RenderLiveStatus()
+    {
+        if (_livePanel is not { Visible: true } p) return;
+        var st = new { cur = _currentLive?.Id, curState = LiveCurState(), now = _liveNowPlaying ?? "" };
+        string json = JsonSerializer.Serialize(st);
+        if (json == _liveSentStatus) return;
+        _liveSentStatus = json;
+        _liveSentState = null;   // الحالة الكاملة القادمة تُرسل كما هي
+        p.Patch(st);
     }
 
     private string FoundSub(LiveChannel c)
@@ -433,7 +476,10 @@ internal sealed partial class MainForm
     /// <summary>القناة التالية (+1) أو السابقة (-1): PageDown/PageUp و⏭ ⏮ أثناء البث.</summary>
     internal void StepLive(int dir)
     {
-        var list = LiveStepList();
+        // القنوات التي لم تعمل آخر مرة يتخطاها التنقل (تبقى في القائمة بعلامة ⚠ وتعمل بالضغط عليها)
+        var all = LiveStepList();
+        var list = all.Where(c => !IsLiveBroken(c) || c.Id == _currentLive?.Id).ToList();
+        if (list.Count == 0) list = all;
         if (list.Count == 0) { ShowStatus("أضف قنوات إلى «المفضلة» لتتنقل بينها", 4); return; }
         int i = _currentLive == null ? -1 : list.FindIndex(c => c.Id == _currentLive.Id);
         int next = i < 0 ? (dir > 0 ? 0 : list.Count - 1) : ((i + dir) % list.Count + list.Count) % list.Count;
@@ -562,6 +608,7 @@ internal sealed partial class MainForm
     private void RefreshLivePanel()
     {
         _liveSentState = null;
+        _liveSentStatus = null;
         RenderLivePanel();
     }
 }

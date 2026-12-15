@@ -15,14 +15,16 @@ internal sealed class LivePanelView : UserControl
     private readonly Label _empty = new() { Dock = DockStyle.Fill, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleCenter, Visible = false };
     private bool _starting;
     private bool _domReady;
-    private string? _pending, _lastSent;
+    /// <summary>ما ينتظر جاهزية الصفحة: آخر حالة كاملة ثم التحديثات الصغيرة بعدها بالترتيب.</summary>
+    private readonly List<string> _pending = new();
+    private string? _lastSent, _lastFull;
 
     /// <summary>الصفحة رسمت أول حالة وأرسلت «ready».</summary>
     public bool PageReady { get; private set; }
     public bool Failed { get; private set; }
     public event Action<string>? MessageReceived;
     internal WebView2 WebForTest => _web;
-    internal string LastSentForTest => _lastSent ?? _pending ?? "";
+    internal string LastSentForTest => _pending.Count > 0 ? _pending[^1] : _lastSent ?? "";
 
     public LivePanelView()
     {
@@ -74,7 +76,7 @@ internal sealed class LivePanelView : UserControl
             core.ProcessFailed += (_, e) =>
             {
                 Log.Info("live panel webview process failed: " + e.ProcessFailedKind);
-                _domReady = false; PageReady = false; _pending ??= _lastSent; _lastSent = null;
+                _domReady = false; PageReady = false; if (_pending.Count == 0 && _lastFull != null) _pending.Add(_lastFull); _lastSent = null;
                 try { core.Reload(); } catch { }
             };
             core.Navigate(new Uri(file).AbsoluteUri);
@@ -101,24 +103,38 @@ internal sealed class LivePanelView : UserControl
 
     private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>يرسل الحالة (masarLive). نفس الحالة مرتين = لا شيء. قبل جاهزية الصفحة تنتظر آخر حالة فقط.</summary>
+    /// <summary>يرسل الحالة كاملة (masarLive). نفس الحالة مرتين = لا شيء. قبل جاهزية الصفحة تنتظر آخر حالة فقط.</summary>
     public void Render(object model)
     {
         string json = JsonSerializer.Serialize(model, Json);
-        if (json == _lastSent && _pending == null) return;
-        _pending = json;
+        if (json == _lastSent && _pending.Count == 0) return;
+        _pending.Clear();
+        _pending.Add(json);
+        _lastFull = json;
         if (_web.DefaultBackgroundColor != Theme.Panel) { _web.DefaultBackgroundColor = Theme.Panel; BackColor = Theme.Panel; }
+        Flush();
+    }
+
+    /// <summary>تحديث صغير (حالة القناة الشغالة) يُدمج في الحالة الموجودة بلا إرسال القوائم كلها.</summary>
+    public void Patch(object model)
+    {
+        string json = JsonSerializer.Serialize(model, Json);
+        if (json == _lastSent && _pending.Count == 0) return;
+        if (_pending.Count == 0 && _lastFull == null) return;   // لا حالة كاملة بعد: التحديث يأتي معها
+        _pending.Add(json);
         Flush();
     }
 
     private void Flush()
     {
-        if (_pending == null || !_domReady || _web.CoreWebView2 == null) return;
-        string json = _pending;
-        _pending = null;
-        _lastSent = json;
-        try { _ = _web.CoreWebView2.ExecuteScriptAsync("window.masarLive && masarLive(" + json + ")"); }
-        catch (Exception ex) { Log.Error("live panel send", ex); }
+        if (_pending.Count == 0 || !_domReady || _web.CoreWebView2 == null) return;
+        foreach (string json in _pending)
+        {
+            _lastSent = json;
+            try { _ = _web.CoreWebView2.ExecuteScriptAsync("window.masarLive && masarLive(" + json + ")"); }
+            catch (Exception ex) { Log.Error("live panel send", ex); }
+        }
+        _pending.Clear();
     }
 
     /// <summary>ينقل التركيز إلى خانة البحث.</summary>

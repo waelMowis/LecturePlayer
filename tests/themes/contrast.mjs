@@ -114,6 +114,10 @@ const PAGES = [
         await page.evaluate(() => window.masarLive({ tab: "all", kind: "tv", allBusy: true, allStatus: "" }));
         await page.hover('.card[data-k="rb:9"]');
       },
+      "يذاع الآن + قناة معطلة": async page => {
+        await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", cur: "rb:1", curState: "playing", now: "برنامج القرآن الكريم — سورة البقرة",
+          fav: [{ k: "rb:1", n: "إذاعة القرآن الكريم", s: "Saudi Arabia · قرآن", fav: true, saved: true }, { k: "rb:2", n: "Al Arabiya FM", s: "⚠ لم تعمل آخر مرة", fav: true, saved: true, bad: true }] }));
+      },
       "إخفاء + مرور": async page => { await page.evaluate(() => window.masarLive({ tab: "fav", kind: "", allBusy: false })); await page.hover('[data-a="hide"]'); },
     },
   },

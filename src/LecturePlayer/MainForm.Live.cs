@@ -17,6 +17,15 @@ internal sealed partial class MainForm
     private DateTime? _sleepAtUtc;
     private readonly RadioVisual _radioVisual = new();
     private bool _liveReconnecting;
+    /// <summary>عملت القناة الحالية ولو مرة منذ تشغيلها (فانقطاعها يستحق محاولات أكثر).</summary>
+    private bool _liveEverPlayed;
+    /// <summary>روابط البث المستخرجة من يوتيوب وصفحات البث (نصف ساعة).</summary>
+    private static readonly Dictionary<string, (DateTime At, OnlineStream Stream)> ResolvedLive = new();
+
+    private static void ForgetResolved(LiveChannel ch)
+    {
+        foreach (var k in ResolvedLive.Keys.Where(k => k.StartsWith(ch.Url + "|", StringComparison.Ordinal)).ToList()) ResolvedLive.Remove(k);
+    }
     private static readonly HttpClient LogoHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
 
     /// <summary>
@@ -130,7 +139,12 @@ internal sealed partial class MainForm
                 : playing ? RadioVisual.Status.Playing
                 : state == VLCState.Paused ? RadioVisual.Status.Paused
                 : RadioVisual.Status.Connecting);
-            if (playing) _liveReconnecting = false;
+            if (playing)
+            {
+                _liveReconnecting = false;
+                _liveEverPlayed = true;
+                if (IsLiveBroken(ch)) MarkLiveBroken(ch, false);   // عادت تعمل: تزول العلامة
+            }
         }
         if (_radioVisual.Visible != show) _radioVisual.Visible = show;
         UpdateRadioChip();   // ⏸/▶ في زر الراديو يتبع الحالة (المسافة، الأذان، المصحف المعلم)
@@ -139,14 +153,13 @@ internal sealed partial class MainForm
 
     private async Task LoadLogoAsync(LiveChannel ch)
     {
-        if (string.IsNullOrWhiteSpace(ch.Logo) || !Uri.TryCreate(ch.Logo, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return;
+        if (!LiveLogos.IsWebUrl(ch.Logo)) return;
         try
         {
-            using var resp = await LogoHttp.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
-            if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > 2_000_000) return;
-            var bytes = await resp.Content.ReadAsByteArrayAsync();
-            if (bytes.Length > 2_000_000) return;
+            // من القرص إن حُفظ من قبل (فورًا)، وإلا يُنزّل ويُحفظ للمرة القادمة
+            string? file = await LiveLogos.GetAsync(ch.Logo!);
+            if (file == null || file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) return;
+            var bytes = await File.ReadAllBytesAsync(file);
             Image img;
             try { img = Image.FromStream(new MemoryStream(bytes)); } catch { return; } // svg أو صيغة مش مدعومة: نسيب الأيقونة
             if (_currentLive == ch && !_closing) _radioVisual.SetLogo(img); else img.Dispose();
@@ -173,6 +186,7 @@ internal sealed partial class MainForm
         _liveRetries = 0;
         _liveTriedResolver = false;
         _liveReconnecting = false;
+        _liveEverPlayed = false;
         ApplyRateSilently(1f);
         string subtitle = string.Join("  ·  ", new[] { ch.Group, FirstTags(ch.Tags) }.Where(s => !string.IsNullOrWhiteSpace(s)));
         _radioVisual.Start(ch.Name, subtitle, ch.Kind == LiveKind.Tv);
@@ -184,6 +198,7 @@ internal sealed partial class MainForm
         UpdateTitle();
         if (ch.StationUuid != null) _ = RadioBrowser.ClickAsync(ch.StationUuid);
         SyncLivePanel();
+        RenderLivePanel();   // «🕘 الأخيرة» تغيّرت
     }
 
     private async Task StartLiveAsync(LiveChannel ch, int request, bool useResolver)
@@ -200,7 +215,19 @@ internal sealed partial class MainForm
                 if (!await EnsureYtDlpAsync()) return;
                 ShowStatus("جارٍ تجهيز البث…", 60);
                 YtDlp.CookiesBrowser = _settings.OnlineCookiesBrowser;
-                var stream = await YtDlp.ResolveLiveAsync(url, LiveMaxHeight, CancellationToken.None);
+                // رابط البث المستخرج يبقى صالحًا ساعات: نحفظه نصف ساعة فيفتح التلفزيون فورًا عند الرجوع إليه
+                string key = url + "|" + LiveMaxHeight;
+                OnlineStream? stream;
+                if (_liveRetries == 0 && ResolvedLive.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30))
+                {
+                    stream = hit.Stream;
+                    Log.Info("live: resolved stream from cache");
+                }
+                else
+                {
+                    stream = await YtDlp.ResolveLiveAsync(url, LiveMaxHeight, CancellationToken.None);
+                    if (stream != null) ResolvedLive[key] = (DateTime.UtcNow, stream);
+                }
                 if (stream == null || request != _playRequest || _closing || _currentLive != ch) return;
                 Log.Info($"live stream: {string.Join(" + ", (stream.Parts ?? Array.Empty<StreamPart>()).Select(p => p.Description))}");
                 userAgent = stream.UserAgent; referer = stream.Referer;
@@ -266,9 +293,10 @@ internal sealed partial class MainForm
         {
             if (request != _playRequest || _closing) return;
             Log.Error($"live {ch.Url}", ex);
-            HideBanner("live");
-            ShowStatus("هذا البث لا يعمل", 6);
-            Dialogs.Error(this, $"تعذّر تشغيل «{ch.Name}»:\n\n{YtDlp.Explain(ex.Message).Message}");
+            ForgetResolved(ch);
+            MarkLiveBroken(ch, true);
+            // شريط لا نافذة: من يتنقل بين القنوات لا يُوقفه خطأ قناة واحدة
+            ShowBanner($"⚠ تعذّر تشغيل «{ch.Name}»: {YtDlp.Explain(ex.Message).Message} — PageDown للقناة التالية", BannerKind.Warning, seconds: 15, key: "live");
         }
     }
 
@@ -300,13 +328,16 @@ internal sealed partial class MainForm
     {
         var ch = _currentLive;
         if (ch == null) return false;
+        ForgetResolved(ch);   // الرابط المستخرج ربما انتهى: المحاولة التالية تستخرجه من جديد
 
-        if (_liveRetries < MaxLiveRetries)
+        // لم تعمل أصلًا (رابط ميت): محاولة واحدة تكفي قبل الحكم، بدل نصف دقيقة انتظار
+        int max = _liveEverPlayed ? MaxLiveRetries : 1;
+        if (_liveRetries < max)
         {
             _liveRetries++;
             _liveReconnecting = true;
             int attempt = _liveRetries;
-            ShowBanner($"توقف البث… جارٍ إعادته ({attempt} من {MaxLiveRetries})", BannerKind.Warning, seconds: 0, key: "live");
+            ShowBanner($"توقف البث… جارٍ إعادته ({attempt} من {max})", BannerKind.Warning, seconds: 0, key: "live");
             int request = ++_playRequest;
             _ = Task.Delay(TimeSpan.FromSeconds(2 * attempt)).ContinueWith(_ => Ui(() =>
             {
@@ -322,9 +353,8 @@ internal sealed partial class MainForm
             _ = StartLiveAsync(ch, ++_playRequest, useResolver: true);
             return true;
         }
-        HideBanner("live");
-        ShowStatus("هذا البث غير متاح الآن", 8);
-        Dialogs.Error(this, $"«{ch.Name}» غير متاح الآن.\n\nقد تكون المحطة/القناة أوقفت البث، أو تغيّر الرابط، أو الإنترنت غير مستقر.");
+        MarkLiveBroken(ch, true);
+        ShowBanner($"⚠ «{ch.Name}» غير متاح الآن: ربما أوقفت البث أو تغيّر رابطها أو الإنترنت غير مستقر — PageDown للقناة التالية", BannerKind.Warning, seconds: 15, key: "live");
         return true;
     }
 
