@@ -1066,20 +1066,16 @@ internal sealed partial class MainForm : Form
         // «🔎 يوتيوب» بعدها: يفتح البحث في يوتيوب (تبويبه يظهر في شريط التبويبات حتى تغلقه بـ ✕)
         _ytQuick = new ToolStripMenuItem("🔎  يوتيوب") { ForeColor = Theme.Text, ToolTipText = "ابحث في يوتيوب وأضف الفيديوهات أو القوائم إلى مكتبتك (Ctrl+Shift+Y) — وأغلقه من ✕ على تبويبه فتُمسح النتائج من الذاكرة", Margin = new Padding(4, 0, 0, 0) };
         _ytQuick.Click += (_, _) => ShowYtSearch();
-        // مجموعات خفيفة (طلب المستخدم 2026-12-15): كل قائمة بجانب زرها السريع، و«مساعدة» آخر شيء
-        // [ملف تحرير عرض] | [المكتبة 🔎يوتيوب] | [التشغيل] | [السبورة سبورة] | [الدفاتر دفتر] | [المخططات مخطط] | [الحصص شرح حصة] | [الأدوات] | [مساعدة]
-        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick }) q.Margin = file.Margin;
+        // مجموعات بإطار وأيقونة في أولها على اليمين (طلب المستخدم 2026-12-15، التصميم المعتمد designs/menu-groups/v3):
+        // [📄 ملف تحرير عرض] | [🎬 المكتبة 🔎يوتيوب التشغيل] | [✏️ السبورة سبورة الدفاتر دفتر المخططات مخطط] | [👤 الحصص شرح حصة] | [⚙️ الأدوات مساعدة]
+        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick }) { q.Margin = file.Margin; q.Name = "quick"; }
         _menu.Items.AddRange(new ToolStripItem[]
         {
-            file, edit, view, new MenuBarDivider(),
-            library, _ytQuick, new MenuBarDivider(),
-            play, new MenuBarDivider(),
-            _boardMenu, _boardQuick, new MenuBarDivider(),
-            _notebookMenu, _notebookQuick, new MenuBarDivider(),
-            _diagramMenu, _diagramQuick, new MenuBarDivider(),
-            _lessonMenu, _lessonQuick, new MenuBarDivider(),
-            tools, new MenuBarDivider(),
-            help
+            new MenuGroupHead("ملف", "document_text", "accent"), file, edit, view, new MenuBarDivider(),
+            new MenuGroupHead("مشاهدة", "movies_and_tv", "ok"), library, _ytQuick, play, new MenuBarDivider(),
+            new MenuGroupHead("شرح", "pen", "warn"), _boardMenu, _boardQuick, _notebookMenu, _notebookQuick, _diagramMenu, _diagramQuick, new MenuBarDivider(),
+            new MenuGroupHead("حصص", "presenter", "purple"), _lessonMenu, _lessonQuick, new MenuBarDivider(),
+            new MenuGroupHead("أدوات", "settings", "muted"), tools, help
         });
         // نافذة ضيقة: المسافات بين المجموعات تضيق (6 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
         _menu.SizeChanged += (_, _) => FitMenuDividers();
@@ -1093,10 +1089,15 @@ internal sealed partial class MainForm : Form
         if (divs.Count == 0) return;
         int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(6);
         int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
-            .Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal);
+            .Sum(i => (i is MenuGroupHead ? LogicalToDeviceUnits(30) : i.GetPreferredSize(Size.Empty).Width) + i.Margin.Horizontal);
         int w = used + divs.Count * wide <= _menu.ClientSize.Width ? wide : thin;
         bool changed = false;
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
+        // خلية الأيقونة في أول كل مجموعة: 30 عرضًا وبارتفاع عناصر الشريط
+        int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
+        hh = Math.Max(hh, LogicalToDeviceUnits(22));
+        var hs = new Size(LogicalToDeviceUnits(30), hh);
+        foreach (var h in _menu.Items.OfType<MenuGroupHead>()) if (h.Size != hs) { h.Size = hs; changed = true; }
         if (changed) _menu.Invalidate();
     }
 

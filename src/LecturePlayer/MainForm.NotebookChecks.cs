@@ -18,11 +18,23 @@ internal partial class MainForm
             c.OfType<ToolStripMenuItem>().SelectMany(i => new[] { i }.Concat(All(i.DropDownItems)));
 
         // ---------- القوائم ----------
-        // مجموعات خفيفة: كل قائمة وبجانبها زرها السريع، وفاصل بين المجموعات، و«مساعدة» آخرًا
+        // خمس مجموعات تبدأ كل واحدة بأيقونتها على اليمين (التصميم المعتمد 2026-12-15)، وكل قائمة بجانب زرها السريع
         var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
-        string Name(ToolStripItem i) => i is MenuBarDivider ? "|" : i == _boardQuick ? "+سبورة" : i == _notebookQuick ? "+دفتر" : i == _diagramQuick ? "+مخطط" : i == _lessonQuick ? "+شرح حصة" : i == _ytQuick ? "+يوتيوب" : i.Text ?? "";
+        string Name(ToolStripItem i) => i is MenuBarDivider ? "|" : i is MenuGroupHead h ? "[" + h.Name + "]" : i == _boardQuick ? "+سبورة" : i == _notebookQuick ? "+دفتر" : i == _diagramQuick ? "+مخطط" : i == _lessonQuick ? "+شرح حصة" : i == _ytQuick ? "+يوتيوب" : i.Text ?? "";
         string layout = string.Join(" ", bar.Select(Name));
-        Check(layout == "ملف تحرير عرض | المكتبة +يوتيوب | التشغيل | السبورة +سبورة | الدفاتر +دفتر | المخططات +مخطط | الحصص +شرح حصة | الأدوات | مساعدة", "menu bar groups: " + layout);
+        Check(layout == "[ملف] ملف تحرير عرض | [مشاهدة] المكتبة +يوتيوب التشغيل | [شرح] السبورة +سبورة الدفاتر +دفتر المخططات +مخطط | [حصص] الحصص +شرح حصة | [أدوات] الأدوات مساعدة", "menu bar groups: " + layout);
+        // كل مجموعة: أيقونة موجودة، ولون مختلف، وإطار يبدأ من خلية الأيقونة (أقصى اليمين) ويحتوي كل عناصرها
+        var heads0 = _menu.Items.OfType<MenuGroupHead>().ToList();
+        Check(heads0.Count == 5 && heads0.All(h => IconGlyphs.Exists(h.Icon) && !h.Enabled) && heads0.Select(h => h.Color).Distinct().Count() == 5, "group heads: icons/colors");
+        _menu.PerformLayout();
+        Until(() => false, 100);
+        var rects = DarkRenderer.MenuGroupRects(_menu);
+        Check(rects.Count == 5, "group frames: " + rects.Count);
+        foreach (var (r, h) in rects)
+            Check(r.Right == h.Bounds.Right && h.Bounds.Width >= LogicalToDeviceUnits(30) && r.Left >= 0, $"group «{h.Name}» frame {r} head {h.Bounds}");
+        for (int gi = 1; gi < rects.Count; gi++) Check(rects[gi].Rect.Right < rects[gi - 1].Rect.Left, "groups overlap / order right-to-left");
+        var cut = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Placement != ToolStripItemPlacement.Main).Select(i => i is MenuGroupHead h ? h.Name : i.Text).ToList();
+        Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut));
         Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر"), "quick board and notebook buttons");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
         var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _diagramMenu && i != _diagramQuick && i != _lessonMenu && i != _lessonQuick && i != _ytQuick).ToList();
