@@ -35,6 +35,37 @@ internal partial class MainForm
         for (int gi = 1; gi < rects.Count; gi++) Check(rects[gi].Rect.Right < rects[gi - 1].Rect.Left, "groups overlap / order right-to-left");
         var cut = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Placement != ToolStripItemPlacement.Main).Select(i => i is MenuGroupHead h ? h.Name : i.Text).ToList();
         Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut));
+        // التصميم كاملًا بعرض شاشة عادية (شاشة CI عرضها 1024 فقط فالأزرار السريعة هنا رمزها فقط): الشريط وحده بعرض 1400
+        // بلا ضغط، والإطارات داخله، وصورته بالثيمات الأربعة (menu-groups-<ثيم>.png من DrawToBitmap)
+        string oldTheme = ThemeManager.Choice;
+        var oldDock = _menu.Dock;
+        try
+        {
+            _menu.Dock = DockStyle.None;
+            _menu.Width = LogicalToDeviceUnits(1400);
+            FitMenuDividers();
+            Until(() => false, 150);
+            Check(!MenuQuickCompact, "wide menu still compact");
+            var wr = DarkRenderer.MenuGroupRects(_menu);
+            Check(wr.Count == 5 && wr.All(x => x.Rect.Left >= 0), "wide menu frames");
+            foreach (var pal in Palette.All)
+            {
+                ThemeManager.Apply(pal.Key);
+                Until(() => false, 150);
+                using var bmp = new Bitmap(_menu.Width, _menu.Height);
+                _menu.DrawToBitmap(bmp, new Rectangle(Point.Empty, _menu.Size));
+                using var ms = new MemoryStream();
+                bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                string b64 = Convert.ToBase64String(ms.ToArray()), file = "menu-groups-" + pal.Key + ".png";
+                for (int i = 0, k = 0; i < b64.Length; i += 3000, k++) Console.WriteLine($"SMOKESHOT {file} {k} {b64.Substring(i, Math.Min(3000, b64.Length - i))}");
+            }
+        }
+        finally
+        {
+            ThemeManager.Apply(oldTheme);
+            _menu.Dock = oldDock;
+            FitMenuDividers();
+        }
         Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر"), "quick board and notebook buttons");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
         var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _diagramMenu && i != _diagramQuick && i != _lessonMenu && i != _lessonQuick && i != _ytQuick).ToList();

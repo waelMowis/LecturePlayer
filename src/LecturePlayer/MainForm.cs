@@ -1077,6 +1077,8 @@ internal sealed partial class MainForm : Form
             new MenuGroupHead("حصص", "presenter", "purple"), _lessonMenu, _lessonQuick, new MenuBarDivider(),
             new MenuGroupHead("أدوات", "settings", "muted"), tools, help
         });
+        // مسافات التصميم المعتمد: القوائم بلا حشو جانبي، والأزرار السريعة بحشو 4 لكبسولتها
+        foreach (var it in _menu.Items.OfType<ToolStripMenuItem>()) it.Padding = it.Name == "quick" ? new Padding(4, 0, 4, 0) : Padding.Empty;
         // نافذة ضيقة: المسافات بين المجموعات تضيق (6 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
         _menu.SizeChanged += (_, _) => FitMenuDividers();
         _menu.ItemAdded += (_, _) => FitMenuDividers();
@@ -1087,19 +1089,35 @@ internal sealed partial class MainForm : Form
     {
         var divs = _menu.Items.OfType<MenuBarDivider>().ToList();
         if (divs.Count == 0) return;
-        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(6);
+        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(6), headW = LogicalToDeviceUnits(30);
+        var quicks = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Name == "quick" && i.Available).ToList();
+        // العرض الكامل (GetPreferredSize يقيس النص كله حتى لو الزر مضغوط)
         int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
-            .Sum(i => (i is MenuGroupHead ? LogicalToDeviceUnits(30) : i.GetPreferredSize(Size.Empty).Width) + i.Margin.Horizontal);
-        int w = used + divs.Count * wide <= _menu.ClientSize.Width ? wide : thin;
+            .Sum(i => (i is MenuGroupHead ? headW : i.GetPreferredSize(Size.Empty).Width) + i.Margin.Horizontal);
+        int avail = _menu.ClientSize.Width;
+        int w = used + divs.Count * wide <= avail ? wide : thin;
+        // نافذة أضيق من التصميم (شاشة 1024 مثلًا): الأزرار السريعة رمزها فقط، واسمها في التلميح، بدل أن تختفي «مساعدة»
+        bool compact = used + divs.Count * thin > avail;
         bool changed = false;
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
-        // خلية الأيقونة في أول كل مجموعة: 30 عرضًا وبارتفاع عناصر الشريط
         int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
         hh = Math.Max(hh, LogicalToDeviceUnits(22));
-        var hs = new Size(LogicalToDeviceUnits(30), hh);
+        var hs = new Size(headW, hh);
         foreach (var h in _menu.Items.OfType<MenuGroupHead>()) if (h.Size != hs) { h.Size = hs; changed = true; }
-        if (changed) _menu.Invalidate();
+        foreach (var q in quicks)
+        {
+            if (compact)
+            {
+                var qs = new Size(LogicalToDeviceUnits(32), hh);
+                if (q.AutoSize || q.Size != qs) { q.AutoSize = false; q.Size = qs; changed = true; }
+            }
+            else if (!q.AutoSize) { q.AutoSize = true; changed = true; }
+        }
+        if (changed) { _menu.PerformLayout(); _menu.Invalidate(); }
     }
+
+    /// <summary>الأزرار السريعة مضغوطة (رمزها فقط) لأن النافذة أضيق من الشريط كاملًا.</summary>
+    internal bool MenuQuickCompact => _menu.Items.OfType<ToolStripMenuItem>().Any(i => i.Name == "quick" && i.Available && !i.AutoSize);
 
     private static ToolStripMenuItem SubMenu(string text, params ToolStripItem[] items)
     {

@@ -385,6 +385,14 @@ internal sealed class DarkRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
+        // زر سريع مضغوط (نافذة ضيقة): رمزه فقط في الوسط، واسمه كاملًا في التلميح
+        if (!e.Item.IsOnDropDown && e.Item.Name == "quick" && !e.Item.AutoSize && !string.IsNullOrEmpty(e.Text))
+        {
+            string glyph = System.Globalization.StringInfo.GetNextTextElement(e.Text.Trim());
+            TextRenderer.DrawText(e.Graphics, glyph, e.TextFont, new Rectangle(Point.Empty, e.Item.Size), Theme.Text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            return;
+        }
         bool dropSelected = e.Item.Selected && e.Item.IsOnDropDown && e.Item.Enabled;
         e.TextColor = !e.Item.Enabled ? Theme.Muted : dropSelected ? Color.White : Theme.Text;
         base.OnRenderItemText(e);
@@ -410,7 +418,7 @@ internal sealed class DarkRenderer : ToolStripProfessionalRenderer
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 float k = e.Item.Owner!.DeviceDpi / 96f;
-                using var path = Theme.RoundRect(new RectangleF(2 * k, 4 * k, e.Item.Width - 4 * k, e.Item.Height - 8 * k), 5);
+                using var path = Theme.RoundRect(new RectangleF(1, 4 * k, e.Item.Width - 2, e.Item.Height - 8 * k), 5);
                 using var b = new SolidBrush(Modern.Blend(Theme.PanelLight, Theme.Accent, 0.16));
                 e.Graphics.FillPath(b, path);
             }
