@@ -28,6 +28,8 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- عشان الـ restore العادي يجهّز win-x64 كمان، والنشر مايحتاجش restore لوحده -->
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- ترجمات رسائل .NET بلغات لا يستعملها البرنامج (ru، de، ja… 14 فولدر) لا تدخل المثبّت -->
+    <SatelliteResourceLanguages>ar;en</SatelliteResourceLanguages>
 
     <LpRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))</LpRoot>
     <LpReleasesRoot>$(LpRoot)\Releases</LpReleasesRoot>

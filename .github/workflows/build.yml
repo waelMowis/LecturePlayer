@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# push جديد على نفس الـ PR يوقف الفحص القديم بدل ما يشتغلوا الاتنين
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # 100 سيناريو للدفاتر (50 استخدام عادي + 50 خطأ متعمد) على القارئ الحقيقي في Chrome — tests/notebooks
   notebooks:
@@ -126,6 +131,80 @@ jobs:
           Get-ChildItem smoke\Data\logs -ErrorAction SilentlyContinue | Get-Content -ErrorAction SilentlyContinue
           if ($hung) { throw 'البرنامج علّق في فحص الفتح' }
           if ($p.ExitCode -ne 0) { throw "البرنامج وقع وهو بيفتح (exit $($p.ExitCode))" }
+
+      - name: فحص التحديث فوق إصدار قديم (المساحة + بيانات المستخدم)
+        # يثبّت آخر إصدار منشور مرتين (سجل إلغاء التثبيت كان يكبر مع كل تحديث)، ويزرع بقايا إصدارات قديمة وبيانات مستخدم،
+        # ثم يحدّث بمثبّت هذا البناء: البقايا تُشال، والسجل يرجع لحجمه، وبيانات Data لا تُلمس، وإلغاء التثبيت يشتغل.
+        # يشتغل حتى لو فحص الفتح فشل (طالما البرنامج اتبنى)، عشان نتيجته تبان لوحدها
+        if: ${{ !cancelled() && hashFiles('smoke/LecturePlayer.exe') != '' }}
+        timeout-minutes: 40
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install innosetup -y --no-progress --version=6.7.1 --allow-downgrade | Out-Null
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          $dir = Join-Path $env:RUNNER_TEMP 'masar-upgrade'
+          # كل تثبيت له مهلة: شباك رسالة مخفي (مثلًا من البرنامج نفسه في خطوة --vlc-cache) مايعلّقش الفحص ساعات
+          function Install($exe, $tag) {
+            $log = "$env:RUNNER_TEMP\setup-$tag.log"
+            $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"", "/LOG=`"$log`"" -PassThru
+            if (-not $p.WaitForExit(600000)) {
+              Get-Content $log -Tail 40 -ErrorAction SilentlyContinue
+              Get-Process | Where-Object { $_.Path -like "$dir*" -or $_.Name -like 'is-*' -or $_.Name -like '*setup*' } | Format-Table Id, Name, Path, MainWindowTitle -AutoSize | Out-String | Write-Host
+              throw "التثبيت ($tag) علّق أكتر من 10 دقايق"
+            }
+            if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "التثبيت ($tag) فشل: exit $($p.ExitCode)" }
+            Write-Host "✓ تثبيت $tag"
+          }
+          function Must($ok, $what) { if (-not $ok) { throw "فحص التحديث: $what" } else { Write-Host "✓ $what" } }
+
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } "https://api.github.com/repos/${{ github.repository }}/releases/latest"
+          $asset = $rel.assets | Where-Object name -like 'Masar-Setup-*.exe' | Select-Object -First 1
+          $old = Join-Path $env:RUNNER_TEMP 'old-setup.exe'
+          Invoke-WebRequest $asset.browser_download_url -OutFile $old
+          Install $old 'old-1'
+          $u1 = (Get-Item "$dir\unins000.dat").Length
+          Install $old 'old-2'
+          $u2 = (Get-Item "$dir\unins000.dat").Length
+          Write-Host "سجل إلغاء التثبيت: بعد تثبيت واحد $([math]::Round($u1/1MB,1)) MB، بعد تحديث $([math]::Round($u2/1MB,1)) MB"
+
+          # بقايا إصدارات قديمة + بيانات مستخدم
+          $stale = "$dir\arduino\data\packages\arduino\hardware\avr\1.8.6\stale.txt", "$dir\ru\stale.resources.dll", "$dir\scratch\old-asset.svg", "$dir\libvlc\win-x64\plugins\old_plugin.dll"
+          $keep = "$dir\Data\مكتبتي.lpl", "$dir\Data\offline\درس.mp4", "$dir\Data\tools\models\ggml-base.bin", "$dir\Data\webview\EBWebView\Default\Cookies", "$dir\Data\arduino\sketch.ino"
+          foreach ($f in $stale + $keep) { New-Item -ItemType File -Force $f -Value 'x' | Out-Null }
+
+          # المثبّت الجديد من نشر حقيقي (self-contained زي الإصدار)، مش من مخرجات فحص الفتح
+          dotnet publish src/LecturePlayer/LecturePlayer.csproj -c Release -r win-x64 --self-contained true -o pub -nologo -v:q
+          if ($LASTEXITCODE -ne 0) { throw "النشر فشل" }
+          Copy-Item Releases/_tools/arduino pub/arduino -Recurse -Force
+          Copy-Item Releases/_tools/scratch pub/scratch -Recurse -Force
+          Copy-Item Releases/_tools/drawio pub/Diagrams/drawio -Recurse -Force
+          & $iscc /Q "/DSourceDir=$PWD\pub" /DAppVersion=9.9.9 /DCompress=none "/O$env:RUNNER_TEMP\upg" /Fnew-setup installer\LecturePlayer.iss
+          if ($LASTEXITCODE -ne 0) { throw "بناء المثبّت فشل (exit $LASTEXITCODE)" }
+          Install "$env:RUNNER_TEMP\upg\new-setup.exe" 'new'
+          Get-ChildItem $dir -Filter 'unins*' | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+          $u3 = (Get-Item "$dir\unins000.dat").Length
+          Write-Host "سجل إلغاء التثبيت بعد التحديث الجديد: $([math]::Round($u3/1MB,1)) MB"
+
+          Must (Test-Path "$dir\LecturePlayer.exe") 'البرنامج متثبت'
+          Must ((Get-Item "$dir\LecturePlayer.exe").VersionInfo.FileVersion -notlike (($rel.tag_name -replace '^v','') + '*')) 'البرنامج اتحدّث للإصدار الجديد'
+          foreach ($f in $stale) { Must (-not (Test-Path $f)) "البقايا اتشالت: $($f.Substring($dir.Length + 1))" }
+          foreach ($f in $keep) { Must (Test-Path $f) "بيانات المستخدم موجودة: $($f.Substring($dir.Length + 1))" }
+          Must (Test-Path "$dir\arduino\arduino-cli.exe") 'أدوات أردوينو رجعت كاملة'
+          Must (Test-Path "$dir\libvlc\win-x64\libvlc.dll") 'مكتبات VLC رجعت كاملة'
+          Must (-not (Test-Path "$dir\unins001.*")) 'مفيش برنامج إلغاء تثبيت تاني (unins001)'
+          if ($u2 -gt $u1 * 1.5) { Must ($u3 -lt $u2 * 0.75) "سجل إلغاء التثبيت مابقاش يكبر مع كل تحديث ($u3 < $u2)" }
+          else { Write-Host "::warning::سجل إلغاء التثبيت لم يكبر مع التحديث في الإصدار المنشور ($u1 → $u2)" }
+
+          # إلغاء التثبيت بالسجل الجديد: البرنامج يتشال، وData تفضل
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' | Out-Null
+          $until = (Get-Date).AddMinutes(3)
+          while ((Test-Path "$dir\LecturePlayer.exe") -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
+          Must (-not (Test-Path "$dir\LecturePlayer.exe")) 'إلغاء التثبيت شال البرنامج'
+          Must (-not (Test-Path "$dir\arduino\arduino-cli.exe")) 'إلغاء التثبيت شال الأدوات'
+          Must (Test-Path "$dir\Data\مكتبتي.lpl") 'إلغاء التثبيت ساب بيانات المستخدم'
 
       - name: صور الفحص (للمراجعة)
         if: always()

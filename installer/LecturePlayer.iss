@@ -12,6 +12,10 @@
 #ifndef AppVersion
   #define AppVersion "4.0.0"
 #endif
+; فحص التحديث في build.yml بيبني المثبّت من غير ضغط (أسرع): /DCompress=none
+#ifndef Compress
+  #define Compress "lzma2"
+#endif
 
 [Setup]
 AppId={{B3E8E8A2-6E3B-4C5B-9C7E-2F0A9B1D4C11}
@@ -30,7 +34,7 @@ UsePreviousGroup=no
 PrivilegesRequired=lowest
 OutputDir=Output
 OutputBaseFilename=Masar-Setup
-Compression=lzma2
+Compression={#Compress}
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -43,6 +47,9 @@ UninstallDisplayIcon={app}\LecturePlayer.exe
 CloseApplications=yes
 RestartApplications=no
 UsePreviousAppDir=yes
+; سجل إلغاء التثبيت (unins000.dat): الافتراضي إن Inno يضيف قايمة الملفات كلها عليه مع كل تحديث من غير ما يشيل القديم،
+; فوصل 89 ميجا عند المستخدمين. overwrite = يتكتب جديد بملفات الإصدار ده بس (البقايا القديمة بتتشال في [InstallDelete]).
+UninstallLogMode=overwrite
 
 [Languages]
 Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
@@ -66,6 +73,30 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "\Data\*,\Data"; Flags: ig
 Type: files; Name: "{autodesktop}\مشغل المحاضرات.lnk"
 Type: files; Name: "{autoprograms}\مشغل المحاضرات\مشغل المحاضرات.lnk"
 Type: dirifempty; Name: "{autoprograms}\مشغل المحاضرات"
+
+; ملفات الإصدارات القديمة: التحديث كان يكتب فوق القديم من غير ما يشيل اللي اتلغى، فكانت البقايا تتراكم
+; (مثلًا نواة أردوينو 1.8.6 جنب 1.8.8). الفولدرات دي بتاعة المثبّت لوحده وبتتنسخ كاملة من جديد تحت،
+; وبيانات المستخدم كلها في فولدر Data (والمستندات) — مش بتتلمس.
+Type: filesandordirs; Name: "{app}\arduino"
+Type: filesandordirs; Name: "{app}\scratch"
+Type: filesandordirs; Name: "{app}\Diagrams\drawio"
+Type: filesandordirs; Name: "{app}\libvlc"
+Type: filesandordirs; Name: "{app}\whisper"
+Type: filesandordirs; Name: "{app}\Reader\lib"
+; ترجمات رسائل .NET بلغات لا يستعملها البرنامج (اتشالت من النشر)
+Type: filesandordirs; Name: "{app}\cs"
+Type: filesandordirs; Name: "{app}\de"
+Type: filesandordirs; Name: "{app}\es"
+Type: filesandordirs; Name: "{app}\fr"
+Type: filesandordirs; Name: "{app}\it"
+Type: filesandordirs; Name: "{app}\ja"
+Type: filesandordirs; Name: "{app}\ko"
+Type: filesandordirs; Name: "{app}\pl"
+Type: filesandordirs; Name: "{app}\pt-BR"
+Type: filesandordirs; Name: "{app}\ru"
+Type: filesandordirs; Name: "{app}\tr"
+Type: filesandordirs; Name: "{app}\zh-Hans"
+Type: filesandordirs; Name: "{app}\zh-Hant"
 
 [Icons]
 Name: "{group}\مسار"; Filename: "{app}\LecturePlayer.exe"

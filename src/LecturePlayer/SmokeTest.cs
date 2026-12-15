@@ -59,6 +59,8 @@ internal static class SmokeTest
             HierarchySelfTest();
             AiProvidersSelfTest();
             Console.WriteLine("SMOKE hierarchy OK");
+            DiskCleanupSelfTest();
+            Console.WriteLine("SMOKE disk cleanup OK");
             LibVLCSharp.Shared.Core.Initialize();
             FormatsSelfTest();
             WebViewDrmProbe();
@@ -605,6 +607,39 @@ internal static class SmokeTest
         if (LecturePlayer.Data.FolderLink.Apply(lib, topic, LecturePlayer.Data.FolderLink.Scan(root)!, initial: false).Changed)
             throw new Exception("folder link: changed with nothing new");
         Directory.Delete(Path.GetDirectoryName(root)!, true);
+    }
+
+    /// <summary>تنظيف المساحة: النسخ المكررة من الأدوات تُحذف، وما لا نسخة له جنب البرنامج وبيانات المستخدم لا تُلمس؛ وكاش المتصفح فوق الحد يُحذف وحده.</summary>
+    internal static void DiskCleanupSelfTest()
+    {
+        static void Check(bool ok, string what) { if (!ok) throw new Exception("disk cleanup: " + what); }
+        string root = Path.Combine(Path.GetTempPath(), "masar-cleanup-" + Guid.NewGuid().ToString("N")[..8]);
+        string app = Path.Combine(root, "app"), tools = Path.Combine(root, "Data", "tools");
+        Directory.CreateDirectory(app); Directory.CreateDirectory(Path.Combine(tools, "models"));
+        File.WriteAllText(Path.Combine(app, "yt-dlp.exe"), "bundled");
+        File.WriteAllText(Path.Combine(tools, "yt-dlp.exe"), "old copy");
+        File.WriteAllText(Path.Combine(tools, "deno.exe"), "only copy"); // لا نسخة جنب البرنامج: تبقى
+        File.WriteAllText(Path.Combine(tools, "models", "ggml-base.bin"), "model");
+        long freed = LecturePlayer.Data.DiskCleanup.RemoveDuplicateTools(tools, app);
+        Check(freed == "old copy".Length && !File.Exists(Path.Combine(tools, "yt-dlp.exe")), "duplicate yt-dlp removed");
+        Check(File.Exists(Path.Combine(app, "yt-dlp.exe")), "bundled kept");
+        Check(File.Exists(Path.Combine(tools, "deno.exe")), "tool without bundled copy kept");
+        Check(File.Exists(Path.Combine(tools, "models", "ggml-base.bin")), "model kept");
+        Check(LecturePlayer.Data.DiskCleanup.RemoveDuplicateTools(app, app) == 0 && File.Exists(Path.Combine(app, "yt-dlp.exe")), "same folder untouched");
+
+        string profile = Path.Combine(root, "webview"), def = Path.Combine(profile, "EBWebView", "Default");
+        Directory.CreateDirectory(Path.Combine(def, "Cache", "Cache_Data"));
+        Directory.CreateDirectory(Path.Combine(def, "Local Storage"));
+        File.WriteAllText(Path.Combine(def, "Cookies"), "signed in");
+        File.WriteAllText(Path.Combine(def, "Local Storage", "x.log"), "state");
+        File.WriteAllBytes(Path.Combine(def, "Cache", "Cache_Data", "small"), new byte[1024]);
+        LecturePlayer.Data.DiskCleanup.TrimWebCache(profile);
+        Check(File.Exists(Path.Combine(def, "Cache", "Cache_Data", "small")), "small cache kept");
+        using (var f = File.Create(Path.Combine(def, "Cache", "Cache_Data", "big"))) f.SetLength(LecturePlayer.Data.DiskCleanup.WebCacheLimitBytes * 2 + 1);
+        LecturePlayer.Data.DiskCleanup.TrimWebCache(profile);
+        Check(!Directory.Exists(Path.Combine(def, "Cache")), "big cache removed");
+        Check(File.Exists(Path.Combine(def, "Cookies")) && File.Exists(Path.Combine(def, "Local Storage", "x.log")), "sign-in and page data kept");
+        Directory.Delete(root, true);
     }
 
     /// <summary>الهيكل: موضوع ← مكان ← كورس ← محاضرة ← فيديو، والتوافق مع القوائم القديمة والدمج بين الأجهزة.</summary>
