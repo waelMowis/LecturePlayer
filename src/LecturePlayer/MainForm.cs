@@ -640,7 +640,8 @@ internal sealed partial class MainForm : Form
         {
             top.Relayout();
             if (top.ButtonHeight == 0) return;
-            _railCompact = top.ButtonHeight < LogicalToDeviceUnits(46);
+            // الاسم تحت الأيقونة يبقى ما دام الزر 40 أو أكثر (الأيقونة 20 والاسم 13)
+            _railCompact = top.ButtonHeight < LogicalToDeviceUnits(40);
             foreach (var b in top.Buttons.Where(b => b.Visible))
             {
                 if (!_railCaptions.ContainsKey(b)) _railCaptions[b] = b.Caption;
@@ -1080,7 +1081,21 @@ internal sealed partial class MainForm : Form
             tools, new MenuBarDivider(),
             help
         });
+        // نافذة ضيقة: الفواصل ترفع (4 بدل 12) قبل أن تختفي «مساعدة» من آخر الشريط
+        _menu.SizeChanged += (_, _) => FitMenuDividers();
+        _menu.ItemAdded += (_, _) => FitMenuDividers();
         BuildTopBar();
+    }
+
+    private void FitMenuDividers()
+    {
+        var divs = _menu.Items.OfType<MenuBarDivider>().ToList();
+        if (divs.Count == 0) return;
+        int wide = LogicalToDeviceUnits(12), thin = LogicalToDeviceUnits(4);
+        int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
+            .Sum(i => i.GetPreferredSize(Size.Empty).Width + i.Margin.Horizontal);
+        int w = used + divs.Count * wide <= _menu.ClientSize.Width ? wide : thin;
+        foreach (var d in divs) if (d.Width != w) d.Width = w;
     }
 
     private static ToolStripMenuItem SubMenu(string text, params ToolStripItem[] items)
