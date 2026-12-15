@@ -118,7 +118,7 @@ public static class LibrarySync
             else if (rl.InfoUpdatedUtc > ll.InfoUpdatedUtc)
             {
                 ll.Name = rl.Name; ll.Url = rl.Url; ll.Kind = rl.Kind; ll.Group = rl.Group; ll.Tags = rl.Tags;
-                ll.Logo = rl.Logo; ll.StationUuid = rl.StationUuid; ll.Favorite = rl.Favorite; ll.FavGroup = rl.FavGroup; ll.FavOrder = rl.FavOrder; ll.InfoUpdatedUtc = rl.InfoUpdatedUtc;
+                ll.Logo = rl.Logo; ll.StationUuid = rl.StationUuid; ll.Referrer = rl.Referrer; ll.UserAgent = rl.UserAgent; ll.Favorite = rl.Favorite; ll.FavGroup = rl.FavGroup; ll.FavOrder = rl.FavOrder; ll.InfoUpdatedUtc = rl.InfoUpdatedUtc;
                 result.UpdatedInfo++;
             }
         }

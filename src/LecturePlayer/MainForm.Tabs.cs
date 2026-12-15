@@ -270,7 +270,7 @@ internal partial class MainForm
             if (string.IsNullOrWhiteSpace(t.ItemPath)) { RemoveMissingTab(i); return; }
             // الراديو نفسه يعمل في الخلفية (تحت كتاب أو عرض): يرجع إليه بلا إعادة اتصال
             if (RadioLive && _currentLive!.Id == t.Ref && _currentLive.Url == t.ItemPath) { ShowRadioAgain(); return; }
-            var ch = _library.Live.FirstOrDefault(x => x.Id == t.Ref) ?? new LiveChannel
+            var ch = _library.Live.FirstOrDefault(x => x.Id == t.Ref) ?? _settings.LiveRecent.FirstOrDefault(x => x.Id == t.Ref && x.Url == t.ItemPath) ?? new LiveChannel
             {
                 Id = t.Ref, Name = t.Title ?? t.ItemPath, Url = t.ItemPath,
                 Kind = t.Stream == "radio" ? LiveKind.Radio : LiveKind.Tv,

@@ -70,7 +70,8 @@ internal sealed partial class MainForm
             else
             {
                 var req = new HttpRequestMessage(HttpMethod.Get, uri);
-                req.Headers.TryAddWithoutValidation("Icy-MetaData", "0");   // الصوت وحده بلا أسماء المقاطع داخله
+                req.Headers.TryAddWithoutValidation("Icy-MetaData", "0");
+                IptvOrg.AddHeaders(req, rec.Channel);   // الصوت وحده بلا أسماء المقاطع داخله
                 resp = await RecordHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 resp.EnsureSuccessStatusCode();
                 string type = resp.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? "";
