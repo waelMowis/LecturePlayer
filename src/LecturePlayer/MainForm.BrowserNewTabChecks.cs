@@ -117,7 +117,7 @@ internal sealed partial class MainForm
             var ntp = nb.NewTabForTest;
             Check(Until(() => Unq(EvalOn(ntp, "String(document.querySelectorAll('.tiles .tile').length)")) == "5", 8_000),
                 "BR-10 favourite tiles: " + EvalOn(ntp, "document.body.innerHTML.slice(0,400)"));
-            Check(Unq(EvalOn(ntp, "document.activeElement ? document.activeElement.id : ''")) == "ntpq", "BR-10 the box has focus");
+            Check(Until(() => Unq(EvalOn(ntp, "document.activeElement ? document.activeElement.id : ''")) == "ntpq", 5_000), "BR-10 the box has focus: " + EvalOn(ntp, "document.activeElement ? document.activeElement.tagName + '#' + document.activeElement.id : '-'"));
             Check(Until(() => { _tabStrip.Refresh(); return _tabStrip.HasSitePlusForTest; }, 3_000), "BR-10 + button in the tab strip");
             int before = _siteTabs.Count;
             Check(HandleSiteKeys(Keys.Control | Keys.T) && Until(() => _siteTabs.Count == before + 1 && ActiveSiteTab?.View is { IsNewTab: true }, 10_000), "BR-10 Ctrl+T opens a new tab");
