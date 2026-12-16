@@ -243,16 +243,18 @@ internal sealed class TabStrip : Control
         }
         // المواقع المفتوحة بعد «معاينة»
         _siteRects.Clear();
+        bool plus = _siteItems.Count > 0 && SitePlusClicked != null;
+        int plusRoom = plus ? h + S(2) : 0;   // زر + يبقى ظاهرًا: التبويبات تضيق له
         foreach (var si in _siteItems)
         {
             int sw2 = Math.Clamp(TextRenderer.MeasureText(si.Title, Font).Width + S(66), S(120), S(230));
-            if (right - sw2 < S(200)) sw2 = Math.Max(S(96), right - S(200));
+            if (right - sw2 - plusRoom < S(200)) sw2 = Math.Max(S(96), right - plusRoom - S(200));
             var r = new Rectangle(right - sw2, y, sw2, h);
             _siteRects.Add((r, new Rectangle(r.Left + S(6), r.Top + (h - S(18)) / 2, S(18), S(18))));
             right = r.Left - S(4);
         }
         _sitePlusRect = Rectangle.Empty;
-        if (_siteItems.Count > 0 && SitePlusClicked != null && right - h > S(220))
+        if (plus && right - h > S(100))
         {
             _sitePlusRect = new Rectangle(right - h, y + S(2), h - S(4), h - S(4));
             right = _sitePlusRect.Left - S(6);
