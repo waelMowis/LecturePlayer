@@ -18,7 +18,7 @@ public static class Tools
     /// <summary>بصمة ملف الرابط الاحتياطي (الإصدار b5454) كما ينشرها GitHub — يُطابَق بها التنزيل.</summary>
     public const string WhisperFallbackSha256 = "6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb";
     private const string FfmpegAsset = "ffmpeg-master-latest-win64-lgpl-shared.zip";
-    private const string FfmpegReleaseApi = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest";
+    private const string FfmpegReleaseApi = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest";
     private const string WhisperAsset = "whisper-bin-x64.zip";
     public const string WhisperModelUrlFormat = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{0}.bin";
 
@@ -90,7 +90,21 @@ public static class Tools
         string zip = Path.Combine(ToolsDir, $"ffmpeg-{Guid.NewGuid():N}.zip");
         try
         {
-            await DownloadAsync(FfmpegUrl, zip, "أداة الفيديو", progress, ct, await GitHubAssetDigestAsync(FfmpegReleaseApi, FfmpegAsset, ct));
+            try { await DownloadAsync(FfmpegUrl, zip, "أداة الفيديو", progress, ct, await GitHubAssetDigestAsync(FfmpegReleaseApi, FfmpegAsset, ct)); }
+            catch (HttpRequestException ex) when (!ct.IsCancellationRequested)
+            {
+                // إصدار «latest» يُعاد بناؤه يوميًا وقد يغيب ملفه، والمستودع انتقل إلى FFmpeg-Builds/FFmpeg-Builds:
+                // نأخذ أحدث إصدار فيه ملف ويندوز LGPL المشترك (ببصمته)، ومن واجهة GitHub إن تعطّل رابط التنزيل المباشر
+                Log.Info("ffmpeg latest download failed (" + ex.Message + "), trying the newest build");
+                TryDelete(zip);
+                var alt = await ResolveFfmpegAsync(ct) ?? throw new HttpRequestException(ex.Message, ex, ex.StatusCode);
+                try { await DownloadAsync(alt.Url, zip, "أداة الفيديو", progress, ct, alt.Sum); }
+                catch (HttpRequestException) when (!ct.IsCancellationRequested && alt.ApiUrl != null)
+                {
+                    TryDelete(zip);
+                    await DownloadAsync(alt.ApiUrl, zip, "أداة الفيديو", progress, ct, alt.Sum, accept: "application/octet-stream");
+                }
+            }
             progress.Report("جارٍ تجهيز أداة الفيديو…");
             ExtractFlat(zip, FfmpegDir, e => e.FullName.Contains("/bin/", StringComparison.OrdinalIgnoreCase));
         }
@@ -163,6 +177,38 @@ public static class Tools
         return null;
     }
 
+    private const string FfmpegReleasesApi = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases?per_page=10";
+    private static readonly System.Text.RegularExpressions.Regex FfmpegBuildAsset = new(@"^ffmpeg-(master-latest|N-\d+-g[0-9a-f]+)-win64-lgpl-shared\.zip$");
+
+    /// <summary>أحدث إصدار فيه ملف ffmpeg لويندوز (LGPL مشترك): رابط التنزيل، ورابط الواجهة (احتياطي)، والبصمة.</summary>
+    internal static async Task<(string Url, string? ApiUrl, YtDlp.Checksum? Sum)?> ResolveFfmpegAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Masar");
+            using var doc = System.Text.Json.JsonDocument.Parse(await http.GetStringAsync(FfmpegReleasesApi, ct));
+            foreach (var rel in doc.RootElement.EnumerateArray())
+            {
+                if (!rel.TryGetProperty("assets", out var assets)) continue;
+                foreach (var a in assets.EnumerateArray())
+                {
+                    string name = a.GetProperty("name").GetString() ?? "";
+                    if (!FfmpegBuildAsset.IsMatch(name)) continue;
+                    string? url = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
+                    string? api = a.TryGetProperty("url", out var au) ? au.GetString() : null;
+                    if (url == null) continue;
+                    var sum = DigestOf(a) is { } sha ? new YtDlp.Checksum(null, null, sha) : null;
+                    Log.Info("ffmpeg build: " + name);
+                    return (url, api, sum);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { Log.Info("ffmpeg build lookup failed: " + ex.Message); }
+        return null;
+    }
+
     /// <summary>أحدث إصدار من whisper.cpp فيه ملف ويندوز 64 جاهز، مع بصمته المنشورة.</summary>
     internal static async Task<(string Url, string? Sha256)> ResolveWhisperAsync(CancellationToken ct)
     {
@@ -198,11 +244,12 @@ public static class Tools
         }
     }
 
-    private static async Task DownloadAsync(string url, string target, string label, IProgress<string> progress, CancellationToken ct, YtDlp.Checksum? sum = null)
+    private static async Task DownloadAsync(string url, string target, string label, IProgress<string> progress, CancellationToken ct, YtDlp.Checksum? sum = null, string? accept = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("LecturePlayer/4.0");
+        if (accept != null) http.DefaultRequestHeaders.Accept.ParseAdd(accept);
         await YtDlp.DownloadFileAsync(http, url, target, label, progress, ct, sum);
     }
 
