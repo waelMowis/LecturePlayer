@@ -81,6 +81,7 @@ internal sealed class SiteBrowser : UserControl
             s.IsGeneralAutofillEnabled = true;
             core.NavigationStarting += (_, e) =>
             {
+                if (NavLog.Count < 40) NavLog.Add("start " + SafeScheme(e.Uri) + (e.Uri.Length > 60 ? e.Uri[..60] : e.Uri));
                 if (_allowErrorPage && (e.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)))
                 { _allowErrorPage = false; _onErrorPage = true; return; }
                 if (IsMasarLink(e.Uri)) { e.Cancel = true; OnMasarLink(e.Uri); return; }
@@ -95,6 +96,7 @@ internal sealed class SiteBrowser : UserControl
             };
             core.NavigationCompleted += (_, e) =>
             {
+                if (NavLog.Count < 40) NavLog.Add($"done {e.IsSuccess} {e.WebErrorStatus} {e.HttpStatusCode}");
                 Loading = false;
                 Fire();
                 if (!e.IsSuccess && VpnName != null && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && _lastTarget != null)
@@ -151,6 +153,8 @@ internal sealed class SiteBrowser : UserControl
     internal List<string> BlockedLog { get; } = new();
     /// <summary>طلبات فشلت أو حُوّلت دون أن تُعدّ (للفحص فقط).</summary>
     internal List<string> NetLog { get; } = new();
+    /// <summary>أحداث الملاحة (للفحص فقط).</summary>
+    internal List<string> NavLog { get; } = new();
     private static string Short(string json) => json.Length > 260 ? json[..260] : json;
 
     /// <summary>
@@ -297,6 +301,7 @@ internal sealed class SiteBrowser : UserControl
         if (Url.Length == 0) { Url = url; RenderBar(); }
         // الـVPN المدمج يتصل الآن: الصفحة تنتظره (لا تُفتح مباشرة دون VPN)
         if (HoldNavigation?.Invoke() == true) { _held = url; Url = url; Loading = true; RenderBar(); StateChanged?.Invoke(); return; }
+        if (NavLog.Count < 40) NavLog.Add("navigate " + (_web.CoreWebView2 == null ? "pending" : "now"));
         if (_web.CoreWebView2 == null) { _pendingUrl = url; return; }
         try { _web.CoreWebView2.Navigate(url); }
         catch (Exception ex) { Log.Error("site navigate", ex); }
