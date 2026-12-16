@@ -87,7 +87,7 @@ internal sealed class SiteBrowser : UserControl
                 if (IsMasarLink(e.Uri)) { e.Cancel = true; OnMasarLink(e.Uri); return; }
                 _onErrorPage = false;
                 if (!SiteTools.IsAllowed(e.Uri)) { e.Cancel = true; Log.Info("sites blocked navigation: " + SafeScheme(e.Uri)); return; }
-                if (e.IsUserInitiated || !e.IsRedirected) _lastTarget = e.Uri;
+                if ((e.IsUserInitiated || !e.IsRedirected) && !e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) _lastTarget = e.Uri;
                 Loading = true;
                 Blocked = 0;
                 BlockedLog.Clear();
@@ -104,6 +104,14 @@ internal sealed class SiteBrowser : UserControl
                 // صفحة «الـVPN لا يستجيب» نفسها (about:blank من NavigateToString) لا تعني أن الـVPN عاد
                 else if (e.IsSuccess && VpnDown && !_onErrorPage) { VpnDown = false; RenderBar(); }
                 if (e.IsSuccess && !_onErrorPage) _ = AutofillAsync(core);
+                // أول صفحة بعد تحميل مانع الإعلانات قد تُقطع (ConnectionAborted) فتبقى فارغة: نعيد فتحها مرة
+                if (e.IsSuccess) _abortRetry = 0;
+                else if (e.WebErrorStatus == CoreWebView2WebErrorStatus.ConnectionAborted && VpnName == null && _lastTarget != null && _abortRetry++ < 2)
+                {
+                    string again = _lastTarget;
+                    Log.Info("site navigation aborted, retrying");
+                    _ = Task.Delay(400).ContinueWith(_ => { try { BeginInvoke(() => { if (!IsDisposed && _lastTarget == again) Navigate(again); }); } catch { } });
+                }
             };
             core.SourceChanged += (_, _) => Fire();
             core.HistoryChanged += (_, _) => Fire();
@@ -381,7 +389,19 @@ internal sealed class SiteBrowser : UserControl
 
     public void GoBack() { try { if (_web.CoreWebView2?.CanGoBack == true) _web.CoreWebView2.GoBack(); } catch { } }
     public void GoForward() { try { if (_web.CoreWebView2?.CanGoForward == true) _web.CoreWebView2.GoForward(); } catch { } }
-    public void Reload() { try { _web.CoreWebView2?.Reload(); } catch { } }
+    /// <summary>تحديث: إن بقيت الصفحة فارغة (about:blank بعد فشل) يُفتح الرابط المطلوب من جديد.</summary>
+    public void Reload()
+    {
+        try
+        {
+            var core = _web.CoreWebView2;
+            if (core == null) return;
+            if (_lastTarget != null && (core.Source ?? "").StartsWith("about:blank", StringComparison.OrdinalIgnoreCase) && !_onErrorPage) { Navigate(_lastTarget); return; }
+            core.Reload();
+        }
+        catch { }
+    }
+    private int _abortRetry;
     public void Print() { try { _web.CoreWebView2?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser); } catch (Exception ex) { Log.Error("site print", ex); } }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
