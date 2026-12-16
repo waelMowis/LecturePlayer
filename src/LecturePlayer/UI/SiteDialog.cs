@@ -12,7 +12,7 @@ internal sealed class SiteDialog : Form
 {
     public sealed record Result(string Url, string Name, string Title, string Group, bool Fav, string? Icon);
 
-    private readonly SitesWebView _page = new("add") { Dock = DockStyle.Fill };
+    private readonly SitesWebView _page;
     private readonly object _init;
     private CancellationTokenSource? _metaCts;
     private string? _icon;
@@ -22,11 +22,19 @@ internal sealed class SiteDialog : Form
     public Func<Result, string?>? Validate { get; set; }
     public Result? Value { get; private set; }
     internal SitesWebView PageForTest => _page;
+    public void Render(object model) => _page.Render(model, force: true);
     /// <summary>للفحص: يُستدعى بعد أن تجهز الصفحة.</summary>
     internal static Action<SiteDialog>? SmokeHook;
 
-    public SiteDialog(object init, string? icon)
+    /// <summary>صفحة أخرى بنفس النافذة (مثل «إعدادات المتصفح» bset): «حفظ» يمر على هذا بدل <see cref="Validate"/>، ويُرجع سبب الرفض أو null.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<JsonElement, string?>? SaveRaw { get; set; }
+    /// <summary>أوامر الصفحة الأخرى (غير ready وcancel وsave وmeta).</summary>
+    public event Action<string, JsonElement>? Command;
+
+    public SiteDialog(object init, string? icon, string mode = "add", int height = 545)
     {
+        _page = new(mode) { Dock = DockStyle.Fill };
         _init = init;
         _icon = icon;
         FormBorderStyle = FormBorderStyle.None;
@@ -35,7 +43,7 @@ internal sealed class SiteDialog : Form
         KeyPreview = true;
         BackColor = Theme.Panel;
         RightToLeft = RightToLeft.Yes;
-        ClientSize = new Size(LogicalToDeviceUnits(500), LogicalToDeviceUnits(545));
+        ClientSize = new Size(LogicalToDeviceUnits(mode == "add" ? 500 : 530), LogicalToDeviceUnits(height));
         Controls.Add(_page);
         _page.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnMessage(msg)); };
     }
@@ -91,6 +99,13 @@ internal sealed class SiteDialog : Form
                 break;
             case "cancel": DialogResult = DialogResult.Cancel; break;
             case "meta": _ = FetchMetaAsync(S("url")); break;
+            case "save" when SaveRaw != null:
+                {
+                    string? err = SaveRaw(m);
+                    if (err != null) { _page.Render(new { err }, force: true); return; }
+                    DialogResult = DialogResult.OK;
+                    break;
+                }
             case "save":
                 {
                     var r = new Result(S("url"), S("name"), S("title"), S("group"),
@@ -101,6 +116,7 @@ internal sealed class SiteDialog : Form
                     DialogResult = DialogResult.OK;
                     break;
                 }
+            default: Command?.Invoke(S("t"), m); break;
         }
     }
 

@@ -185,6 +185,11 @@ public static class LibrarySync
         // إعدادات المؤثرات الصوتية: الأحدث يغلب (تُطبَّق على الجهاز بعد الدمج)
         if (remote.AudioFx is { } rfx && (local.AudioFx == null || rfx.UpdatedUtc > local.AudioFx.UpdatedUtc))
             local.AudioFx = rfx;
+        // استثناءات مانع الإعلانات: لكل نطاق الأحدث يغلب
+        local.AdAllow ??= new();
+        foreach (var (host, re) in remote.AdAllow ?? new())
+            if (re != null && (!local.AdAllow.TryGetValue(host, out var le) || le == null || re.UpdatedUtc > le.UpdatedUtc))
+                local.AdAllow[host] = re;
         local.Classes ??= new();
         foreach (var rc in remote.Classes ?? new List<ClassGroup>())
         {

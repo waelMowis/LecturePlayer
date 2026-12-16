@@ -23,17 +23,18 @@ internal static class UdemyWeb
 
     public static Task<CoreWebView2Environment> EnvironmentAsync() => _env ??= CreateEnvironmentAsync();
 
+    /// <summary>وسائط متصفح البرنامج (بلا بروكسي أبدًا: الـVPN لمتصفح المواقع وحده).</summary>
+    internal static string? Args { get; private set; }
+
     private static async Task<CoreWebView2Environment> CreateEnvironmentAsync()
     {
         // كاش قديم كبير (من قبل حد الكاش) يُحذف قبل أن يفتح المتصفح ملفاته
         await Task.Run(() => LecturePlayer.Data.DiskCleanup.TrimWebCache(ProfileDir));
-        return await CoreWebView2Environment.CreateAsync(null, ProfileDir, new CoreWebView2EnvironmentOptions
-        {
-            // التشغيل التلقائي للفيديو من غير ما تدوس جوه الصفحة (إنت أصلًا اخترت الدرس)
-            // وحد لكاش القرص: من غيره كان يكبر لمئات الميجا داخل فولدر البرنامج
-            AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required --disk-cache-size=" +
-                LecturePlayer.Data.DiskCleanup.WebCacheLimitBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        });
+        // التشغيل التلقائي للفيديو من غير ما تدوس جوه الصفحة (إنت أصلًا اخترت الدرس)
+        // وحد لكاش القرص: من غيره كان يكبر لمئات الميجا داخل فولدر البرنامج
+        Args = "--autoplay-policy=no-user-gesture-required --disk-cache-size=" +
+            LecturePlayer.Data.DiskCleanup.WebCacheLimitBytes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return await CoreWebView2Environment.CreateAsync(null, ProfileDir, new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = Args });
     }
 
     /// <summary>بيجهّز WebView2 على البيئة المشتركة.</summary>

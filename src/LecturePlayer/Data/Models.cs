@@ -179,6 +179,13 @@ public sealed class SiteLink
     [JsonIgnore] public string DisplayName => !string.IsNullOrWhiteSpace(Title) ? Title!.Trim() : !string.IsNullOrWhiteSpace(Name) ? Name.Trim() : SiteTools.HostOf(Url);
 }
 
+/// <summary>استثناء موقع من مانع الإعلانات (يتزامن).</summary>
+public sealed class AdAllowEntry
+{
+    public bool Allow { get; set; }
+    public DateTime UpdatedUtc { get; set; }
+}
+
 /// <summary>مجموعة (موضوع) في «مواقعي»: اسم ولون وترتيب.</summary>
 public sealed class SiteGroup
 {
@@ -570,6 +577,8 @@ public sealed class CourseLibrary
     /// <summary>«🌐 مواقعي»: المواقع المحفوظة ومجموعاتها (تتزامن مع المكتبة).</summary>
     public List<SiteLink> Sites { get; set; } = new();
     public List<SiteGroup> SiteGroups { get; set; } = new();
+    /// <summary>مواقع أوقف المستخدم فيها مانع الإعلانات (النطاق ← الحالة ووقتها). الأحدث يغلب لكل نطاق عند الدمج؛ الإلغاء يبقى سجلًا بـ Allow=false.</summary>
+    public Dictionary<string, AdAllowEntry> AdAllow { get; set; } = new();
 
     /// <summary>«الكتب»: الرفوف بالترتيب (كل رف ممكن يبقى جوه رف تاني).</summary>
     public List<Shelf> Shelves { get; set; } = new();

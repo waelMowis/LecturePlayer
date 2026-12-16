@@ -35,12 +35,28 @@ internal static class SiteWeb
 
     public static Task<CoreWebView2Environment> EnvironmentAsync() => _env ??= CreateAsync();
 
-    /// <summary>تُنسى البيئة (بعد إغلاق كل تبويبات المواقع) لتُنشأ من جديد بإعدادات جديدة.</summary>
-    public static void Forget()
+    /// <summary>
+    /// تُغلق البيئة لتُنشأ من جديد بإعدادات جديدة (VPN أو DNS). يُستدعى بعد إغلاق كل صفحات المواقع (المتحكمات):
+    /// ينتظر خروج عملية المتصفح (حتى 6 ثوانٍ) لأن فولدر البيانات لا يُفتح ببيئتين معًا.
+    /// </summary>
+    public static async Task ShutdownAsync()
     {
+        var old = _env;
         _env = null;
         _ext = null;
+        DisposeBridge();
+        if (old == null) return;
+        CoreWebView2Environment env;
+        try { env = await old; } catch { return; }
+        var exited = new TaskCompletionSource();
+        env.BrowserProcessExited += (_, _) => exited.TrySetResult();
+        await Task.WhenAny(exited.Task, Task.Delay(6000));
+        Log.Info("sites browser restarted" + (exited.Task.IsCompleted ? "" : " (old process still closing)"));
     }
+
+    /// <summary>هل أُنشئت البيئة بإعدادات غير الحالية (VPN أو DNS تغيّرا)؟</summary>
+    public static bool NeedsRestart(AppSettings s) => _env != null && ActiveArgs != null && (ActiveArgs != BuildArgs(s) || _dnsActive != (s.SitesSecureDns && ProxyFor(s) == null));
+    private static bool _dnsActive;
 
     public static string BuildArgs(AppSettings s)
     {
@@ -84,9 +100,11 @@ internal static class SiteWeb
         {
             MoveOldProfile(s);
             DiskCleanup.TrimWebCache(DataDir);
+            SiteVpn.WriteSecureDns(DataDir, s.SitesSecureDns && ProxyFor(s) == null);
         });
         string args = BuildArgs(s);
         ActiveArgs = args;
+        _dnsActive = s.SitesSecureDns && ProxyFor(s) == null;
         Log.Info("sites browser: " + (ProxyFor(s) is { } p ? "vpn " + s.SitesVpn + " " + p : "no vpn") + (s.SitesAdBlock ? ", ad block" : ""));
         return await CoreWebView2Environment.CreateAsync(null, DataDir, new CoreWebView2EnvironmentOptions
         {
@@ -182,5 +200,108 @@ internal static class SiteWeb
             return r.TryGetProperty("errorText", out var et) && (et.GetString() ?? "").Contains("ERR_BLOCKED_BY_CLIENT", StringComparison.Ordinal);
         }
         catch { return false; }
+    }
+
+    // ---------------- الاستثناء لكل موقع ----------------
+    // uBlock Origin Lite يحفظ «وضع الحجب» لكل نطاق داخله. «مسار» يرسل له الأمر نفسه الذي ترسله نافذته المنبثقة
+    // (setFilteringMode: 0 = بلا حجب، والوضع الافتراضي للإرجاع) من صفحة الإضافة نفسها في WebView2 مخفي صغير.
+
+    /// <summary>استثناءات المكتبة (النطاق ← مستثنى؟)؛ يضبطها MainForm.</summary>
+    public static Func<Dictionary<string, bool>>? AllowMap { get; set; }
+    /// <summary>نافذة يُوضع فيها WebView2 المخفي لصفحة الإضافة.</summary>
+    public static Control? BridgeHost { get; set; }
+
+    private static Microsoft.Web.WebView2.WinForms.WebView2? _bridge;
+    private static Task<bool>? _bridgeReady;
+    private static readonly SemaphoreSlim _bridgeLock = new(1, 1);
+    private static Dictionary<string, bool> _applied = new(StringComparer.Ordinal);
+    private static int _defaultMode = -1;
+
+    private static void DisposeBridge()
+    {
+        var b = _bridge;
+        _bridge = null;
+        _bridgeReady = null;
+        _applied = new(StringComparer.Ordinal);
+        if (b == null) return;
+        try { b.Parent?.Controls.Remove(b); b.Dispose(); } catch { }
+    }
+
+    private static Task<bool> BridgeAsync() => _bridgeReady ??= OpenBridgeAsync();
+
+    private static async Task<bool> OpenBridgeAsync()
+    {
+        try
+        {
+            if (_ext == null || BridgeHost is not { IsDisposed: false } host) return false;
+            var ext = await _ext;
+            if (ext == null) return false;
+            var env = await EnvironmentAsync();
+            var web = new Microsoft.Web.WebView2.WinForms.WebView2 { Size = new Size(2, 2), Location = new Point(-20, -20), TabStop = false };
+            host.Controls.Add(web);
+            _bridge = web;
+            var opts = env.CreateCoreWebView2ControllerOptions();
+            opts.ProfileName = ProfileName;
+            await web.EnsureCoreWebView2Async(env, opts);
+            var done = new TaskCompletionSource<bool>();
+            web.CoreWebView2.NavigationCompleted += (_, e) => done.TrySetResult(e.IsSuccess);
+            web.CoreWebView2.Navigate($"chrome-extension://{ext.Id}/popup.html");
+            bool ok = await Task.WhenAny(done.Task, Task.Delay(15_000)) == done.Task && done.Task.Result;
+            if (ok) ok = (await EvalAsync("typeof chrome!=='undefined'&&chrome.runtime&&chrome.runtime.sendMessage?'y':'n'")) == "y";
+            Log.Info("sites ad block bridge: " + (ok ? "ready" : "failed"));
+            return ok;
+        }
+        catch (Exception ex) { Log.Error("sites ad block bridge", ex); return false; }
+    }
+
+    private static async Task<string> EvalAsync(string js)
+    {
+        if (_bridge?.CoreWebView2 == null) return "";
+        string r = await _bridge.CoreWebView2.ExecuteScriptAsync(js);
+        return UdemyWeb.Unwrap(r) ?? "";
+    }
+
+    /// <summary>يرسل رسالة لخلفية الإضافة ويُرجع ردها نصًا (JSON) أو null.</summary>
+    internal static async Task<string?> AskExtensionAsync(string messageJs)
+    {
+        if (!await BridgeAsync()) return null;
+        string key = "r" + Guid.NewGuid().ToString("N")[..8];
+        await EvalAsync($"window.{key}=undefined;try{{chrome.runtime.sendMessage({messageJs},x=>window.{key}=JSON.stringify(x===undefined?null:x))}}catch(e){{window.{key}='error'}};'s'");
+        var until = DateTime.UtcNow.AddSeconds(8);
+        while (DateTime.UtcNow < until)
+        {
+            string v = await EvalAsync($"String(window.{key})");
+            if (v != "undefined") return v == "error" ? null : v;
+            await Task.Delay(60);
+        }
+        return null;
+    }
+
+    /// <summary>يطابق أوضاع الحجب في الإضافة مع استثناءات المكتبة (يرسل الفرق فقط).</summary>
+    public static async Task ApplyAllowAsync(Dictionary<string, bool> map)
+    {
+        if (_ext == null || await _ext == null) return;
+        await _bridgeLock.WaitAsync();
+        try
+        {
+            if (_defaultMode < 0 && int.TryParse(await AskExtensionAsync("{what:'getDefaultFilteringMode'}") ?? "", out int dm)) _defaultMode = dm;
+            int restore = _defaultMode >= 0 ? _defaultMode : 2;
+            foreach (var (host, allow) in map)
+            {
+                if (_applied.TryGetValue(host, out bool was) && was == allow) continue;
+                string js = System.Text.Json.JsonSerializer.Serialize(host);
+                if (!allow && !_applied.ContainsKey(host))
+                {
+                    // استثناء أُلغي (ربما من جهاز آخر): يُرجع الحجب فقط إن كان الموقع ما زال بلا حجب في الإضافة
+                    string? cur = await AskExtensionAsync($"{{what:'getFilteringMode',hostname:{js}}}");
+                    if (cur != "0") { _applied[host] = false; continue; }
+                }
+                string? r = await AskExtensionAsync($"{{what:'setFilteringMode',hostname:{js},level:{(allow ? 0 : restore)}}}");
+                if (r == null) { Log.Info("sites ad block: could not set mode for a site"); continue; }
+                _applied[host] = allow;
+            }
+        }
+        catch (Exception ex) { Log.Error("sites ad block allow", ex); }
+        finally { _bridgeLock.Release(); }
     }
 }

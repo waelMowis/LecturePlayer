@@ -1,7 +1,6 @@
 using LecturePlayer.Data;
 using LecturePlayer.UI;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 
 namespace LecturePlayer;
 
@@ -18,6 +17,12 @@ internal sealed partial class MainForm
         static void Pump(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
         static T? Wait<T>(Task<T> t, int ms) => Until(() => t.IsCompleted, ms) && t.IsCompletedSuccessfully ? t.Result : default;
         static string Eval(CoreWebView2 core, string js) => Wait(core.ExecuteScriptAsync(js), 8_000) ?? "";
+        static string EvalOn(SitesWebView? v, string js)
+        {
+            if (v == null) return "";
+            var t = v.EvalForTestAsync(js);
+            return Until(() => t.IsCompleted, 8_000) && !t.IsFaulted ? t.Result : "";
+        }
 
         // ---------------- BR-01: الإعدادات → وسائط المتصفح ----------------
         Check(SiteWeb.NormalizeProxy("127.0.0.1:8080") == "http://127.0.0.1:8080" && SiteWeb.NormalizeProxy("socks5://Proxy.Example.com:1080/") == "socks5://proxy.example.com:1080"
@@ -75,46 +80,204 @@ internal sealed partial class MainForm
             SaveSmokeShot(this, "browser-ads");
             Check(blocked, $"BR-02 ad requests blocked and counted: {b.Blocked} ({perf})");
 
-            // ---------------- BR-03 (تجربة): الاستثناء لكل موقع عبر صفحة الإضافة ----------------
-            var ext = b.Extension!;
-            using var hidden = new WebView2 { Size = new Size(400, 300), Location = new Point(-2000, -2000) };
-            Controls.Add(hidden);
+            // ---------------- BR-03: الاستثناء لكل موقع (يُحفظ في المكتبة ويُطبَّق على المانع) ----------------
+            var oldAllow = _library.AdAllow.ToDictionary(kv => kv.Key, kv => kv.Value);
             try
             {
-                var env = Wait(SiteWeb.EnvironmentAsync(), 10_000)!;
-                var opts = env.CreateCoreWebView2ControllerOptions();
-                opts.ProfileName = SiteWeb.ProfileName;
-                var init = hidden.EnsureCoreWebView2Async(env, opts);
-                Check(Until(() => init.IsCompleted, 20_000) && init.IsCompletedSuccessfully, "BR-03 hidden extension page view");
-                bool navDone = false, navOk = false; string navErr = "";
-                hidden.CoreWebView2.NavigationCompleted += (_, e) => { navDone = true; navOk = e.IsSuccess; navErr = e.WebErrorStatus.ToString(); };
-                hidden.CoreWebView2.Navigate($"chrome-extension://{ext.Id}/popup.html");
-                Until(() => navDone, 15_000);
-                string src = hidden.CoreWebView2.Source ?? "";
-                string api = Eval(hidden.CoreWebView2, "typeof chrome !== 'undefined' && chrome.runtime ? 'runtime' : 'none'");
-                Console.WriteLine($"SMOKE browser: extension page nav done={navDone} ok={navOk} err={navErr} src={src} api={api}");
-                string Ask(string msg)
-                {
-                    Eval(hidden.CoreWebView2, "window.__r=undefined; try{chrome.runtime.sendMessage(" + msg + ",x=>window.__r=JSON.stringify(x===undefined?null:x))}catch(e){window.__r='error '+e.message}; 'sent'");
-                    Until(() => Eval(hidden.CoreWebView2, "String(window.__r)") != "\"undefined\"", 8_000);
-                    return Eval(hidden.CoreWebView2, "String(window.__r)");
-                }
-                string mode = Ask("{what:'setFilteringMode',hostname:'127.0.0.1',level:0}");
-                Console.WriteLine("SMOKE browser: setFilteringMode none → " + mode);
-                Pump(800);
-                b.Reload();
-                Pump(4000);
+                var t3 = SetSiteAdBlockAsync("127.0.0.1", block: false);
+                Check(Until(() => t3.IsCompleted, 30_000), "BR-03 allow applied");
+                Console.WriteLine("SMOKE browser: allow applied, extension reply ok=" + t3.IsCompletedSuccessfully);
+                Check(_library.AdAllow.TryGetValue("127.0.0.1", out var ae) && ae.Allow, "BR-03 exception saved in the library");
+                Pump(1500);
+                if (!b.Loading) b.Reload();
+                Until(() => !b.Loading, 10_000);
+                Pump(2500);
                 Console.WriteLine("SMOKE browser: after allow blocked=" + b.Blocked);
-                string back = Ask("{what:'setFilteringMode',hostname:'127.0.0.1',level:2}");
-                Console.WriteLine("SMOKE browser: setFilteringMode optimal → " + back);
+                Check(b.Blocked == 0, "BR-03 no blocking on an allowed site: " + b.Blocked);
+                Check(EvalOn(b.BarForTest, "document.querySelector('.ib.shield.off') ? 'y' : ''") == "y", "BR-03 shield shows «off for this site»");
+                var t3b = SetSiteAdBlockAsync("127.0.0.1", block: true);
+                Check(Until(() => t3b.IsCompleted, 30_000), "BR-03 block again applied");
+                Check(Until(() => { if (!b.Loading && b.Blocked == 0) { b.Reload(); Pump(1500); } return b.Blocked >= 2; }, 20_000), "BR-03 blocking back: " + b.Blocked);
+                // التزامن: الأحدث يغلب لكل نطاق
+                var la = new CourseLibrary(); var lb = new CourseLibrary();
+                la.AdAllow["dorar.net"] = new AdAllowEntry { Allow = true, UpdatedUtc = DateTime.UtcNow.AddMinutes(-5) };
+                lb.AdAllow["dorar.net"] = new AdAllowEntry { Allow = false, UpdatedUtc = DateTime.UtcNow };
+                lb.AdAllow["shamela.ws"] = new AdAllowEntry { Allow = true, UpdatedUtc = DateTime.UtcNow };
+                LibrarySync.Merge(la, Storage.FromJson(Storage.Serialize(lb), _libraryPath, _settings.PathMappings, resolve: false));
+                Check(!la.AdAllow["dorar.net"].Allow && la.AdAllow["shamela.ws"].Allow, "BR-03 exceptions merge newest-wins");
             }
-            finally { Controls.Remove(hidden); }
+            finally
+            {
+                _library.AdAllow.Clear();
+                foreach (var kv in oldAllow) _library.AdAllow[kv.Key] = kv.Value;
+            }
+
+            // ---------------- BR-04: لوحة الدرع: العدد والاستثناء، في الثيمات الأربعة ----------------
+            string oldTheme = ThemeManager.Choice;
+            Check(Until(() => b.Blocked >= 2, 10_000), "BR-04 count before popup");
+            var bar = b.BarForTest;
+            Check(Until(() => EvalOn(bar, "document.querySelector('.ib.shield .n') ? document.querySelector('.ib.shield .n').textContent : ''") is { Length: > 0 }, 5_000), "BR-04 count badge on the shield");
+            EvalOn(bar, "document.querySelector('.ib.shield').click(); 'ok'");
+            Check(Until(() => ShieldPopup.Last is { Visible: true } sp && sp.PageForTest.PageReady, 15_000), "BR-04 shield popup opened");
+            var pop = ShieldPopup.Last!;
+            Check(Until(() => pop.SizedForTest, 5_000), "BR-04 popup fits its content");
+            string big = EvalOn(pop.PageForTest, "document.querySelector('.big strong') ? document.querySelector('.big strong').textContent : ''");
+            Check(big == b.Blocked.ToString(System.Globalization.CultureInfo.InvariantCulture) || int.TryParse(big, out int bn) && bn >= 2, "BR-04 popup shows the count: " + big);
+            foreach (var p in Palette.All)
+            {
+                ThemeManager.Apply(p.Key);
+                Until(() => EvalOn(pop.PageForTest, "document.documentElement.dataset.theme") == p.Key, 5_000);
+                Pump(300);
+                SaveSmokeShot(this, "browser-shield-" + p.Key);
+                var bad = WebContrastProblems().Where(x => x.StartsWith("sites.html", StringComparison.Ordinal)).ToList();
+                Check(bad.Count == 0, "BR-04 contrast in " + p.Key + ": " + string.Join("؛ ", bad.Take(8)));
+            }
+            ThemeManager.Apply(oldTheme);
+            pop.Close();
+
+            // ---------------- BR-05: إعدادات المتصفح: الحفظ والتحقق من البروكسي ----------------
+            string err5 = "";
+            bool shot5 = false;
+            var oldVpn = (_settings.SitesVpn, _settings.SitesProxy, _settings.SitesSecureDns, _settings.SitesAdBlock);
+            using var proxy = new FakeHttpProxy();
+            SiteDialog.SmokeHook = d =>
+            {
+                try
+                {
+                    string E(string js) => EvalOn(d.PageForTest, js);
+                    Until(() => E("document.querySelector('.bs') ? 'y' : ''") == "y", 5_000);
+                    Until(() => E("document.querySelector('.opt small.ok, .opt small.bad') ? 'y' : ''") == "y", 5_000);   // كشف WARP انتهى
+                    E("document.querySelector('[data-k=custom]').click(); 'ok'");
+                    E("var x=document.getElementById('proxy'); x.value='127.0.0.1'; x.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-a=save]').click(); 'ok'");
+                    Until(() => E("document.querySelector('.ok.bad') ? document.querySelector('.ok.bad').textContent : ''").Length > 0, 5_000);
+                    err5 = E("document.querySelector('.ok.bad') ? document.querySelector('.ok.bad').textContent : ''");
+                    E($"var x=document.getElementById('proxy'); x.value='http://127.0.0.1:{proxy.Port}'; x.dispatchEvent(new Event('input',{{bubbles:true}})); 'ok'");
+                    SiteVpn.TraceUrl = "http://masar-proxy-test.invalid/cdn-cgi/trace";
+                    E("document.querySelector('[data-a=test]').click(); 'ok'");
+                    Until(() => E("document.querySelector('.tst .ok') ? document.querySelector('.tst .ok').textContent : ''").Contains("متصل"), 15_000);
+                    foreach (var p in Palette.All)
+                    {
+                        ThemeManager.Apply(p.Key);
+                        Until(() => E("document.documentElement.dataset.theme") == p.Key, 5_000);
+                        Pump(250);
+                        SaveSmokeShot(this, "browser-settings-" + p.Key);
+                    }
+                    ThemeManager.Apply(oldTheme);
+                    shot5 = E("document.querySelector('.tst .ok') ? document.querySelector('.tst .ok').textContent : ''").Contains("متصل");
+                    E("document.querySelector('[data-a=save]').click(); 'ok'");
+                    Until(() => d.DialogResult != DialogResult.None, 5_000);
+                }
+                finally { if (!d.IsDisposed && d.DialogResult == DialogResult.None) d.DialogResult = DialogResult.Cancel; }
+            };
+            try
+            {
+                OpenBrowserSettings();
+                SiteDialog.SmokeHook = null;
+                Check(err5.Contains("المنفذ"), "BR-05 proxy without port refused: " + err5);
+                Check(shot5, "BR-05 «اختبر الاتصال» through the proxy");
+                Check(_settings.SitesVpn == "custom" && _settings.SitesProxy == $"http://127.0.0.1:{proxy.Port}", $"BR-05 saved: {_settings.SitesVpn} {_settings.SitesProxy}");
+
+                // ---------------- BR-06: الـVPN للمواقع وحدها: البيئة أُعيد إنشاؤها، والمواقع تمر عبر البروكسي ----------------
+                Check(Until(() => SiteShown && ActiveSiteTab?.View is { Ready: true } v6 && v6 != b, 30_000), "BR-06 site tab reopened in the new browser");
+                Check(SiteWeb.ActiveArgs?.Contains($"--proxy-server=http://127.0.0.1:{proxy.Port}", StringComparison.Ordinal) == true, "BR-06 proxy argument: " + SiteWeb.ActiveArgs);
+                var b6 = ActiveSiteTab!.View!;
+                b6.Navigate("http://masar-proxy-test.invalid/page");
+                Check(Until(() => b6.Title == "عبر البروكسي", 20_000), "BR-06 page came through the proxy: " + b6.Title + " | " + string.Join(" | ", proxy.Requests));
+                Check(proxy.Requests.Any(r => r.Contains("masar-proxy-test.invalid", StringComparison.Ordinal)), "BR-06 proxy saw the request");
+                Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn') ? document.querySelector('.addr .vpn').textContent : ''") == "VPN", 5_000), "BR-06 VPN chip in the bar");
+                Check(!(UdemyWeb.Args ?? "").Contains("--proxy-server", StringComparison.Ordinal), "BR-06 the app's own browser has no proxy");
+                SaveSmokeShot(this, "browser-vpn");
+
+                // ---------------- BR-07: البروكسي يتوقف: صفحة «الـVPN لا يستجيب» والشارة حمراء، ولا اتصال مباشر ----------------
+                proxy.Dispose();
+                Pump(300);
+                b6.Navigate("http://masar-proxy-test.invalid/two");
+                Check(Until(() => b6.VpnDown, 20_000), "BR-07 VPN marked down");
+                Check(Until(() => b6.Title == "VPN لا يستجيب", 10_000), "BR-07 error page: " + b6.Title);
+                Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn.down') ? 'y' : ''") == "y", 5_000), "BR-07 red VPN chip");
+                SaveSmokeShot(this, "browser-vpn-down");
+            }
+            finally
+            {
+                SiteDialog.SmokeHook = null;
+                SiteVpn.TraceUrl = "https://www.cloudflare.com/cdn-cgi/trace";
+                (_settings.SitesVpn, _settings.SitesProxy, _settings.SitesSecureDns, _settings.SitesAdBlock) = oldVpn;
+                ThemeManager.Apply(oldTheme);
+            }
+
+            // ---------------- BR-08: DNS الآمن يُكتب لمتصفح المواقع وحده ----------------
+            string ddir = Path.Combine(dir, "dns");
+            if (Directory.Exists(ddir)) Directory.Delete(ddir, true);
+            SiteVpn.WriteSecureDns(ddir, true);
+            string ls = File.ReadAllText(Path.Combine(ddir, "EBWebView", "Local State"));
+            Check(ls.Contains("\"mode\":\"secure\"", StringComparison.Ordinal) && ls.Contains("cloudflare-dns.com", StringComparison.Ordinal), "BR-08 secure DNS written: " + ls);
+            SiteVpn.WriteSecureDns(ddir, false);
+            Check(File.ReadAllText(Path.Combine(ddir, "EBWebView", "Local State")).Contains("\"mode\":\"automatic\"", StringComparison.Ordinal), "BR-08 secure DNS off");
+            Check(!File.Exists(Path.Combine(UdemyWeb.ProfileDir, "EBWebView", "Local State")) || !File.ReadAllText(Path.Combine(UdemyWeb.ProfileDir, "EBWebView", "Local State")).Contains("cloudflare-dns", StringComparison.Ordinal), "BR-08 app browser untouched");
         }
         finally
         {
             while (_siteTabs.Count > 0) CloseSiteTab(0);
             _settings.SiteTabs = oldTabs;
+            if (SiteWeb.NeedsRestart(_settings)) { var r = RestartSitesBrowserAsync(); Until(() => r.IsCompleted, 10_000); }
         }
         Console.WriteLine("SMOKE browser: ok");
+    }
+}
+
+/// <summary>بروكسي HTTP وهمي للفحص: يرد على أي طلب بصفحة «عبر البروكسي» ويسجل سطر الطلب (يثبت أن المواقع تمر عبره).</summary>
+internal sealed class FakeHttpProxy : IDisposable
+{
+    private readonly System.Net.Sockets.TcpListener _l = new(System.Net.IPAddress.Loopback, 0);
+    private readonly CancellationTokenSource _cts = new();
+    public System.Collections.Concurrent.ConcurrentQueue<string> Requests { get; } = new();
+    public int Port => ((System.Net.IPEndPoint)_l.LocalEndpoint).Port;
+
+    public FakeHttpProxy()
+    {
+        _l.Start();
+        _ = Task.Run(LoopAsync);
+    }
+
+    private async Task LoopAsync()
+    {
+        while (!_cts.IsCancellationRequested)
+        {
+            System.Net.Sockets.TcpClient c;
+            try { c = await _l.AcceptTcpClientAsync(_cts.Token); } catch { return; }
+            _ = Task.Run(async () =>
+            {
+                using (c)
+                {
+                    try
+                    {
+                        var s = c.GetStream();
+                        var buf = new byte[8192]; int n = 0;
+                        while (n < buf.Length)
+                        {
+                            int r = await s.ReadAsync(buf.AsMemory(n), _cts.Token);
+                            if (r == 0) break;
+                            n += r;
+                            if (System.Text.Encoding.ASCII.GetString(buf, 0, n).Contains("\r\n\r\n", StringComparison.Ordinal)) break;
+                        }
+                        string head = System.Text.Encoding.ASCII.GetString(buf, 0, n);
+                        string first = head.Split("\r\n")[0];
+                        Requests.Enqueue(first);
+                        byte[] body = System.Text.Encoding.UTF8.GetBytes("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>عبر البروكسي</title></head><body><h1>هذه الصفحة جاءت عبر البروكسي</h1></body></html>");
+                        string status = first.StartsWith("CONNECT", StringComparison.Ordinal) ? "403 Forbidden" : "200 OK";
+                        byte[] h = System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+                        await s.WriteAsync(h, _cts.Token);
+                        if (status == "200 OK") await s.WriteAsync(body, _cts.Token);
+                    }
+                    catch { }
+                }
+            });
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        try { _l.Stop(); } catch { }
     }
 }
