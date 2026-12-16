@@ -34,7 +34,8 @@ internal partial class MainForm
             Check(r.Right == h.Bounds.Right && h.Bounds.Width >= LogicalToDeviceUnits(30) && r.Left >= 0, $"group «{h.Name}» frame {r} head {h.Bounds}");
         for (int gi = 1; gi < rects.Count; gi++) Check(rects[gi].Rect.Right < rects[gi - 1].Rect.Left, "groups overlap / order right-to-left");
         var cut = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Placement != ToolStripItemPlacement.Main).Select(i => i is MenuGroupHead h ? h.Name : i.Text).ToList();
-        Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut));
+        Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut) + " ⏎ " + string.Join(" ", _menu.Items.Cast<ToolStripItem>()
+            .Select(i => $"[{i.GetType().Name}:{(i is MenuGroupHead hh ? hh.Name : i.Text)} {i.Placement} {i.Bounds.X}+{i.Bounds.Width} pref {i.GetPreferredSize(Size.Empty).Width} auto {i.AutoSize}]")));
         // التصميم كاملًا بعرض شاشة عادية (شاشة CI عرضها 1024 فقط فالأزرار السريعة هنا رمزها فقط): الشريط وحده بعرض 1400
         // بلا ضغط، والإطارات داخله، وصورته بالثيمات الأربعة (menu-groups-<ثيم>.png من DrawToBitmap)
         string oldTheme = ThemeManager.Choice;
