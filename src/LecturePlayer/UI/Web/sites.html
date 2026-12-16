@@ -68,9 +68,9 @@ bdi{unicode-bidi:isolate}
 .card .st:hover{opacity:1;color:var(--star)}
 .card .st.y{color:var(--star);opacity:1}
 .card .more{width:26px;height:26px;border-radius:7px;display:none;place-items:center;color:var(--th-muted);border:1px solid var(--th-border);background:none;font-size:14px;line-height:1;padding:0;flex:none}
-.card:hover .more,.card.menu .more{display:grid}
+.card:hover .more,.card.mopen .more{display:grid}
 .card .more:hover{color:var(--th-strong);border-color:var(--th-input-border)}
-.card:hover,.card.menu{border-color:var(--th-input-border);box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.card:hover,.card.mopen{border-color:var(--th-input-border);box-shadow:0 2px 10px rgba(0,0,0,.14)}
 .card.on{border:2px solid var(--th-accent);background:var(--tint);padding:0 9px}
 .card.on .s{color:var(--live);font-weight:600;direction:rtl}
 .card.over{box-shadow:inset 0 3px 0 var(--th-accent)}
@@ -217,7 +217,7 @@ function card(it, opt) {
   const q = opt && opt.q;
   if (q) { const i = it.n.toLowerCase().indexOf(q.toLowerCase()); if (i >= 0) name = esc(it.n.slice(0, i)) + '<mark>' + esc(it.n.slice(i, i + q.length)) + '</mark>' + esc(it.n.slice(i + q.length)); }
   const drag = opt && opt.drag;
-  return `<div class="card${on ? ' on' : ''}${menuFor === it.k ? ' menu' : ''}"${drag ? ' draggable="true"' : ''} data-k="${esc(it.k)}" title="${esc(it.n)}">` +
+  return `<div class="card${on ? ' on' : ''}${menuFor === it.k ? ' mopen' : ''}"${drag ? ' draggable="true"' : ''} data-k="${esc(it.k)}" title="${esc(it.n)}">` +
     `<div class="lg" style="background:${colorOf(it.k)}">${logoHtml(it)}</div>` +
     `<div class="t"><div class="n">${name}</div><div class="s">${on ? '● مفتوح الآن' : esc(it.s)}</div></div>` +
     `<button class="more" data-a="more" title="المزيد">⋯</button>` +
@@ -285,12 +285,12 @@ function renderPanel() {
 }
 
 // ---------- قائمة الزر الأيمن ----------
-function closeMenu() { const m = document.getElementById('menu'); if (m) m.remove(); if (menuFor) { const c = document.querySelector('.card.menu'); if (c) c.classList.remove('menu'); } menuFor = null; }
+function closeMenu() { const m = document.getElementById('menu'); if (m) m.remove(); if (menuFor) { const c = document.querySelector('.card.mopen'); if (c) c.classList.remove('mopen'); } menuFor = null; }
 function openMenu(k, x, y) {
   closeMenu();
   const it = S.sites.find(s => s.k === k); if (!it) return;
   menuFor = k;
-  const c = document.querySelector(`.card[data-k="${CSS.escape(k)}"]`); if (c) c.classList.add('menu');
+  const c = document.querySelector(`.card[data-k="${CSS.escape(k)}"]`); if (c) c.classList.add('mopen');
   const row = (a, ic, t, cls) => `<button class="it${cls ? ' ' + cls : ''}" data-m="${a}">${ic}<span>${t}</span></button>`;
   const m = document.createElement('div');
   m.className = 'menu'; m.id = 'menu';
@@ -330,7 +330,7 @@ function panelClick(e) {
     post({ t: mi.dataset.m, k });
     return;
   }
-  if (document.getElementById('menu') && !e.target.closest('.menu')) { closeMenu(); if (!e.target.closest('[data-a="more"]')) return; }
+  if (document.getElementById('menu') && !e.target.closest('#menu')) { closeMenu(); if (!e.target.closest('[data-a="more"]')) return; }
   const t = e.target.closest('[data-tab],[data-a],.grp,.card');
   if (!t) return;
   if (t.dataset.tab) { typed = ''; S.tab = t.dataset.tab; post({ t: 'tab', v: S.tab }); renderPanel(); return; }
@@ -555,7 +555,7 @@ window.masarSites = data => {
     Object.assign(S, data);
     if (menuFor && !S.sites.some(s => s.k === menuFor)) closeMenu();
     renderPanel();
-    if (menuFor) { const c = document.querySelector(`.card[data-k="${CSS.escape(menuFor)}"]`); if (c) c.classList.add('menu'); }
+    if (menuFor) { const c = document.querySelector(`.card[data-k="${CSS.escape(menuFor)}"]`); if (c) c.classList.add('mopen'); }
   }
   if (!document.body.classList.contains('ready')) document.body.classList.add('ready');
 };
