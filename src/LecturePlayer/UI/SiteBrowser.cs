@@ -7,7 +7,8 @@ namespace LecturePlayer.UI;
 
 /// <summary>
 /// موقع مفتوح داخل «مسار»: شريط التصفح (sites.html?v=bar) فوق صفحة الموقع نفسها.
-/// الموقع في ملف شخصي دائم «sites» (تبقى جلسات الدخول بين التشغيلات) منفصل عن يوديمي وعن صفحات البرنامج.
+/// الموقع في ملف شخصي دائم «sites» داخل بيئة متصفح مستقلة (<see cref="SiteWeb"/>: مانع الإعلانات والـVPN)،
+/// منفصل عن يوديمي وعن صفحات البرنامج، وتبقى جلسات الدخول بين التشغيلات.
 /// يفتح http وhttps فقط، والنوافذ الجديدة التي يطلبها الموقع تُفتح تبويبًا جديدًا في «مسار» (<see cref="NewWindow"/>).
 /// </summary>
 internal sealed class SiteBrowser : UserControl
@@ -56,11 +57,15 @@ internal sealed class SiteBrowser : UserControl
         _ = _bar.EnsureAsync();
         try
         {
-            var env = await UdemyWeb.EnvironmentAsync();
+            // بيئة مستقلة للمواقع: مانع الإعلانات والـVPN لها وحدها (SiteWeb)
+            var env = await SiteWeb.EnvironmentAsync();
             var opts = env.CreateCoreWebView2ControllerOptions();
-            opts.ProfileName = "sites";   // جلسات دخولك للمواقع تبقى على هذا الجهاز فقط
+            opts.ProfileName = SiteWeb.ProfileName;   // جلسات دخولك للمواقع تبقى على هذا الجهاز فقط
             await _web.EnsureCoreWebView2Async(env, opts);
             var core = _web.CoreWebView2;
+            Extension = await SiteWeb.EnsureExtensionAsync(core.Profile);
+            if (Extension != null && SiteWeb.AllowMap?.Invoke() is { Count: > 0 } allow) _ = SiteWeb.ApplyAllowAsync(allow);
+            await WatchBlockedAsync(core);
             var s = core.Settings;
             s.AreDevToolsEnabled = false;
             s.IsStatusBarEnabled = true;
@@ -68,11 +73,27 @@ internal sealed class SiteBrowser : UserControl
             s.AreBrowserAcceleratorKeysEnabled = true;
             core.NavigationStarting += (_, e) =>
             {
+                if (_allowErrorPage && (e.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)))
+                { _allowErrorPage = false; _onErrorPage = true; return; }
+                if (IsMasarLink(e.Uri)) { e.Cancel = true; OnMasarLink(e.Uri); return; }
+                _onErrorPage = false;
                 if (!SiteTools.IsAllowed(e.Uri)) { e.Cancel = true; Log.Info("sites blocked navigation: " + SafeScheme(e.Uri)); return; }
+                if (e.IsUserInitiated || !e.IsRedirected) _lastTarget = e.Uri;
                 Loading = true;
+                Blocked = 0;
+                BlockedLog.Clear();
+                NetLog.Clear();
                 Fire();
             };
-            core.NavigationCompleted += (_, e) => { Loading = false; Fire(); };
+            core.NavigationCompleted += (_, e) =>
+            {
+                Loading = false;
+                Fire();
+                if (!e.IsSuccess && VpnName != null && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && _lastTarget != null)
+                    _ = CheckVpnAsync(_lastTarget);
+                // صفحة «الـVPN لا يستجيب» نفسها (about:blank من NavigateToString) لا تعني أن الـVPN عاد
+                else if (e.IsSuccess && VpnDown && !_onErrorPage) { VpnDown = false; RenderBar(); }
+            };
             core.SourceChanged += (_, _) => Fire();
             core.HistoryChanged += (_, _) => Fire();
             core.DocumentTitleChanged += (_, _) => Fire();
@@ -94,6 +115,122 @@ internal sealed class SiteBrowser : UserControl
             _web.Visible = false;
             _starting = false;
         }
+    }
+
+    /// <summary>مانع الإعلانات المحمّل في ملف المواقع، أو null.</summary>
+    public CoreWebView2BrowserExtension? Extension { get; private set; }
+
+    /// <summary>عدد الطلبات التي حجبها مانع الإعلانات في الصفحة الحالية.</summary>
+    public int Blocked { get; private set; }
+    /// <summary>نوع كل حجب في الصفحة الحالية (للفحص).</summary>
+    internal List<string> BlockedLog { get; } = new();
+    /// <summary>طلبات فشلت أو حُوّلت دون أن تُعدّ (للفحص فقط).</summary>
+    internal List<string> NetLog { get; } = new();
+    private static string Short(string json) => json.Length > 260 ? json[..260] : json;
+
+    /// <summary>
+    /// العدّاد: الطلب الذي يحجبه مانع الإعلانات يفشل بـ ERR_BLOCKED_BY_CLIENT، ونراه من بروتوكول المطورين (Network.loadingFailed)
+    /// دون أي عمل على كل طلب في «مسار». مخزن الاستجابات أصغر ما يمكن (لا نقرأ المحتوى).
+    /// </summary>
+    private async Task WatchBlockedAsync(CoreWebView2 core)
+    {
+        try
+        {
+            void Count(string what)
+            {
+                Blocked++;
+                if (BlockedLog.Count < 50) BlockedLog.Add(what);
+                if (!_blockedQueued && !IsDisposed)
+                {
+                    _blockedQueued = true;
+                    BeginInvoke(() => { _blockedQueued = false; RenderBar(); });
+                }
+            }
+            // محجوب: الطلب يفشل بـ ERR_BLOCKED_BY_CLIENT
+            core.GetDevToolsProtocolEventReceiver("Network.loadingFailed").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                if (SiteWeb.IsBlockedByClient(e.ParameterObjectAsJson)) Count("blocked");
+                else if (NetLog.Count < 30) NetLog.Add("fail " + Short(e.ParameterObjectAsJson));
+            };
+            // أو مستبدَل: سكربتات الإعلانات (مثل adsbygoogle وgpt) يُستبدل بها ملف فارغ من داخل المانع حتى لا تنكسر الصفحة
+            core.GetDevToolsProtocolEventReceiver("Network.requestWillBeSent").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                if (SiteWeb.IsRedirectedByBlocker(e.ParameterObjectAsJson)) Count("redirected");
+                else if (NetLog.Count < 30 && e.ParameterObjectAsJson.Contains("redirectResponse", StringComparison.Ordinal)) NetLog.Add("redir " + Short(e.ParameterObjectAsJson));
+            };
+            await core.CallDevToolsProtocolMethodAsync("Network.enable", "{\"maxTotalBufferSize\":65536,\"maxResourceBufferSize\":32768}");
+        }
+        catch (Exception ex) { Log.Error("sites blocked counter", ex); }
+    }
+
+    private bool _blockedQueued;
+
+    /// <summary>حالة مانع الإعلانات للرابط: on، أو site (مستثنى)، أو off (متوقف عمومًا)، أو "" (غير متاح).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<string, string>? AdState { get; set; }
+
+    /// <summary>اسم الـVPN المفعّل للمواقع (Cloudflare WARP أو عنوان البروكسي)، أو null.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? VpnName { get; set; }
+
+    /// <summary>بروكسي الـVPN لا يرد (آخر صفحة فشلت وفحص المنفذ فشل).</summary>
+    public bool VpnDown { get; private set; }
+
+    /// <summary>عنوان البروكسي لفحص «لا يستجيب».</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string? VpnProxy { get; set; }
+
+    private string? _lastTarget;
+    private bool _allowErrorPage;
+    private bool _onErrorPage;
+
+    /// <summary>روابط صفحة الخطأ: https://masar.invalid/retry أو /settings (لا تخرج للإنترنت أبدًا).</summary>
+    private static bool IsMasarLink(string uri) =>
+        Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Host.Equals("masar.invalid", StringComparison.OrdinalIgnoreCase);
+
+    private void OnMasarLink(string uri)
+    {
+        string path = new Uri(uri).AbsolutePath.Trim('/');
+        if (path == "retry" && _lastTarget != null) { VpnDown = false; RenderBar(); Navigate(_lastTarget); }
+        else if (path == "settings") BarMessage?.Invoke("{\"t\":\"settings\"}");
+    }
+
+    private async Task CheckVpnAsync(string url)
+    {
+        if (VpnProxy == null) return;
+        bool alive = await SiteVpn.PortOpenAsync(VpnProxy);
+        if (IsDisposed || _web.CoreWebView2 == null) return;
+        if (alive) { if (VpnDown) { VpnDown = false; RenderBar(); } return; }
+        Log.Info("sites vpn not responding");
+        VpnDown = true;
+        RenderBar();
+        ShowVpnError(url);
+    }
+
+    /// <summary>صفحة «الـVPN لا يستجيب» مكان الموقع: الموقع لا يُفتح بدون VPN من تلقاء نفسه.</summary>
+    private void ShowVpnError(string url)
+    {
+        var p = Theme.Current;
+        string H(Color c) => "#" + c.R.ToString("x2") + c.G.ToString("x2") + c.B.ToString("x2");
+        string host = System.Net.WebUtility.HtmlEncode(SiteTools.HostOf(url));
+        string name = System.Net.WebUtility.HtmlEncode(VpnName ?? "VPN");
+        string html = $$"""
+            <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>VPN لا يستجيب</title><style>
+            body{margin:0;height:100vh;display:grid;place-items:center;background:{{H(p.Back)}};color:{{H(p.Text)}};font:14px/1.8 "Segoe UI",Tahoma,sans-serif}
+            .c{max-width:460px;text-align:center;padding:24px}
+            .i{width:64px;height:64px;border-radius:18px;margin:0 auto 14px;display:grid;place-items:center;background:{{H(p.Panel)}};border:1px solid {{H(p.Border)}};color:{{H(p.Danger)}};font-size:30px}
+            h1{font-size:19px;color:{{H(p.Strong)}};margin:0 0 6px;font-weight:600}
+            p{margin:0 0 18px;color:{{H(p.Muted)}}}
+            a{display:inline-block;margin:0 4px;padding:8px 18px;border-radius:9px;text-decoration:none;font-weight:500;border:1px solid {{H(p.Border)}};color:{{H(p.Text)}};background:{{H(p.Panel)}}}
+            a.pri{background:{{H(p.Accent)}};border-color:{{H(p.Accent)}};color:#fff}
+            </style></head><body><div class="c"><div class="i">!</div>
+            <h1>الـVPN لا يستجيب</h1>
+            <p>لم يُفتح «{{host}}» لأن «{{name}}» متوقف أو غير متصل. شغّل برنامج الـVPN ثم أعد المحاولة، أو غيّر الإعداد.</p>
+            <a class="pri" href="https://masar.invalid/retry">أعد المحاولة</a><a href="https://masar.invalid/settings">إعدادات المتصفح</a>
+            </div></body></html>
+            """;
+        _allowErrorPage = true;
+        try { _web.CoreWebView2.NavigateToString(html); } catch (Exception ex) { _allowErrorPage = false; Log.Error("sites vpn page", ex); }
     }
 
     private static string SafeScheme(string uri)
@@ -161,7 +298,7 @@ internal sealed class SiteBrowser : UserControl
         if (core != null)
         {
             string src = core.Source ?? "";
-            if (src.Length > 0 && !src.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) Url = src;
+            if (src.Length > 0 && !src.StartsWith("about:", StringComparison.OrdinalIgnoreCase) && !src.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) Url = src;
             Title = core.DocumentTitle ?? "";
         }
         RenderBar();
@@ -179,7 +316,10 @@ internal sealed class SiteBrowser : UserControl
             canBack = core?.CanGoBack ?? false,
             canFwd = core?.CanGoForward ?? false,
             saved = st.Saved ? new { g = st.Group ?? "" } : null,
-            fav = st.Fav
+            fav = st.Fav,
+            blocked = Blocked,
+            shield = AdState?.Invoke(Url) ?? "",
+            vpn = VpnName == null ? null : new { st = VpnDown ? "down" : "on", n = VpnName }
         });
     }
 

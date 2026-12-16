@@ -632,6 +632,7 @@ internal sealed partial class MainForm
     {
         if (t.View is { IsDisposed: false } v) return v;
         v = new SiteBrowser { Dock = DockStyle.Fill, Visible = false };
+        ConfigureSiteBrowser(v);
         v.SavedState = url =>
         {
             var s = _library.Sites.FirstOrDefault(x => SiteTools.SameUrl(x.Url, url));
@@ -766,6 +767,13 @@ internal sealed partial class MainForm
                     ShowSiteMoreMenu(t, v, v.BarPointToScreen(x, y));
                     break;
                 }
+            case "shield":
+                {
+                    int x = m.TryGetProperty("x", out var xv) ? xv.GetInt32() : 0, y = m.TryGetProperty("y", out var yv) ? yv.GetInt32() : 0;
+                    ShowShieldPopup(v, v.BarPointToScreen(x, y));
+                    break;
+                }
+            case "settings": OpenBrowserSettings(); break;
         }
     }
 
@@ -782,6 +790,8 @@ internal sealed partial class MainForm
         menu.Items.Add(Item("تصغير", () => v.Zoom -= 0.1, display: "Ctrl+-"));
         menu.Items.Add(Item($"الحجم الأصلي ({Math.Round(v.Zoom * 100)}٪)", () => v.Zoom = 1, display: "Ctrl+0"));
         menu.Items.Add(Item("طباعة…", v.Print, display: "Ctrl+P"));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Item("إعدادات المتصفح…", OpenBrowserSettings));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("إغلاق التبويب", () => CloseSiteTab(_siteTabs.IndexOf(t)), display: "Ctrl+W"));
         menu.Closed += (_, _) => BeginInvoke(() => menu.Dispose());
@@ -812,6 +822,7 @@ internal sealed partial class MainForm
     {
         if (!SiteTools.IsAllowed(url)) return;
         var b = new SiteBrowser();
+        ConfigureSiteBrowser(b);
         b.SavedState = u =>
         {
             var s = _library.Sites.FirstOrDefault(x => SiteTools.SameUrl(x.Url, u));
@@ -830,6 +841,12 @@ internal sealed partial class MainForm
                 b.RenderBar();
             }
             else if (kind == "window") { OpenUrlInSiteTab(b.Url, b.Title); w.Close(); Activate(); }
+            else if (kind == "shield")
+            {
+                var root = JsonDocument.Parse(msg).RootElement;
+                ShowShieldPopup(b, b.BarPointToScreen(root.GetProperty("x").GetInt32(), root.GetProperty("y").GetInt32()));
+            }
+            else if (kind == "settings") OpenBrowserSettings();
             else if (kind == "more")
             {
                 var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
@@ -890,6 +907,8 @@ internal sealed partial class MainForm
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(With(Item("استورد مفضلات Edge أو Chrome…", ImportBrowserBookmarks), "import"));
         menu.DropDownItems.Add(With(Item("صدّر مواقعي إلى ملف…", ExportSites), "export"));
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add(With(Item("إعدادات المتصفح (مانع الإعلانات وVPN)…", OpenBrowserSettings), "shield"));
     }
 
     private Bitmap SiteLetterBitmap(string letter, Color back)
@@ -938,6 +957,10 @@ internal sealed partial class MainForm
                 break;
             case "import":
                 g.DrawLine(pen, P(12, 4), P(12, 15)); g.DrawLines(pen, new[] { P(7, 10), P(12, 15), P(17, 10) }); g.DrawLine(pen, P(4, 20), P(20, 20));
+                break;
+            case "shield":
+                g.DrawPolygon(pen, new[] { P(12, 3), P(19, 6), P(19, 11), P(16.5f, 17), P(12, 21), P(7.5f, 17), P(5, 11), P(5, 6) });
+                g.DrawLines(pen, new[] { P(9, 12), P(11, 14), P(15, 10) });
                 break;
             case "export":
                 g.DrawLine(pen, P(12, 15), P(12, 4)); g.DrawLines(pen, new[] { P(7, 9), P(12, 4), P(17, 9) }); g.DrawLine(pen, P(4, 20), P(20, 20));

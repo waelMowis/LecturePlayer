@@ -157,6 +157,63 @@ body.barmode{background:var(--th-panel)}
 .addr .nm{margin-left:auto;direction:rtl;font-size:12px;color:var(--th-muted);background:var(--th-back);border:1px solid var(--th-border);border-radius:10px;padding:0 8px;height:22px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:none}
 .load{position:absolute;bottom:-1px;right:0;height:2px;width:38%;background:var(--th-accent);animation:ld 1.2s ease-in-out infinite}
 @keyframes ld{0%{right:0;width:10%}50%{width:38%}100%{right:100%;width:10%}}
+
+/* ================= درع مانع الإعلانات والـVPN في الشريط ================= */
+.ib.shield{position:relative;color:var(--th-success)}
+.ib.shield.off{color:var(--th-muted)}
+.ib.shield .n{position:absolute;top:1px;left:0;min-width:16px;height:15px;border-radius:8px;padding:0 4px;background:var(--th-success);color:var(--th-window);font-size:10px;line-height:15px;font-weight:600;text-align:center;direction:ltr}
+html[data-theme-dark="0"] .ib.shield .n{color:#fff}
+.addr .vpn{direction:rtl;flex:none;height:22px;border-radius:11px;padding:0 9px;display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--th-success);background:color-mix(in srgb,var(--th-success) 14%,transparent);border:1px solid color-mix(in srgb,var(--th-success) 35%,transparent);cursor:pointer}
+.addr .vpn i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.addr .vpn.down{color:var(--th-danger);background:color-mix(in srgb,var(--th-danger) 12%,transparent);border-color:color-mix(in srgb,var(--th-danger) 35%,transparent)}
+.addr .vpn.wait{color:var(--th-muted);background:var(--th-back);border-color:var(--th-border)}
+
+/* ================= لوحة الدرع (نافذة صغيرة تحت الزر) ================= */
+body.popmode{background:var(--th-panel)}
+.pop{min-height:100vh;border:1px solid var(--th-border);border-radius:12px;background:var(--th-panel);padding:14px 16px;display:flex;flex-direction:column;gap:11px;overflow:hidden}
+.pop .hd{display:flex;align-items:center;gap:9px}
+.pop .hd .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--th-success) 14%,transparent);color:var(--th-success);flex:none}
+.pop .hd .ic.off{background:var(--th-back);color:var(--th-muted)}
+.pop .hd b{display:block;color:var(--th-strong);font-size:14px;font-weight:600}
+.pop .hd span{display:block;color:var(--th-muted);font-size:12px;direction:ltr;text-align:right}
+.pop .big{display:flex;align-items:baseline;gap:8px;padding:10px 12px;border-radius:10px;background:var(--th-back);border:1px solid var(--th-border)}
+.pop .big strong{font-size:26px;color:var(--th-strong);font-weight:600;line-height:1}
+.pop .big em{font-style:normal;color:var(--th-text);font-size:12.5px}
+.pop .ln{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--th-text)}
+.pop .ln .dot{width:8px;height:8px;border-radius:50%;background:var(--th-muted);flex:none}
+.pop .ln .dot.g{background:var(--th-success)}.pop .ln .dot.r{background:var(--th-danger)}
+.pop .note{font-size:11.5px;color:var(--th-muted)}
+.pop .lnk{border:0;background:none;padding:2px 0 0;color:var(--live);font-size:12.5px;text-align:start;margin-top:auto;align-self:flex-start}
+.pop .lnk:hover{text-decoration:underline}
+.sw{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;width:100%;text-align:start;font-size:13px;color:var(--th-text)}
+.sw .tx{flex:1}
+.sw .tx small{display:block;color:var(--th-muted);font-size:11.5px}
+.sw i{width:36px;height:20px;border-radius:10px;background:var(--th-input-border);position:relative;flex:none;transition:background .15s}
+.sw i::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:right .15s}
+.sw.on i{background:var(--th-accent)}
+.sw.on i::after{right:18px}
+
+/* ================= إعدادات المتصفح ================= */
+.bs{gap:10px}
+.bs .sec{border:1px solid var(--th-border);border-radius:11px;padding:11px 13px;background:var(--th-back);display:flex;flex-direction:column;gap:8px}
+.bs .sec h3{margin:0;font-size:13.5px;color:var(--th-strong);font-weight:600;display:flex;align-items:center;gap:7px}
+.bs .sec h3 svg{width:17px;height:17px;color:var(--th-accent)}
+.bs .chips{display:flex;flex-wrap:wrap;gap:6px}
+.bs .chip{height:24px;border-radius:12px;border:1px solid var(--th-border);background:var(--th-panel);display:flex;align-items:center;gap:4px;padding:0 4px 0 9px;font-size:12px;color:var(--th-text);direction:ltr}
+.bs .chip button{border:0;background:none;color:var(--th-muted);width:18px;height:18px;border-radius:9px;padding:0;font-size:11px}
+.bs .chip button:hover{background:var(--th-panel-light);color:var(--th-strong)}
+.opt{display:flex;align-items:flex-start;gap:9px;border:1px solid var(--th-border);border-radius:9px;padding:8px 10px;background:var(--th-panel);cursor:pointer;width:100%;text-align:start;font-size:13px;color:var(--th-text)}
+.opt.on{border-color:var(--th-accent);box-shadow:0 0 0 2px var(--tint)}
+.opt .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--th-input-border);flex:none;margin-top:2px;display:grid;place-items:center}
+.opt.on .rd{border-color:var(--th-accent)}
+.opt.on .rd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--th-accent)}
+.opt .tx{flex:1;display:flex;flex-direction:column;gap:3px}
+.opt .tx b{font-weight:500;color:var(--th-strong)}
+.opt .tx small{color:var(--th-muted);font-size:11.5px}
+.opt .tx small.ok{color:var(--th-success)}.opt .tx small.bad{color:var(--th-danger)}
+.opt .inp{height:32px;margin-top:3px}
+.bs .tst{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--th-muted)}
+.bs .tst .ok{min-height:0}
 </style>
 </head>
 <body>
@@ -197,6 +254,10 @@ const I = {
   link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',
   pen: '<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  shieldOff: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6z"/><path d="M4 4l16 16"/></svg>',
+  vpn: '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>',
+  dns: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9"/><path d="M15 17l2 2 4-4"/></svg>',
   del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
 };
 
@@ -490,14 +551,28 @@ function wireDlg() {
 }
 
 // ============================== شريط التصفح ==============================
-let B = { url: '', loading: false, canBack: false, canFwd: false, saved: null, fav: false, editing: false };
+let B = { url: '', loading: false, canBack: false, canFwd: false, saved: null, fav: false, editing: false, shield: '', blocked: 0, vpn: null };
 function addrHtml() {
   let u = B.url || '';
   let secure = false, host = u, rest = '';
   try { const x = new URL(u); secure = x.protocol === 'https:'; host = x.host; rest = (x.pathname === '/' ? '' : x.pathname) + x.search + x.hash; } catch (e) { }
   try { rest = decodeURI(rest); } catch (e) { }
   return (secure ? I.lock : I.open) + `<span class="u" title="${esc(u)}"><b>${esc(host)}</b>${esc(rest)}</span>` +
-    (B.saved ? `<span class="nm">في مواقعي${B.saved.g ? ' · ' + bidi(B.saved.g) : ''}</span>` : '');
+    (B.saved ? `<span class="nm">في مواقعي${B.saved.g ? ' · ' + bidi(B.saved.g) : ''}</span>` : '') + vpnChip();
+}
+// VPN: يظهر فقط إذا كان مفعّلًا (on = متصل، down = لا يستجيب، wait = جارٍ الاتصال)
+function vpnChip() {
+  if (!B.vpn) return '';
+  const st = B.vpn.st || 'on';
+  const txt = st === 'down' ? 'VPN لا يستجيب' : st === 'wait' ? 'VPN…' : 'VPN';
+  return `<span class="vpn ${st === 'on' ? '' : st}" data-a="shield" title="${st === 'down' ? 'بروكسي الـVPN لا يرد: اضغط للتفاصيل' : 'المواقع تمر عبر ' + esc(B.vpn.n || 'VPN')}"><i></i>${txt}</span>`;
+}
+function shieldBtn() {
+  if (!B.shield) return '';
+  const on = B.shield === 'on';
+  const n = on && B.blocked > 0 ? `<span class="n">${B.blocked > 99 ? '99+' : B.blocked}</span>` : '';
+  const tip = on ? (B.blocked > 0 ? `مانع الإعلانات: حُجب ${B.blocked} في هذه الصفحة` : 'مانع الإعلانات يعمل') : B.shield === 'site' ? 'مانع الإعلانات متوقف في هذا الموقع' : 'مانع الإعلانات متوقف';
+  return `<button class="ib shield${on ? '' : ' off'}" data-a="shield" title="${tip}">${on ? I.shield : I.shieldOff}${n}</button>`;
 }
 function barView() {
   return `<div class="bbar">
@@ -505,6 +580,7 @@ function barView() {
    <button class="ib${B.canFwd ? '' : ' dim'}" data-a="fwd" title="تقدّم (Alt+→)">${I.fwd}</button>
    <button class="ib" data-a="reload" title="إعادة التحميل (F5)">${I.reload}</button>
    <div class="addr" id="addr" data-a="edit">${B.editing ? `${I.globe}<input id="addrin" value="${esc(B.url)}" spellcheck="false" autocomplete="off">` : addrHtml()}</div>
+   ${shieldBtn()}
    <button class="ib star${B.saved && B.fav ? ' y' : ''}" data-a="star" title="${!B.saved ? 'احفظ الصفحة في مواقعي' : B.fav ? 'في المفضلة: اضغط لإزالتها' : 'أضف إلى المفضلة'}">${I.star}</button>
    <button class="ib box" data-a="window" title="افتح في نافذة مستقلة">${I.win}</button>
    <button class="ib box" data-a="more" title="المزيد">${I.dots}</button>
@@ -523,6 +599,7 @@ function wireBar() {
     if (a === 'edit') { if (!B.editing) { B.editing = true; renderBar(); } return; }
     if ((a === 'back' && !B.canBack) || (a === 'fwd' && !B.canFwd)) return;
     if (a === 'more') { const r = t.getBoundingClientRect(); post({ t: 'more', x: Math.round(r.left), y: Math.round(r.bottom) }); return; }
+    if (a === 'shield') { const r = (document.querySelector('.ib.shield') || t).getBoundingClientRect(); post({ t: 'shield', x: Math.round(r.right), y: Math.round(r.bottom) }); return; }
     post({ t: a });
   });
   document.addEventListener('keydown', e => {
@@ -531,6 +608,95 @@ function wireBar() {
     if (e.key === 'Escape') { e.preventDefault(); B.editing = false; renderBar(); post({ t: 'focus' }); }
   });
   document.addEventListener('focusout', e => { if (e.target.id === 'addrin') setTimeout(() => { if (B.editing) { B.editing = false; renderBar(); } }, 120); });
+}
+
+// ============================== لوحة الدرع ==============================
+// P.on: الحجب يعمل في هذا الموقع، P.global: الحجب مفعّل عمومًا، P.vpn: {st, n} أو null
+let P = { host: '', blocked: 0, on: true, global: true, vpn: null };
+// النص بعد الرقم الكبير، بتمييز العدد العربي
+function blockedLabel(n) {
+  if (n === 0) return 'لم يُحجب شيء في هذه الصفحة بعد';
+  if (n === 1) return 'إعلان أو متتبع حُجب في هذه الصفحة';
+  if (n === 2) return 'إعلانان أو متتبعان حُجبا في هذه الصفحة';
+  if (n <= 10) return 'إعلانات ومتتبعات حُجبت في هذه الصفحة';
+  return 'إعلانًا ومتتبعًا حُجبت في هذه الصفحة';
+}
+function popView() {
+  const active = P.global && P.on;
+  const vpnLine = !P.vpn ? '<span class="dot"></span>VPN غير مفعّل للمواقع'
+    : P.vpn.st === 'down' ? `<span class="dot r"></span>VPN لا يستجيب (${esc(P.vpn.n)}): المواقع لا تُفتح حتى يعود`
+    : `<span class="dot g"></span>المواقع تمر عبر ${esc(P.vpn.n)}`;
+  return `<div class="pop">
+   <div class="hd"><span class="ic${active ? '' : ' off'}">${active ? I.shield : I.shieldOff}</span><div><b>مانع الإعلانات</b><span>${esc(P.host)}</span></div></div>
+   ${active ? `<div class="big"><strong>${P.blocked}</strong><em>${blockedLabel(P.blocked)}</em></div>`
+      : `<div class="big"><em>${P.global ? 'الحجب متوقف في هذا الموقع بطلبك.' : 'مانع الإعلانات متوقف في كل المواقع من إعدادات المتصفح.'}</em></div>`}
+   ${P.global ? `<button class="sw${P.on ? ' on' : ''}" data-a="site"><span class="tx">احجب الإعلانات في هذا الموقع<small>${P.on ? 'أوقفه إن ظهر خلل في الموقع؛ تُعاد الصفحة' : 'يُحفظ هذا الاستثناء ويتزامن مع أجهزتك'}</small></span><i></i></button>` : ''}
+   <div class="ln">${vpnLine}</div>
+   <button class="lnk" data-a="settings">إعدادات المتصفح…</button>
+  </div>`;
+}
+function renderPop() { document.getElementById('root').innerHTML = popView(); }
+window.masarSitesPopHeight = () => { const p = document.querySelector('.pop'); if (!p) return 0; p.style.minHeight = '0'; const h = Math.ceil(p.getBoundingClientRect().height); p.style.minHeight = ''; return h; };
+function wirePop() {
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    if (t.dataset.a === 'site') { P.on = !P.on; renderPop(); post({ t: 'site', on: P.on }); return; }
+    post({ t: t.dataset.a });
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') post({ t: 'close' }); });
+}
+
+// ============================== إعدادات المتصفح ==============================
+// W: ad, allow[], vpn (off|warp|custom), proxy, warp {st: ok|missing|wait, port}, dns, test {st, txt}
+let W = { ad: true, allow: [], vpn: 'off', proxy: '', warp: { st: 'wait', port: 40000 }, dns: true, test: null, err: '' };
+function bsView() {
+  const opt = (k, title, sub, extra) => `<button class="opt${W.vpn === k ? ' on' : ''}" data-a="vpn" data-k="${k}"><span class="rd"></span><span class="tx"><b>${title}</b>${sub}${extra || ''}</span></button>`;
+  const warpSub = W.warp.st === 'ok' ? `<small class="ok">✓ برنامج WARP يعمل في وضع البروكسي على المنفذ ${W.warp.port}</small>`
+    : W.warp.st === 'missing' ? '<small class="bad">لم يُعثر على WARP في وضع البروكسي. ثبّته من موقع Cloudflare ثم اختر فيه وضع «Proxy».</small>'
+    : '<small>مجاني وسريع. يحتاج برنامج Cloudflare WARP على جهازك في وضع «Proxy».</small>';
+  const test = W.test ? `<span class="ok${W.test.st === 'bad' ? ' bad' : W.test.st === 'wait' ? ' wait' : ''}">${esc(W.test.txt)}</span>` : '';
+  return `<div class="dlg bs">
+   <h2>${I.shield}إعدادات المتصفح<button class="x" data-a="cancel" title="إغلاق (Esc)">✕</button></h2>
+   <div class="sec">
+     <h3>${I.shield}مانع الإعلانات</h3>
+     <button class="sw${W.ad ? ' on' : ''}" data-a="ad"><span class="tx">احجب الإعلانات والمتتبعات في المواقع<small>uBlock Origin Lite · قوائم EasyList وEasyPrivacy والقوائم العربية</small></span><i></i></button>
+     <div class="help">المواقع المستثناة (يتزامن مع أجهزتك):</div>
+     <div class="chips">${W.allow.length ? W.allow.map(h => `<span class="chip">${esc(h)}<button data-a="unallow" data-h="${esc(h)}" title="أعد الحجب في ${esc(h)}">✕</button></span>`).join('') : '<span class="help">لا يوجد</span>'}</div>
+   </div>
+   <div class="sec">
+     <h3>${I.vpn}VPN للمواقع</h3>
+     ${opt('off', 'بدون VPN', '<small>المواقع تتصل مباشرة كعادتها.</small>')}
+     ${opt('warp', 'Cloudflare WARP', warpSub)}
+     ${opt('custom', 'VPN أو بروكسي خاص بك', '<small>عنوان البروكسي المحلي من برنامج الـVPN، مثل socks5://127.0.0.1:1080</small>',
+       W.vpn === 'custom' ? `<span class="inp ltr"><input id="proxy" value="${esc(W.proxy)}" placeholder="socks5://127.0.0.1:1080" autocomplete="off" spellcheck="false"></span>` : '')}
+     <div class="tst"><button class="gbtn" data-a="test"${W.vpn === 'off' ? ' disabled style="opacity:.5;cursor:default"' : ''}>اختبر الاتصال</button>${test}</div>
+   </div>
+   <div class="sec">
+     <button class="sw${W.dns ? ' on' : ''}" data-a="dns"><span class="tx">DNS آمن (Cloudflare)<small>يتخطى حجب المواقع عبر DNS ويخفي ما تتصفحه عن مزود الإنترنت</small></span><i></i></button>
+   </div>
+   <span class="help">${W.err ? `<span class="ok bad">${esc(W.err)}</span>` : 'تغيير الـVPN أو DNS يعيد فتح تبويبات المواقع. استخدام الـVPN مسؤوليتك وفق أنظمة بلدك.'}</span>
+   <div class="dact"><button class="gbtn pri" data-a="save">حفظ</button><button class="gbtn" data-a="cancel">إلغاء</button></div>
+  </div>`;
+}
+function renderBs() { document.getElementById('root').innerHTML = bsView(); }
+function wireBs() {
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a;
+    const px = document.getElementById('proxy'); if (px) W.proxy = px.value;
+    if (a === 'ad') { W.ad = !W.ad; renderBs(); return; }
+    if (a === 'dns') { W.dns = !W.dns; renderBs(); return; }
+    if (a === 'unallow') { W.allow = W.allow.filter(h => h !== t.dataset.h); renderBs(); return; }
+    if (a === 'vpn') { if (W.vpn !== t.dataset.k) { W.vpn = t.dataset.k; W.test = null; W.err = ''; renderBs(); const p = document.getElementById('proxy'); if (p) p.focus(); } return; }
+    if (a === 'test') { if (W.vpn === 'off') return; W.test = { st: 'wait', txt: 'جارٍ الاختبار…' }; renderBs(); post({ t: 'test', vpn: W.vpn, proxy: W.proxy }); return; }
+    if (a === 'save') { post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns }); return; }
+    if (a === 'cancel') post({ t: 'cancel' });
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'proxy') { W.proxy = e.target.value; W.err = ''; } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); post({ t: 'cancel' }); }
+    if (e.key === 'Enter' && e.target.id === 'proxy') { e.preventDefault(); post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns }); }
+  });
 }
 
 // ============================== من «مسار» ==============================
@@ -546,6 +712,10 @@ window.masarSites = data => {
       refreshPreview();
     }
     if (data.err !== undefined) { D.err = data.err; const m = document.getElementById('meta'); if (m) { m.className = data.err ? 'ok bad' : 'ok'; m.textContent = data.err; } }
+  } else if (MODE === 'shield') {
+    Object.assign(P, data); renderPop();
+  } else if (MODE === 'bset') {
+    Object.assign(W, data); renderBs();
   } else if (MODE === 'bar') {
     const wasEditing = B.editing;
     Object.assign(B, data);
@@ -564,6 +734,8 @@ window.masarSitesCount = () => document.querySelectorAll('.card').length;
 
 if (MODE === 'add') { document.body.classList.add('dlgmode'); wireDlg(); }
 else if (MODE === 'bar') { document.body.classList.add('barmode'); wireBar(); }
+else if (MODE === 'shield') { document.body.classList.add('popmode'); wirePop(); }
+else if (MODE === 'bset') { document.body.classList.add('dlgmode'); wireBs(); }
 else wirePanel();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { post({ t: 'ready' }); });
 </script>

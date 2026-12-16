@@ -155,6 +155,26 @@ const PAGES = [
       "محفوظ في المفضلة": async page => { await page.evaluate(() => window.masarSites({ url: "https://learn.microsoft.com/ar-sa/dotnet/csharp/", canBack: true, canFwd: false, saved: { g: "برمجة" }, fav: true })); },
       "غير محفوظ + تحميل": async page => { await page.evaluate(() => window.masarSites({ url: "http://example.com/page?q=1", loading: true, saved: null, fav: false })); },
       "تعديل العنوان": async page => { await page.evaluate(() => window.masarSites({ loading: false })); await page.click("#addr"); },
+      "مانع الإعلانات + VPN": async page => { await page.evaluate(() => window.masarSites({ editing: false, url: "https://www.almaany.com/ar/dict/ar-ar/", shield: "on", blocked: 14, vpn: { st: "on", n: "Cloudflare WARP" }, saved: { g: "لغة عربية" }, fav: false })); },
+      "الحجب متوقف + VPN لا يستجيب": async page => { await page.evaluate(() => window.masarSites({ shield: "site", blocked: 0, vpn: { st: "down", n: "Cloudflare WARP" } })); },
+    },
+  },
+  {
+    name: "sites-shield", url: "/sites/sites.html?v=shield",
+    ready: () => !!window.masarSites,
+    states: {
+      "يحجب + VPN": async page => { await page.evaluate(() => window.masarSites({ host: "www.almaany.com", blocked: 14, on: true, global: true, vpn: { st: "on", n: "Cloudflare WARP" } })); },
+      "متوقف في الموقع": async page => { await page.evaluate(() => window.masarSites({ blocked: 0, on: false, vpn: null })); },
+      "VPN لا يستجيب": async page => { await page.evaluate(() => window.masarSites({ blocked: 3, on: true, vpn: { st: "down", n: "socks5://127.0.0.1:1080" } })); },
+    },
+  },
+  {
+    name: "sites-bset", url: "/sites/sites.html?v=bset",
+    ready: () => !!window.masarSites,
+    states: {
+      "WARP": async page => { await page.evaluate(() => window.masarSites({ ad: true, allow: ["shamela.ws", "dorar.net"], vpn: "warp", warp: { st: "ok", port: 40000 }, dns: true, test: { st: "ok", txt: "✓ متصل · عنوانك الظاهر للمواقع 104.28.12.7 (DE)" } })); },
+      "بروكسي خاص + خطأ": async page => { await page.evaluate(() => window.masarSites({ vpn: "custom", proxy: "127.0.0.1", warp: { st: "missing", port: 40000 }, test: null, err: "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080" })); },
+      "بلا VPN": async page => { await page.evaluate(() => window.masarSites({ ad: false, allow: [], vpn: "off", err: "" })); },
     },
   },
   {

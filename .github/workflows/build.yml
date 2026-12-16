@@ -110,6 +110,15 @@ jobs:
       - name: المخططات (محرر drawio بدون نت)
         run: python tools/drawio/fetch-drawio.py Releases/_tools/drawio
 
+      - name: مانع الإعلانات (ذاكرة مؤقتة)
+        uses: actions/cache@v4
+        with:
+          path: Releases/_tools/ubol
+          key: ubol-${{ hashFiles('tools/ubol/fetch-ubol.py') }}
+
+      - name: مانع الإعلانات (uBlock Origin Lite بإصدار وبصمة مثبّتين)
+        run: python tools/ubol/fetch-ubol.py Releases/_tools/ubol
+
       - name: فحص إن البرنامج بيفتح (smoke test)
         shell: pwsh
         run: |
@@ -118,6 +127,8 @@ jobs:
           Copy-Item Releases/_tools/scratch smoke/scratch -Recurse -Force
           New-Item -ItemType Directory -Force smoke/Diagrams | Out-Null
           Copy-Item Releases/_tools/drawio smoke/Diagrams/drawio -Recurse -Force
+          New-Item -ItemType Directory -Force smoke/Browser | Out-Null
+          Copy-Item Releases/_tools/ubol smoke/Browser/ubol -Recurse -Force
           # فهرس إضافات VLC: زمن التهيئة بدونه، ثم بناؤه، ثم الزمن معه (يُقاس في كل بناء)
           foreach ($a in '--vlc-probe', '--vlc-cache', '--vlc-probe') {
             $v = Start-Process -FilePath smoke\LecturePlayer.exe -ArgumentList $a -PassThru -Wait -RedirectStandardOutput vlc-out.txt -RedirectStandardError vlc-err.txt
