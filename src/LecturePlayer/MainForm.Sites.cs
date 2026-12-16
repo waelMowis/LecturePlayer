@@ -631,6 +631,7 @@ internal sealed partial class MainForm
     private SiteBrowser EnsureSiteView(SiteTab t)
     {
         if (t.View is { IsDisposed: false } v) return v;
+        SiteWeb.Settings ??= () => _settings;
         v = new SiteBrowser { Dock = DockStyle.Fill, Visible = false };
         v.SavedState = url =>
         {
@@ -811,6 +812,7 @@ internal sealed partial class MainForm
     internal void OpenSiteWindow(string url, string title)
     {
         if (!SiteTools.IsAllowed(url)) return;
+        SiteWeb.Settings ??= () => _settings;
         var b = new SiteBrowser();
         b.SavedState = u =>
         {

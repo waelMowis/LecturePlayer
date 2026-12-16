@@ -1119,6 +1119,18 @@ public sealed class AppSettings
     public List<string> SitesCollapsed { get; set; } = new();
     /// <summary>تبويبات المواقع المفتوحة: تعود عند فتح البرنامج المرة القادمة (على هذا الجهاز).</summary>
     public List<SiteTabState> SiteTabs { get; set; } = new();
+    /// <summary>مانع الإعلانات في متصفح المواقع (uBlock Origin Lite) مفعّل. الاستثناءات لكل موقع في المكتبة (تتزامن).</summary>
+    public bool SitesAdBlock { get; set; } = true;
+    /// <summary>VPN للمواقع فقط: off، أو warp (برنامج Cloudflare WARP في وضع البروكسي المحلي)، أو custom (<see cref="SitesProxy"/>).</summary>
+    public string SitesVpn { get; set; } = "off";
+    /// <summary>بروكسي المستخدم للمواقع: http://مضيف:منفذ أو socks5://مضيف:منفذ (اسم المستخدم وكلمة المرور تُطلب عند أول اتصال).</summary>
+    public string SitesProxy { get; set; } = "";
+    /// <summary>منفذ البروكسي المحلي لبرنامج WARP (40000 افتراضيًا عنده).</summary>
+    public int SitesWarpPort { get; set; } = 40000;
+    /// <summary>DNS آمن (DNS عبر HTTPS) لمتصفح المواقع.</summary>
+    public bool SitesSecureDns { get; set; } = true;
+    /// <summary>نُقلت جلسات الدخول من ملف «sites» القديم (داخل بيئة البرنامج المشتركة) إلى بيئة المواقع المستقلة.</summary>
+    public bool SitesProfileMoved { get; set; }
 
     // ---------- تتبع المذاكرة (المرحلة 2) ----------
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>

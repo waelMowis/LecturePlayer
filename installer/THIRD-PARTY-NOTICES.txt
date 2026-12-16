@@ -30,6 +30,15 @@ languages removed). "draw.io" and its logo are trademarks of JGraph Ltd;
 Masar does not use them: the feature is called «المخططات» inside Masar.
 
 ------------------------------------------------------------
+uBlock Origin Lite  (Browser\ubol — مانع الإعلانات في «مواقعي»)
+https://github.com/uBlockOrigin/uBOL-home  (release 2026.1214.1444, Edge build)
+Source code: https://github.com/gorhill/uBlock  (platform/mv3)
+Copyright (C) Raymond Hill and contributors
+License: GNU General Public License v3.0 — Browser\ubol\LICENSE.txt
+The extension is distributed unmodified and runs as a separate component
+inside the sites browser profile.
+
+------------------------------------------------------------
 yt-dlp  (yt-dlp.exe)
 https://github.com/yt-dlp/yt-dlp
 License: The Unlicense (public domain)

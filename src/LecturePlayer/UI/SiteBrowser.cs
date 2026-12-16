@@ -7,7 +7,8 @@ namespace LecturePlayer.UI;
 
 /// <summary>
 /// موقع مفتوح داخل «مسار»: شريط التصفح (sites.html?v=bar) فوق صفحة الموقع نفسها.
-/// الموقع في ملف شخصي دائم «sites» (تبقى جلسات الدخول بين التشغيلات) منفصل عن يوديمي وعن صفحات البرنامج.
+/// الموقع في ملف شخصي دائم «sites» داخل بيئة متصفح مستقلة (<see cref="SiteWeb"/>: مانع الإعلانات والـVPN)،
+/// منفصل عن يوديمي وعن صفحات البرنامج، وتبقى جلسات الدخول بين التشغيلات.
 /// يفتح http وhttps فقط، والنوافذ الجديدة التي يطلبها الموقع تُفتح تبويبًا جديدًا في «مسار» (<see cref="NewWindow"/>).
 /// </summary>
 internal sealed class SiteBrowser : UserControl
@@ -56,11 +57,14 @@ internal sealed class SiteBrowser : UserControl
         _ = _bar.EnsureAsync();
         try
         {
-            var env = await UdemyWeb.EnvironmentAsync();
+            // بيئة مستقلة للمواقع: مانع الإعلانات والـVPN لها وحدها (SiteWeb)
+            var env = await SiteWeb.EnvironmentAsync();
             var opts = env.CreateCoreWebView2ControllerOptions();
-            opts.ProfileName = "sites";   // جلسات دخولك للمواقع تبقى على هذا الجهاز فقط
+            opts.ProfileName = SiteWeb.ProfileName;   // جلسات دخولك للمواقع تبقى على هذا الجهاز فقط
             await _web.EnsureCoreWebView2Async(env, opts);
             var core = _web.CoreWebView2;
+            Extension = await SiteWeb.EnsureExtensionAsync(core.Profile);
+            await WatchBlockedAsync(core);
             var s = core.Settings;
             s.AreDevToolsEnabled = false;
             s.IsStatusBarEnabled = true;
@@ -70,6 +74,7 @@ internal sealed class SiteBrowser : UserControl
             {
                 if (!SiteTools.IsAllowed(e.Uri)) { e.Cancel = true; Log.Info("sites blocked navigation: " + SafeScheme(e.Uri)); return; }
                 Loading = true;
+                Blocked = 0;
                 Fire();
             };
             core.NavigationCompleted += (_, e) => { Loading = false; Fire(); };
@@ -95,6 +100,37 @@ internal sealed class SiteBrowser : UserControl
             _starting = false;
         }
     }
+
+    /// <summary>مانع الإعلانات المحمّل في ملف المواقع، أو null.</summary>
+    public CoreWebView2BrowserExtension? Extension { get; private set; }
+
+    /// <summary>عدد الطلبات التي حجبها مانع الإعلانات في الصفحة الحالية.</summary>
+    public int Blocked { get; private set; }
+
+    /// <summary>
+    /// العدّاد: الطلب الذي يحجبه مانع الإعلانات يفشل بـ ERR_BLOCKED_BY_CLIENT، ونراه من بروتوكول المطورين (Network.loadingFailed)
+    /// دون أي عمل على كل طلب في «مسار». مخزن الاستجابات أصغر ما يمكن (لا نقرأ المحتوى).
+    /// </summary>
+    private async Task WatchBlockedAsync(CoreWebView2 core)
+    {
+        try
+        {
+            core.GetDevToolsProtocolEventReceiver("Network.loadingFailed").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                if (!SiteWeb.IsBlockedByClient(e.ParameterObjectAsJson)) return;
+                Blocked++;
+                if (!_blockedQueued && !IsDisposed)
+                {
+                    _blockedQueued = true;
+                    BeginInvoke(() => { _blockedQueued = false; RenderBar(); });
+                }
+            };
+            await core.CallDevToolsProtocolMethodAsync("Network.enable", "{\"maxTotalBufferSize\":65536,\"maxResourceBufferSize\":32768}");
+        }
+        catch (Exception ex) { Log.Error("sites blocked counter", ex); }
+    }
+
+    private bool _blockedQueued;
 
     private static string SafeScheme(string uri)
     {
@@ -179,7 +215,8 @@ internal sealed class SiteBrowser : UserControl
             canBack = core?.CanGoBack ?? false,
             canFwd = core?.CanGoForward ?? false,
             saved = st.Saved ? new { g = st.Group ?? "" } : null,
-            fav = st.Fav
+            fav = st.Fav,
+            blocked = Blocked
         });
     }
 

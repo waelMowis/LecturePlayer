@@ -265,6 +265,15 @@
     <Error Condition="!Exists('$(LpStaging)\Diagrams\drawio\index.html') or !Exists('$(LpStaging)\Diagrams\diagrams.html')" Text="«المخططات» (drawio) ماتضافتش للمثبّت" />
     <Message Importance="high" Text="✓ «المخططات» (محرر المخططات بدون نت) اتضافت للمثبّت" />
 
+    <!-- مانع الإعلانات في متصفح «مواقعي»: uBlock Origin Lite (GPLv3) كما هو، بإصدار وبصمة مثبّتين -->
+    <Exec Command="python &quot;$(LpRoot)\tools\ubol\fetch-ubol.py&quot; &quot;$(LpToolsCache)\ubol&quot;" />
+    <ItemGroup>
+      <LpUbolFiles Include="$(LpToolsCache)\ubol\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LpUbolFiles)" DestinationFiles="@(LpUbolFiles->'$(LpStaging)\Browser\ubol\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(LpStaging)\Browser\ubol\manifest.json')" Text="مانع الإعلانات (uBlock Origin Lite) ماتضافش للمثبّت" />
+    <Message Importance="high" Text="✓ مانع الإعلانات (uBlock Origin Lite) اتضاف للمثبّت" />
+
     <Copy Condition="Exists('$(LpToolsCache)\yt-dlp.exe')" SourceFiles="$(LpToolsCache)\yt-dlp.exe" DestinationFolder="$(LpStaging)" />
     <Copy Condition="Exists('$(LpToolsCache)\deno.exe')" SourceFiles="$(LpToolsCache)\deno.exe" DestinationFolder="$(LpStaging)" />
     <Copy SourceFiles="$(LpRoot)\installer\THIRD-PARTY-NOTICES.txt" DestinationFolder="$(LpStaging)" Condition="Exists('$(LpRoot)\installer\THIRD-PARTY-NOTICES.txt')" />
