@@ -118,6 +118,7 @@ internal sealed partial class MainForm
             ThemeManager.Apply(oldTheme);
 
             // ST-05: الاستيراد من ملف المفضلات: المجلد مجموعة، والمكرر مرة واحدة، وملفات الجهاز لا
+            Dialogs.SmokeAnswer = true;
             var bmTree = BrowserImport.ReadChromium(bmFile);
             var empty = new HashSet<string>();
             ImportFlat(BrowserImport.Flatten(bmTree, empty, keepTree: true), skipDup: true);
