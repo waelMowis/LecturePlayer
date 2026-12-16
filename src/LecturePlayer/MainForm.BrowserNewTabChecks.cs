@@ -309,9 +309,12 @@ internal sealed partial class MainForm
             Check(VpnEngine.Current == VpnEngine.State.On && VpnEngine.Engine == "warp" && VpnEngine.Ip.Length > 0, $"BR-14 WARP on: {VpnEngine.Current} {VpnEngine.Engine} {VpnEngine.Ip} {VpnEngine.Error}");
             Check(_settings.SitesVpn == "builtin" && _settings.SitesVpnConsent, "BR-14 setting saved + consent");
             Check(Until(() => SiteShown && ActiveSiteTab?.View is { Ready: true } v14 && SiteWeb.ActiveArgs?.Contains("--proxy-server=socks5://127.0.0.1:", StringComparison.Ordinal) == true, 30_000), "BR-14 browser restarted with the VPN: " + SiteWeb.ActiveArgs);
+            Pump(1500);   // التبويب يُعاد فتحه برابطه بعد إعادة التشغيل: ننتظره ثم نفتح صفحة الفحص
             var b14 = ActiveSiteTab!.View!;
+            Until(() => !b14.Loading, 15_000);
             b14.Navigate(SiteVpn.TraceUrl);
-            Check(Until(() => !b14.Loading && Unq(Eval(b14.WebForTest.CoreWebView2, "document.body ? document.body.innerText : ''")).Contains("warp=on"), 30_000),
+            var nextTry = DateTime.UtcNow.AddSeconds(4);
+            Check(Until(() => { if (DateTime.UtcNow > nextTry && !b14.Loading && !(b14.Url ?? "").Contains("cdn-cgi/trace")) { b14.Navigate(SiteVpn.TraceUrl); nextTry = DateTime.UtcNow.AddSeconds(4); } return !b14.Loading && Unq(Eval(b14.WebForTest.CoreWebView2, "document.body ? document.body.innerText : ''")).Contains("warp=on"); }, 40_000),
                 "BR-14 the page itself goes through WARP: " + Eval(b14.WebForTest.CoreWebView2, "document.body ? document.body.innerText.slice(0,300) : ''"));
             Check(Until(() => Unq(EvalOn(b14.BarForTest, "document.querySelector('.ib.vpnb.on') ? 'y' : ''")) == "y", 5_000), "BR-14 VPN button green");
             b14.Navigate(http.Url("dict.html"));
