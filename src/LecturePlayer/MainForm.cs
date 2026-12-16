@@ -1105,10 +1105,10 @@ internal sealed partial class MainForm : Form
         int w = used + divs.Count * wide <= avail ? wide : thin;
         // نافذة أضيق من التصميم (شاشة 1024 مثلًا): الأزرار السريعة رمزها فقط، واسمها في التلميح، بدل أن تختفي «مساعدة»
         bool compact = used + divs.Count * thin > avail;
-        // وإن ضاق أكثر (شاشة 1024 مع «المواقع»): الأزرار السريعة أضيق قليلًا (26) بدل أن يختفي الجرس
+        // وإن ضاق أكثر (شاشة 1024 مع «المواقع»): الأزرار السريعة أضيق قليلًا (24) بدل أن يختفي الجرس
         int qw = LogicalToDeviceUnits(32);
         int quickNatural = quicks.Sum(q => q.GetPreferredSize(Size.Empty).Width);
-        if (compact && used - quickNatural + quicks.Count * qw + divs.Count * thin > avail) qw = LogicalToDeviceUnits(26);
+        if (compact && used - quickNatural + quicks.Count * qw + divs.Count * thin > avail) qw = LogicalToDeviceUnits(24);
         bool changed = false;
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
         int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
