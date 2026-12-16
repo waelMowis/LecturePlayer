@@ -980,7 +980,7 @@ window.masarSites = data => {
   }
   if (!document.body.classList.contains('ready')) document.body.classList.add('ready');
 };
-window.masarSitesFocusSearch = () => { const q = document.getElementById('q'); if (q) q.focus(); };
+window.masarSitesFocusSearch = () => { const q = document.getElementById(MODE === 'ntp' ? 'ntpq' : 'q'); if (q) q.focus(); };
 window.masarSitesCount = () => document.querySelectorAll('.card').length;
 
 if (MODE === 'add') { document.body.classList.add('dlgmode'); wireDlg(); }
@@ -988,7 +988,7 @@ else if (MODE === 'bar') { document.body.classList.add('barmode'); wireBar(); }
 else if (MODE === 'shield') { document.body.classList.add('popmode'); wirePop(); }
 else if (MODE === 'bset') { document.body.classList.add('dlgmode'); wireBs(); }
 else if (MODE === 'vpn') { document.body.classList.add('popmode'); wireVpnPop(); }
-else if (MODE === 'ntp') { document.body.classList.add('ntpmode'); wireNtp(); }
+else if (MODE === 'ntp') { document.body.classList.add('ntpmode'); wireNtp(); window.addEventListener('focus', () => { const n = document.getElementById('ntpq'); if (n && document.activeElement !== n) n.focus(); }); }
 else if (MODE === 'imp') { document.body.classList.add('dlgmode'); wireImp(); }
 else wirePanel();
 (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { post({ t: 'ready' }); });

@@ -347,7 +347,7 @@ internal sealed class SiteBrowser : UserControl
         RefreshNewTab();
         RenderBar();
         StateChanged?.Invoke();
-        _ntp.FocusPage();
+        _ntp.FocusSearch();
     }
 
     public void RefreshNewTab()
@@ -362,7 +362,7 @@ internal sealed class SiteBrowser : UserControl
         string t = m.TryGetProperty("t", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
         switch (t)
         {
-            case "ready": RefreshNewTab(); _ntp.FocusPage(); return;
+            case "ready": RefreshNewTab(); _ntp.FocusSearch(); return;
             case "go": Go(m.TryGetProperty("url", out var u) ? u.GetString() ?? "" : ""); return;
             case "vpnpop":
                 {
