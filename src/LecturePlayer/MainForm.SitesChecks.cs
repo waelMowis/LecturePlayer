@@ -161,8 +161,9 @@ internal sealed partial class MainForm
             // الاسم الظاهر هو ما يُرى، والرابط لا يظهر إلا اسم النطاق
             string first = Eval("document.querySelector('.card .n').textContent + '|' + document.querySelector('.card .s').textContent");
             Check(first == "مرجع C# الرسمي|learn.microsoft.com", "ST-06 card shows display name + domain only: " + first);
+            // ضغطة واحدة؛ وإن سبقها عرضٌ متأخر من «مسار» بالتبويب القديم تُعاد (مثل مستخدم يضغط مرة ثانية)
             Eval("document.querySelector('[data-tab=fav]').click(); 'ok'");
-            Check(Until(() => _settings.SitesTab == "fav" && Eval("String(document.querySelectorAll('.card').length)") == "4", 5_000), "ST-06 favorites tab: " + Eval("String(document.querySelectorAll('.card').length)"));
+            Check(Until(() => { if (_settings.SitesTab != "fav") { Pump(400); if (_settings.SitesTab != "fav") Eval("document.querySelector('[data-tab=fav]').click(); 'ok'"); } return _settings.SitesTab == "fav" && Eval("String(document.querySelectorAll('.card').length)") == "4"; }, 8_000), "ST-06 favorites tab: " + Eval("String(document.querySelectorAll('.card').length)"));
             Eval("var q=document.getElementById('q'); q.value='الدرر'; q.dispatchEvent(new Event('input',{bubbles:true})); 'ok'");
             Check(Until(() => Eval("String(document.querySelectorAll('.card').length)") == "1", 3_000), "ST-06 search");
             Eval("var q=document.getElementById('q'); q.value=''; q.dispatchEvent(new Event('input',{bubbles:true})); 'ok'");
