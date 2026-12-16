@@ -19,7 +19,12 @@ internal sealed partial class MainForm
         b.AdState = AdStateFor;
         string? proxy = SiteWeb.ProxyFor(_settings);
         b.VpnProxy = proxy;
-        b.VpnName = proxy == null ? null : _settings.SitesVpn == "warp" ? "Cloudflare WARP" : proxy;
+        b.VpnName = proxy == null ? null : _settings.SitesVpn == "builtin" ? "الـVPN المدمج" : _settings.SitesVpn == "warp" ? "Cloudflare WARP" : proxy;
+        b.VpnBuiltin = _settings.SitesVpn == "builtin";
+        b.VpnBar = VpnBarState;
+        b.HoldNavigation = () => _settings.SitesVpn == "builtin" && VpnEngine.Current == VpnEngine.State.Starting;
+        b.NewTabData = NewTabModel;
+        EnsureVpnEngine();
     }
 
     /// <summary>on (يحجب)، site (مستثنى)، off (متوقف عمومًا)، "" (المانع غير متاح على هذا الجهاز).</summary>
@@ -115,9 +120,9 @@ internal sealed partial class MainForm
         {
             ad = s.SitesAdBlock,
             allow = AdAllowedHosts(),
-            vpn = s.SitesVpn is "warp" or "custom" ? s.SitesVpn : "off",
-            proxy = s.SitesProxy,
-            warp = new { st = "wait", port = s.SitesWarpPort },
+            vpn = s.SitesVpn is "builtin" or "custom" ? s.SitesVpn : s.SitesVpn == "warp" ? "custom" : "off",
+            proxy = s.SitesVpn == "warp" ? "socks5://127.0.0.1:" + s.SitesWarpPort : s.SitesProxy,
+            eng = EngineStatusText(),
             dns = s.SitesSecureDns,
             test = (object?)null,
             err = ""
@@ -128,7 +133,7 @@ internal sealed partial class MainForm
             if (t != "test") return;
             string vpn = m.TryGetProperty("vpn", out var vv) ? vv.GetString() ?? "" : "";
             string proxyText = m.TryGetProperty("proxy", out var pv) ? pv.GetString() ?? "" : "";
-            string? proxy = vpn == "warp" ? "socks5://127.0.0.1:" + s.SitesWarpPort : SiteWeb.NormalizeProxy(proxyText);
+            string? proxy = SiteWeb.NormalizeProxy(proxyText);
             if (proxy == null) { dlg.Render(new { test = new { st = "bad", txt = "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080" } }); return; }
             testCts?.Cancel();
             var cts = testCts = new CancellationTokenSource();
@@ -143,7 +148,7 @@ internal sealed partial class MainForm
         {
             bool B(string n) => m.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.True;
             string S(string n) => m.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "";
-            string vpn = S("vpn") is "warp" or "custom" ? S("vpn") : "off";
+            string vpn = S("vpn") is "builtin" or "custom" ? S("vpn") : "off";
             string proxyText = S("proxy").Trim();
             if (vpn == "custom" && SiteWeb.NormalizeProxy(proxyText) == null)
                 return proxyText.Length == 0 ? "اكتب عنوان البروكسي، مثل socks5://127.0.0.1:1080" : "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080";
@@ -152,11 +157,6 @@ internal sealed partial class MainForm
             ApplyBrowserSettings(B("ad"), keep, vpn, vpn == "custom" ? SiteWeb.NormalizeProxy(proxyText)! : s.SitesProxy, B("dns"));
             return null;
         };
-        _ = Task.Run(async () =>
-        {
-            bool warp = await SiteVpn.SocksAliveAsync("127.0.0.1", s.SitesWarpPort);
-            try { dlg.BeginInvoke(() => { if (!dlg.IsDisposed) dlg.Render(new { warp = new { st = warp ? "ok" : "missing", port = s.SitesWarpPort } }); }); } catch { }
-        });
         try { dlg.ShowOver(this); }
         finally { testCts?.Cancel(); dlg.Dispose(); }
     }
@@ -173,13 +173,27 @@ internal sealed partial class MainForm
             allowChanged = true;
         }
         if (allowChanged) MarkDirty();
+        if (vpn == "builtin") s.SitesVpnConsent = true;   // نص الإعداد يذكر WARP وTor، والحفظ موافقة
         s.SitesVpn = vpn;
         s.SitesProxy = proxy;
         s.SitesSecureDns = dns;
         SaveSettings();
+        if (vpn == "builtin") EnsureVpnEngine(); else VpnEngine.Stop();
         Log.Info($"sites browser settings: ad={ad} vpn={vpn} dns={dns} allowed={AdAllowedHosts().Count}");
         if (SiteWeb.NeedsRestart(s)) { _ = RestartSitesBrowserAsync(); return; }
         _ = ApplyAdChangesAsync(adChanged, allowChanged);
+    }
+
+    private object? EngineStatusText()
+    {
+        if (_settings.SitesVpn != "builtin") return null;
+        return VpnEngine.Current switch
+        {
+            VpnEngine.State.On => new { st = "on", txt = "✓ متصل عبر " + (VpnEngine.Engine == "tor" ? "شبكة Tor" : "Cloudflare WARP") + (VpnEngine.Ip.Length > 0 ? " · " + VpnEngine.Ip : "") },
+            VpnEngine.State.Down => new { st = "down", txt = VpnEngine.Error },
+            VpnEngine.State.Starting => new { st = "wait", txt = "جارٍ الاتصال…" },
+            _ => null,
+        };
     }
 
     private async Task ApplyAdChangesAsync(bool adChanged, bool allowChanged)

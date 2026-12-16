@@ -50,6 +50,7 @@ internal partial class MainForm
         _tabStrip.DgClicked += ShowDiagrams;
         _tabStrip.DgClosed += CloseDiagrams;
         _tabStrip.SiteClicked += ShowSiteTab;
+        _tabStrip.SitePlusClicked += OpenNewSiteTab;
         _tabStrip.SiteClosed += CloseSiteTab;
         _tabStrip.StripMenu += ShowStripMenu;
         WireRadioChip();

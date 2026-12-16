@@ -33,6 +33,8 @@ internal sealed partial class MainForm
         Check(!SiteWeb.BuildArgs(st).Contains("--proxy-server", StringComparison.Ordinal), "BR-01 no proxy by default");
         st.SitesVpn = "warp";
         Check(SiteWeb.BuildArgs(st).Contains("--proxy-server=socks5://127.0.0.1:40000", StringComparison.Ordinal), "BR-01 warp: " + SiteWeb.BuildArgs(st));
+        st.SitesVpn = "builtin"; st.SitesVpnPort = 40811;
+        Check(SiteWeb.BuildArgs(st).Contains("--proxy-server=socks5://127.0.0.1:40811", StringComparison.Ordinal), "BR-01 built-in VPN: " + SiteWeb.BuildArgs(st));
         st.SitesVpn = "custom"; st.SitesProxy = "10.0.0.5:3128";
         Check(SiteWeb.BuildArgs(st).Contains("--proxy-server=http://10.0.0.5:3128", StringComparison.Ordinal), "BR-01 custom: " + SiteWeb.BuildArgs(st));
 
@@ -81,6 +83,7 @@ internal sealed partial class MainForm
             string perf = Eval(core, "JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name.split('?')[0]))");
             Console.WriteLine($"SMOKE browser: blocked={b.Blocked} ({string.Join(",", b.BlockedLog)}) loaded resources={perf}");
             Console.WriteLine("SMOKE browser: uncounted network = " + string.Join(" || ", b.NetLog));
+            Console.WriteLine($"SMOKE browser: source={core.Source} title={Eval(core, "document.title")} url={b.Url} loading={b.Loading} newtab={b.IsNewTab} webVisible={b.WebForTest.Visible} log={string.Join(" || ", b.NavLog)}");
             SaveSmokeShot(this, "browser-ads");
             Check(blocked, $"BR-02 ad requests blocked and counted: {b.Blocked} ({perf})");
 
@@ -150,7 +153,6 @@ internal sealed partial class MainForm
                 {
                     string E(string js) => EvalOn(d.PageForTest, js);
                     Until(() => E("document.querySelector('.bs') ? 'y' : ''") == "y", 5_000);
-                    Until(() => E("document.querySelector('.opt small.ok, .opt small.bad') ? 'y' : ''") == "y", 5_000);   // كشف WARP انتهى
                     E("document.querySelector('[data-k=custom]').click(); 'ok'");
                     E("var x=document.getElementById('proxy'); x.value='127.0.0.1'; x.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('[data-a=save]').click(); 'ok'");
                     Until(() => E("document.querySelector('.ok.bad') ? document.querySelector('.ok.bad').textContent : ''").Length > 0, 5_000);
@@ -188,7 +190,7 @@ internal sealed partial class MainForm
                 b6.Navigate("http://masar-proxy-test.invalid/page");
                 Check(Until(() => b6.Title == "عبر البروكسي", 20_000), "BR-06 page came through the proxy: " + b6.Title + " | " + string.Join(" | ", proxy.Requests));
                 Check(proxy.Requests.Any(r => r.Contains("masar-proxy-test.invalid", StringComparison.Ordinal)), "BR-06 proxy saw the request");
-                Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn') ? document.querySelector('.addr .vpn').textContent : ''") == "VPN", 5_000), "BR-06 VPN chip in the bar");
+                Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.ib.vpnb.on') ? 'y' : ''") == "y", 5_000), "BR-06 VPN chip in the bar");
                 Check(!(UdemyWeb.Args ?? "").Contains("--proxy-server", StringComparison.Ordinal), "BR-06 the app's own browser has no proxy");
                 SaveSmokeShot(this, "browser-vpn");
 
@@ -198,9 +200,9 @@ internal sealed partial class MainForm
                 b6.Navigate("http://masar-proxy-test.invalid/two");
                 Check(Until(() => b6.VpnDown, 20_000), "BR-07 VPN marked down");
                 Check(Until(() => b6.Title == "VPN لا يستجيب", 10_000), "BR-07 error page: " + b6.Title);
-                Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn.down') ? 'y' : ''") == "y", 5_000), "BR-07 red VPN chip");
+                Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.ib.vpnb.down') ? 'y' : ''") == "y", 5_000), "BR-07 red VPN chip");
                 Pump(1500);
-                Check(b6.VpnDown && EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn.down') ? 'y' : ''") == "y", "BR-07 chip stays red after the error page finished loading");
+                Check(b6.VpnDown && EvalOn(b6.BarForTest, "document.querySelector('.ib.vpnb.down') ? 'y' : ''") == "y", "BR-07 chip stays red after the error page finished loading");
                 SaveSmokeShot(this, "browser-vpn-down");
             }
             finally

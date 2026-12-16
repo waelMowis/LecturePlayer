@@ -32,7 +32,7 @@ internal sealed class SiteDialog : Form
     /// <summary>أوامر الصفحة الأخرى (غير ready وcancel وsave وmeta).</summary>
     public event Action<string, JsonElement>? Command;
 
-    public SiteDialog(object init, string? icon, string mode = "add", int height = 545)
+    public SiteDialog(object init, string? icon, string mode = "add", int height = 545, int width = 0)
     {
         _page = new(mode) { Dock = DockStyle.Fill };
         _init = init;
@@ -43,7 +43,7 @@ internal sealed class SiteDialog : Form
         KeyPreview = true;
         BackColor = Theme.Panel;
         RightToLeft = RightToLeft.Yes;
-        ClientSize = new Size(LogicalToDeviceUnits(mode == "add" ? 500 : 530), LogicalToDeviceUnits(height));
+        ClientSize = new Size(LogicalToDeviceUnits(width > 0 ? width : mode == "add" ? 500 : 530), LogicalToDeviceUnits(height));
         Controls.Add(_page);
         _page.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnMessage(msg)); };
     }

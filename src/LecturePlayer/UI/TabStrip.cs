@@ -57,6 +57,11 @@ internal sealed class TabStrip : Control
     public List<SiteItem> SiteItems { get => _siteItems; set => _siteItems = value ?? new(); }
     public event Action<int>? SiteClicked;
     public event Action<int>? SiteClosed;
+    /// <summary>زر «+» بعد تبويبات المواقع: صفحة جديدة في المتصفح (يظهر ما دام هناك موقع مفتوح).</summary>
+    public event Action? SitePlusClicked;
+    private Rectangle _sitePlusRect;
+    internal bool HasSitePlusForTest => !_sitePlusRect.IsEmpty;
+    private bool _hoverSitePlus;
     internal Rectangle SiteRectForTest(int i) => i >= 0 && i < _siteRects.Count ? _siteRects[i].Tab : Rectangle.Empty;
     internal Rectangle SiteCloseRectForTest(int i) => i >= 0 && i < _siteRects.Count ? _siteRects[i].Close : Rectangle.Empty;
 
@@ -238,13 +243,21 @@ internal sealed class TabStrip : Control
         }
         // المواقع المفتوحة بعد «معاينة»
         _siteRects.Clear();
+        bool plus = _siteItems.Count > 0 && SitePlusClicked != null;
+        int plusRoom = plus ? h + S(2) : 0;   // زر + يبقى ظاهرًا: التبويبات تضيق له
         foreach (var si in _siteItems)
         {
             int sw2 = Math.Clamp(TextRenderer.MeasureText(si.Title, Font).Width + S(66), S(120), S(230));
-            if (right - sw2 < S(200)) sw2 = Math.Max(S(96), right - S(200));
+            if (right - sw2 - plusRoom < S(200)) sw2 = Math.Max(S(96), right - plusRoom - S(200));
             var r = new Rectangle(right - sw2, y, sw2, h);
             _siteRects.Add((r, new Rectangle(r.Left + S(6), r.Top + (h - S(18)) / 2, S(18), S(18))));
             right = r.Left - S(4);
+        }
+        _sitePlusRect = Rectangle.Empty;
+        if (plus && right - h > S(100))
+        {
+            _sitePlusRect = new Rectangle(right - h, y + S(2), h - S(4), h - S(4));
+            right = _sitePlusRect.Left - S(6);
         }
         // الراديو في الخلفية بعدهم
         _radioRect = _radioClose = _radioPause = Rectangle.Empty;
@@ -345,6 +358,18 @@ internal sealed class TabStrip : Control
         DrawExtraTab(g, _pvRect, _pvClose, PvText, PvActive, _hoverPv, _hoverPvClose, YtAccent);
         DrawExtraTab(g, _dgRect, _dgClose, DgText, DgActive, _hoverDg, _hoverDgClose, DgAccent);
         for (int i = 0; i < _siteRects.Count && i < _siteItems.Count; i++) DrawSiteTab(g, i);
+        if (!_sitePlusRect.IsEmpty)
+        {
+            using var path = Round(_sitePlusRect, S(7));
+            using var fill = new SolidBrush(_hoverSitePlus ? Theme.PanelLight : Theme.Back);
+            using var pen = new Pen(Theme.Border);
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+            using var plus = new Pen(_hoverSitePlus ? Theme.Strong : Theme.Text, Math.Max(1.5f, S(2) * 0.8f));
+            int cx = _sitePlusRect.Left + _sitePlusRect.Width / 2, cy = _sitePlusRect.Top + _sitePlusRect.Height / 2, r = S(6);
+            g.DrawLine(plus, cx - r, cy, cx + r, cy);
+            g.DrawLine(plus, cx, cy - r, cx, cy + r);
+        }
         DrawRadioChip(g);
 
         for (int i = 0; i < _rects.Count && i < _items.Count; i++)
@@ -517,6 +542,8 @@ internal sealed class TabStrip : Control
         int hst = -1;
         for (int i = 0; i < _siteRects.Count; i++) if (_siteRects[i].Tab.Contains(e.Location)) { hst = i; break; }
         bool hstc = hst >= 0 && _siteRects[hst].Close.Contains(e.Location);
+        bool hsp = !_sitePlusRect.IsEmpty && _sitePlusRect.Contains(e.Location);
+        if (hsp != _hoverSitePlus) { _hoverSitePlus = hsp; Invalidate(); }
         bool hr = !_radioRect.IsEmpty && _radioRect.Contains(e.Location), hrc = hr && _radioClose.Contains(e.Location), hrp = hr && _radioPause.Contains(e.Location);
         if (h != _hover || hc != _hoverClose || hs != _hoverSession || hm != _hoverMore || ha != _hoverAction || hp != _hoverPin || hx != _hoverExtra || hxc != _hoverExtraClose || hy != _hoverYt || hyc != _hoverYtClose || hd != _hoverDg || hdc != _hoverDgClose || hv != _hoverPv || hvc != _hoverPvClose
             || hr != _hoverRadio || hrc != _hoverRadioClose || hrp != _hoverRadioPause || hst != _hoverSite || hstc != _hoverSiteClose)
@@ -530,11 +557,12 @@ internal sealed class TabStrip : Control
             : hxc ? "إغلاق «خطتي»" : hx ? "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم"
             : hyc ? "إغلاق البحث في يوتيوب (تُمسح النتائج والصور من الذاكرة)" : hy ? "بحث في يوتيوب (Ctrl+Shift+Y)"
             : hvc ? "إغلاق المعاينة" : hv ? PvTip
+            : hsp ? "صفحة جديدة في المتصفح (Ctrl+T)"
             : hstc ? "إغلاق الموقع (Ctrl+W)" : hst >= 0 && hst < _siteItems.Count ? _siteItems[hst].Tip
             : hdc ? "إغلاق «المخططات» (يُحفظ آخر تعديل)" : hd ? "المخططات (Ctrl+Alt+D)"
             : hrc ? "إيقاف الراديو" : hrp ? (RadioPaused ? "تشغيل الراديو" : "إيقاف الراديو مؤقتًا") : hr ? "الراديو يعمل في الخلفية: اضغط للرجوع إليه" : "";
         if (tip != _lastTip) { _lastTip = tip; _tip.SetToolTip(this, tip); }
-        Cursor = h >= 0 || hs || hm || ha || hp || hx || hy || hv || hd || hr || hst >= 0 ? Cursors.Hand : Cursors.Default;
+        Cursor = h >= 0 || hs || hm || ha || hp || hx || hy || hv || hd || hr || hst >= 0 || hsp ? Cursors.Hand : Cursors.Default;
     }
 
     protected override void OnMouseLeave(EventArgs e)
@@ -542,7 +570,7 @@ internal sealed class TabStrip : Control
         base.OnMouseLeave(e);
         _hover = -1; _hoverClose = _hoverSession = _hoverMore = _hoverAction = _hoverPin = _hoverExtra = _hoverExtraClose = _hoverYt = _hoverYtClose = _hoverPv = _hoverPvClose = _hoverDg = _hoverDgClose = false;
         _hoverRadio = _hoverRadioClose = _hoverRadioPause = false;
-        _hoverSite = -1; _hoverSiteClose = false;
+        _hoverSite = -1; _hoverSiteClose = false; _hoverSitePlus = false;
         Invalidate();
     }
 
@@ -579,6 +607,7 @@ internal sealed class TabStrip : Control
             else if (e.Button == MouseButtons.Left) DgClicked?.Invoke();
             return;
         }
+        if (!_sitePlusRect.IsEmpty && _sitePlusRect.Contains(e.Location)) { if (e.Button == MouseButtons.Left) SitePlusClicked?.Invoke(); return; }
         for (int i = 0; i < _siteRects.Count; i++)
         {
             if (!_siteRects[i].Tab.Contains(e.Location)) continue;

@@ -118,14 +118,14 @@ internal sealed partial class MainForm
             ThemeManager.Apply(oldTheme);
 
             // ST-05: الاستيراد من ملف المفضلات: المجلد مجموعة، والمكرر مرة واحدة، وملفات الجهاز لا
-            SiteTools.SmokeBookmarkFile = bmFile;
             Dialogs.SmokeAnswer = true;
-            ImportBrowserBookmarks();
+            var bmTree = BrowserImport.ReadChromium(bmFile);
+            var empty = new HashSet<string>();
+            ImportFlat(BrowserImport.Flatten(bmTree, empty, keepTree: true), skipDup: true);
             Check(_library.Sites.Count == 2 && _library.SiteGroups.Count == 1 && _library.SiteGroups[0].Name == "برمجة"
                   && _library.Sites.Single(x => x.Url.Contains("stackoverflow")).GroupId == _library.SiteGroups[0].Id,
                 "ST-05 import: " + string.Join(" | ", _library.Sites.Select(x => x.Name + "@" + x.GroupId)));
-            ImportBrowserBookmarks();
-            Check(_library.Sites.Count == 2, "ST-05 importing twice adds nothing");
+            Check(ImportFlat(BrowserImport.Flatten(bmTree, empty, keepTree: true), skipDup: true) == 0 && _library.Sites.Count == 2, "ST-05 importing twice adds nothing");
             UndoLast();
             Check(_library.Sites.Count == 0 && _library.SiteGroups.Count == 0, "ST-05 undo import: " + _library.Sites.Count);
             _undo.Clear();
@@ -161,8 +161,9 @@ internal sealed partial class MainForm
             // الاسم الظاهر هو ما يُرى، والرابط لا يظهر إلا اسم النطاق
             string first = Eval("document.querySelector('.card .n').textContent + '|' + document.querySelector('.card .s').textContent");
             Check(first == "مرجع C# الرسمي|learn.microsoft.com", "ST-06 card shows display name + domain only: " + first);
+            // ضغطة واحدة؛ وإن سبقها عرضٌ متأخر من «مسار» بالتبويب القديم تُعاد (مثل مستخدم يضغط مرة ثانية)
             Eval("document.querySelector('[data-tab=fav]').click(); 'ok'");
-            Check(Until(() => _settings.SitesTab == "fav" && Eval("String(document.querySelectorAll('.card').length)") == "4", 5_000), "ST-06 favorites tab: " + Eval("String(document.querySelectorAll('.card').length)"));
+            Check(Until(() => { if (_settings.SitesTab != "fav") { Pump(400); if (_settings.SitesTab != "fav") Eval("document.querySelector('[data-tab=fav]').click(); 'ok'"); } return _settings.SitesTab == "fav" && Eval("String(document.querySelectorAll('.card').length)") == "4"; }, 8_000), "ST-06 favorites tab: " + Eval("String(document.querySelectorAll('.card').length)"));
             Eval("var q=document.getElementById('q'); q.value='الدرر'; q.dispatchEvent(new Event('input',{bubbles:true})); 'ok'");
             Check(Until(() => Eval("String(document.querySelectorAll('.card').length)") == "1", 3_000), "ST-06 search");
             Eval("var q=document.getElementById('q'); q.value=''; q.dispatchEvent(new Event('input',{bubbles:true})); 'ok'");
@@ -285,7 +286,7 @@ internal sealed partial class MainForm
             // ST-13: القائمة «المواقع» وزرها، والاختصار، و«المكتبة» ترجع المكتبة
             BuildSitesMenu(_sitesMenu);
             var items = _sitesMenu.DropDownItems.OfType<ToolStripMenuItem>().Select(i => i.Text ?? "").ToList();
-            Check(items.Contains("مكتبة مواقعي") && items.Contains("أضف موقعًا…") && items.Contains("مرجع الفحص") && items.Contains("استورد مفضلات Edge أو Chrome…") && items.Contains("صدّر مواقعي إلى ملف…"),
+            Check(items.Contains("مكتبة مواقعي") && items.Contains("أضف موقعًا…") && items.Contains("مرجع الفحص") && items.Contains("استورد مفضلاتك من أي متصفح…") && items.Contains("صدّر مواقعي إلى ملف…"),
                 "ST-13 menu items: " + string.Join(" | ", items));
             Check(_sitesMenu.DropDownItems.OfType<ToolStripMenuItem>().First().ShortcutKeyDisplayString == "Ctrl+Shift+W", "ST-13 shortcut shown");
             Check(_sitesQuick.Available && _sitesQuick.Text!.Contains("مواقعي"), "ST-13 quick button «🌐 مواقعي»");

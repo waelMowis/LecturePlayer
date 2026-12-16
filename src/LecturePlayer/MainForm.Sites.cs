@@ -86,8 +86,23 @@ internal sealed partial class MainForm
     private List<SiteLink> OrderedSites() =>
         _library.Sites.Select((s, i) => (s, i)).OrderBy(x => x.s.Order == 0 ? int.MaxValue / 2 + x.i : x.s.Order).ThenBy(x => x.i).Select(x => x.s).ToList();
 
-    private List<SiteGroup> OrderedSiteGroups() =>
-        _library.SiteGroups.Select((g, i) => (g, i)).OrderBy(x => x.g.Order).ThenBy(x => x.i).Select(x => x.g).ToList();
+    /// <summary>المجموعات بترتيب الشجرة: كل مجموعة ثم ما بداخلها (بترتيبها)، ثم التالية.</summary>
+    private List<SiteGroup> OrderedSiteGroups()
+    {
+        var flat = _library.SiteGroups.Select((g, i) => (g, i)).OrderBy(x => x.g.Order).ThenBy(x => x.i).Select(x => x.g).ToList();
+        var ids = flat.Select(g => g.Id).ToHashSet();
+        string? P(SiteGroup g) => g.ParentId != null && ids.Contains(g.ParentId) && g.ParentId != g.Id ? g.ParentId : null;
+        var outList = new List<SiteGroup>();
+        var seen = new HashSet<string>();
+        void Walk(string? parent)
+        {
+            foreach (var g in flat.Where(g => P(g) == parent))
+                if (seen.Add(g.Id)) { outList.Add(g); Walk(g.Id); }
+        }
+        Walk(null);
+        outList.AddRange(flat.Where(g => seen.Add(g.Id)));   // حلقة بالخطأ (أ داخل ب داخل أ): تظهر في الأعلى
+        return outList;
+    }
 
     private void RenderSitesPanel(bool reset = false)
     {
@@ -99,7 +114,7 @@ internal sealed partial class MainForm
         {
             tab = _settings.SitesTab is "fav" or "recent" or "all" ? _settings.SitesTab : "all",
             cur,
-            groups = groups.Select(g => new { id = g.Id, n = g.Name, c = g.Color }),
+            groups = groups.Select(g => new { id = g.Id, n = g.Name, c = g.Color, p = SiteGroupParent(g) }),
             sites = OrderedSites().Select(x => new
             {
                 k = x.Id,
@@ -317,17 +332,86 @@ internal sealed partial class MainForm
             ?? SiteTools.GroupColors[_library.SiteGroups.Count % SiteTools.GroupColors.Length];
     }
 
-    /// <summary>مجموعة بالاسم (موجودة، أو تُنشأ). فارغ = null (بلا مجموعة).</summary>
+    /// <summary>مجموعة بالاسم أو بالمسار «برمجة › .NET» (موجودة، أو تُنشأ بكل ما ينقص من المسار). فارغ = null (بلا مجموعة).</summary>
     private SiteGroup? SiteGroupByName(string name, bool create)
     {
         name = name.Trim();
         if (name.Length == 0 || name == "بلا مجموعة") return null;
-        var g = _library.SiteGroups.FirstOrDefault(x => string.Equals(x.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
-        if (g != null || !create) return g;
-        g = new SiteGroup { Name = name, Color = NextGroupColor(), Order = (_library.SiteGroups.Count == 0 ? 0 : _library.SiteGroups.Max(x => x.Order)) + 10 };
+        var parts = name.Split('›', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 1)
+        {
+            // اسم واحد: أي مجموعة بهذا الاسم (الأعلى أولًا)
+            var any = OrderedSiteGroups().OrderBy(g => SiteGroupParent(g) == null ? 0 : 1)
+                .FirstOrDefault(x => string.Equals(x.Name.Trim(), parts[0], StringComparison.OrdinalIgnoreCase));
+            if (any != null || !create) return any;
+        }
+        SiteGroup? cur = null;
+        foreach (string part in parts)
+        {
+            string? pid = cur?.Id;
+            var g = _library.SiteGroups.FirstOrDefault(x => SiteGroupParent(x) == pid && string.Equals(x.Name.Trim(), part, StringComparison.OrdinalIgnoreCase));
+            if (g == null)
+            {
+                if (!create) return null;
+                g = new SiteGroup { Name = part, ParentId = pid, Color = NextGroupColor(), Order = (_library.SiteGroups.Count == 0 ? 0 : _library.SiteGroups.Max(x => x.Order)) + 10 };
+                g.TouchInfo();
+                _library.SiteGroups.Add(g);
+            }
+            cur = g;
+        }
+        return cur;
+    }
+
+    /// <summary>الأم الصالحة للمجموعة (موجودة وليست هي نفسها)، أو null.</summary>
+    private string? SiteGroupParent(SiteGroup g) =>
+        g.ParentId != null && g.ParentId != g.Id && _library.SiteGroups.Any(x => x.Id == g.ParentId) ? g.ParentId : null;
+
+    /// <summary>«برمجة › .NET › EF Core».</summary>
+    private string SiteGroupPath(SiteGroup g)
+    {
+        var names = new List<string>();
+        var seen = new HashSet<string>();
+        for (SiteGroup? x = g; x != null && seen.Add(x.Id); x = SiteGroupParent(x) is { } p ? _library.SiteGroups.FirstOrDefault(y => y.Id == p) : null)
+            names.Insert(0, x.Name);
+        return string.Join(" › ", names);
+    }
+
+    private int SiteGroupDepth(SiteGroup g) => SiteGroupPath(g).Count(c => c == '›');
+
+    /// <summary>المجموعة وكل ما بداخلها.</summary>
+    private HashSet<string> SiteGroupSubtree(SiteGroup g)
+    {
+        var set = new HashSet<string> { g.Id };
+        bool grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var x in _library.SiteGroups)
+                if (SiteGroupParent(x) is { } p && set.Contains(p) && set.Add(x.Id)) grew = true;
+        }
+        return set;
+    }
+
+    private void NewSubGroup(SiteGroup parent)
+    {
+        string? name = Dialogs.Input(this, "مجموعة فرعية", $"اسم المجموعة داخل «{parent.Name}»:");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        Checkpoint("مجموعة مواقع فرعية");
+        SiteGroupByName(SiteGroupPath(parent) + " › " + name.Trim(), create: true);
+        _settings.SitesCollapsed.Remove(parent.Id);
+        SitesChanged();
+    }
+
+    /// <summary>«انقل داخل ›»: المجموعة تصبح داخل أخرى، أو null = في الأعلى.</summary>
+    private void MoveSiteGroupInto(SiteGroup g, SiteGroup? parent)
+    {
+        if (parent != null && SiteGroupSubtree(g).Contains(parent.Id)) return;   // لا تدخل المجموعة في نفسها
+        if (SiteGroupParent(g) == parent?.Id) return;
+        Checkpoint("نقل مجموعة");
+        g.ParentId = parent?.Id;
         g.TouchInfo();
-        _library.SiteGroups.Add(g);
-        return g;
+        if (parent != null) _settings.SitesCollapsed.Remove(parent.Id);
+        SitesChanged();
     }
 
     private SiteGroup? NewSiteGroupDialog()
@@ -350,10 +434,24 @@ internal sealed partial class MainForm
         {
             var g = groups[i];
             int idx = i;
-            int count = _library.Sites.Count(s => s.GroupId == g.Id);
-            var sub = SubMenu($"●  {g.Name}  ({count})");
+            var tree = SiteGroupSubtree(g);
+            int count = _library.Sites.Count(s => s.GroupId != null && tree.Contains(s.GroupId));
+            var sub = SubMenu(new string(' ', SiteGroupDepth(g) * 4) + $"●  {g.Name}  ({count})");
             sub.ForeColor = ColorTranslator.FromHtml(g.Color);
             sub.DropDownItems.Add(Item("إعادة تسمية…", () => RenameSiteGroup(g)));
+            sub.DropDownItems.Add(Item("+  مجموعة فرعية بداخلها…", () => NewSubGroup(g)));
+            var into = SubMenu("انقل داخل");
+            var top = Item("(في الأعلى)", () => MoveSiteGroupInto(g, null));
+            top.Checked = SiteGroupParent(g) == null;
+            into.DropDownItems.Add(top);
+            foreach (var other in groups.Where(o => !tree.Contains(o.Id)))
+            {
+                var o2 = other;
+                var it = Item(SiteGroupPath(o2), () => MoveSiteGroupInto(g, o2));
+                it.Checked = SiteGroupParent(g) == o2.Id;
+                into.DropDownItems.Add(it);
+            }
+            sub.DropDownItems.Add(into);
             var colors = SubMenu("اللون");
             foreach (var (hex, cname) in GroupColorNames)
             {
@@ -408,10 +506,12 @@ internal sealed partial class MainForm
     {
         int n = _library.Sites.Count(s => s.GroupId == g.Id);
         string text = n == 0 ? $"هل تريد حذف المجموعة «{g.Name}»؟"
-            : $"هل تريد حذف المجموعة «{g.Name}»؟\nمواقعها ({n}) لا تُحذف: تنتقل إلى «بلا مجموعة».";
+            : $"هل تريد حذف المجموعة «{g.Name}»؟\nمواقعها ({n}) ومجموعاتها الفرعية لا تُحذف: تنتقل إلى المجموعة الأعلى منها.";
         if (!Dialogs.Confirm(this, text)) return;
         Checkpoint("حذف مجموعة مواقع");
-        foreach (var s in _library.Sites.Where(s => s.GroupId == g.Id)) { s.GroupId = null; s.TouchInfo(); }
+        string? up = SiteGroupParent(g);
+        foreach (var s in _library.Sites.Where(s => s.GroupId == g.Id)) { s.GroupId = up; s.TouchInfo(); }
+        foreach (var c in _library.SiteGroups.Where(x => x.ParentId == g.Id)) { c.ParentId = up; c.TouchInfo(); }
         _library.SiteGroups.Remove(g);
         _deletedKeys.Add(LibrarySync.SiteGroupKey(g));
         _settings.SitesCollapsed.Remove(g.Id);
@@ -422,7 +522,7 @@ internal sealed partial class MainForm
     //  الإضافة والتعديل
     // =====================================================================
 
-    private object SiteDialogGroups() => OrderedSiteGroups().Select(g => new { id = g.Id, n = g.Name, c = g.Color }).ToList();
+    private object SiteDialogGroups() => OrderedSiteGroups().Select(g => new { id = g.Id, n = SiteGroupPath(g), c = g.Color }).ToList();
 
     /// <summary>«أضف موقعًا»: فارغة، أو برابط الصفحة المفتوحة واسمها («احفظ الصفحة في مواقعي»).</summary>
     internal void AddSiteDialog(string? url = null, string? name = null, string? icon = null, bool fav = true)
@@ -460,7 +560,7 @@ internal sealed partial class MainForm
             dlg = new
             {
                 mode = "edit", url = s.Url, name = s.Name, title = s.Title ?? "",
-                groupName = _library.SiteGroups.FirstOrDefault(g => g.Id == s.GroupId)?.Name ?? "",
+                groupName = _library.SiteGroups.FirstOrDefault(g => g.Id == s.GroupId) is { } sg0 ? SiteGroupPath(sg0) : "",
                 fav = s.Favorite, meta = "", icon = SiteLogoSrc(s), key = s.Id, err = ""
             }
         };
@@ -496,34 +596,156 @@ internal sealed partial class MainForm
     //  الاستيراد والتصدير
     // =====================================================================
 
+    /// <summary>للفحص: آخر نتيجة استيراد (عدد المضاف).</summary>
+    internal int LastImportCountForTest;
+
+    /// <summary>
+    /// «استيراد المفضلات»: من أي متصفح على الجهاز (Edge وChrome وFirefox وOpera وBrave وVivaldi…) أو من ملف HTML،
+    /// بشجرة المجلدات كما هي (مع اختيار ما يُستورد)، وكلمات المرور من ملف CSV يصدّره المستخدم من متصفحه.
+    /// </summary>
     internal void ImportBrowserBookmarks()
     {
-        var files = SiteTools.BrowserBookmarkFiles();
-        var found = new List<SiteTools.Imported>();
-        foreach (var (browser, path) in files)
+        List<BrowserImport.Source> sources;
+        try { sources = BrowserImport.Detect(); }
+        catch (Exception ex) { Log.Error("import detect", ex); sources = new(); }
+        var cache = new Dictionary<string, BrowserImport.Node>();
+        string sel = sources.Count > 0 ? sources[0].Id : "";
+
+        object SrcJson() => sources.Select(x => new { id = x.Id, b = x.Browser, prof = x.Profile, n = x.Count }).ToArray();
+        object NodeJson(BrowserImport.Node n) => new
         {
-            try { found.AddRange(SiteTools.ReadBrowserBookmarks(browser, path)); }
-            catch (Exception ex) { Log.Info("bookmarks read: " + ex.Message); }
+            id = n.Id, n = n.Name,
+            kids = n.Kids.Select(NodeJson).ToArray(),
+            sites = n.Sites.Select(x => new { n = x.Name, u = x.Url }).ToArray()
+        };
+        BrowserImport.Node? Root(string id)
+        {
+            if (cache.TryGetValue(id, out var r)) return r;
+            var src = sources.FirstOrDefault(x => x.Id == id);
+            if (src == null) return null;
+            try { r = BrowserImport.Read(src); }
+            catch (Exception ex) { Log.Info("import read: " + ex.Message); return null; }
+            return cache[id] = r;
         }
-        var fresh = new List<SiteTools.Imported>();
-        foreach (var b in found)
-            if (!_library.Sites.Any(s => SiteTools.SameUrl(s.Url, b.Url)) && !fresh.Any(f => SiteTools.SameUrl(f.Url, b.Url))) fresh.Add(b);
-        if (found.Count == 0) { Dialogs.Info(this, "لم أجد مفضلات في Edge أو Chrome على هذا الجهاز."); return; }
-        if (fresh.Count == 0) { Dialogs.Info(this, "كل مفضلات المتصفح موجودة من قبل في مواقعك."); return; }
-        string browsers = string.Join(" و", files.Select(f => f.Browser).Distinct());
-        int folders = fresh.Select(f => f.Folder).Where(f => f.Length > 0).Distinct().Count();
-        string text = $"وُجد {fresh.Count} رابطًا جديدًا في مفضلات {browsers}." + (folders > 0 ? $"\nكل مجلد منها يصبح مجموعة ({folders})." : "") + "\nهل تريد إضافتها إلى «مواقعي»؟";
-        if (!Dialogs.Confirm(this, text, "استيراد المفضلات")) return;
+        int Dups(BrowserImport.Node? r)
+        {
+            if (r == null) return 0;
+            int n = 0;
+            void W(BrowserImport.Node x) { foreach (var st in x.Sites) if (_library.Sites.Any(s => SiteTools.SameUrl(s.Url, st.Url))) n++; foreach (var k in x.Kids) W(k); }
+            W(r);
+            return n;
+        }
+        object[] TreeOf(BrowserImport.Node? r)
+        {
+            if (r == null) return Array.Empty<object>();
+            var list = new List<object>();
+            // روابط خارج أي مجلد (ملف HTML): عقدة «بلا مجلد» تُستورد بلا مجموعة
+            if (r.Sites.Count > 0)
+                list.Add(new { id = r.Id + BrowserImport.TopSuffix, n = "بلا مجلد", kids = Array.Empty<object>(), sites = r.Sites.Select(x => new { n = x.Name, u = x.Url }).ToArray() });
+            list.AddRange(r.Kids.Select(NodeJson));
+            return list.ToArray();
+        }
+        object TreeModel(string id) { var r = Root(id); return new { sel = id, tree = TreeOf(r), dup = Dups(r) }; }
+
+        var firstRoot = sel.Length > 0 ? Root(sel) : null;
+        using var dlg = new SiteDialog(new { sources = SrcJson(), sel, tree = TreeOf(firstRoot), dup = Dups(firstRoot), pw = (object?)null }, null, "imp", 640, 700);
+        _importDialogForTest = dlg;
+        int added = 0;
+        dlg.Command += (t, m) =>
+        {
+            string S(string n) => m.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            switch (t)
+            {
+                case "src":
+                    sel = S("id");
+                    dlg.Render(TreeModel(sel));
+                    break;
+                case "file":
+                    {
+                        string? path = SmokeImportFile ?? PickFile(dlg, "اختر ملف المفضلات", "ملف مفضلات (*.html;*.htm)|*.html;*.htm");
+                        if (path == null) return;
+                        var src = new BrowserImport.Source("file:" + path, "ملف", Path.GetFileName(path), "html", path, 0);
+                        var r = Root2(src);
+                        if (r == null || r.Total == 0) { Dialogs.Info(dlg, "لم أجد روابط في هذا الملف."); return; }
+                        sources.RemoveAll(x => x.Id == src.Id);
+                        sources.Insert(0, src with { Count = r.Total });
+                        sel = src.Id;
+                        dlg.Render(new { sources = SrcJson(), sel, tree = TreeOf(r), dup = Dups(r) });
+                        break;
+                    }
+                case "pw":
+                    {
+                        string? path = SmokeImportFile ?? PickFile(dlg, "اختر ملف كلمات المرور (CSV)", "ملف كلمات المرور (*.csv)|*.csv");
+                        if (path == null) return;
+                        int n;
+                        try { n = PasswordVault.ImportCsv(File.ReadAllText(path)); }
+                        catch (FormatException ex) { Dialogs.Info(dlg, ex.Message); return; }
+                        catch (Exception ex) { Log.Error("import passwords", ex); Dialogs.Error(dlg, "تعذّر قراءة ملف كلمات المرور."); return; }
+                        dlg.Render(new { pw = new { st = "ok", txt = $"✓ استُورد {n} كلمة مرور من {Path.GetFileName(path)} · احذف ملف CSV الآن" } });
+                        if (SmokeImportFile == null && Dialogs.Confirm(dlg, "حُفظت كلمات المرور مشفّرة على هذا الجهاز.\nملف CSV فيها مكشوفة لأي برنامج. هل أحذفه الآن؟", "احذف ملف كلمات المرور"))
+                        {
+                            try { File.Delete(path); dlg.Render(new { pw = new { st = "ok", txt = $"✓ استُورد {n} كلمة مرور وحُذف ملف CSV" } }); }
+                            catch (Exception ex) { Log.Info("delete csv: " + ex.Message); Dialogs.Error(dlg, "تعذّر حذف الملف: احذفه بنفسك."); }
+                        }
+                        break;
+                    }
+                case "go":
+                    {
+                        var r = Root(S("id"));
+                        if (r == null) return;
+                        var off = new HashSet<string>(StringComparer.Ordinal);
+                        if (m.TryGetProperty("off", out var o) && o.ValueKind == JsonValueKind.Array)
+                            foreach (var x in o.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) off.Add(x.GetString() ?? "");
+                        bool keep = !m.TryGetProperty("keep", out var k) || k.ValueKind != JsonValueKind.False;
+                        bool skip = !m.TryGetProperty("skipDup", out var d) || d.ValueKind != JsonValueKind.False;
+                        added = ImportFlat(BrowserImport.Flatten(r, off, keep), skip);
+                        dlg.DialogResult = DialogResult.OK;
+                        break;
+                    }
+            }
+        };
+        // ملف HTML المختار يدخل الذاكرة المؤقتة نفسها
+        BrowserImport.Node? Root2(BrowserImport.Source src)
+        {
+            try { var r = BrowserImport.Read(src); cache[src.Id] = r; return r; }
+            catch (Exception ex) { Log.Info("import html: " + ex.Message); return null; }
+        }
+        try { dlg.ShowOver(this); }
+        finally { _importDialogForTest = null; }
+        LastImportCountForTest = added;
+    }
+
+    internal SiteDialog? _importDialogForTest;
+    /// <summary>للفحص: ملف يُختار بدل نافذة «فتح» (HTML أو CSV).</summary>
+    internal string? SmokeImportFile;
+
+    private static string? PickFile(IWin32Window owner, string title, string filter)
+    {
+        using var ofd = new OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true };
+        return ofd.ShowDialog(owner) == DialogResult.OK ? ofd.FileName : null;
+    }
+
+    /// <summary>يضيف الروابط إلى «مواقعي» (المسار يصبح مجموعات متداخلة). يُرجع عدد المضاف.</summary>
+    internal int ImportFlat(List<(string Path, string Name, string Url)> list, bool skipDup)
+    {
+        var fresh = new List<(string Path, string Name, string Url)>();
+        foreach (var b in list)
+        {
+            string url = SiteTools.Normalize(b.Url) ?? b.Url;
+            if (skipDup && _library.Sites.Any(s => SiteTools.SameUrl(s.Url, url))) continue;
+            if (fresh.Any(f => SiteTools.SameUrl(f.Url, url))) continue;
+            fresh.Add((b.Path, b.Name, url));
+        }
+        if (fresh.Count == 0) { _sitesToast = "لا جديد: كل ما اخترته موجود من قبل"; SitesChanged(); return 0; }
         Checkpoint("استيراد مفضلات المتصفح");
         foreach (var b in fresh)
         {
-            string? url = SiteTools.Normalize(b.Url) ?? b.Url;
             var s = new SiteLink
             {
-                Name = b.Name.Length > 0 ? b.Name : SiteTools.HostOf(url),
-                Url = url,
-                GroupId = SiteGroupByName(b.Folder, create: true)?.Id,
-                Icon = DefaultFavicon(url)
+                Name = b.Name.Trim().Length > 0 ? b.Name.Trim() : SiteTools.HostOf(b.Url),
+                Url = b.Url,
+                GroupId = SiteGroupByName(b.Path, create: true)?.Id,
+                Icon = DefaultFavicon(b.Url)
             };
             s.TouchInfo();
             _library.Sites.Add(s);
@@ -531,6 +753,7 @@ internal sealed partial class MainForm
         if (_settings.SitesTab == "fav" && !_library.Sites.Any(s => s.Favorite)) _settings.SitesTab = "all";
         _sitesToast = $"استُورد {fresh.Count} موقعًا";
         SitesChanged();
+        return fresh.Count;
     }
 
     internal void ExportSites()
@@ -774,6 +997,7 @@ internal sealed partial class MainForm
                     break;
                 }
             case "settings": OpenBrowserSettings(); break;
+            case "vpnpop": OnVpnPopMessage(v, m); break;
         }
     }
 
@@ -847,6 +1071,7 @@ internal sealed partial class MainForm
                 ShowShieldPopup(b, b.BarPointToScreen(root.GetProperty("x").GetInt32(), root.GetProperty("y").GetInt32()));
             }
             else if (kind == "settings") OpenBrowserSettings();
+            else if (kind == "vpnpop") OnVpnPopMessage(b, JsonDocument.Parse(msg).RootElement);
             else if (kind == "more")
             {
                 var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
@@ -875,6 +1100,7 @@ internal sealed partial class MainForm
         if (keyData == (Keys.Control | Keys.Shift | Keys.W)) { ShowSitesPanel(); return true; }
         if (!SiteShown || ActiveSiteTab?.View is not { } v) return false;
         if (keyData == (Keys.Control | Keys.W)) { CloseSiteTab(_siteActive); return true; }
+        if (keyData == (Keys.Control | Keys.T)) { OpenNewSiteTab(); return true; }
         return v.ContainsFocus && v.HandleKey(keyData);
     }
 
@@ -885,6 +1111,7 @@ internal sealed partial class MainForm
         menu.DropDownItems.Clear();
         ToolStripMenuItem With(ToolStripMenuItem it, string icon) { it.Image = SiteMenuIcon(icon); return it; }
         menu.DropDownItems.Add(With(Item("مكتبة مواقعي", ShowSitesPanel, display: "Ctrl+Shift+W"), "globe"));
+        menu.DropDownItems.Add(With(Item("صفحة جديدة في المتصفح", OpenNewSiteTab), "globe"));
         menu.DropDownItems.Add(With(Item("أضف موقعًا…", () => AddSiteDialog()), "plus"));
         var savePage = With(Item("احفظ الصفحة المفتوحة في مواقعي", SaveActiveSitePage), "star");
         savePage.Enabled = SiteShown;
@@ -905,7 +1132,7 @@ internal sealed partial class MainForm
             }
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
-        menu.DropDownItems.Add(With(Item("استورد مفضلات Edge أو Chrome…", ImportBrowserBookmarks), "import"));
+        menu.DropDownItems.Add(With(Item("استورد مفضلاتك من أي متصفح…", ImportBrowserBookmarks), "import"));
         menu.DropDownItems.Add(With(Item("صدّر مواقعي إلى ملف…", ExportSites), "export"));
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(With(Item("إعدادات المتصفح (مانع الإعلانات وVPN)…", OpenBrowserSettings), "shield"));

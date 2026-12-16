@@ -200,6 +200,7 @@ internal sealed partial class MainForm
         RunLiveChecks();
         RunSitesChecks();
         RunBrowserChecks();
+        RunBrowserNewTabChecks();
         RunTopicSeparatorCheck();
         RunMenuChecks();
         RunDeleteChecks();

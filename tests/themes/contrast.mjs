@@ -155,8 +155,10 @@ const PAGES = [
       "محفوظ في المفضلة": async page => { await page.evaluate(() => window.masarSites({ url: "https://learn.microsoft.com/ar-sa/dotnet/csharp/", canBack: true, canFwd: false, saved: { g: "برمجة" }, fav: true })); },
       "غير محفوظ + تحميل": async page => { await page.evaluate(() => window.masarSites({ url: "http://example.com/page?q=1", loading: true, saved: null, fav: false })); },
       "تعديل العنوان": async page => { await page.evaluate(() => window.masarSites({ loading: false })); await page.click("#addr"); },
-      "مانع الإعلانات + VPN": async page => { await page.evaluate(() => window.masarSites({ editing: false, url: "https://www.almaany.com/ar/dict/ar-ar/", shield: "on", blocked: 14, vpn: { st: "on", n: "Cloudflare WARP" }, saved: { g: "لغة عربية" }, fav: false })); },
-      "الحجب متوقف + VPN لا يستجيب": async page => { await page.evaluate(() => window.masarSites({ shield: "site", blocked: 0, vpn: { st: "down", n: "Cloudflare WARP" } })); },
+      "مانع الإعلانات + VPN": async page => { await page.evaluate(() => window.masarSites({ editing: false, url: "https://www.almaany.com/ar/dict/ar-ar/", shield: "on", blocked: 14, vpn: { st: "on", cc: "de", engine: "tor" }, saved: { g: "لغة عربية" }, fav: false })); },
+      "الحجب متوقف + VPN لا يستجيب": async page => { await page.evaluate(() => window.masarSites({ shield: "site", blocked: 0, vpn: { st: "down", cc: "", engine: "" } })); },
+      "VPN يتصل": async page => { await page.evaluate(() => window.masarSites({ shield: "on", vpn: { st: "wait", cc: "", engine: "" } })); },
+      "VPN متوقف + صفحة جديدة": async page => { await page.evaluate(() => window.masarSites({ url: "", canBack: false, vpn: { st: "off", cc: "", engine: "" } })); },
     },
   },
   {
@@ -172,9 +174,59 @@ const PAGES = [
     name: "sites-bset", url: "/sites/sites.html?v=bset",
     ready: () => !!window.masarSites,
     states: {
-      "WARP": async page => { await page.evaluate(() => window.masarSites({ ad: true, allow: ["shamela.ws", "dorar.net"], vpn: "warp", warp: { st: "ok", port: 40000 }, dns: true, test: { st: "ok", txt: "✓ متصل · عنوانك الظاهر للمواقع 104.28.12.7 (DE)" } })); },
-      "بروكسي خاص + خطأ": async page => { await page.evaluate(() => window.masarSites({ vpn: "custom", proxy: "127.0.0.1", warp: { st: "missing", port: 40000 }, test: null, err: "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080" })); },
+      "المدمج": async page => { await page.evaluate(() => window.masarSites({ ad: true, allow: ["shamela.ws", "dorar.net"], vpn: "builtin", eng: { st: "on", txt: "✓ متصل عبر Cloudflare WARP · 104.28.12.7" }, dns: true, test: null })); },
+      "المدمج لا يستجيب": async page => { await page.evaluate(() => window.masarSites({ vpn: "builtin", eng: { st: "down", txt: "تعذّر الاتصال بـ WARP ولا بشبكة Tor" } })); },
+      "بروكسي خاص + خطأ": async page => { await page.evaluate(() => window.masarSites({ vpn: "custom", proxy: "127.0.0.1", eng: null, test: null, err: "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080" })); },
+      "بروكسي خاص متصل": async page => { await page.evaluate(() => window.masarSites({ vpn: "custom", proxy: "socks5://127.0.0.1:1080", test: { st: "ok", txt: "✓ متصل · عنوانك الظاهر للمواقع 104.28.12.7 (DE)" }, err: "" })); },
       "بلا VPN": async page => { await page.evaluate(() => window.masarSites({ ad: false, allow: [], vpn: "off", err: "" })); },
+    },
+  },
+  {
+    name: "sites-tree", url: "/sites/sites.html",
+    ready: () => !!window.masarSites,
+    states: {
+      "مجموعات متداخلة": async page => {
+        await page.evaluate(() => window.masarSites({ tab: "all", collapsed: [], recent: [],
+          groups: [{ id: "dev", n: "برمجة", c: "#2b6fd6" }, { id: "net", n: ".NET", c: "#8a52c8", p: "dev" }, { id: "ef", n: "EF Core", c: "#1f7a5c", p: "net" }, { id: "is", n: "علوم شرعية", c: "#178244" }, { id: "h", n: "الحديث", c: "#0f7f86", p: "is" }],
+          sites: [{ k: "1", n: "Microsoft Learn", s: "learn.microsoft.com", u: "learn.microsoft.com", g: "net", fav: true }, { k: "2", n: "EF Core Tutorial", s: "entityframeworktutorial.net", u: "entityframeworktutorial.net", g: "ef" },
+            { k: "3", n: "GitHub", s: "github.com", u: "github.com", g: "dev" }, { k: "4", n: "الدرر السنية", s: "dorar.net", u: "dorar.net", g: "h", fav: true }, { k: "5", n: "معجم المعاني", s: "almaany.com", u: "almaany.com" }] }));
+      },
+      "نقل إلى مجموعة فرعية": async page => { await page.evaluate(() => openMoveMenu("5", 300, 120)); },
+    },
+  },
+  {
+    name: "sites-ntp", url: "/sites/sites.html?v=ntp",
+    ready: () => !!window.masarSites,
+    states: {
+      "مفضلة وأخيرة": async page => {
+        await page.evaluate(() => window.masarSites({ ad: true, vpn: { st: "on", cc: "eg" },
+          favs: [{ k: "1", n: "Microsoft Learn", u: "https://learn.microsoft.com/" }, { k: "2", n: "المكتبة الشاملة", u: "https://shamela.ws/" }, { k: "3", n: "الدرر السنية", u: "https://dorar.net/" }],
+          recent: [{ k: "4", n: "GitHub", u: "https://github.com/" }] }));
+      },
+      "فارغة + VPN متوقف": async page => { await page.evaluate(() => window.masarSites({ favs: [], recent: [], ad: false, vpn: { st: "off" } })); },
+    },
+  },
+  {
+    name: "sites-vpn", url: "/sites/sites.html?v=vpn",
+    ready: () => !!window.masarSites,
+    states: {
+      "متوقف أول مرة": async page => { await page.evaluate(() => window.masarSites({ st: "off", country: "", consent: false })); },
+      "متصل": async page => { await page.evaluate(() => window.masarSites({ st: "on", engine: "warp", ip: "104.28.12.7", cc: "eg", country: "", consent: true })); },
+      "يتصل بدولة": async page => { await page.evaluate(() => window.masarSites({ st: "wait", engine: "tor", country: "de" })); },
+      "لا يستجيب": async page => { await page.evaluate(() => window.masarSites({ st: "down", err: "تعذّر الاتصال بـ WARP ولا بشبكة Tor" })); },
+      "بروكسي خاص": async page => { await page.evaluate(() => window.masarSites({ st: "custom", proxy: "socks5://127.0.0.1:1080" })); },
+    },
+  },
+  {
+    name: "sites-imp", url: "/sites/sites.html?v=imp",
+    ready: () => !!window.masarSites,
+    states: {
+      "شجرة + كلمات المرور": async page => {
+        await page.evaluate(() => window.masarSites({ sources: [{ id: "ff", b: "Firefox", prof: "default-release", n: 42 }, { id: "e1", b: "Edge", prof: "الملف الشخصي 1", n: 118 }], sel: "ff", dup: 3,
+          tree: [{ id: "bar", n: "شريط المفضلة", sites: [{ n: "GitHub", u: "https://github.com/" }], kids: [{ id: "f1", n: "برمجة", sites: [{ n: "MDN", u: "https://developer.mozilla.org/" }], kids: [] }, { id: "f3", n: "تسوق", on: false, sites: [{ n: "Amazon", u: "https://amazon.eg/" }], kids: [] }] }],
+          pw: { st: "ok", txt: "✓ استُورد 37 كلمة مرور من Firefox · احذف ملف CSV الآن" } }));
+      },
+      "بلا متصفحات": async page => { await page.evaluate(() => window.masarSites({ sources: [], sel: "", tree: [], dup: 0, pw: null })); },
     },
   },
   {
