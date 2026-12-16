@@ -20,9 +20,9 @@ internal partial class MainForm
         // ---------- القوائم ----------
         // خمس مجموعات تبدأ كل واحدة بأيقونتها على اليمين (التصميم المعتمد 2026-12-15)، وكل قائمة بجانب زرها السريع
         var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
-        string Name(ToolStripItem i) => i is MenuBarDivider ? "|" : i is MenuGroupHead h ? "[" + h.Name + "]" : i == _boardQuick ? "+سبورة" : i == _notebookQuick ? "+دفتر" : i == _diagramQuick ? "+مخطط" : i == _lessonQuick ? "+شرح حصة" : i == _ytQuick ? "+يوتيوب" : i.Text ?? "";
+        string Name(ToolStripItem i) => i is MenuBarDivider ? "|" : i is MenuGroupHead h ? "[" + h.Name + "]" : i == _boardQuick ? "+سبورة" : i == _notebookQuick ? "+دفتر" : i == _diagramQuick ? "+مخطط" : i == _lessonQuick ? "+شرح حصة" : i == _ytQuick ? "+يوتيوب" : i == _sitesQuick ? "+مواقعي" : i.Text ?? "";
         string layout = string.Join(" ", bar.Select(Name));
-        Check(layout == "[ملف] ملف تحرير عرض | [مشاهدة] المكتبة +يوتيوب التشغيل | [شرح] السبورة +سبورة الدفاتر +دفتر المخططات +مخطط | [حصص] الحصص +شرح حصة | [أدوات] الأدوات مساعدة", "menu bar groups: " + layout);
+        Check(layout == "[ملف] ملف تحرير عرض | [مشاهدة] المكتبة +يوتيوب التشغيل المواقع +مواقعي | [شرح] السبورة +سبورة الدفاتر +دفتر المخططات +مخطط | [حصص] الحصص +شرح حصة | [أدوات] الأدوات مساعدة", "menu bar groups: " + layout);
         // كل مجموعة: أيقونة موجودة، ولون مختلف، وإطار يبدأ من خلية الأيقونة (أقصى اليمين) ويحتوي كل عناصرها
         var heads0 = _menu.Items.OfType<MenuGroupHead>().ToList();
         Check(heads0.Count == 5 && heads0.All(h => IconGlyphs.Exists(h.Icon) && !h.Enabled) && heads0.Select(h => h.Color).Distinct().Count() == 5, "group heads: icons/colors");
@@ -34,7 +34,8 @@ internal partial class MainForm
             Check(r.Right == h.Bounds.Right && h.Bounds.Width >= LogicalToDeviceUnits(30) && r.Left >= 0, $"group «{h.Name}» frame {r} head {h.Bounds}");
         for (int gi = 1; gi < rects.Count; gi++) Check(rects[gi].Rect.Right < rects[gi - 1].Rect.Left, "groups overlap / order right-to-left");
         var cut = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Placement != ToolStripItemPlacement.Main).Select(i => i is MenuGroupHead h ? h.Name : i.Text).ToList();
-        Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut));
+        Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut) + " ⏎ " + string.Join(" ", _menu.Items.Cast<ToolStripItem>()
+            .Select(i => $"[{i.GetType().Name}:{(i is MenuGroupHead hh ? hh.Name : i.Text)} {i.Placement} {i.Bounds.X}+{i.Bounds.Width} pref {i.GetPreferredSize(Size.Empty).Width} auto {i.AutoSize}]")));
         // التصميم كاملًا بعرض شاشة عادية (شاشة CI عرضها 1024 فقط فالأزرار السريعة هنا رمزها فقط): الشريط وحده بعرض 1400
         // بلا ضغط، والإطارات داخله، وصورته بالثيمات الأربعة (menu-groups-<ثيم>.png من DrawToBitmap)
         string oldTheme = ThemeManager.Choice;
@@ -68,7 +69,7 @@ internal partial class MainForm
         }
         Check(_boardQuick.Text!.Contains("سبورة") && _notebookQuick.Text!.Contains("دفتر"), "quick board and notebook buttons");
         // «شرح حصة» فيها «سبورة أخرى للحصة» (أمر حصة لا أمر سبورات)
-        var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _diagramMenu && i != _diagramQuick && i != _lessonMenu && i != _lessonQuick && i != _ytQuick).ToList();
+        var others = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardMenu && i != _boardQuick && i != _notebookMenu && i != _notebookQuick && i != _diagramMenu && i != _diagramQuick && i != _lessonMenu && i != _lessonQuick && i != _ytQuick && i != _sitesQuick).ToList();
         foreach (var m in others) m.ShowDropDown();
         foreach (var m in others) m.HideDropDown();
         var stray = others.SelectMany(m => All(m.DropDownItems)).Where(i => (i.Text!.Contains("سبورة") || i.Text.Contains("دفتر")) && !i.Text.StartsWith("تراجع") && !i.Text.StartsWith("إعادة")).Select(i => i.Text).ToList();

@@ -74,6 +74,7 @@
     <!-- شاشة «بحث في يوتيوب» (HTML داخل WebView2) -->
     <EmbeddedResource Include="UI\Web\ytsearch.html" LogicalName="ytsearch.html" />
     <EmbeddedResource Include="UI\Web\livepanel.html" LogicalName="livepanel.html" />
+    <EmbeddedResource Include="UI\Web\sites.html" LogicalName="sites.html" />
     <EmbeddedResource Include="UI\Web\home.html" LogicalName="home.html" />
     <!-- فحص تباين الألوان في صفحات WebView2 (TH-09)، ونفس الملف في tests/themes/contrast.mjs -->
     <EmbeddedResource Include="UI\Web\contrast-audit.js" LogicalName="contrast-audit.js" />

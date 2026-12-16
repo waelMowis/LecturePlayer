@@ -581,7 +581,7 @@ internal sealed partial class MainForm : Form
     private GlyphButton _activityExplorer = null!;
     private GlyphButton _activityHome = null!;
     private GlyphButton _activityBoard = null!, _activityTools = null!;
-    private GlyphButton _activityClasses = null!, _activityReview = null!, _activityLive = null!, _activityIbada = null!;
+    private GlyphButton _activityClasses = null!, _activityReview = null!, _activityLive = null!, _activitySites = null!, _activityIbada = null!;
     private Action? _fitRail;
     private readonly Dictionary<GlyphButton, string?> _railCaptions = new();
     private bool _railCompact;
@@ -620,12 +620,13 @@ internal sealed partial class MainForm : Form
         _activityPlan = Act(Glyphs.Calendar, "خطتي", "خطتي: تقويم المذاكرة — شهر وأسبوع ويوم، تضيف إليه المهام والمحاضرات ومواعيد الحضور", () => { if (PlanShown) HidePlanView(); else ShowPlan(); }, null);
         _activityReview = Act(Glyphs.History, "المراجعة", "مراجعة اليوم: العلامات التي حان وقت مراجعتها (F7)", ShowReview, null);
         _activityLive = Act(Glyphs.Radio, "بث", "القنوات: راديو وتلفزيون مكان المكتبة — المفضلة والأخيرة ودليل المحطات (Ctrl+Shift+L)", ShowLiveWindow, null);
+        _activitySites = Act(Glyphs.Globe, "مواقع", "مواقعي: مواقعك المحفوظة في مجموعات، تفتحها داخل «مسار» — المفضلة والأخيرة (Ctrl+Shift+W)", ShowSitesPanel, null);
         _activityIbada = Act(Glyphs.Moon, "عبادتي", "عبادتي: مواقيت الصلاة والتذكير بها", () => ShowIbada(), null);
         _activityTools = Act(Glyphs.Tools, "الأدوات", "كل الأدوات: عرض PowerPoint، أقلام الشاشة، المراجعة، الإحصائيات، التركيز، البث المباشر، التنزيل… — وابحث عن أي أمر (Ctrl+Shift+Space)", () => ShowToolsMenu(_activityTools), null);
         top.AddGroup(true, _activityIbada);
         top.AddGroup(false, _activityHome, _activityExplorer, _activityPlan, _activityReview);
         top.AddGroup(false, _activityBoard, _activityNotebook, _activityDiagram, _activityClasses);
-        top.AddGroup(false, _activityLive);
+        top.AddGroup(false, _activityLive, _activitySites);
         top.AddGroup(false, _activityTools);
 
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(112), BackColor = Theme.Panel };
@@ -1066,13 +1067,19 @@ internal sealed partial class MainForm : Form
         // «🔎 يوتيوب» بعدها: يفتح البحث في يوتيوب (تبويبه يظهر في شريط التبويبات حتى تغلقه بـ ✕)
         _ytQuick = new ToolStripMenuItem("🔎  يوتيوب") { ForeColor = Theme.Text, ToolTipText = "ابحث في يوتيوب وأضف الفيديوهات أو القوائم إلى مكتبتك (Ctrl+Shift+Y) — وأغلقه من ✕ على تبويبه فتُمسح النتائج من الذاكرة", Margin = new Padding(4, 0, 0, 0) };
         _ytQuick.Click += (_, _) => ShowYtSearch();
+        // «المواقع» بعد «التشغيل» وزرارها «🌐 مواقعي» (التصميم المعتمد 2026-12-16، designs/sites)
+        _sitesMenu = new ToolStripMenuItem("المواقع") { ForeColor = Theme.Text };
+        _sitesMenu.DropDownItems.Add(new ToolStripMenuItem("…"));
+        _sitesMenu.DropDownOpening += (_, _) => BuildSitesMenu(_sitesMenu);
+        _sitesQuick = new ToolStripMenuItem("🌐  مواقعي") { ForeColor = Theme.Text, ToolTipText = "مواقعي: مواقعك المحفوظة في مجموعات، تفتحها داخل «مسار» (Ctrl+Shift+W)" };
+        _sitesQuick.Click += (_, _) => ShowSitesPanel();
         // مجموعات بإطار وأيقونة في أولها على اليمين (طلب المستخدم 2026-12-15، التصميم المعتمد designs/menu-groups/v3):
         // [📄 ملف تحرير عرض] | [🎬 المكتبة 🔎يوتيوب التشغيل] | [✏️ السبورة سبورة الدفاتر دفتر المخططات مخطط] | [👤 الحصص شرح حصة] | [⚙️ الأدوات مساعدة]
-        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick }) { q.Margin = file.Margin; q.Name = "quick"; }
+        foreach (var q in new[] { _boardQuick, _notebookQuick, _diagramQuick, _lessonQuick, _ytQuick, _sitesQuick }) { q.Margin = file.Margin; q.Name = "quick"; }
         _menu.Items.AddRange(new ToolStripItem[]
         {
             new MenuGroupHead("ملف", "document_text", "accent"), file, edit, view, new MenuBarDivider(),
-            new MenuGroupHead("مشاهدة", "movies_and_tv", "ok"), library, _ytQuick, play, new MenuBarDivider(),
+            new MenuGroupHead("مشاهدة", "movies_and_tv", "ok"), library, _ytQuick, play, _sitesMenu, _sitesQuick, new MenuBarDivider(),
             new MenuGroupHead("شرح", "pen", "warn"), _boardMenu, _boardQuick, _notebookMenu, _notebookQuick, _diagramMenu, _diagramQuick, new MenuBarDivider(),
             new MenuGroupHead("حصص", "presenter", "purple"), _lessonMenu, _lessonQuick, new MenuBarDivider(),
             new MenuGroupHead("أدوات", "settings", "muted"), tools, help
@@ -1098,6 +1105,10 @@ internal sealed partial class MainForm : Form
         int w = used + divs.Count * wide <= avail ? wide : thin;
         // نافذة أضيق من التصميم (شاشة 1024 مثلًا): الأزرار السريعة رمزها فقط، واسمها في التلميح، بدل أن تختفي «مساعدة»
         bool compact = used + divs.Count * thin > avail;
+        // وإن ضاق أكثر (شاشة 1024 مع «المواقع»): الأزرار السريعة أضيق قليلًا (24) بدل أن يختفي الجرس
+        int qw = LogicalToDeviceUnits(32);
+        int quickNatural = quicks.Sum(q => q.GetPreferredSize(Size.Empty).Width);
+        if (compact && used - quickNatural + quicks.Count * qw + divs.Count * thin > avail) qw = LogicalToDeviceUnits(24);
         bool changed = false;
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
         int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
@@ -1108,7 +1119,7 @@ internal sealed partial class MainForm : Form
         {
             if (compact)
             {
-                var qs = new Size(LogicalToDeviceUnits(32), hh);
+                var qs = new Size(qw, hh);
                 if (q.AutoSize || q.Size != qs) { q.AutoSize = false; q.Size = qs; changed = true; }
             }
             else if (!q.AutoSize) { q.AutoSize = true; changed = true; }
@@ -1410,6 +1421,7 @@ internal sealed partial class MainForm : Form
             if (keyData == Keys.Down) { _shelfTree.Focus(); return true; }
             return base.ProcessCmdKey(ref msg, keyData);
         }
+        if (HandleSiteKeys(keyData)) return true;
         if (HandleTabKeys(keyData)) return true;
         // أثناء الكتابة في أي خانة نص: الحروف والمسافة للكتابة لا للاختصارات (Ctrl و Alt ومفاتيح F و Esc تبقى)
         var focused = Control.FromHandle(GetFocus());
@@ -1468,7 +1480,7 @@ internal sealed partial class MainForm : Form
             case Keys.F when !tree: ToggleFullscreen(); return true;
             case Keys.Escape when _fullscreen: ToggleFullscreen(); return true;
             case Keys.Escape when _miniMode: ToggleMiniMode(); return true;
-            case Keys.F6: if (!LiveF6()) ToggleSidePanel(); return true;
+            case Keys.F6: if (!SitesF6() && !LiveF6()) ToggleSidePanel(); return true;
             case Keys.Alt | Keys.Home: GoHome(); return true;
             case Keys.F1: HelpGuide.Open(this); return true;
             case Keys.Control | Keys.Shift | Keys.L: ShowLiveWindow(); return true;

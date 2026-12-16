@@ -200,6 +200,8 @@ public static class Storage
         lib.Courses ??= new List<Course>();
         lib.Topics ??= new List<Topic>();
         lib.Live ??= new List<LiveChannel>();
+        lib.Sites ??= new List<SiteLink>();
+        lib.SiteGroups ??= new List<SiteGroup>();
         lib.Places ??= new List<Place>();
         lib.Links ??= new List<LinkedFolder>();
         lib.Shelves ??= new List<Shelf>();
@@ -216,6 +218,8 @@ public static class Storage
         lib.Courses.RemoveAll(x => x == null);
         lib.Topics.RemoveAll(x => x == null);
         lib.Live.RemoveAll(x => x == null);
+        lib.Sites.RemoveAll(x => x == null || string.IsNullOrWhiteSpace(x.Url));
+        lib.SiteGroups.RemoveAll(x => x == null);
         lib.Places.RemoveAll(x => x == null);
         lib.Links.RemoveAll(x => x == null);
         lib.Shelves.RemoveAll(x => x == null);
@@ -228,6 +232,8 @@ public static class Storage
         foreach (var x in lib.Links) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Path ??= ""; }
         foreach (var x in lib.Shelves) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; }
         foreach (var x in lib.Live) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; x.Url ??= ""; }
+        foreach (var x in lib.Sites) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; }
+        foreach (var x in lib.SiteGroups) { if (string.IsNullOrEmpty(x.Id)) x.Id = NewId(); x.Name ??= ""; x.Color ??= "#2f7de1"; }
         LibrarySync.BreakShelfCycles(lib);
         foreach (var x in lib.Sessions)
         {

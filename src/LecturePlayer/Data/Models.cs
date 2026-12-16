@@ -152,6 +152,47 @@ public enum CourseStatus { Active, Planned, Paused, Done }
 public enum LiveKind { Radio, Tv }
 
 /// <summary>
+/// «🌐 مواقعي»: موقع محفوظ (طلب المستخدم 2026-12-16). يظهر في المكتبة باسمه الظاهر، والرابط يبقى رابطًا يُفتح منه الموقع.
+/// يُحفظ في ملف المكتبة فيتزامن بين الأجهزة (الأحدث يكسب، والمحذوف لا يعود).
+/// </summary>
+public sealed class SiteLink
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    /// <summary>اسم الموقع (يُجلب من عنوان الصفحة عند الإضافة، ويمكن تعديله).</summary>
+    public string Name { get; set; } = "";
+    /// <summary>الاسم الظاهر في المكتبة والقوائم والتبويب (اختياري: فارغ = اسم الموقع).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; set; }
+    public string Url { get; set; } = "";
+    /// <summary>مجموعته (موضوعه)، أو null = «بلا مجموعة».</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? GroupId { get; set; }
+    public bool Favorite { get; set; }
+    /// <summary>ترتيبه داخل مجموعته (بالسحب)؛ 0 = حسب ترتيب الإضافة.</summary>
+    public int Order { get; set; }
+    /// <summary>رابط أيقونة الموقع (تُحفظ صورتها على الجهاز مرة واحدة).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; set; }
+    public DateTime InfoUpdatedUtc { get; set; }
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
+    /// <summary>ما يراه المستخدم: الاسم الظاهر، وإلا اسم الموقع، وإلا اسم النطاق.</summary>
+    [JsonIgnore] public string DisplayName => !string.IsNullOrWhiteSpace(Title) ? Title!.Trim() : !string.IsNullOrWhiteSpace(Name) ? Name.Trim() : SiteTools.HostOf(Url);
+}
+
+/// <summary>مجموعة (موضوع) في «مواقعي»: اسم ولون وترتيب.</summary>
+public sealed class SiteGroup
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "";
+    /// <summary>لون المجموعة (#rrggbb).</summary>
+    public string Color { get; set; } = "#2f7de1";
+    public int Order { get; set; }
+    public DateTime InfoUpdatedUtc { get; set; }
+    public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
+}
+
+
+/// <summary>
 /// محطة راديو أو قناة تليفزيون بث مباشر (المفضلة، والقنوات اللي المستخدم ضافها بنفسه).
 /// بتتحفظ في ملف المكتبة فبتتزامن بين الأجهزة، ومالهاش «اتشاف» ولا تقدم.
 /// </summary>
@@ -525,6 +566,10 @@ public sealed class CourseLibrary
 
     /// <summary>البث المباشر: المفضلة والقنوات المضافة.</summary>
     public List<LiveChannel> Live { get; set; } = new();
+
+    /// <summary>«🌐 مواقعي»: المواقع المحفوظة ومجموعاتها (تتزامن مع المكتبة).</summary>
+    public List<SiteLink> Sites { get; set; } = new();
+    public List<SiteGroup> SiteGroups { get; set; } = new();
 
     /// <summary>«الكتب»: الرفوف بالترتيب (كل رف ممكن يبقى جوه رف تاني).</summary>
     public List<Shelf> Shelves { get; set; } = new();
@@ -1066,6 +1111,14 @@ public sealed class AppSettings
     public Dictionary<string, DateTime> LiveBroken { get; set; } = new();
     /// <summary>آخر القنوات التي شُغّلت (الأحدث أولًا، 15 بحد أقصى): تبويب «🕘 الأخيرة» في قائمة القنوات. على هذا الجهاز فقط.</summary>
     public List<LiveChannel> LiveRecent { get; set; } = new();
+    /// <summary>«🌐 مواقعي»: آخر المواقع المفتوحة (المعرّفات، الأحدث أولًا، 15 بحد أقصى). على هذا الجهاز فقط.</summary>
+    public List<string> SitesRecent { get; set; } = new();
+    /// <summary>تبويب لوحة «مواقعي» الأخير: fav أو recent أو all.</summary>
+    public string SitesTab { get; set; } = "";
+    /// <summary>المجموعات المطوية في لوحة «مواقعي» (على هذا الجهاز).</summary>
+    public List<string> SitesCollapsed { get; set; } = new();
+    /// <summary>تبويبات المواقع المفتوحة: تعود عند فتح البرنامج المرة القادمة (على هذا الجهاز).</summary>
+    public List<SiteTabState> SiteTabs { get; set; } = new();
 
     // ---------- تتبع المذاكرة (المرحلة 2) ----------
     /// <summary>هدف المذاكرة اليومي بالدقايق.</summary>
@@ -1227,6 +1280,14 @@ public sealed class PathMapping
 }
 
 /// <summary>أختام التعديل للدمج بين الأجهزة.</summary>
+/// <summary>تبويب موقع مفتوح (يُحفظ ليعود عند الفتح التالي).</summary>
+public sealed class SiteTabState
+{
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string? SiteId { get; set; }
+}
+
 public static class Stamp
 {
     /// <summary>الوقت الحالي، أو بعد الختم السابق بلحظة إن كان السابق في المستقبل: الختم لا يرجع إلى الوراء.</summary>

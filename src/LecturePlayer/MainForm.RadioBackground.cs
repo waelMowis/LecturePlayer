@@ -14,7 +14,7 @@ internal sealed partial class MainForm
     private bool RadioLive => _currentLive is { Kind: LiveKind.Radio };
 
     /// <summary>الراديو يعمل والمعروض شيء آخر فوقه.</summary>
-    internal bool RadioInBackground => RadioLive && (IbadaShown || PlanShown || YtSearchShown || PvTabShown || DiagramShown || ReaderShown || PresentationShown);
+    internal bool RadioInBackground => RadioLive && (IbadaShown || PlanShown || YtSearchShown || PvTabShown || DiagramShown || SiteShown || ReaderShown || PresentationShown);
 
     private void WireRadioChip()
     {
@@ -85,7 +85,7 @@ internal sealed partial class MainForm
             TabsChanged();
         }
         // لا شيء معروض فوقه: الرئيسية
-        if (!IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !DiagramShown && !ReaderShown && !PresentationShown) { _welcome.Visible = true; RefreshHome(); }
+        if (!IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !DiagramShown && !SiteShown && !ReaderShown && !PresentationShown) { _welcome.Visible = true; RefreshHome(); }
         UpdatePlayButton();
         UpdateTitle();
         RefreshTabStrip();

@@ -120,6 +120,8 @@ internal sealed partial class MainForm
         RefreshNotesPane();
         UpdateNowPlaying();
         UpdateTitle();
+        RenderSitesPanel();
+        RefreshTabStrip();
     }
 
     // =====================================================================

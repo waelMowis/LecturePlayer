@@ -67,7 +67,7 @@ internal static class Glyphs
         Add = "\uE710", Filter = "\uE71C", NewFolder = "\uE8F4", OpenFolder = "\uE838", Video = "\uE714",
         Link = "\uE71B", Code = "\uE943", Chat = "\uE8BD", History = "\uE81C", Chart = "\uE9D9",
         Timer = "\uE916", Collapse = "\uE70E", Expand = "\uE70D",
-        MiniPlayer = "\uE73F", Help = "\uE897", Radio = "\uE8D6", Home = "\uE80F", RepeatOne = "\uE8ED", RepeatAll = "\uE8EE",
+        MiniPlayer = "\uE73F", Help = "\uE897", Radio = "\uE8D6", Globe = "\uE774", Home = "\uE80F", RepeatOne = "\uE8ED", RepeatAll = "\uE8EE",
         Fold = "\uE8FD", // قايمة بنقط (للطي والتوسيع)
         Education = "\uE7BE", Book = "\uE736",
         Board = "\uE70F", Record = "\uE7C8", Slides = "\uE7F4", Tools = "\uE90F", People = "\uE716", Calendar = "\uE787", Cloud = "\uE753", Moon = "\uE708",

@@ -52,7 +52,8 @@ function serve() {
       let u = decodeURIComponent(q.url.split("?")[0]);
       if (u === "/ytsearch/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
       if (u.startsWith("/ytsearch/")) u = "/UI/Web/" + u.slice(10);
-      if (u === "/home/ReadexPro.ttf" || u === "/live/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u === "/home/ReadexPro.ttf" || u === "/live/ReadexPro.ttf" || u === "/sites/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u.startsWith("/sites/")) u = "/UI/Web/" + u.slice(7);
       if (u.startsWith("/live/")) u = "/UI/Web/" + u.slice(6);
       if (u.startsWith("/home/")) u = "/UI/Web/" + u.slice(6);
       const f = path.join(SRC, u);
@@ -97,7 +98,65 @@ const LIVE = {
   all: [LIVE_CH("rb:9", "MBC FM", "Saudi Arabia · منوعات"), LIVE_CH("preset:makkah", "مكة المكرمة — المسجد الحرام", "بث رسمي")],
   filters: { countries: [["", "كل الدول"], ["SA", "السعودية"]], genres: [["", "كل الأنواع"], ["quran", "قرآن"]], country: "SA", genre: "" },
 };
+// «مواقعي»: مجموعات ومفضلة كما في التصميم المعتمد
+const SITES = {
+  tab: "all", cur: "s1", collapsed: [], recent: ["s1", "s5"],
+  groups: [{ id: "g1", n: "برمجة", c: "#2f7de1" }, { id: "g2", n: "علوم شرعية", c: "#1a8a4a" }, { id: "g3", n: "لغة عربية", c: "#8a52c8" }],
+  sites: [
+    { k: "s1", n: "مرجع C# الرسمي", s: "learn.microsoft.com", u: "learn.microsoft.com", fav: true, g: "g1" },
+    { k: "s2", n: "أسئلة البرمجة", s: "stackoverflow.com", u: "stackoverflow.com", fav: true, g: "g1" },
+    { k: "s3", n: "GitHub", s: "github.com", u: "github.com", g: "g1" },
+    { k: "s4", n: "المكتبة الشاملة", s: "shamela.ws", u: "shamela.ws", fav: true, g: "g2" },
+    { k: "s5", n: "الدرر السنية", s: "dorar.net", u: "dorar.net", fav: true, g: "g2" },
+    { k: "s6", n: "معجم المعاني", s: "almaany.com", u: "almaany.com", g: "g3" },
+    { k: "s7", n: "ويكيبيديا", s: "ar.wikipedia.org", u: "ar.wikipedia.org" },
+  ],
+};
+
 const PAGES = [
+  {
+    name: "sites", url: "/sites/sites.html",
+    ready: () => !!window.masarSites,
+    states: {
+      "كل المواقع": async page => { await page.evaluate(m => window.masarSites(m), SITES); },
+      "المفضلة + مرور": async page => { await page.evaluate(() => window.masarSites({ tab: "fav" })); await page.hover('.card[data-k="s2"]'); },
+      "الأخيرة": async page => { await page.evaluate(() => window.masarSites({ tab: "recent" })); },
+      "بحث": async page => { await page.evaluate(() => window.masarSites({ tab: "all" })); await page.fill("#q", "الدرر"); },
+      "مجموعة مطوية + قائمة": async page => {
+        await page.fill("#q", "");
+        await page.evaluate(() => { window.masarSites({ tab: "all", collapsed: ["g3"], toast: "أُضيف «الدرر السنية» إلى مواقعك" }); openMenu("s1", 300, 120); });
+      },
+      "نقل إلى مجموعة": async page => { await page.evaluate(() => { closeMenu(); openMoveMenu("s1", 300, 120); }); },
+      "فارغة": async page => { await page.evaluate(() => { closeMenu(); window.masarSites({ sites: [], groups: [], toast: "" }); }); },
+    },
+  },
+  {
+    name: "sites-add", url: "/sites/sites.html?v=add",
+    ready: () => !!window.masarSites,
+    states: {
+      "إضافة": async page => {
+        await page.evaluate(m => window.masarSites({ groups: m.groups, dlg: { mode: "add", url: "", name: "", title: "", groupName: "", fav: true, meta: "", icon: null, key: null, err: "" } }), SITES);
+      },
+      "جُلب الاسم + المجموعات": async page => {
+        await page.fill("#url", "https://dorar.net");
+        await page.evaluate(() => window.masarSites({ meta: { ok: true, name: "الدرر السنية" } }));
+        await page.click("#group");
+      },
+      "خطأ": async page => { await page.evaluate(() => window.masarSites({ err: "هذا الموقع محفوظ من قبل باسم «الدرر السنية»" })); },
+      "تعديل": async page => {
+        await page.evaluate(m => window.masarSites({ groups: m.groups, dlg: { mode: "edit", url: "https://learn.microsoft.com/dotnet/csharp/", name: "Microsoft Learn", title: "مرجع C# الرسمي", groupName: "برمجة", fav: false, meta: "", icon: null, key: "s1", err: "" } }), SITES);
+      },
+    },
+  },
+  {
+    name: "sites-bar", url: "/sites/sites.html?v=bar",
+    ready: () => !!window.masarSites,
+    states: {
+      "محفوظ في المفضلة": async page => { await page.evaluate(() => window.masarSites({ url: "https://learn.microsoft.com/ar-sa/dotnet/csharp/", canBack: true, canFwd: false, saved: { g: "برمجة" }, fav: true })); },
+      "غير محفوظ + تحميل": async page => { await page.evaluate(() => window.masarSites({ url: "http://example.com/page?q=1", loading: true, saved: null, fav: false })); },
+      "تعديل العنوان": async page => { await page.evaluate(() => window.masarSites({ loading: false })); await page.click("#addr"); },
+    },
+  },
   {
     name: "livepanel", url: "/live/livepanel.html",
     ready: () => !!window.masarLive,

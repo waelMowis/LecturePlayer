@@ -71,7 +71,7 @@ internal sealed partial class MainForm
 
             A("DG-02", "قائمة «المخططات» مستقلة بعد «الدفاتر»، وزرار «◆ مخطط» بعد «📓 دفتر»، وأيقونة «مخططات» في الشريط الجانبي، والاختصار Ctrl+Alt+D", () =>
             {
-                var tops = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardQuick && i != _notebookQuick && i != _diagramQuick && i != _lessonQuick && i != _ytQuick).Select(i => i.Text).ToList();
+                var tops = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i != _boardQuick && i != _notebookQuick && i != _diagramQuick && i != _lessonQuick && i != _ytQuick && i != _sitesQuick).Select(i => i.Text).ToList();
                 int nb = tops.IndexOf("الدفاتر"), dg = tops.IndexOf("المخططات");
                 if (nb < 0 || dg != nb + 1) return "ترتيب القوائم: " + string.Join(" | ", tops);
                 var bar = _menu.Items.Cast<ToolStripItem>().ToList();

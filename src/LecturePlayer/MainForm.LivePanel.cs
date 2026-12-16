@@ -56,6 +56,7 @@ internal sealed partial class MainForm
     private void ShowLiveWindow()
     {
         if (_fullscreen) return;
+        if (_sitesPanelOpen) CloseSitesPanel();   // «مواقعي» في المكان نفسه: تُغلق
         if (LivePanelShown) { _libraryPeek = true; SyncLivePanel(); return; }
         _libraryPeek = false;
         _livePanelOpen = true;
@@ -85,7 +86,7 @@ internal sealed partial class MainForm
         if (_currentVideo != null) _livePanelOpen = false; // محاضرة: المكتبة
 
         // «إخفاء ›»: البث يملأ المساحة كلها، والاختيار محفوظ للبث القادم (F6 أو «بث» يُظهرها)
-        bool hide = live && !RadioInBackground && _settings.LivePanelHidden && !_livePanelOpen && !_libraryPeek && !_fullscreen;
+        bool hide = live && !RadioInBackground && _settings.LivePanelHidden && !_livePanelOpen && !_libraryPeek && !_fullscreen && !_sitesPanelOpen;
         if (hide && !_split.Panel2Collapsed)
         {
             _liveCollapsed = true;
@@ -105,7 +106,8 @@ internal sealed partial class MainForm
             UpdateActivityIndicators();
         }
 
-        bool want = !hide && !_fullscreen && !_libraryPeek && ((live && !RadioInBackground) || _livePanelOpen);
+        // «مواقعي» مفتوحة في المكان نفسه: القنوات تنتظر إغلاقها
+        bool want = !hide && !_fullscreen && !_libraryPeek && !_sitesPanelOpen && ((live && !RadioInBackground) || _livePanelOpen);
         if (want == (_livePanel is { Visible: true })) { if (want) RenderLiveStatus(); return; }
 
         if (want)
@@ -119,7 +121,7 @@ internal sealed partial class MainForm
         else
         {
             if (_livePanel != null) _livePanel.Visible = false;
-            _sidePanel.Visible = true;
+            _sidePanel.Visible = !_sitesPanelOpen;
             if (_livePanelExpanded && !live && !_livePanelOpen)
             {
                 _livePanelExpanded = false;

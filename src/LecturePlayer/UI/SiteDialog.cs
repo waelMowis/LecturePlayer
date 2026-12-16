@@ -1,0 +1,165 @@
+using System.Drawing.Drawing2D;
+using System.Text.Json;
+using LecturePlayer.Data;
+
+namespace LecturePlayer.UI;
+
+/// <summary>
+/// «إضافة موقع» و«تعديل موقع»: صفحة sites.html?v=add في نافذة بلا إطار بحواف مستديرة فوق طبقة معتمة على «مسار».
+/// الصفحة تطلب جلب الاسم والأيقونة (meta) وترسل «حفظ» ببياناتها، و<see cref="Validate"/> يقبلها أو يرد بسبب الرفض.
+/// </summary>
+internal sealed class SiteDialog : Form
+{
+    public sealed record Result(string Url, string Name, string Title, string Group, bool Fav, string? Icon);
+
+    private readonly SitesWebView _page = new("add") { Dock = DockStyle.Fill };
+    private readonly object _init;
+    private CancellationTokenSource? _metaCts;
+    private string? _icon;
+
+    /// <summary>يُرجع سبب الرفض (يظهر تحت الرابط) أو null للقبول.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<Result, string?>? Validate { get; set; }
+    public Result? Value { get; private set; }
+    internal SitesWebView PageForTest => _page;
+    /// <summary>للفحص: يُستدعى بعد أن تجهز الصفحة.</summary>
+    internal static Action<SiteDialog>? SmokeHook;
+
+    public SiteDialog(object init, string? icon)
+    {
+        _init = init;
+        _icon = icon;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterParent;
+        ShowInTaskbar = false;
+        KeyPreview = true;
+        BackColor = Theme.Panel;
+        RightToLeft = RightToLeft.Yes;
+        ClientSize = new Size(LogicalToDeviceUnits(500), LogicalToDeviceUnits(545));
+        Controls.Add(_page);
+        _page.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnMessage(msg)); };
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        RoundCorners();
+        if (SmokeHook != null)
+        {
+            // الفحص الآلي لا يعلق أبدًا على نافذة لم تجهز صفحتها
+            var guard = new System.Windows.Forms.Timer { Interval = 90_000 };
+            guard.Tick += (_, _) => { guard.Dispose(); if (!IsDisposed && DialogResult == DialogResult.None) DialogResult = DialogResult.Cancel; };
+            guard.Start();
+        }
+        _page.Render(_init, force: true);
+        _ = _page.EnsureAsync();
+    }
+
+    protected override void OnResize(EventArgs e) { base.OnResize(e); RoundCorners(); }
+
+    private void RoundCorners()
+    {
+        if (ClientSize.Width <= 0) return;
+        int d = LogicalToDeviceUnits(28);
+        using var p = new GraphicsPath();
+        var r = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
+        p.AddArc(r.Left, r.Top, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        Region?.Dispose();
+        Region = new Region(p);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { DialogResult = DialogResult.Cancel; return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    private void OnMessage(string msg)
+    {
+        JsonElement m;
+        try { m = JsonDocument.Parse(msg).RootElement; } catch { return; }
+        string S(string n) => m.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+        switch (S("t"))
+        {
+            case "ready":
+                _page.FocusPage();
+                SmokeHook?.Invoke(this);
+                break;
+            case "cancel": DialogResult = DialogResult.Cancel; break;
+            case "meta": _ = FetchMetaAsync(S("url")); break;
+            case "save":
+                {
+                    var r = new Result(S("url"), S("name"), S("title"), S("group"),
+                        m.TryGetProperty("fav", out var f) && f.ValueKind == JsonValueKind.True, _icon);
+                    string? err = Validate?.Invoke(r);
+                    if (err != null) { _page.Render(new { err }, force: true); return; }
+                    Value = r;
+                    DialogResult = DialogResult.OK;
+                    break;
+                }
+        }
+    }
+
+    private async Task FetchMetaAsync(string input)
+    {
+        _metaCts?.Cancel();
+        var cts = _metaCts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        string? url = SiteTools.Normalize(input);
+        if (url == null) { _page.Render(new { err = "الرابط غير صحيح: اكتب عنوانًا مثل learn.microsoft.com" }, force: true); return; }
+        SiteTools.Meta meta;
+        bool ok;
+        try { meta = await SiteTools.FetchMetaAsync(url, cts.Token); ok = true; }
+        catch (Exception ex) { if (cts.IsCancellationRequested && _metaCts != cts) return; Log.Info("site meta: " + ex.Message); meta = new(null, null); ok = false; }
+        if (IsDisposed || _metaCts != cts) return;
+        if (!string.IsNullOrWhiteSpace(meta.Icon)) _icon = meta.Icon;
+        _page.Render(new { meta = new { ok = ok && meta.Title != null, name = meta.Title, icon = meta.Icon } }, force: true);
+    }
+
+    /// <summary>
+    /// يعرض النافذة فوق طبقة معتمة تغطي «مسار». الطبقة صورة معتمة من الشاشة نفسها (لا نافذة شفافة):
+    /// تظهر كما هي في كل جهاز وفي صور الفحص، وصفحات WebView2 تحتها تُعتم أيضًا.
+    /// </summary>
+    public DialogResult ShowOver(Form owner)
+    {
+        var area = owner.RectangleToScreen(owner.ClientRectangle);
+        Bitmap? shot = null;
+        try
+        {
+            shot = new Bitmap(area.Width, area.Height);
+            using var g = Graphics.FromImage(shot);
+            g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+            using var dark = new SolidBrush(Color.FromArgb(107, 0, 0, 0));   // 42٪ أسود كما في التصميم
+            g.FillRectangle(dark, 0, 0, area.Width, area.Height);
+        }
+        catch (Exception ex) { Log.Info("site dialog dim: " + ex.Message); shot?.Dispose(); shot = null; }
+        using var dim = new Form
+        {
+            FormBorderStyle = FormBorderStyle.None,
+            ShowInTaskbar = false,
+            StartPosition = FormStartPosition.Manual,
+            BackColor = Color.Black,
+            BackgroundImage = shot,
+            BackgroundImageLayout = ImageLayout.None,
+            Bounds = area
+        };
+        if (shot == null) dim.Opacity = 0.42;
+        dim.Show(owner);
+        try
+        {
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            return ShowDialog(dim);
+        }
+        finally { dim.Close(); shot?.Dispose(); }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _metaCts?.Cancel(); try { _page.Dispose(); } catch { } }
+        base.Dispose(disposing);
+    }
+}
