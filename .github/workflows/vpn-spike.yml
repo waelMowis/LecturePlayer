@@ -5,40 +5,11 @@ on:
 jobs:
   spike:
     runs-on: windows-latest
-    timeout-minutes: 20
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 10
     steps:
-      - name: Tor expert bundle
+      - name: hashes
         shell: pwsh
-        continue-on-error: true
         run: |
-          $ErrorActionPreference = 'Continue'
-          mkdir tor | Out-Null; cd tor
-          $list = (Invoke-WebRequest https://dist.torproject.org/torbrowser/ -UseBasicParsing).Links.href | Where-Object { $_ -match '^\d+\.\d+(\.\d+)?/$' } | ForEach-Object { $_.TrimEnd('/') }
-          $ver = $list | Sort-Object { [version]($_ -replace '[^\d.]','') } | Select-Object -Last 1
-          "tor browser version: $ver"
-          $u = "https://dist.torproject.org/torbrowser/$ver/tor-expert-bundle-windows-x86_64-$ver.tar.gz"
-          Invoke-WebRequest $u -OutFile teb.tar.gz -UseBasicParsing
-          "size: $((Get-Item teb.tar.gz).Length)"
-          tar -xzf teb.tar.gz
-          Get-ChildItem -Recurse | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum | % { "unpacked bytes: $($_.Sum)" }
-          $tor = (Get-ChildItem -Recurse -Filter tor.exe | Select-Object -First 1).FullName
-          "tor: $tor"
-          Get-ChildItem -Recurse tor,data | ft FullName,Length
-          Copy-Item data\geoip geoip; Copy-Item data\geoip6 geoip6
-          foreach ($cc in 'us', 'de', 'gb') {
-            $data = "$PWD\state-$cc"; mkdir $data -Force | Out-Null
-            $args = @('--SocksPort','127.0.0.1:40002','--DataDirectory',$data,'--GeoIPFile',"$PWD\geoip",'--GeoIPv6File',"$PWD\geoip6")
-            if ($cc) { $args += @('--ExitNodes',"{$cc}",'--StrictNodes','1') }
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            $p = Start-Process $tor -ArgumentList $args -PassThru -RedirectStandardOutput "tor$cc.txt" -RedirectStandardError "torerr$cc.txt"
-            for ($i=0; $i -lt 120; $i++) { Start-Sleep -Milliseconds 500; if ((Get-Content "tor$cc.txt" -Raw) -match 'Bootstrapped 100%') { break } }
-            "== tor exit=$cc bootstrapped in $($sw.ElapsedMilliseconds) ms"
-            curl.exe -s -m 30 --socks5-hostname 127.0.0.1:40002 http://ip-api.com/json/?fields=countryCode,query
-            curl.exe -s -m 30 --socks5-hostname 127.0.0.1:40002 https://check.torproject.org/api/ip
-            curl.exe -s -o NUL -m 90 -w "`ndownload 10MB: %{time_total}s speed=%{speed_download} B/s`n" --socks5-hostname 127.0.0.1:40002 "https://speed.cloudflare.com/__down?bytes=10000000"
-            curl.exe -s -o NUL -m 30 -w "ttfb google: %{time_starttransfer}s code=%{http_code}`n" --socks5-hostname 127.0.0.1:40002 https://www.google.com/
-            Stop-Process $p -Force; Start-Sleep 1
-          }
-          Get-Content torus.txt -Tail 10
+          Invoke-WebRequest https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz -OutFile teb.tar.gz -UseBasicParsing
+          "TORSHA " + (Get-FileHash teb.tar.gz -Algorithm SHA256).Hash.ToLower()
+          tar -tzf teb.tar.gz
