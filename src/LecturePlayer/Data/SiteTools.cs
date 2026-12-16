@@ -223,13 +223,22 @@ public static class SiteTools
         {
             foreach (var x in xs) sb.AppendLine($"{indent}<DT><A HREF=\"{E(x.Url)}\">{E(x.DisplayName)}</A>");
         }
-        foreach (var g in groups)
+        // المجموعات الفرعية داخل أمها (شجرة كما في «مواقعي»)
+        var gl = groups.ToList();
+        var gids = new HashSet<string>(gl.Select(g => g.Id));
+        string? Parent(SiteGroup g) => g.ParentId != null && g.ParentId != g.Id && gids.Contains(g.ParentId) ? g.ParentId : null;
+        var seen = new HashSet<string>();
+        void Group(SiteGroup g, string indent)
         {
-            sb.AppendLine($"    <DT><H3>{E(g.Name)}</H3>");
-            sb.AppendLine("    <DL><p>");
-            Links(all.Where(x => x.GroupId == g.Id), "        ");
-            sb.AppendLine("    </DL><p>");
+            if (!seen.Add(g.Id)) return;
+            sb.AppendLine($"{indent}<DT><H3>{E(g.Name)}</H3>");
+            sb.AppendLine($"{indent}<DL><p>");
+            foreach (var c in gl.Where(c => Parent(c) == g.Id)) Group(c, indent + "    ");
+            Links(all.Where(x => x.GroupId == g.Id), indent + "    ");
+            sb.AppendLine($"{indent}</DL><p>");
         }
+        foreach (var g in gl.Where(g => Parent(g) == null)) Group(g, "    ");
+        foreach (var g in gl) Group(g, "    ");   // دورة في الآباء: تُصدَّر في الأعلى
         var ids = new HashSet<string>(groups.Select(g => g.Id));
         Links(all.Where(x => x.GroupId == null || !ids.Contains(x.GroupId)), "    ");
         sb.AppendLine("</DL><p>");
