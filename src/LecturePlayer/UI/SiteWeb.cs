@@ -191,15 +191,17 @@ internal static class SiteWeb
     }
 
     /// <summary>طلب أعاد المانع توجيهه إلى ملف فارغ داخله (chrome-extension://معرّفه/…) بدل تحميله من الإنترنت.</summary>
-    public static bool IsRedirectedByBlocker(string paramsJson, string? extensionId)
+    public static bool IsRedirectedByBlocker(string paramsJson)
     {
-        if (string.IsNullOrEmpty(extensionId) || !paramsJson.Contains("chrome-extension://" + extensionId, StringComparison.Ordinal)) return false;
+        // الإضافة تعلن ملفاتها البديلة بـ use_dynamic_url، فعنوانها chrome-extension://<معرّف عشوائي>/ لا معرّف الإضافة.
+        // ملف «المواقع» لا إضافة فيه غير المانع، فكل تحويل إلى chrome-extension:// منه.
+        if (!paramsJson.Contains("chrome-extension://", StringComparison.Ordinal)) return false;
         try
         {
             using var d = JsonDocument.Parse(paramsJson);
             var r = d.RootElement;
             return r.TryGetProperty("redirectResponse", out _) && r.TryGetProperty("request", out var req)
-                && (req.GetProperty("url").GetString() ?? "").StartsWith("chrome-extension://" + extensionId + "/", StringComparison.Ordinal);
+                && (req.GetProperty("url").GetString() ?? "").StartsWith("chrome-extension://", StringComparison.Ordinal);
         }
         catch { return false; }
     }

@@ -81,6 +81,7 @@ internal sealed class SiteBrowser : UserControl
                 Loading = true;
                 Blocked = 0;
                 BlockedLog.Clear();
+                NetLog.Clear();
                 Fire();
             };
             core.NavigationCompleted += (_, e) =>
@@ -121,6 +122,9 @@ internal sealed class SiteBrowser : UserControl
     public int Blocked { get; private set; }
     /// <summary>نوع كل حجب في الصفحة الحالية (للفحص).</summary>
     internal List<string> BlockedLog { get; } = new();
+    /// <summary>طلبات فشلت أو حُوّلت دون أن تُعدّ (للفحص فقط).</summary>
+    internal List<string> NetLog { get; } = new();
+    private static string Short(string json) => json.Length > 260 ? json[..260] : json;
 
     /// <summary>
     /// العدّاد: الطلب الذي يحجبه مانع الإعلانات يفشل بـ ERR_BLOCKED_BY_CLIENT، ونراه من بروتوكول المطورين (Network.loadingFailed)
@@ -144,11 +148,13 @@ internal sealed class SiteBrowser : UserControl
             core.GetDevToolsProtocolEventReceiver("Network.loadingFailed").DevToolsProtocolEventReceived += (_, e) =>
             {
                 if (SiteWeb.IsBlockedByClient(e.ParameterObjectAsJson)) Count("blocked");
+                else if (NetLog.Count < 30) NetLog.Add("fail " + Short(e.ParameterObjectAsJson));
             };
             // أو مستبدَل: سكربتات الإعلانات (مثل adsbygoogle وgpt) يُستبدل بها ملف فارغ من داخل المانع حتى لا تنكسر الصفحة
             core.GetDevToolsProtocolEventReceiver("Network.requestWillBeSent").DevToolsProtocolEventReceived += (_, e) =>
             {
-                if (SiteWeb.IsRedirectedByBlocker(e.ParameterObjectAsJson, Extension?.Id)) Count("redirected");
+                if (SiteWeb.IsRedirectedByBlocker(e.ParameterObjectAsJson)) Count("redirected");
+                else if (NetLog.Count < 30 && e.ParameterObjectAsJson.Contains("redirectResponse", StringComparison.Ordinal)) NetLog.Add("redir " + Short(e.ParameterObjectAsJson));
             };
             await core.CallDevToolsProtocolMethodAsync("Network.enable", "{\"maxTotalBufferSize\":65536,\"maxResourceBufferSize\":32768}");
         }

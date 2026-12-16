@@ -80,6 +80,7 @@ internal sealed partial class MainForm
             }, 45_000);
             string perf = Eval(core, "JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name.split('?')[0]))");
             Console.WriteLine($"SMOKE browser: blocked={b.Blocked} ({string.Join(",", b.BlockedLog)}) loaded resources={perf}");
+            Console.WriteLine("SMOKE browser: uncounted network = " + string.Join(" || ", b.NetLog));
             SaveSmokeShot(this, "browser-ads");
             Check(blocked, $"BR-02 ad requests blocked and counted: {b.Blocked} ({perf})");
 
