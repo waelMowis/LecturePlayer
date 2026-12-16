@@ -1,0 +1,71 @@
+name: vpn-spike
+on:
+  push:
+    branches: [vpn-spike]
+jobs:
+  spike:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: usque (WARP MASQUE) l4-socks
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = 'Continue'
+          mkdir usq | Out-Null; cd usq
+          gh release view -R Diniboy1123/usque --json tagName,publishedAt,assets --jq '.tagName,.publishedAt,(.assets[].name)'
+          gh release download -R Diniboy1123/usque -p '*windows*amd64*'
+          Get-ChildItem | ft Name,Length
+          $z = Get-ChildItem *windows*amd64* | Select-Object -First 1
+          if ($z.Extension -eq '.zip') { Expand-Archive $z -DestinationPath . -Force }
+          $exe = Get-ChildItem -Recurse -Filter usque*.exe | Select-Object -First 1
+          "exe: $($exe.FullName) $($exe.Length)"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          & $exe.FullName -c cfg.json register -a -n masar-test 2>&1
+          "register ms: $($sw.ElapsedMilliseconds)"
+          foreach ($mode in 'l4-socks','socks') {
+            $p = Start-Process $exe.FullName -ArgumentList "-c cfg.json $mode -b 127.0.0.1 -p 40001" -PassThru -RedirectStandardError "err-$mode.txt" -RedirectStandardOutput "out-$mode.txt"
+            $sw.Restart(); $ok = $false
+            for ($i=0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { $t = curl.exe -s -m 10 --socks5-hostname 127.0.0.1:40001 https://www.cloudflare.com/cdn-cgi/trace; if ($t -match 'warp=on') { $ok = $true; break } } catch {} }
+            "== $mode ready=$ok after $($sw.ElapsedMilliseconds) ms"
+            $t
+            curl.exe -s -o NUL -m 60 -w "download 25MB: %{time_total}s speed=%{speed_download} B/s`n" --socks5-hostname 127.0.0.1:40001 "https://speed.cloudflare.com/__down?bytes=25000000"
+            curl.exe -s -o NUL -m 30 -w "youtube: %{http_code} ttfb=%{time_starttransfer}s`n" --socks5-hostname 127.0.0.1:40001 https://www.youtube.com/
+            curl.exe -s -o NUL -m 30 -w "ttfb google: %{time_starttransfer}s`n" --socks5-hostname 127.0.0.1:40001 https://www.google.com/
+            Stop-Process $p -Force; Start-Sleep 1
+            Get-Content "err-$mode.txt" -Tail 15
+          }
+          curl.exe -s -o NUL -m 60 -w "direct download 25MB: %{time_total}s speed=%{speed_download} B/s`n" "https://speed.cloudflare.com/__down?bytes=25000000"
+      - name: Tor expert bundle
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = 'Continue'
+          mkdir tor | Out-Null; cd tor
+          $list = (Invoke-WebRequest https://dist.torproject.org/torbrowser/ -UseBasicParsing).Links.href | Where-Object { $_ -match '^\d+\.\d+(\.\d+)?/$' } | ForEach-Object { $_.TrimEnd('/') }
+          $ver = $list | Sort-Object { [version]($_ -replace '[^\d.]','') } | Select-Object -Last 1
+          "tor browser version: $ver"
+          $u = "https://dist.torproject.org/torbrowser/$ver/tor-expert-bundle-windows-x86_64-$ver.tar.gz"
+          Invoke-WebRequest $u -OutFile teb.tar.gz -UseBasicParsing
+          "size: $((Get-Item teb.tar.gz).Length)"
+          tar -xzf teb.tar.gz
+          Get-ChildItem -Recurse | Where-Object { -not $_.PSIsContainer } | Measure-Object Length -Sum | % { "unpacked bytes: $($_.Sum)" }
+          $tor = (Get-ChildItem -Recurse -Filter tor.exe | Select-Object -First 1).FullName
+          "tor: $tor"
+          foreach ($cc in '', 'us') {
+            $data = "$PWD\data$cc"; mkdir $data -Force | Out-Null
+            $args = @('--SocksPort','127.0.0.1:40002','--DataDirectory',$data,'--GeoIPFile',"$PWD\data\tor\geoip",'--GeoIPv6File',"$PWD\data\tor\geoip6")
+            if ($cc) { $args += @('--ExitNodes',"{$cc}",'--StrictNodes','1') }
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process $tor -ArgumentList $args -PassThru -RedirectStandardOutput "tor$cc.txt" -RedirectStandardError "torerr$cc.txt"
+            for ($i=0; $i -lt 120; $i++) { Start-Sleep -Milliseconds 500; if ((Get-Content "tor$cc.txt" -Raw) -match 'Bootstrapped 100%') { break } }
+            "== tor exit=$cc bootstrapped in $($sw.ElapsedMilliseconds) ms"
+            curl.exe -s -m 30 --socks5-hostname 127.0.0.1:40002 https://www.cloudflare.com/cdn-cgi/trace | Select-String 'ip=|loc='
+            curl.exe -s -m 30 --socks5-hostname 127.0.0.1:40002 https://check.torproject.org/api/ip
+            curl.exe -s -o NUL -m 90 -w "`ndownload 10MB: %{time_total}s speed=%{speed_download} B/s`n" --socks5-hostname 127.0.0.1:40002 "https://speed.cloudflare.com/__down?bytes=10000000"
+            curl.exe -s -o NUL -m 30 -w "ttfb google: %{time_starttransfer}s code=%{http_code}`n" --socks5-hostname 127.0.0.1:40002 https://www.google.com/
+            Stop-Process $p -Force; Start-Sleep 1
+          }
+          Get-ChildItem -Recurse -Depth 2 | Select-Object -First 30 | ft FullName
