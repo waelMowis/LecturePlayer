@@ -15,6 +15,7 @@ internal sealed class SiteBrowser : UserControl
 {
     private readonly SitesWebView _bar = new("bar") { Dock = DockStyle.Top };
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
+    private readonly SitesWebView _ntp = new("ntp") { Dock = DockStyle.Fill, Visible = false };
     private readonly Label _empty = new() { Dock = DockStyle.Fill, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleCenter, Visible = false };
     private bool _starting;
     private string? _pendingUrl;
@@ -26,6 +27,9 @@ internal sealed class SiteBrowser : UserControl
     public bool Ready => _web.CoreWebView2 != null;
     internal WebView2 WebForTest => _web;
     internal SitesWebView BarForTest => _bar;
+    internal SitesWebView NewTabForTest => _ntp;
+    /// <summary>الصفحة الجديدة ظاهرة (تبويب بلا رابط بعد).</summary>
+    public bool IsNewTab => _ntp.Visible;
 
     /// <summary>تغيّر العنوان أو الرابط أو حالة التحميل.</summary>
     public event Action? StateChanged;
@@ -39,9 +43,11 @@ internal sealed class SiteBrowser : UserControl
         BackColor = Theme.Panel;
         _bar.Height = LogicalToDeviceUnits(46);
         Controls.Add(_web);
+        Controls.Add(_ntp);
         Controls.Add(_empty);
         Controls.Add(_bar);
         _bar.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnBar(msg)); };
+        _ntp.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnNewTab(msg)); };
     }
 
     protected override void OnDpiChangedAfterParent(EventArgs e)
@@ -71,6 +77,8 @@ internal sealed class SiteBrowser : UserControl
             s.IsStatusBarEnabled = true;
             s.IsZoomControlEnabled = true;
             s.AreBrowserAcceleratorKeysEnabled = true;
+            s.IsPasswordAutosaveEnabled = true;    // يحفظ كلمات المرور الجديدة داخل ملف المواقع على هذا الجهاز
+            s.IsGeneralAutofillEnabled = true;
             core.NavigationStarting += (_, e) =>
             {
                 if (_allowErrorPage && (e.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)))
@@ -93,6 +101,7 @@ internal sealed class SiteBrowser : UserControl
                     _ = CheckVpnAsync(_lastTarget);
                 // صفحة «الـVPN لا يستجيب» نفسها (about:blank من NavigateToString) لا تعني أن الـVPN عاد
                 else if (e.IsSuccess && VpnDown && !_onErrorPage) { VpnDown = false; RenderBar(); }
+                if (e.IsSuccess && !_onErrorPage) _ = AutofillAsync(core);
             };
             core.SourceChanged += (_, _) => Fire();
             core.HistoryChanged += (_, _) => Fire();
@@ -115,6 +124,22 @@ internal sealed class SiteBrowser : UserControl
             _web.Visible = false;
             _starting = false;
         }
+    }
+
+    /// <summary>عدد مرات ملء الدخول تلقائيًا (للفحص).</summary>
+    internal int Autofilled { get; private set; }
+
+    /// <summary>يملأ اسم المستخدم وكلمة المرور من الخزنة المشفّرة إن كانت للموقع كلمة محفوظة (دون ضغط «دخول»).</summary>
+    private async Task AutofillAsync(CoreWebView2 core)
+    {
+        try
+        {
+            var list = PasswordVault.For(core.Source);
+            if (list.Count == 0) return;
+            await core.ExecuteScriptAsync(PasswordVault.FillScript(list[0]));
+            Autofilled++;
+        }
+        catch (Exception ex) { Log.Info("autofill: " + ex.Message); }
     }
 
     /// <summary>مانع الإعلانات المحمّل في ملف المواقع، أو null.</summary>
@@ -173,6 +198,14 @@ internal sealed class SiteBrowser : UserControl
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string? VpnName { get; set; }
 
+    /// <summary>حالة زر الـVPN في الشريط ({st, cc, engine}) من الـVPN المدمج، أو null (يُحسب من <see cref="VpnName"/>).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<object?>? VpnBar { get; set; }
+
+    /// <summary>الـVPN المدمج (لا برنامج خارجي): نص صفحة «لا يستجيب» يختلف.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool VpnBuiltin { get; set; }
+
     /// <summary>بروكسي الـVPN لا يرد (آخر صفحة فشلت وفحص المنفذ فشل).</summary>
     public bool VpnDown { get; private set; }
 
@@ -225,7 +258,7 @@ internal sealed class SiteBrowser : UserControl
             a.pri{background:{{H(p.Accent)}};border-color:{{H(p.Accent)}};color:#fff}
             </style></head><body><div class="c"><div class="i">!</div>
             <h1>الـVPN لا يستجيب</h1>
-            <p>لم يُفتح «{{host}}» لأن «{{name}}» متوقف أو غير متصل. شغّل برنامج الـVPN ثم أعد المحاولة، أو غيّر الإعداد.</p>
+            <p>{{(VpnBuiltin ? $"لم يُفتح «{host}» لأن الـVPN المدمج لم يتصل بعد. أعد المحاولة، أو أوقف الـVPN من زره في الشريط." : $"لم يُفتح «{host}» لأن «{name}» متوقف أو غير متصل. شغّل برنامج الـVPN ثم أعد المحاولة، أو غيّر الإعداد.")}}</p>
             <a class="pri" href="https://masar.invalid/retry">أعد المحاولة</a><a href="https://masar.invalid/settings">إعدادات المتصفح</a>
             </div></body></html>
             """;
@@ -258,11 +291,87 @@ internal sealed class SiteBrowser : UserControl
 
     public void Navigate(string url)
     {
+        if (url.Length == 0) { ShowNewTab(); return; }
         if (!SiteTools.IsAllowed(url)) return;
+        if (_ntp.Visible) { _ntp.Visible = false; _web.Visible = true; }
         if (Url.Length == 0) { Url = url; RenderBar(); }
+        // الـVPN المدمج يتصل الآن: الصفحة تنتظره (لا تُفتح مباشرة دون VPN)
+        if (HoldNavigation?.Invoke() == true) { _held = url; Url = url; Loading = true; RenderBar(); StateChanged?.Invoke(); return; }
         if (_web.CoreWebView2 == null) { _pendingUrl = url; return; }
         try { _web.CoreWebView2.Navigate(url); }
         catch (Exception ex) { Log.Error("site navigate", ex); }
+    }
+
+    private string? _held;
+
+    /// <summary>هل تنتظر الصفحات الـVPN المدمج حتى يتصل؟ يحدده المضيف.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<bool>? HoldNavigation { get; set; }
+
+    /// <summary>الـVPN المدمج اتصل (أو توقف): الصفحة المنتظرة تُفتح، وصفحة «لا يستجيب» تُعاد محاولتها.</summary>
+    public void ReleaseHeld()
+    {
+        if (_held != null) { string u = _held; _held = null; Loading = false; Navigate(u); return; }
+        if ((_onErrorPage || VpnDown) && _lastTarget != null) { VpnDown = false; RenderBar(); Navigate(_lastTarget); }
+    }
+
+    // ---------------- الصفحة الجديدة ----------------
+
+    /// <summary>بيانات الصفحة الجديدة (المفضلة، والأخيرة، وحالة المانع والـVPN). يحددها المضيف.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Func<object>? NewTabData { get; set; }
+
+    public void ShowNewTab()
+    {
+        _held = null;
+        Url = "";
+        Title = "صفحة جديدة";
+        Loading = false;
+        _web.Visible = false;
+        _ntp.Visible = true;
+        _ntp.BringToFront();
+        _ = _ntp.EnsureAsync();
+        RefreshNewTab();
+        RenderBar();
+        StateChanged?.Invoke();
+        _ntp.FocusPage();
+    }
+
+    public void RefreshNewTab()
+    {
+        if (_ntp.Visible && NewTabData != null) _ntp.Render(NewTabData(), force: true);
+    }
+
+    private void OnNewTab(string msg)
+    {
+        JsonElement m;
+        try { m = JsonDocument.Parse(msg).RootElement; } catch { return; }
+        string t = m.TryGetProperty("t", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+        switch (t)
+        {
+            case "ready": RefreshNewTab(); _ntp.FocusPage(); return;
+            case "go": Go(m.TryGetProperty("url", out var u) ? u.GetString() ?? "" : ""); return;
+            case "vpnpop":
+                {
+                    // نقطة الزر على الشاشة (الصفحة الجديدة، لا الشريط)
+                    float k = DeviceDpi / 96f;
+                    int x = m.TryGetProperty("x", out var xv) ? xv.GetInt32() : 0, y = m.TryGetProperty("y", out var yv) ? yv.GetInt32() : 0;
+                    var pt = _ntp.PointToScreen(new Point((int)(x * k), (int)(y * k)));
+                    BarMessage?.Invoke(JsonSerializer.Serialize(new { t = "vpnpop", sx = pt.X, sy = pt.Y }));
+                    return;
+                }
+        }
+    }
+
+    /// <summary>ما كُتب في شريط العنوان أو الصفحة الجديدة: رابط أو اسم نطاق يُفتح، وغيرهما بحث في Google.</summary>
+    public void Go(string input)
+    {
+        input = (input ?? "").Trim();
+        if (input.Length == 0) { RenderBar(); return; }
+        string? url = input.Contains(' ') ? null : SiteTools.Normalize(input);
+        url ??= "https://www.google.com/search?q=" + Uri.EscapeDataString(input);
+        Navigate(url);
+        FocusSite();
     }
 
     public void GoBack() { try { if (_web.CoreWebView2?.CanGoBack == true) _web.CoreWebView2.GoBack(); } catch { } }
@@ -295,7 +404,7 @@ internal sealed class SiteBrowser : UserControl
     private void Fire()
     {
         var core = _web.CoreWebView2;
-        if (core != null)
+        if (core != null && !_ntp.Visible)
         {
             string src = core.Source ?? "";
             if (src.Length > 0 && !src.StartsWith("about:", StringComparison.OrdinalIgnoreCase) && !src.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) Url = src;
@@ -319,7 +428,7 @@ internal sealed class SiteBrowser : UserControl
             fav = st.Fav,
             blocked = Blocked,
             shield = AdState?.Invoke(Url) ?? "",
-            vpn = VpnName == null ? null : new { st = VpnDown ? "down" : "on", n = VpnName }
+            vpn = VpnBar?.Invoke() is { } vb ? (VpnDown ? (object)new { st = "down", cc = "", engine = "" } : vb) : (object)new { st = VpnName == null ? "off" : VpnDown ? "down" : "on", cc = "", engine = "" }
         });
     }
 
@@ -338,13 +447,7 @@ internal sealed class SiteBrowser : UserControl
                 {
                     string input = "";
                     try { input = JsonDocument.Parse(msg).RootElement.GetProperty("url").GetString() ?? ""; } catch { }
-                    input = input.Trim();
-                    if (input.Length == 0) { RenderBar(); return; }
-                    // رابط أو اسم نطاق يُفتح، وغيرهما بحث
-                    string? url = input.Contains(' ') ? null : SiteTools.Normalize(input);
-                    url ??= "https://www.google.com/search?q=" + Uri.EscapeDataString(input);
-                    Navigate(url);
-                    FocusSite();
+                    Go(input);
                     return;
                 }
         }
@@ -370,6 +473,7 @@ internal sealed class SiteBrowser : UserControl
         {
             try { _web.Dispose(); } catch { }
             try { _bar.Dispose(); } catch { }
+            try { _ntp.Dispose(); } catch { }
         }
         base.Dispose(disposing);
     }

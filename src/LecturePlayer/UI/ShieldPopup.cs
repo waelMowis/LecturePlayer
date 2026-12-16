@@ -9,7 +9,7 @@ namespace LecturePlayer.UI;
 /// </summary>
 internal sealed class ShieldPopup : Form
 {
-    private readonly SitesWebView _page = new("shield") { Dock = DockStyle.Fill };
+    private readonly SitesWebView _page;
     private readonly object _init;
     private bool _sized;
 
@@ -18,16 +18,21 @@ internal sealed class ShieldPopup : Form
     /// <summary>للفحص: آخر لوحة مفتوحة.</summary>
     internal static ShieldPopup? Last;
 
-    public ShieldPopup(object init)
+    /// <summary>mode: shield (لوحة الدرع) أو vpn (لوحة الـVPN).</summary>
+    public string Mode { get; }
+
+    public ShieldPopup(object init, string mode = "shield", int width = 330)
     {
         _init = init;
+        Mode = mode;
+        _page = new SitesWebView(mode) { Dock = DockStyle.Fill };
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         KeyPreview = true;
         BackColor = Theme.Panel;
         RightToLeft = RightToLeft.Yes;
-        ClientSize = new Size(LogicalToDeviceUnits(330), LogicalToDeviceUnits(226));
+        ClientSize = new Size(LogicalToDeviceUnits(width), LogicalToDeviceUnits(226));
         Controls.Add(_page);
         _page.MessageReceived += msg => { if (!IsDisposed) BeginInvoke(() => OnMessage(msg)); };
         Last = this;
@@ -43,7 +48,12 @@ internal sealed class ShieldPopup : Form
         Show(owner);
     }
 
-    public void Render(object model) => _page.Render(model, force: true);
+    public void Render(object model)
+    {
+        _page.Render(model, force: true);
+        // المحتوى تغيّر (حالة الـVPN مثلًا): الارتفاع على قدره بعد أن يُرسم
+        _ = Task.Delay(150).ContinueWith(_ => { try { if (!IsDisposed) BeginInvoke(FitHeight); } catch { } });
+    }
 
     protected override void OnLoad(EventArgs e)
     {

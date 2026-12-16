@@ -82,6 +82,15 @@ jobs:
       - name: المخططات (محرر drawio بدون نت)
         run: python tools/drawio/fetch-drawio.py Releases/_tools/drawio
 
+      - name: الـVPN المدمج (ذاكرة مؤقتة)
+        uses: actions/cache@v4
+        with:
+          path: Releases/_tools/vpn
+          key: vpn-${{ hashFiles('tools/vpn/fetch-vpn.py') }}
+
+      - name: الـVPN المدمج (usque وTor بإصدار وبصمة مثبّتين)
+        run: python tools/vpn/fetch-vpn.py Releases/_tools/vpn
+
       - name: مانع الإعلانات (ذاكرة مؤقتة)
         uses: actions/cache@v4
         with:
@@ -101,6 +110,7 @@ jobs:
           Copy-Item Releases/_tools/drawio smoke/Diagrams/drawio -Recurse -Force
           New-Item -ItemType Directory -Force smoke/Browser | Out-Null
           Copy-Item Releases/_tools/ubol smoke/Browser/ubol -Recurse -Force
+          Copy-Item Releases/_tools/vpn smoke/Browser/vpn -Recurse -Force
           $p = Start-Process -FilePath smoke\LecturePlayer.exe -ArgumentList '--smoke-test' -PassThru -RedirectStandardError smoke-err.txt -RedirectStandardOutput smoke-out.txt
           $hung = -not $p.WaitForExit(1500000)
           if ($hung) { $p.Kill(); Start-Sleep -Seconds 2 }

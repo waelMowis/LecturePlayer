@@ -193,6 +193,9 @@ public sealed class SiteGroup
     public string Name { get; set; } = "";
     /// <summary>لون المجموعة (#rrggbb).</summary>
     public string Color { get; set; } = "#2f7de1";
+    /// <summary>المجموعة الأم (مجموعات متداخلة مثل مجلدات المفضلات)، أو null = في الأعلى.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentId { get; set; }
     public int Order { get; set; }
     public DateTime InfoUpdatedUtc { get; set; }
     public void TouchInfo() => InfoUpdatedUtc = Stamp.Next(InfoUpdatedUtc);
@@ -1130,8 +1133,15 @@ public sealed class AppSettings
     public List<SiteTabState> SiteTabs { get; set; } = new();
     /// <summary>مانع الإعلانات في متصفح المواقع (uBlock Origin Lite) مفعّل. الاستثناءات لكل موقع في المكتبة (تتزامن).</summary>
     public bool SitesAdBlock { get; set; } = true;
-    /// <summary>VPN للمواقع فقط: off، أو warp (برنامج Cloudflare WARP في وضع البروكسي المحلي)، أو custom (<see cref="SitesProxy"/>).</summary>
+    /// <summary>VPN للمواقع فقط: off، أو builtin (المدمج: WARP وTor، <see cref="VpnEngine"/>)، أو custom (<see cref="SitesProxy"/>).
+    /// القيمة القديمة warp (برنامج WARP على الجهاز، من 4.3.176) تبقى تعمل كما هي.</summary>
     public string SitesVpn { get; set; } = "off";
+    /// <summary>دولة الـVPN المدمج: فارغ = الأسرع (WARP)، أو رمز دولة (Tor).</summary>
+    public string SitesVpnCountry { get; set; } = "";
+    /// <summary>منفذ البروكسي المحلي للـVPN المدمج (127.0.0.1 فقط).</summary>
+    public int SitesVpnPort { get; set; } = 40801;
+    /// <summary>وافق المستخدم على شروط خدمة Cloudflare WARP (يُطلب مرة قبل أول تشغيل).</summary>
+    public bool SitesVpnConsent { get; set; }
     /// <summary>بروكسي المستخدم للمواقع: http://مضيف:منفذ أو socks5://مضيف:منفذ (اسم المستخدم وكلمة المرور تُطلب عند أول اتصال).</summary>
     public string SitesProxy { get; set; } = "";
     /// <summary>منفذ البروكسي المحلي لبرنامج WARP (40000 افتراضيًا عنده).</summary>

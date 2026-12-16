@@ -222,7 +222,7 @@ body.popmode{background:var(--th-panel)}
 /* ================= زر الـVPN في الشريط ================= */
 .ib.vpnb{width:auto;padding:0 8px 0 9px;gap:5px;display:flex;align-items:center;font-size:11.5px;font-weight:600;color:var(--th-muted);border:1px solid var(--th-border);background:var(--th-back);height:28px;border-radius:14px}
 .ib.vpnb svg{width:15px;height:15px}
-.ib.vpnb .cc{direction:ltr;font-weight:500;opacity:.9}
+.ib.vpnb .cc{direction:ltr;font-weight:500}
 .ib.vpnb.on{color:var(--th-success);background:color-mix(in srgb,var(--th-success) 13%,transparent);border-color:color-mix(in srgb,var(--th-success) 38%,transparent)}
 .ib.vpnb.wait{color:var(--th-warning);border-color:color-mix(in srgb,var(--th-warning) 40%,transparent)}
 .ib.vpnb.wait svg{animation:vpnspin 1.1s linear infinite}
@@ -233,6 +233,7 @@ body.popmode{background:var(--th-panel)}
 .vp .big.vst{flex-direction:column;align-items:stretch;gap:4px}
 .vp .vst b{font-size:14px;color:var(--th-strong);font-weight:600;display:flex;align-items:center;gap:7px}
 .vp .vst b .dot{width:9px;height:9px;border-radius:50%;background:var(--th-muted)}
+.vp .vst.custom b .dot{background:var(--th-success)}
 .vp .vst.on b .dot{background:var(--th-success);box-shadow:0 0 0 3px color-mix(in srgb,var(--th-success) 25%,transparent)}
 .vp .vst.wait b .dot{background:var(--th-warning)}
 .vp .vst.down b .dot{background:var(--th-danger)}
@@ -421,7 +422,7 @@ function panelView() {
       <h3>مكتبة مواقعك فارغة</h3>
       <p>احفظ المواقع التي تذاكر منها، ورتّبها في مجموعات،<br>وافتحها داخل مسار بضغطة واحدة.</p>
       <button class="gbtn pri" data-a="add">${I.plus}أضف أول موقع</button>
-      <button class="gbtn" data-a="import">${I.imp}استورد مفضلات Edge أو Chrome</button>
+      <button class="gbtn" data-a="import">${I.imp}استورد مفضلاتك من أي متصفح</button>
       <p style="font-size:11.5px">تتزامن مواقعك مع كل أجهزتك مثل المكتبة.</p>
     </div>`;
   const favs = S.sites.filter(x => x.fav);
@@ -483,7 +484,8 @@ function openMoveMenu(k, x, y) {
   const keep = menuFor; closeMenu(); menuFor = keep || k;
   const m = document.createElement('div');
   m.className = 'menu'; m.id = 'menu';
-  m.innerHTML = '<div class="cap">انقل إلى:</div>' + S.groups.map(g => `<button class="it${it.g === g.id ? ' hl' : ''}" data-mg="${esc(g.id)}"><span class="gd" style="background:${esc(g.c)}"></span><span>${bidi(g.n)}</span></button>`).join('') +
+  const gDepth = g => { let d = 0, p = g.p, seen = 0; while (p && seen++ < 20) { const x = S.groups.find(y => y.id === p); if (!x) break; d++; p = x.p; } return d; };
+  m.innerHTML = '<div class="cap">انقل إلى:</div>' + S.groups.map(g => `<button class="it${it.g === g.id ? ' hl' : ''}" data-mg="${esc(g.id)}" style="padding-inline-start:${9 + gDepth(g) * 14}px"><span class="gd" style="background:${esc(g.c)}"></span><span>${bidi(g.n)}</span></button>`).join('') +
     `<button class="it${!it.g ? ' hl' : ''}" data-mg=""><span class="gd" style="background:#8a8f98"></span><span>بلا مجموعة</span></button>` +
     `<div class="sep"></div><button class="it" data-mg="+">${I.plus}<span>مجموعة جديدة…</span></button>`;
   document.body.appendChild(m);
@@ -765,13 +767,12 @@ function wirePop() {
 }
 
 // ============================== إعدادات المتصفح ==============================
-// W: ad, allow[], vpn (off|warp|custom), proxy, warp {st: ok|missing|wait, port}, dns, test {st, txt}
-let W = { ad: true, allow: [], vpn: 'off', proxy: '', warp: { st: 'wait', port: 40000 }, dns: true, test: null, err: '' };
+// W: ad, allow[], vpn (off|builtin|custom), proxy, eng {st, txt} (حالة الـVPN المدمج), dns, test {st, txt}
+let W = { ad: true, allow: [], vpn: 'off', proxy: '', eng: null, dns: true, test: null, err: '' };
 function bsView() {
   const opt = (k, title, sub, extra) => `<button class="opt${W.vpn === k ? ' on' : ''}" data-a="vpn" data-k="${k}"><span class="rd"></span><span class="tx"><b>${title}</b>${sub}${extra || ''}</span></button>`;
-  const warpSub = W.warp.st === 'ok' ? `<small class="ok">✓ برنامج WARP يعمل في وضع البروكسي على المنفذ ${W.warp.port}</small>`
-    : W.warp.st === 'missing' ? '<small class="bad">لم يُعثر على WARP في وضع البروكسي. ثبّته من موقع Cloudflare ثم اختر فيه وضع «Proxy».</small>'
-    : '<small>مجاني وسريع. يحتاج برنامج Cloudflare WARP على جهازك في وضع «Proxy».</small>';
+  const engSub = '<small>مجاني ولا يحتاج أي برنامج: Cloudflare WARP، وشبكة Tor لاختيار دولة أو إن تعذّر WARP. شغّله وأوقفه من زر VPN في الشريط.</small>' +
+    (W.eng && W.eng.txt ? `<small class="${W.eng.st === 'on' ? 'ok' : W.eng.st === 'down' ? 'bad' : ''}">${esc(W.eng.txt)}</small>` : '');
   const test = W.test ? `<span class="ok${W.test.st === 'bad' ? ' bad' : W.test.st === 'wait' ? ' wait' : ''}">${esc(W.test.txt)}</span>` : '';
   return `<div class="dlg bs">
    <h2>${I.shield}إعدادات المتصفح<button class="x" data-a="cancel" title="إغلاق (Esc)">✕</button></h2>
@@ -784,10 +785,10 @@ function bsView() {
    <div class="sec">
      <h3>${I.vpn}VPN للمواقع</h3>
      ${opt('off', 'بدون VPN', '<small>المواقع تتصل مباشرة كعادتها.</small>')}
-     ${opt('warp', 'Cloudflare WARP', warpSub)}
+     ${opt('builtin', 'الـVPN المدمج في «مسار»', engSub)}
      ${opt('custom', 'VPN أو بروكسي خاص بك', '<small>عنوان البروكسي المحلي من برنامج الـVPN، مثل socks5://127.0.0.1:1080</small>',
        W.vpn === 'custom' ? `<span class="inp ltr"><input id="proxy" value="${esc(W.proxy)}" placeholder="socks5://127.0.0.1:1080" autocomplete="off" spellcheck="false"></span>` : '')}
-     <div class="tst"><button class="gbtn" data-a="test"${W.vpn === 'off' ? ' disabled style="opacity:.5;cursor:default"' : ''}>اختبر الاتصال</button>${test}</div>
+     <div class="tst"><button class="gbtn" data-a="test"${W.vpn !== 'custom' ? ' disabled style="opacity:.5;cursor:default"' : ''}>اختبر الاتصال</button>${test}</div>
    </div>
    <div class="sec">
      <button class="sw${W.dns ? ' on' : ''}" data-a="dns"><span class="tx">DNS آمن (Cloudflare)<small>يتخطى حجب المواقع عبر DNS ويخفي ما تتصفحه عن مزود الإنترنت</small></span><i></i></button>
@@ -806,7 +807,7 @@ function wireBs() {
     if (a === 'dns') { W.dns = !W.dns; renderBs(); return; }
     if (a === 'unallow') { W.allow = W.allow.filter(h => h !== t.dataset.h); renderBs(); return; }
     if (a === 'vpn') { if (W.vpn !== t.dataset.k) { W.vpn = t.dataset.k; W.test = null; W.err = ''; renderBs(); const p = document.getElementById('proxy'); if (p) p.focus(); } return; }
-    if (a === 'test') { if (W.vpn === 'off') return; W.test = { st: 'wait', txt: 'جارٍ الاختبار…' }; renderBs(); post({ t: 'test', vpn: W.vpn, proxy: W.proxy }); return; }
+    if (a === 'test') { if (W.vpn !== 'custom') return; W.test = { st: 'wait', txt: 'جارٍ الاختبار…' }; renderBs(); post({ t: 'test', vpn: W.vpn, proxy: W.proxy }); return; }
     if (a === 'save') { post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns }); return; }
     if (a === 'cancel') post({ t: 'cancel' });
   });
@@ -834,6 +835,7 @@ function vpnPopView() {
   const via = V.engine === 'tor' ? 'شبكة Tor' : 'Cloudflare WARP';
   const stat = V.st === 'on' ? `<b><span class="dot"></span>متصل عبر ${via}</b><span>عنوانك الظاهر للمواقع <bdi dir="ltr">${esc(V.ip)}</bdi>${V.cc ? ' · ' + esc(ctryName(V.cc)) : ''}</span>`
     : V.st === 'wait' ? `<b><span class="dot"></span>جارٍ الاتصال…</b><span>${V.country ? 'اختيار دولة يمر عبر Tor، وقد يستغرق نصف دقيقة أول مرة' : 'ثوانٍ قليلة'}</span>`
+    : V.st === 'custom' ? `<b><span class="dot"></span>عبر بروكسيك الخاص</b><span><bdi dir="ltr">${esc(V.proxy || '')}</bdi> · غيّره من إعدادات المتصفح</span>`
     : V.st === 'down' ? `<b><span class="dot"></span>تعذّر الاتصال</b><span>${esc(V.err || 'الشبكة لا تستجيب الآن')}. المواقع لا تُفتح دون الـVPN حتى تُوقفه أو يعود.</span>`
     : `<b><span class="dot"></span>الـVPN متوقف</b><span>المواقع تتصل مباشرة كعادتها</span>`;
   const keys = ['', 'us', 'de', 'nl', 'gb', 'fr', 'ca', 'sa'];

@@ -134,7 +134,7 @@ public static class LibrarySync
             if (lg == null) { local.SiteGroups.Add(rg); result.UpdatedInfo++; }
             else if (rg.InfoUpdatedUtc > lg.InfoUpdatedUtc)
             {
-                lg.Name = rg.Name; lg.Color = rg.Color; lg.Order = rg.Order; lg.InfoUpdatedUtc = rg.InfoUpdatedUtc;
+                lg.Name = rg.Name; lg.Color = rg.Color; lg.ParentId = rg.ParentId; lg.Order = rg.Order; lg.InfoUpdatedUtc = rg.InfoUpdatedUtc;
                 result.UpdatedInfo++;
             }
         }

@@ -274,6 +274,15 @@
     <Error Condition="!Exists('$(LpStaging)\Browser\ubol\manifest.json')" Text="مانع الإعلانات (uBlock Origin Lite) ماتضافش للمثبّت" />
     <Message Importance="high" Text="✓ مانع الإعلانات (uBlock Origin Lite) اتضاف للمثبّت" />
 
+    <!-- الـVPN المدمج في متصفح «مواقعي»: usque (WARP) وTor كما هما، بإصدار وبصمة مثبّتين -->
+    <Exec Command="python &quot;$(LpRoot)\tools\vpn\fetch-vpn.py&quot; &quot;$(LpToolsCache)\vpn&quot;" />
+    <ItemGroup>
+      <LpVpnFiles Include="$(LpToolsCache)\vpn\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LpVpnFiles)" DestinationFiles="@(LpVpnFiles->'$(LpStaging)\Browser\vpn\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(LpStaging)\Browser\vpn\usque.exe') or !Exists('$(LpStaging)\Browser\vpn\tor\tor.exe')" Text="الـVPN المدمج (usque وTor) ماتضافش للمثبّت" />
+    <Message Importance="high" Text="✓ الـVPN المدمج (usque وTor) اتضاف للمثبّت" />
+
     <Copy Condition="Exists('$(LpToolsCache)\yt-dlp.exe')" SourceFiles="$(LpToolsCache)\yt-dlp.exe" DestinationFolder="$(LpStaging)" />
     <Copy Condition="Exists('$(LpToolsCache)\deno.exe')" SourceFiles="$(LpToolsCache)\deno.exe" DestinationFolder="$(LpStaging)" />
     <Copy SourceFiles="$(LpRoot)\installer\THIRD-PARTY-NOTICES.txt" DestinationFolder="$(LpStaging)" Condition="Exists('$(LpRoot)\installer\THIRD-PARTY-NOTICES.txt')" />
