@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مواقعي</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+/* الألوان من ثيم البرنامج (--th-* من Palette.CssVars). القيم هنا = الغامق. التصميم المعتمد: designs/sites (2026-12-16) */
+:root{color-scheme:dark;
+  --th-window:#111112;--th-back:#1b1b1d;--th-panel:#202022;--th-panel-light:#303034;--th-border:#36363a;
+  --th-text:#cccccc;--th-muted:#9d9d9d;--th-strong:#ffffff;--th-accent:#0078d4;
+  --th-success:#89d185;--th-danger:#f14c4c;--th-warning:#f0b45a;--th-input:#18181a;--th-input-border:#424248;
+  --star:#f0b45a;
+  --hair:color-mix(in srgb,var(--th-strong) 9%,transparent);
+  --tint:color-mix(in srgb,var(--th-accent) 16%,transparent);
+  --card:color-mix(in srgb,var(--th-panel-light) 45%,var(--th-panel));
+  --live:color-mix(in srgb,var(--th-accent) 62%,var(--th-strong));
+}
+html[data-theme-dark="0"]{color-scheme:light;--card:var(--th-back)}
+html[data-theme="light"]{--star:#b07200}
+html[data-theme="sepia"]{--star:#b0730c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--th-panel);color:var(--th-text);font:13.5px/1.45 "Readex Pro",Tahoma,sans-serif;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased;visibility:hidden}
+body.ready{visibility:visible}
+button{font:inherit;cursor:pointer;color:inherit}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+bdi{unicode-bidi:isolate}
+
+/* ================= اللوحة (مكان المكتبة) ================= */
+.side{height:100%;display:flex;flex-direction:column;padding:12px;gap:10px;position:relative}
+.shead{display:flex;align-items:center;gap:8px;flex:none}
+.ttl{font-weight:600;color:var(--th-strong);font-size:15px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.ttl svg{color:var(--th-accent)}
+.sp{flex:1}
+.gbtn{height:30px;padding:0 11px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--th-text);border:1px solid var(--th-border);background:var(--th-back);white-space:nowrap;flex:none}
+.gbtn svg{width:15px;height:15px}
+.gbtn:hover{border-color:var(--th-input-border);color:var(--th-strong)}
+.gbtn.pri{background:var(--th-accent);border-color:var(--th-accent);color:#fff}
+.gbtn.pri:hover{color:#fff;filter:brightness(1.08)}
+.seg{display:flex;background:var(--th-back);border:1px solid var(--th-border);border-radius:10px;padding:3px;gap:2px;flex:none}
+.seg button{flex:1;height:28px;border:0;background:none;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:12.5px;color:var(--th-muted);font-weight:500;white-space:nowrap;padding:0 4px}
+.seg button:hover{color:var(--th-strong)}
+.seg button.on{background:var(--th-accent);color:#fff}
+.seg em{font-style:normal;font-size:11px}
+.search{height:34px;border-radius:10px;background:var(--th-input);border:1px solid var(--th-input-border);display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--th-muted);font-size:13px;white-space:nowrap;flex:none}
+.search svg{width:15px;height:15px}
+.search:focus-within{border-color:var(--th-accent);box-shadow:0 0 0 3px var(--tint)}
+.search input{flex:1;background:transparent;border:0;outline:0;color:var(--th-strong);font:inherit;height:100%;user-select:text;padding:0}
+.search input::placeholder{color:var(--th-muted)}
+.search kbd{font:11px "Readex Pro",Tahoma,sans-serif;color:var(--th-muted);border:1px solid var(--th-border);border-radius:5px;padding:0 5px}
+.list{flex:1;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;margin-inline-end:-6px;padding-inline-end:6px;scrollbar-gutter:stable}
+.list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-thumb{background:var(--th-panel-light);border-radius:4px}
+.grp{flex:none;display:flex;align-items:center;gap:7px;height:19px;padding:0 4px;color:var(--th-strong);font-weight:600;font-size:13px;margin-top:2px;cursor:pointer;border-radius:7px}
+.grp .chev{color:var(--th-muted);font-size:11px;width:12px;text-align:center}
+.grp .dot{width:10px;height:10px;border-radius:3px;background:var(--g);flex:none}
+.grp .cnt{font-weight:400;color:var(--th-muted);font-size:12px}
+.grp .line{flex:1;height:1px;background:var(--th-border)}
+.grp.closed{color:var(--th-text)}
+.grp.over{box-shadow:inset 0 -2px 0 var(--th-accent)}
+.card{flex:none;height:47px;border-radius:11px;background:var(--card);border:1px solid var(--hair);display:flex;align-items:center;gap:10px;padding:0 10px;cursor:pointer;position:relative}
+.card .lg{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.card .lg img{width:100%;height:100%;object-fit:contain;background:#fff;padding:4px}
+.card .t{flex:1}
+.card .n{color:var(--th-strong);font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{color:var(--th-muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
+.card .st{font-size:16px;color:var(--th-muted);opacity:.85;border:0;background:none;padding:0;width:20px;height:26px;display:grid;place-items:center;flex:none}
+.card .st:hover{opacity:1;color:var(--star)}
+.card .st.y{color:var(--star);opacity:1}
+.card .more{width:26px;height:26px;border-radius:7px;display:none;place-items:center;color:var(--th-muted);border:1px solid var(--th-border);background:none;font-size:14px;line-height:1;padding:0;flex:none}
+.card:hover .more,.card.menu .more{display:grid}
+.card .more:hover{color:var(--th-strong);border-color:var(--th-input-border)}
+.card:hover,.card.menu{border-color:var(--th-input-border);box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.card.on{border:2px solid var(--th-accent);background:var(--tint);padding:0 9px}
+.card.on .s{color:var(--live);font-weight:600;direction:rtl}
+.card.over{box-shadow:inset 0 3px 0 var(--th-accent)}
+.card.drag{opacity:.5}
+mark{background:color-mix(in srgb,var(--th-warning) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.note{color:var(--th-muted);font-size:12.5px;padding:4px 6px;line-height:1.6}
+.foot{display:flex;gap:8px;align-items:center;flex:none}
+.foot .gbtn{height:36px}
+.foot .gbtn.pri{flex:1;font-size:13.5px;font-weight:500}
+.hint{font-size:11.5px;color:var(--th-muted);line-height:1.6;flex:none}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:10px}
+.empty .big{width:76px;height:76px;border-radius:20px;background:var(--tint);color:var(--th-accent);display:grid;place-items:center}
+.empty .big svg{width:40px;height:40px;stroke-width:1.4}
+.empty h3{margin:0;font-size:16px;color:var(--th-strong);font-weight:600}
+.empty p{margin:0;font-size:12.5px;color:var(--th-muted);line-height:1.8}
+.empty .gbtn{width:250px;height:38px;font-size:13.5px}
+/* قائمة الزر الأيمن */
+.menu{position:fixed;z-index:10;background:var(--th-panel);border:1px solid var(--th-border);border-radius:11px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px;width:250px;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.menu .it{height:32px;display:flex;align-items:center;gap:9px;padding:0 10px;border-radius:7px;color:var(--th-text);white-space:nowrap;cursor:pointer;border:0;background:none;width:100%;text-align:start}
+.menu .it svg{width:16px;height:16px;color:var(--th-muted)}
+.menu .it:hover,.menu .it.hl{background:var(--tint);color:var(--th-strong)}
+.menu .it.red{color:var(--th-danger)}
+.menu .it .gd{width:10px;height:10px;border-radius:3px;flex:none}
+.menu .it .k{margin-inline-start:auto;color:var(--th-muted);font-size:11px}
+.menu .sep{height:1px;background:var(--th-border);margin:4px 6px}
+.menu .cap{font-size:11px;color:var(--th-muted);padding:4px 10px 2px}
+.toast{position:fixed;bottom:14px;right:12px;left:12px;background:var(--th-panel-light);color:var(--th-strong);border:1px solid var(--th-border);border-radius:9px;padding:7px 10px;font-size:12.5px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:20}
+
+/* ================= نافذة الإضافة والتعديل ================= */
+body.dlgmode{background:var(--th-panel)}
+.dlg{background:var(--th-panel);border:1px solid var(--th-border);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;height:100vh;overflow:hidden}
+.dlg h2{margin:0;font-size:17px;color:var(--th-strong);font-weight:600;display:flex;align-items:center;gap:8px}
+.dlg h2 svg{color:var(--th-accent)}
+.dlg h2 .x{margin-inline-start:auto;color:var(--th-muted);font-size:14px;font-weight:400;border:0;background:none;width:26px;height:26px;border-radius:7px;padding:0}
+.dlg h2 .x:hover{background:var(--th-panel-light);color:var(--th-strong)}
+.fld{display:flex;flex-direction:column;gap:5px;position:relative}
+.fld label{font-size:12.5px;color:var(--th-text);font-weight:500}
+.fld label em{font-style:normal;color:var(--th-muted);font-weight:400}
+.inp{height:36px;border-radius:9px;background:var(--th-input);border:1px solid var(--th-input-border);display:flex;align-items:center;padding:0 11px;color:var(--th-strong);font-size:13.5px;gap:8px}
+.inp:focus-within{border-color:var(--th-accent);box-shadow:0 0 0 3px var(--tint)}
+.inp input{flex:1;background:transparent;border:0;outline:0;color:var(--th-strong);font:inherit;height:100%;padding:0;user-select:text}
+.inp input::placeholder{color:var(--th-muted)}
+.inp.ltr input{direction:ltr;text-align:left}
+.inp .chev{color:var(--th-muted);font-size:11px;cursor:pointer;padding:6px 0 6px 2px}
+.inp .gd{width:10px;height:10px;border-radius:3px;flex:none}
+.ok{font-size:11.5px;color:var(--th-success);display:flex;gap:5px;align-items:center;min-height:17px}
+.ok.wait{color:var(--th-muted)}
+.ok.bad{color:var(--th-danger)}
+.help{font-size:11.5px;color:var(--th-muted)}
+.row2{display:flex;gap:10px}.row2 .fld{flex:1}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--th-text);cursor:pointer;border:0;background:none;padding:0}
+.chk i{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--th-input-border);color:#fff;display:grid;place-items:center;font-style:normal;font-size:12px}
+.chk.on i{background:var(--th-accent);border-color:var(--th-accent)}
+.pv{border:1px dashed var(--th-border);border-radius:12px;padding:10px;background:var(--th-back);display:flex;flex-direction:column;gap:7px}
+.pv .cap{font-size:11.5px;color:var(--th-muted)}
+.pv .card{cursor:default}
+.pv .card:hover{border-color:var(--hair);box-shadow:none}
+.dact{display:flex;gap:8px;justify-content:flex-start;margin-top:auto}
+.dact .gbtn{height:36px;padding:0 18px;font-size:13.5px}
+.gl{position:absolute;top:64px;right:0;left:0;z-index:5;background:var(--th-panel);border:1px solid var(--th-border);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.28);padding:5px;max-height:190px;overflow:auto}
+.gl button{width:100%;height:30px;display:flex;align-items:center;gap:8px;padding:0 9px;border:0;background:none;border-radius:7px;color:var(--th-text);font-size:13px;text-align:start}
+.gl button:hover,.gl button.hl{background:var(--tint);color:var(--th-strong)}
+.gl .gd{width:10px;height:10px;border-radius:3px;flex:none}
+
+/* ================= شريط التصفح ================= */
+body.barmode{background:var(--th-panel)}
+.bbar{height:100vh;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--th-panel);border-bottom:1px solid var(--th-border);position:relative}
+.ib{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--th-text);flex:none;border:0;background:none;padding:0}
+.ib svg{width:17px;height:17px}
+.ib:hover{background:var(--th-panel-light);color:var(--th-strong)}
+.ib.dim{color:var(--th-muted);opacity:.5;cursor:default}
+.ib.dim:hover{background:none}
+.ib.star{color:var(--th-muted)}
+.ib.star.y{color:var(--star)}
+.ib.star.y svg{fill:currentColor}
+.ib.box{border:1px solid var(--th-border);background:var(--th-back)}
+.addr{flex:1;height:32px;border-radius:16px;background:var(--th-input);border:1px solid var(--th-input-border);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12.5px;color:var(--th-muted);direction:ltr;cursor:text;overflow:hidden}
+.addr:focus-within{border-color:var(--th-accent);box-shadow:0 0 0 3px var(--tint)}
+.addr svg{width:14px;height:14px;color:var(--th-success)}
+.addr svg.open{color:var(--th-muted)}
+.addr .u{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.addr .u b{color:var(--th-strong);font-weight:500}
+.addr input{flex:1;background:transparent;border:0;outline:0;color:var(--th-strong);font:inherit;height:100%;padding:0;direction:ltr;user-select:text}
+.addr .nm{margin-left:auto;direction:rtl;font-size:12px;color:var(--th-muted);background:var(--th-back);border:1px solid var(--th-border);border-radius:10px;padding:0 8px;height:22px;display:flex;align-items:center;gap:5px;white-space:nowrap;flex:none}
+.load{position:absolute;bottom:-1px;right:0;height:2px;width:38%;background:var(--th-accent);animation:ld 1.2s ease-in-out infinite}
+@keyframes ld{0%{right:0;width:10%}50%{width:38%}100%{right:100%;width:10%}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+'use strict';
+const post = m => { try { window.chrome.webview.postMessage(JSON.stringify(m)); } catch (e) { (window.__sent = window.__sent || []).push(m); } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MODE = new URLSearchParams(location.search).get('v') || 'panel';
+const COLORS = ['#2b6fd6', '#178244', '#b45f14', '#7a4a1c', '#1f7a5c', '#8a52c8', '#c0306b', '#0f7f86', '#444c56', '#94650f'];
+function colorOf(k) { let h = 0; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) | 0; return COLORS[Math.abs(h) % COLORS.length]; }
+// حرف الأيقونة: أول كلمة لها معنى، بلا «ال»، والألف بأشكالها «ا»
+const STOP = new Set(['موقع', 'منصة', 'the', 'www']);
+function monoOf(n) {
+  const words = String(n || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  let w = words.find(x => !STOP.has(x.toLowerCase())) || words[0] || '';
+  if (w.length > 3 && w.startsWith('ال')) w = w.slice(2);
+  const c = w.charAt(0);
+  return c ? c.replace(/[أإآ]/, 'ا').toUpperCase() : '•';
+}
+// اسم فيه حروف لاتينية داخل نص عربي (مثل C#): يُعزل اتجاهه فلا تنقلب علاماته
+const bidi = s => esc(s).replace(/([A-Za-z0-9][A-Za-z0-9#+.\-_ ]*[A-Za-z0-9#+]|[A-Za-z0-9])/g, '<bdi dir="ltr">$1</bdi>');
+const I = {
+  globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  reload: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  open: '<svg viewBox="0 0 24 24" class="open"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  win: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="12" rx="2"/><path d="M8 19h12V9"/></svg>',
+  ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  imp: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+  del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
+};
+
+// ============================== اللوحة ==============================
+// الحالة كلها من «مسار» (masarSites)، والبحث محلي فوري
+let S = { tab: 'all', cur: null, groups: [], sites: [], recent: [], collapsed: [], toast: '' };
+let typed = '';
+let menuFor = null;   // البطاقة المفتوحة قائمتها
+
+// اسم فيه حروف لاتينية: حرف النطاق (M لموقع learn.microsoft.com)، وإلا أول حرف له معنى من الاسم
+function letterOf(it) { const u = String(it.u || '').replace(/^www\./, ''); return /[A-Za-z]/.test(it.n || '') && /^[a-z0-9]/i.test(u) ? u.charAt(0).toUpperCase() : monoOf(it.n); }
+function logoHtml(it) {
+  return it.logo ? `<img src="${esc(it.logo)}" alt="" onerror="this.parentNode.textContent='${esc(letterOf(it))}'">` : esc(letterOf(it));
+}
+function card(it, opt) {
+  const on = S.cur && it.k === S.cur;
+  let name = bidi(it.n);
+  const q = opt && opt.q;
+  if (q) { const i = it.n.toLowerCase().indexOf(q.toLowerCase()); if (i >= 0) name = esc(it.n.slice(0, i)) + '<mark>' + esc(it.n.slice(i, i + q.length)) + '</mark>' + esc(it.n.slice(i + q.length)); }
+  const drag = opt && opt.drag;
+  return `<div class="card${on ? ' on' : ''}${menuFor === it.k ? ' menu' : ''}"${drag ? ' draggable="true"' : ''} data-k="${esc(it.k)}" title="${esc(it.n)}">` +
+    `<div class="lg" style="background:${colorOf(it.k)}">${logoHtml(it)}</div>` +
+    `<div class="t"><div class="n">${name}</div><div class="s">${on ? '● مفتوح الآن' : esc(it.s)}</div></div>` +
+    `<button class="more" data-a="more" title="المزيد">⋯</button>` +
+    `<button class="st${it.fav ? ' y' : ''}" data-a="fav" title="${it.fav ? 'أزل من المفضلة' : 'أضف إلى المفضلة'}">${it.fav ? '★' : '☆'}</button></div>`;
+}
+function groupsOf(items, closable) {
+  // بترتيب المجموعات، ثم «بلا مجموعة» آخرًا
+  const out = [];
+  const ids = new Set(S.groups.map(g => g.id));
+  for (const g of S.groups.concat([{ id: '', n: 'بلا مجموعة', c: '#8a8f98' }])) {
+    const xs = items.filter(x => (g.id ? x.g === g.id : !x.g || !ids.has(x.g)));
+    if (!xs.length && !(closable && g.id)) continue;
+    const open = !closable || !S.collapsed.includes(g.id || '-');
+    out.push(`<div class="grp${open ? '' : ' closed'}" data-g="${esc(g.id)}" style="--g:${esc(g.c)}"><span class="chev">${open ? '▾' : '‹'}</span><span class="dot"></span>${bidi(g.n)}<span class="cnt">${xs.length}</span><span class="line"></span></div>`);
+    if (open) out.push(xs.map(x => card(x, { drag: true })).join(''));
+  }
+  return out.join('');
+}
+function panelView() {
+  const head = `<div class="shead"><span class="ttl">${I.globe}مواقعي</span><div class="sp"></div><button class="gbtn" data-a="library">📚 المكتبة</button><button class="gbtn" data-a="hide" title="إخفاء القائمة">إخفاء ›</button></div>`;
+  if (!S.sites.length) return head + `
+    <div class="empty">
+      <div class="big">${I.globe}</div>
+      <h3>مكتبة مواقعك فارغة</h3>
+      <p>احفظ المواقع التي تذاكر منها، ورتّبها في مجموعات،<br>وافتحها داخل مسار بضغطة واحدة.</p>
+      <button class="gbtn pri" data-a="add">${I.plus}أضف أول موقع</button>
+      <button class="gbtn" data-a="import">${I.imp}استورد مفضلات Edge أو Chrome</button>
+      <p style="font-size:11.5px">تتزامن مواقعك مع كل أجهزتك مثل المكتبة.</p>
+    </div>`;
+  const favs = S.sites.filter(x => x.fav);
+  const tabs = [['fav', '⭐ المفضلة', favs.length], ['recent', '🕘 الأخيرة', 0], ['all', '🗂 كل المواقع', S.sites.length]]
+    .map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}${c ? ` <em>${c}</em>` : ''}</button>`).join('');
+  const q = typed.trim();
+  let list = '';
+  if (q) {
+    const ql = q.toLowerCase();
+    const gname = id => (S.groups.find(g => g.id === id) || {}).n || '';
+    const hits = S.sites.filter(x => x.n.toLowerCase().includes(ql) || (x.u || '').toLowerCase().includes(ql) || gname(x.g).toLowerCase().includes(ql));
+    list = hits.map(x => card(x, { q })).join('') || '<div class="note">لا يوجد موقع بهذا الاسم.</div>';
+  } else if (S.tab === 'recent') {
+    const rs = S.recent.map(k => S.sites.find(x => x.k === k)).filter(Boolean);
+    list = rs.map(x => card(x)).join('') || '<div class="note">المواقع التي تفتحها تظهر هنا.</div>';
+  } else if (S.tab === 'fav') {
+    list = favs.length ? groupsOf(favs, false) : '<div class="note">لا توجد مفضلة بعد: اضغط ☆ على أي موقع ليظهر هنا.</div>';
+  } else list = groupsOf(S.sites, true);
+  return head + `
+    <div class="seg">${tabs}</div>
+    <label class="search">${I.search}<input id="q" placeholder="ابحث باسم الموقع أو المجموعة…" autocomplete="off" spellcheck="false"><kbd id="qk">${q ? 'Esc' : '/'}</kbd></label>
+    <div class="list" id="list">${list}</div>
+    <div class="foot"><button class="gbtn pri" data-a="add">${I.plus}أضف موقعًا</button><button class="gbtn" data-a="groups">${I.folder}المجموعات</button></div>
+    <div class="hint">ضغطة واحدة تفتح الموقع داخل مسار · الزر الأيمن للتعديل والنقل والحذف</div>`;
+}
+function renderPanel() {
+  const root = document.getElementById('root');
+  const had = document.activeElement && document.activeElement.id === 'q';
+  const caret = had ? document.activeElement.selectionStart : null;
+  const scroll = document.getElementById('list') ? document.getElementById('list').scrollTop : 0;
+  const same = root.dataset.view === S.tab;
+  root.dataset.view = S.tab;
+  root.className = 'side';
+  root.innerHTML = panelView() + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '');
+  const qi = document.getElementById('q');
+  if (qi) { qi.value = typed; if (had) { qi.focus(); try { qi.setSelectionRange(caret, caret); } catch (e) { } } }
+  if (same && document.getElementById('list')) document.getElementById('list').scrollTop = scroll;
+}
+
+// ---------- قائمة الزر الأيمن ----------
+function closeMenu() { const m = document.getElementById('menu'); if (m) m.remove(); if (menuFor) { const c = document.querySelector('.card.menu'); if (c) c.classList.remove('menu'); } menuFor = null; }
+function openMenu(k, x, y) {
+  closeMenu();
+  const it = S.sites.find(s => s.k === k); if (!it) return;
+  menuFor = k;
+  const c = document.querySelector(`.card[data-k="${CSS.escape(k)}"]`); if (c) c.classList.add('menu');
+  const row = (a, ic, t, cls) => `<button class="it${cls ? ' ' + cls : ''}" data-m="${a}">${ic}<span>${t}</span></button>`;
+  const m = document.createElement('div');
+  m.className = 'menu'; m.id = 'menu';
+  m.innerHTML = row('open', I.play, 'افتح في تبويب داخل مسار') + row('window', I.win, 'افتح في نافذة مستقلة') + row('browser', I.ext, 'افتح في متصفح الجهاز') +
+    '<div class="sep"></div>' + row('edit', I.pen, 'تعديل…') + row('moveto', I.folder, 'انقل إلى مجموعة ›') +
+    row('fav', I.star, it.fav ? 'أزل من المفضلة' : 'أضف إلى المفضلة') + row('copy', I.link, 'انسخ الرابط') +
+    '<div class="sep"></div>' + row('del', I.del, 'حذف', 'red');
+  document.body.appendChild(m);
+  place(m, x, y);
+}
+function openMoveMenu(k, x, y) {
+  const it = S.sites.find(s => s.k === k); if (!it) return;
+  const keep = menuFor; closeMenu(); menuFor = keep || k;
+  const m = document.createElement('div');
+  m.className = 'menu'; m.id = 'menu';
+  m.innerHTML = '<div class="cap">انقل إلى:</div>' + S.groups.map(g => `<button class="it${it.g === g.id ? ' hl' : ''}" data-mg="${esc(g.id)}"><span class="gd" style="background:${esc(g.c)}"></span><span>${bidi(g.n)}</span></button>`).join('') +
+    `<button class="it${!it.g ? ' hl' : ''}" data-mg=""><span class="gd" style="background:#8a8f98"></span><span>بلا مجموعة</span></button>` +
+    `<div class="sep"></div><button class="it" data-mg="+">${I.plus}<span>مجموعة جديدة…</span></button>`;
+  document.body.appendChild(m);
+  place(m, x, y);
+}
+function place(m, x, y) {
+  const w = m.offsetWidth, h = m.offsetHeight;
+  // في الواجهة العربية تفتح القائمة إلى اليسار من مكان الضغط
+  let left = x - w; if (left < 6) left = Math.min(x, innerWidth - w - 6);
+  let top = y; if (top + h > innerHeight - 6) top = Math.max(6, innerHeight - h - 6);
+  m.style.left = left + 'px'; m.style.top = top + 'px';
+}
+
+function panelClick(e) {
+  const mi = e.target.closest('[data-m],[data-mg]');
+  if (mi) {
+    const k = menuFor;
+    if (mi.dataset.m === 'moveto') { const r = mi.getBoundingClientRect(); openMoveMenu(k, r.left + 20, r.top); return; }
+    if (mi.dataset.mg != null) { closeMenu(); post({ t: 'moveto', k, g: mi.dataset.mg }); return; }
+    closeMenu();
+    post({ t: mi.dataset.m, k });
+    return;
+  }
+  if (document.getElementById('menu') && !e.target.closest('.menu')) { closeMenu(); if (!e.target.closest('[data-a="more"]')) return; }
+  const t = e.target.closest('[data-tab],[data-a],.grp,.card');
+  if (!t) return;
+  if (t.dataset.tab) { typed = ''; S.tab = t.dataset.tab; post({ t: 'tab', v: S.tab }); renderPanel(); return; }
+  const c = t.closest('.card');
+  const a = t.dataset.a;
+  if (a === 'fav' && c) { e.stopPropagation(); post({ t: 'fav', k: c.dataset.k }); return; }
+  if (a === 'more' && c) { e.stopPropagation(); const r = t.getBoundingClientRect(); openMenu(c.dataset.k, r.right, r.bottom + 4); return; }
+  if (a) { post({ t: a }); return; }
+  if (t.classList.contains('grp')) { post({ t: 'fold', g: t.dataset.g || '-' }); const id = t.dataset.g || '-'; S.collapsed = S.collapsed.includes(id) ? S.collapsed.filter(x => x !== id) : S.collapsed.concat([id]); renderPanel(); return; }
+  if (c) post({ t: 'open', k: c.dataset.k });
+}
+
+// سحب المواقع: قبل موقع آخر (فيأخذ مجموعته)، أو على عنوان مجموعة
+let dragK = null;
+function wireDrag() {
+  document.addEventListener('dragstart', e => {
+    const c = e.target.closest && e.target.closest('.card[draggable]');
+    if (!c) return;
+    dragK = c.dataset.k; c.classList.add('drag'); closeMenu();
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', dragK); } catch (x) { }
+  });
+  const dropOf = e => e.target.closest && e.target.closest('.card[draggable],.grp');
+  document.addEventListener('dragover', e => {
+    const t = dragK && dropOf(e);
+    document.querySelectorAll('.over').forEach(x => { if (x !== t) x.classList.remove('over'); });
+    if (!t || t.dataset.k === dragK) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move'; t.classList.add('over');
+  });
+  document.addEventListener('drop', e => {
+    const t = dragK && dropOf(e);
+    if (!t) return;
+    e.preventDefault();
+    if (t.dataset.k && t.dataset.k !== dragK) post({ t: 'move', k: dragK, to: t.dataset.k });
+    else if (t.classList.contains('grp')) post({ t: 'move', k: dragK, g: t.dataset.g || '' });
+  });
+  document.addEventListener('dragend', () => { dragK = null; document.querySelectorAll('.over,.drag').forEach(x => x.classList.remove('over', 'drag')); });
+}
+
+function wirePanel() {
+  document.addEventListener('click', panelClick);
+  document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const c = e.target.closest('.card');
+    if (c) openMenu(c.dataset.k, e.clientX, e.clientY); else closeMenu();
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'q') return;
+    typed = e.target.value;
+    renderPanel();
+  });
+  document.addEventListener('keydown', e => {
+    const inBox = e.target && e.target.id === 'q';
+    if (e.key === 'Escape') {
+      if (document.getElementById('menu')) { closeMenu(); return; }
+      if (inBox) { e.preventDefault(); if (typed) { typed = ''; renderPanel(); } else e.target.blur(); }
+      return;
+    }
+    if (e.key === '/' && !inBox) { e.preventDefault(); const q = document.getElementById('q'); if (q) q.focus(); return; }
+    if (e.key === 'Enter' && inBox) { const f = document.querySelector('.card'); if (f) post({ t: 'open', k: f.dataset.k }); return; }
+  });
+  document.getElementById('root').addEventListener('scroll', closeMenu, true);
+  wireDrag();
+}
+
+// ============================== نافذة الإضافة ==============================
+let D = { mode: 'add', url: '', name: '', title: '', group: '', groupName: '', groups: [], fav: true, meta: '', icon: null, err: '' };
+let nameTouched = false, metaTimer = 0, glOpen = false, glHl = -1;
+
+function groupMatch() {
+  const n = (D.groupName || '').trim();
+  return S.groups.find(g => g.n === n) || null;
+}
+function dlgCard() {
+  const host = (() => { try { const u = new URL(/^[a-z]+:\/\//i.test(D.url) ? D.url : 'https://' + D.url); return u.host.replace(/^www\./, ''); } catch (e) { return D.url || 'example.com'; } })();
+  const shown = (D.title || '').trim() || (D.name || '').trim() || host;
+  return card({ k: D.key || host, n: shown, s: host, u: host, fav: D.fav, logo: D.icon });
+}
+function dlgView() {
+  const gm = groupMatch();
+  const gName = (D.groupName || '').trim();
+  const metaCls = D.meta === 'ok' ? 'ok' : D.meta === 'wait' ? 'ok wait' : D.meta === 'bad' ? 'ok bad' : 'ok';
+  const metaTxt = D.err ? esc(D.err) : D.meta === 'ok' ? '✓ جُلب اسم الموقع وأيقونته تلقائيًا' : D.meta === 'wait' ? 'جارٍ جلب اسم الموقع…' : D.meta === 'bad' ? 'تعذّر الوصول إلى الموقع الآن: اكتب اسمه بنفسك' : '';
+  return `<div class="dlg">
+   <h2>${I.globe}${D.mode === 'edit' ? 'تعديل موقع' : 'إضافة موقع'}<button class="x" data-a="cancel" title="إغلاق (Esc)">✕</button></h2>
+   <div class="fld"><label for="url">الرابط</label><div class="inp ltr"><input id="url" value="${esc(D.url)}" placeholder="https://" autocomplete="off" spellcheck="false"></div>
+     <span class="${D.err ? 'ok bad' : metaCls}" id="meta">${metaTxt}</span></div>
+   <div class="fld"><label for="name">اسم الموقع</label><div class="inp"><input id="name" value="${esc(D.name)}" autocomplete="off" spellcheck="false"></div></div>
+   <div class="fld"><label for="title">الاسم الظاهر <em>(اختياري — هذا ما سيظهر لك في المكتبة)</em></label><div class="inp"><input id="title" value="${esc(D.title)}" autocomplete="off" spellcheck="false"></div></div>
+   <div class="row2">
+     <div class="fld" id="gfld"><label for="group">المجموعة</label><div class="inp"><span class="gd" id="gdot" style="background:${gm ? esc(gm.c) : gName ? 'var(--th-accent)' : '#8a8f98'}"></span><input id="group" value="${esc(D.groupName)}" placeholder="بلا مجموعة" autocomplete="off" spellcheck="false"><span class="chev" data-a="glist">▾</span></div><span class="help">أو اكتب اسمًا جديدًا لتُنشأ مجموعة جديدة</span></div>
+     <div class="fld" style="flex:0 0 150px;justify-content:center"><button class="chk${D.fav ? ' on' : ''}" data-a="favchk"><i>${D.fav ? '✓' : ''}</i>في المفضلة ⭐</button></div>
+   </div>
+   <div class="pv"><span class="cap">هكذا سيظهر في مكتبة مواقعك:</span><div id="pvc">${dlgCard()}</div></div>
+   <div class="dact"><button class="gbtn pri" data-a="save">حفظ</button><button class="gbtn" data-a="cancel">إلغاء</button></div>
+  </div>`;
+}
+function renderDlg() { document.getElementById('root').innerHTML = dlgView(); }
+function refreshPreview() {
+  const p = document.getElementById('pvc'); if (p) p.innerHTML = dlgCard();
+  const gm = groupMatch(), dot = document.getElementById('gdot');
+  if (dot) dot.style.background = gm ? gm.c : (D.groupName || '').trim() ? 'var(--th-accent)' : '#8a8f98';
+}
+function showGroups(filter) {
+  closeGroups();
+  const f = document.getElementById('gfld'); if (!f) return;
+  const q = (filter || '').trim();
+  const list = S.groups.filter(g => !q || g.n.includes(q));
+  const box = document.createElement('div');
+  box.className = 'gl'; box.id = 'gl';
+  box.innerHTML = list.map((g, i) => `<button data-gp="${esc(g.n)}" class="${i === glHl ? 'hl' : ''}"><span class="gd" style="background:${esc(g.c)}"></span><span>${bidi(g.n)}</span></button>`).join('') +
+    `<button data-gp=""><span class="gd" style="background:#8a8f98"></span><span>بلا مجموعة</span></button>`;
+  f.appendChild(box); glOpen = true;
+}
+function closeGroups() { const b = document.getElementById('gl'); if (b) b.remove(); glOpen = false; }
+function collect() { return { t: 'save', url: D.url.trim(), name: D.name.trim(), title: D.title.trim(), group: (D.groupName || '').trim(), fav: D.fav }; }
+function wireDlg() {
+  document.addEventListener('input', e => {
+    const id = e.target.id;
+    if (id === 'url') {
+      D.url = e.target.value; D.err = '';
+      clearTimeout(metaTimer);
+      metaTimer = setTimeout(() => { if (D.url.trim()) { D.meta = 'wait'; const m = document.getElementById('meta'); if (m) { m.className = 'ok wait'; m.textContent = 'جارٍ جلب اسم الموقع…'; } post({ t: 'meta', url: D.url.trim() }); } }, 600);
+    } else if (id === 'name') { D.name = e.target.value; nameTouched = true; }
+    else if (id === 'title') D.title = e.target.value;
+    else if (id === 'group') { D.groupName = e.target.value; glHl = -1; showGroups(D.groupName); }
+    refreshPreview();
+  });
+  document.addEventListener('focusin', e => { if (e.target.id === 'group') showGroups(''); });
+  document.addEventListener('click', e => {
+    const gp = e.target.closest('[data-gp]');
+    if (gp) { D.groupName = gp.dataset.gp; const gi = document.getElementById('group'); if (gi) gi.value = D.groupName; closeGroups(); refreshPreview(); return; }
+    if (!e.target.closest('#gfld')) closeGroups();
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a;
+    if (a === 'glist') { if (glOpen) closeGroups(); else { document.getElementById('group').focus(); showGroups(''); } return; }
+    if (a === 'favchk') { D.fav = !D.fav; t.classList.toggle('on', D.fav); t.querySelector('i').textContent = D.fav ? '✓' : ''; refreshPreview(); return; }
+    if (a === 'save') { closeGroups(); post(collect()); return; }
+    if (a === 'cancel') post({ t: 'cancel' });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); if (glOpen) closeGroups(); else post({ t: 'cancel' }); return; }
+    if (glOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const n = document.querySelectorAll('#gl [data-gp]').length;
+      glHl = (glHl + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      document.querySelectorAll('#gl [data-gp]').forEach((b, i) => b.classList.toggle('hl', i === glHl));
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const hl = glOpen && document.querySelector('#gl .hl');
+      if (hl) { hl.click(); return; }
+      closeGroups(); post(collect());
+    }
+  });
+}
+
+// ============================== شريط التصفح ==============================
+let B = { url: '', loading: false, canBack: false, canFwd: false, saved: null, fav: false, editing: false };
+function addrHtml() {
+  let u = B.url || '';
+  let secure = false, host = u, rest = '';
+  try { const x = new URL(u); secure = x.protocol === 'https:'; host = x.host; rest = (x.pathname === '/' ? '' : x.pathname) + x.search + x.hash; } catch (e) { }
+  try { rest = decodeURI(rest); } catch (e) { }
+  return (secure ? I.lock : I.open) + `<span class="u" title="${esc(u)}"><b>${esc(host)}</b>${esc(rest)}</span>` +
+    (B.saved ? `<span class="nm">في مواقعي${B.saved.g ? ' · ' + bidi(B.saved.g) : ''}</span>` : '');
+}
+function barView() {
+  return `<div class="bbar">
+   <button class="ib${B.canBack ? '' : ' dim'}" data-a="back" title="رجوع (Alt+←)">${I.back}</button>
+   <button class="ib${B.canFwd ? '' : ' dim'}" data-a="fwd" title="تقدّم (Alt+→)">${I.fwd}</button>
+   <button class="ib" data-a="reload" title="إعادة التحميل (F5)">${I.reload}</button>
+   <div class="addr" id="addr" data-a="edit">${B.editing ? `${I.globe}<input id="addrin" value="${esc(B.url)}" spellcheck="false" autocomplete="off">` : addrHtml()}</div>
+   <button class="ib star${B.saved && B.fav ? ' y' : ''}" data-a="star" title="${!B.saved ? 'احفظ الصفحة في مواقعي' : B.fav ? 'في المفضلة: اضغط لإزالتها' : 'أضف إلى المفضلة'}">${I.star}</button>
+   <button class="ib box" data-a="window" title="افتح في نافذة مستقلة">${I.win}</button>
+   <button class="ib box" data-a="more" title="المزيد">${I.dots}</button>
+   ${B.loading ? '<div class="load"></div>' : ''}
+  </div>`;
+}
+function renderBar() {
+  const root = document.getElementById('root');
+  root.innerHTML = barView();
+  if (B.editing) { const i = document.getElementById('addrin'); i.focus(); i.select(); }
+}
+function wireBar() {
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a;
+    if (a === 'edit') { if (!B.editing) { B.editing = true; renderBar(); } return; }
+    if ((a === 'back' && !B.canBack) || (a === 'fwd' && !B.canFwd)) return;
+    if (a === 'more') { const r = t.getBoundingClientRect(); post({ t: 'more', x: Math.round(r.left), y: Math.round(r.bottom) }); return; }
+    post({ t: a });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.id !== 'addrin') return;
+    if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value; B.editing = false; renderBar(); post({ t: 'go', url: v }); }
+    if (e.key === 'Escape') { e.preventDefault(); B.editing = false; renderBar(); post({ t: 'focus' }); }
+  });
+  document.addEventListener('focusout', e => { if (e.target.id === 'addrin') setTimeout(() => { if (B.editing) { B.editing = false; renderBar(); } }, 120); });
+}
+
+// ============================== من «مسار» ==============================
+window.masarSites = data => {
+  if (MODE === 'add') {
+    if (data.groups) S.groups = data.groups;
+    if (data.dlg) { Object.assign(D, data.dlg); nameTouched = false; renderDlg(); }
+    if (data.meta) {
+      D.meta = data.meta.ok ? 'ok' : 'bad';
+      if (data.meta.icon) D.icon = data.meta.icon;
+      if (data.meta.name && (!nameTouched || !D.name.trim())) { D.name = data.meta.name; const n = document.getElementById('name'); if (n) n.value = D.name; }
+      const m = document.getElementById('meta'); if (m) { m.className = D.meta === 'ok' ? 'ok' : 'ok bad'; m.textContent = D.meta === 'ok' ? '✓ جُلب اسم الموقع وأيقونته تلقائيًا' : 'تعذّر الوصول إلى الموقع الآن: اكتب اسمه بنفسك'; }
+      refreshPreview();
+    }
+    if (data.err !== undefined) { D.err = data.err; const m = document.getElementById('meta'); if (m) { m.className = data.err ? 'ok bad' : 'ok'; m.textContent = data.err; } }
+  } else if (MODE === 'bar') {
+    const wasEditing = B.editing;
+    Object.assign(B, data);
+    if (!wasEditing || data.editing === false) renderBar();
+  } else {
+    if (data.reset) typed = '';
+    Object.assign(S, data);
+    if (menuFor && !S.sites.some(s => s.k === menuFor)) closeMenu();
+    renderPanel();
+    if (menuFor) { const c = document.querySelector(`.card[data-k="${CSS.escape(menuFor)}"]`); if (c) c.classList.add('menu'); }
+  }
+  if (!document.body.classList.contains('ready')) document.body.classList.add('ready');
+};
+window.masarSitesFocusSearch = () => { const q = document.getElementById('q'); if (q) q.focus(); };
+window.masarSitesCount = () => document.querySelectorAll('.card').length;
+
+if (MODE === 'add') { document.body.classList.add('dlgmode'); wireDlg(); }
+else if (MODE === 'bar') { document.body.classList.add('barmode'); wireBar(); }
+else wirePanel();
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { post({ t: 'ready' }); });
+</script>
+</body>
+</html>

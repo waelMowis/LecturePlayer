@@ -36,6 +36,8 @@ public static class LibrarySync
     public static string PlaceKey(Place p) => "p:" + p.Id;
     public static string LinkKey(LinkedFolder l) => "k:" + l.Id;
     public static string LiveKey(LiveChannel l) => "l:" + l.Id;
+    public static string SiteKey(SiteLink x) => "st:" + x.Id;
+    public static string SiteGroupKey(SiteGroup x) => "sg:" + x.Id;
     public static string ShelfKey(Shelf s) => "s:" + s.Id;
     public static string BookKey(Book b) => "b:" + b.Id;
     public static string SessionKey(StudySession x) => "ss:" + x.Id;
@@ -119,6 +121,32 @@ public static class LibrarySync
             {
                 ll.Name = rl.Name; ll.Url = rl.Url; ll.Kind = rl.Kind; ll.Group = rl.Group; ll.Tags = rl.Tags;
                 ll.Logo = rl.Logo; ll.StationUuid = rl.StationUuid; ll.Referrer = rl.Referrer; ll.UserAgent = rl.UserAgent; ll.Favorite = rl.Favorite; ll.FavGroup = rl.FavGroup; ll.FavOrder = rl.FavOrder; ll.InfoUpdatedUtc = rl.InfoUpdatedUtc;
+                result.UpdatedInfo++;
+            }
+        }
+
+        // 1.65) «مواقعي»: المجموعات والمواقع الجديدة تُضاف، والتعديل الأحدث يكسب
+        local.SiteGroups ??= new(); local.Sites ??= new();
+        foreach (var rg in remote.SiteGroups ?? new List<SiteGroup>())
+        {
+            if (deletedKeys.Contains(SiteGroupKey(rg))) continue;
+            var lg = local.SiteGroups.FirstOrDefault(x => x.Id == rg.Id);
+            if (lg == null) { local.SiteGroups.Add(rg); result.UpdatedInfo++; }
+            else if (rg.InfoUpdatedUtc > lg.InfoUpdatedUtc)
+            {
+                lg.Name = rg.Name; lg.Color = rg.Color; lg.Order = rg.Order; lg.InfoUpdatedUtc = rg.InfoUpdatedUtc;
+                result.UpdatedInfo++;
+            }
+        }
+        foreach (var rs in remote.Sites ?? new List<SiteLink>())
+        {
+            if (deletedKeys.Contains(SiteKey(rs))) continue;
+            var ls = local.Sites.FirstOrDefault(x => x.Id == rs.Id);
+            if (ls == null) { local.Sites.Add(rs); result.UpdatedInfo++; }
+            else if (rs.InfoUpdatedUtc > ls.InfoUpdatedUtc)
+            {
+                ls.Name = rs.Name; ls.Title = rs.Title; ls.Url = rs.Url; ls.GroupId = rs.GroupId; ls.Favorite = rs.Favorite;
+                ls.Order = rs.Order; ls.Icon = rs.Icon; ls.InfoUpdatedUtc = rs.InfoUpdatedUtc;
                 result.UpdatedInfo++;
             }
         }
@@ -397,6 +425,8 @@ public static class LibrarySync
         foreach (var p in lib.Places) keys.Add(PlaceKey(p));
         foreach (var l in lib.Links) keys.Add(LinkKey(l));
         foreach (var l in lib.Live) keys.Add(LiveKey(l));
+        foreach (var x in lib.Sites ?? new()) keys.Add(SiteKey(x));
+        foreach (var x in lib.SiteGroups ?? new()) keys.Add(SiteGroupKey(x));
         foreach (var x in lib.Shelves) keys.Add(ShelfKey(x));
         foreach (var b in lib.Books) keys.Add(BookKey(b));
         foreach (var x in lib.Sessions) keys.Add(SessionKey(x));
@@ -421,6 +451,14 @@ public static class LibrarySync
             case "p": { var p = lib.Places.FirstOrDefault(x => x.Id == id); if (p == null) return false; lib.RemovePlace(p, touch: false); return true; }
             case "k": return lib.Links.RemoveAll(l => l.Id == id) > 0;
             case "l": return lib.Live.RemoveAll(l => l.Id == id) > 0;
+            case "st": return lib.Sites?.RemoveAll(x => x.Id == id) > 0;
+            case "sg":
+                {
+                    // مواقع المجموعة المحذوفة تبقى «بلا مجموعة»
+                    bool any = lib.SiteGroups?.RemoveAll(x => x.Id == id) > 0;
+                    foreach (var x in lib.Sites ?? new()) if (x.GroupId == id) x.GroupId = null;
+                    return any;
+                }
             case "s": return lib.Shelves.RemoveAll(x => x.Id == id) > 0;
             case "b": return lib.Books.RemoveAll(b => b.Id == id) > 0;
             case "ss": return lib.Sessions.RemoveAll(x => x.Id == id) > 0;

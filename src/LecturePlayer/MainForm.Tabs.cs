@@ -49,6 +49,8 @@ internal partial class MainForm
         _tabStrip.PvClosed += ClosePvTab;
         _tabStrip.DgClicked += ShowDiagrams;
         _tabStrip.DgClosed += CloseDiagrams;
+        _tabStrip.SiteClicked += ShowSiteTab;
+        _tabStrip.SiteClosed += CloseSiteTab;
         _tabStrip.StripMenu += ShowStripMenu;
         WireRadioChip();
         _tabStrip.PinTip = "عبادتي: مواقيت الصلاة، والأذكار، والمصحف، ومتابعة عباداتك — زر الفأرة الأيمن: تصغير التبويب أو إخفاؤه";
@@ -216,7 +218,7 @@ internal partial class MainForm
             if (t.Kind == WorkTab.LiveKind) tip += t.Stream == "radio" ? "  ›  راديو مباشر" : "  ›  بث مباشر";
             if (i < 9) tip += $"   (Ctrl+{i + 1})";
             // «عبادتي» أو «خطتي» ظاهرة: لا يبدو تبويب الفيديو المختفي خلفها نشطًا
-            items.Add(new TabStrip.Item(TabGlyph(t), t.Title ?? "", tip, i == _activeTab && !IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !DiagramShown));
+            items.Add(new TabStrip.Item(TabGlyph(t), t.Title ?? "", tip, i == _activeTab && !IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !DiagramShown && !SiteShown));
         }
         var s = ActiveSession;
         _tabStrip.SessionActive = s != null;
@@ -241,6 +243,7 @@ internal partial class MainForm
         _tabStrip.PvTip = _pvOpen ? "معاينة من يوتيوب: " + _pvTitle : "";
         _tabStrip.DgText = _dgOpen ? "◆  المخططات" : "";
         _tabStrip.DgActive = DiagramShown;
+        _tabStrip.SiteItems = SiteStripItems();
         UpdateRadioChip();
         _tabStrip.SetItems(items);
         UpdateLessonTimer();
@@ -261,7 +264,7 @@ internal partial class MainForm
         using var __perf = Data.Perf.Step("open tab");
         if (i < 0 || i >= _tabs.Count) return;
         var t = _tabs[i];
-        if (IbadaShown || PlanShown || YtSearchShown || PvTabShown || DiagramShown) HideIbadaView();
+        if (IbadaShown || PlanShown || YtSearchShown || PvTabShown || DiagramShown || SiteShown) HideIbadaView();
         if (i == _activeTab && CurrentItemTab()?.Same(t) == true) return;
         if (_activeTab >= 0) CaptureTab(_activeTab);
         bool saved = _sessionId != null;   // داخل جلسة: موضع الجلسة (لكل مجموعة موضعها)

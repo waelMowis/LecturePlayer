@@ -495,6 +495,7 @@ internal sealed partial class MainForm
         else RefreshAllNodes();
         RefreshNotesPane();
         RefreshHome();
+        Ui(() => { RenderSitesPanel(); RefreshTabStrip(); });   // «مواقعي» من الجهاز الآخر
         ShowBanner($"جُلبت تغييرات أجريتها على جهاز آخر ({result.Total}) ✓", BannerKind.Success, seconds: 6);
         return true;
     }

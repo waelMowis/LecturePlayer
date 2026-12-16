@@ -59,6 +59,7 @@ internal sealed partial class MainForm
         HideYtSearchView();   // «بحث في يوتيوب» مثلها: يختفي عند فتح أي محتوى أو شاشة أخرى
         HidePvTabView();      // وتبويب «▶ معاينة» كذلك (والمعاينة تقف)
         HideDiagramView();    // و«المخططات» كذلك (يتحفظ آخر تعديل، والتبويب يبقى)
+        HideSiteView();       // والموقع المفتوح من «مواقعي» (تبويبه يبقى، وصوته يُكتم)
         if (_calView is not { Visible: true } v) return;
         v.Visible = false;
         ControlChromeVisible = _planChromeWas;
