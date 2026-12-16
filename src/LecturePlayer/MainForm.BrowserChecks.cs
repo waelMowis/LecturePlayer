@@ -199,7 +199,8 @@ internal sealed partial class MainForm
                 Check(Until(() => b6.VpnDown, 20_000), "BR-07 VPN marked down");
                 Check(Until(() => b6.Title == "VPN لا يستجيب", 10_000), "BR-07 error page: " + b6.Title);
                 Check(Until(() => EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn.down') ? 'y' : ''") == "y", 5_000), "BR-07 red VPN chip");
-                Pump(1200);   // الشاشة تتأخر عن الصفحة: ننتظر رسم الشارة الحمراء قبل اللقطة
+                Pump(1500);
+                Check(b6.VpnDown && EvalOn(b6.BarForTest, "document.querySelector('.addr .vpn.down') ? 'y' : ''") == "y", "BR-07 chip stays red after the error page finished loading");
                 SaveSmokeShot(this, "browser-vpn-down");
             }
             finally

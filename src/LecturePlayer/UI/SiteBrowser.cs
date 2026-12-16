@@ -74,8 +74,9 @@ internal sealed class SiteBrowser : UserControl
             core.NavigationStarting += (_, e) =>
             {
                 if (_allowErrorPage && (e.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)))
-                { _allowErrorPage = false; return; }
+                { _allowErrorPage = false; _onErrorPage = true; return; }
                 if (IsMasarLink(e.Uri)) { e.Cancel = true; OnMasarLink(e.Uri); return; }
+                _onErrorPage = false;
                 if (!SiteTools.IsAllowed(e.Uri)) { e.Cancel = true; Log.Info("sites blocked navigation: " + SafeScheme(e.Uri)); return; }
                 if (e.IsUserInitiated || !e.IsRedirected) _lastTarget = e.Uri;
                 Loading = true;
@@ -90,7 +91,8 @@ internal sealed class SiteBrowser : UserControl
                 Fire();
                 if (!e.IsSuccess && VpnName != null && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && _lastTarget != null)
                     _ = CheckVpnAsync(_lastTarget);
-                else if (e.IsSuccess && VpnDown && !(core.Source ?? "").StartsWith("data:", StringComparison.OrdinalIgnoreCase)) { VpnDown = false; RenderBar(); }
+                // صفحة «الـVPN لا يستجيب» نفسها (about:blank من NavigateToString) لا تعني أن الـVPN عاد
+                else if (e.IsSuccess && VpnDown && !_onErrorPage) { VpnDown = false; RenderBar(); }
             };
             core.SourceChanged += (_, _) => Fire();
             core.HistoryChanged += (_, _) => Fire();
@@ -180,6 +182,7 @@ internal sealed class SiteBrowser : UserControl
 
     private string? _lastTarget;
     private bool _allowErrorPage;
+    private bool _onErrorPage;
 
     /// <summary>روابط صفحة الخطأ: https://masar.invalid/retry أو /settings (لا تخرج للإنترنت أبدًا).</summary>
     private static bool IsMasarLink(string uri) =>
