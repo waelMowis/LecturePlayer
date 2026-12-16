@@ -119,27 +119,42 @@ internal sealed class SiteDialog : Form
         _page.Render(new { meta = new { ok = ok && meta.Title != null, name = meta.Title, icon = meta.Icon } }, force: true);
     }
 
-    /// <summary>يعرض النافذة فوق طبقة معتمة تغطي «مسار».</summary>
+    /// <summary>
+    /// يعرض النافذة فوق طبقة معتمة تغطي «مسار». الطبقة صورة معتمة من الشاشة نفسها (لا نافذة شفافة):
+    /// تظهر كما هي في كل جهاز وفي صور الفحص، وصفحات WebView2 تحتها تُعتم أيضًا.
+    /// </summary>
     public DialogResult ShowOver(Form owner)
     {
+        var area = owner.RectangleToScreen(owner.ClientRectangle);
+        Bitmap? shot = null;
+        try
+        {
+            shot = new Bitmap(area.Width, area.Height);
+            using var g = Graphics.FromImage(shot);
+            g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+            using var dark = new SolidBrush(Color.FromArgb(107, 0, 0, 0));   // 42٪ أسود كما في التصميم
+            g.FillRectangle(dark, 0, 0, area.Width, area.Height);
+        }
+        catch (Exception ex) { Log.Info("site dialog dim: " + ex.Message); shot?.Dispose(); shot = null; }
         using var dim = new Form
         {
             FormBorderStyle = FormBorderStyle.None,
             ShowInTaskbar = false,
             StartPosition = FormStartPosition.Manual,
             BackColor = Color.Black,
-            Opacity = 0.42,
-            Bounds = owner.RectangleToScreen(owner.ClientRectangle)
+            BackgroundImage = shot,
+            BackgroundImageLayout = ImageLayout.None,
+            Bounds = area
         };
+        if (shot == null) dim.Opacity = 0.42;
         dim.Show(owner);
         try
         {
             StartPosition = FormStartPosition.Manual;
-            var b = dim.Bounds;
-            Location = new Point(b.Left + (b.Width - Width) / 2, b.Top + (b.Height - Height) / 2);
+            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
             return ShowDialog(dim);
         }
-        finally { dim.Close(); }
+        finally { dim.Close(); shot?.Dispose(); }
     }
 
     protected override void Dispose(bool disposing)
