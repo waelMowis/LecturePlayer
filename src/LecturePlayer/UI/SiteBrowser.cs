@@ -133,6 +133,7 @@ internal sealed class SiteBrowser : UserControl
     public void Reload() { try { _web.CoreWebView2?.Reload(); } catch { } }
     public void Print() { try { _web.CoreWebView2?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser); } catch (Exception ex) { Log.Error("site print", ex); } }
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public double Zoom
     {
         get => _web.ZoomFactor;
@@ -140,6 +141,7 @@ internal sealed class SiteBrowser : UserControl
     }
 
     /// <summary>التبويب مخفي: صوت الموقع يُكتم (لا يكمل فيديو في الخلفية بلا شاشة).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Muted
     {
         set { try { if (_web.CoreWebView2 != null) _web.CoreWebView2.IsMuted = value; } catch { } }
@@ -150,6 +152,7 @@ internal sealed class SiteBrowser : UserControl
     private void EditAddress() => _bar.Render(new { editing = true }, force: true);
 
     /// <summary>هل الصفحة محفوظة في «مواقعي» (لنجمة الشريط واسم المجموعة)؟ يحدده المضيف.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<string, (bool Saved, bool Fav, string? Group)>? SavedState { get; set; }
 
     private void Fire()

@@ -18,6 +18,7 @@ internal sealed class SiteDialog : Form
     private string? _icon;
 
     /// <summary>يُرجع سبب الرفض (يظهر تحت الرابط) أو null للقبول.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Func<Result, string?>? Validate { get; set; }
     public Result? Value { get; private set; }
     internal SitesWebView PageForTest => _page;
