@@ -46,6 +46,9 @@ internal sealed partial class MainForm
             <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
             <script async src="https://securepubads.g.doubleclick.net/tag/js/gpt.js"></script>
             <script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>
+            <script async src="https://static.doubleclick.net/instream/ad_status.js"></script>
+            <script async src="https://ads.pubmatic.com/AdServer/js/pwt.js"></script>
+            <script async src="https://c.amazon-adsystem.com/aax2/apstag.js"></script>
             </head><body style="font:16px Tahoma;margin:40px">
             <h1>صفحة فيها إعلانات</h1>
             <img src="https://www.google-analytics.com/collect?v=1&t=pageview" width="1" height="1">
@@ -76,7 +79,7 @@ internal sealed partial class MainForm
                 return b.Blocked >= 2;
             }, 45_000);
             string perf = Eval(core, "JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name.split('?')[0]))");
-            Console.WriteLine($"SMOKE browser: blocked={b.Blocked} loaded resources={perf}");
+            Console.WriteLine($"SMOKE browser: blocked={b.Blocked} ({string.Join(",", b.BlockedLog)}) loaded resources={perf}");
             SaveSmokeShot(this, "browser-ads");
             Check(blocked, $"BR-02 ad requests blocked and counted: {b.Blocked} ({perf})");
 

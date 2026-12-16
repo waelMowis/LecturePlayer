@@ -190,6 +190,20 @@ internal static class SiteWeb
         catch (Exception ex) { Log.Error("sites ad block toggle", ex); }
     }
 
+    /// <summary>طلب أعاد المانع توجيهه إلى ملف فارغ داخله (chrome-extension://معرّفه/…) بدل تحميله من الإنترنت.</summary>
+    public static bool IsRedirectedByBlocker(string paramsJson, string? extensionId)
+    {
+        if (string.IsNullOrEmpty(extensionId) || !paramsJson.Contains("chrome-extension://" + extensionId, StringComparison.Ordinal)) return false;
+        try
+        {
+            using var d = JsonDocument.Parse(paramsJson);
+            var r = d.RootElement;
+            return r.TryGetProperty("redirectResponse", out _) && r.TryGetProperty("request", out var req)
+                && (req.GetProperty("url").GetString() ?? "").StartsWith("chrome-extension://" + extensionId + "/", StringComparison.Ordinal);
+        }
+        catch { return false; }
+    }
+
     /// <summary>الطلب حُجب من مانع الإعلانات (من حدث Network.loadingFailed في بروتوكول المطورين).</summary>
     public static bool IsBlockedByClient(string paramsJson)
     {

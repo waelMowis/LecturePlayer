@@ -80,6 +80,7 @@ internal sealed class SiteBrowser : UserControl
                 if (e.IsUserInitiated || !e.IsRedirected) _lastTarget = e.Uri;
                 Loading = true;
                 Blocked = 0;
+                BlockedLog.Clear();
                 Fire();
             };
             core.NavigationCompleted += (_, e) =>
@@ -118,6 +119,8 @@ internal sealed class SiteBrowser : UserControl
 
     /// <summary>عدد الطلبات التي حجبها مانع الإعلانات في الصفحة الحالية.</summary>
     public int Blocked { get; private set; }
+    /// <summary>نوع كل حجب في الصفحة الحالية (للفحص).</summary>
+    internal List<string> BlockedLog { get; } = new();
 
     /// <summary>
     /// العدّاد: الطلب الذي يحجبه مانع الإعلانات يفشل بـ ERR_BLOCKED_BY_CLIENT، ونراه من بروتوكول المطورين (Network.loadingFailed)
@@ -127,15 +130,25 @@ internal sealed class SiteBrowser : UserControl
     {
         try
         {
-            core.GetDevToolsProtocolEventReceiver("Network.loadingFailed").DevToolsProtocolEventReceived += (_, e) =>
+            void Count(string what)
             {
-                if (!SiteWeb.IsBlockedByClient(e.ParameterObjectAsJson)) return;
                 Blocked++;
+                if (BlockedLog.Count < 50) BlockedLog.Add(what);
                 if (!_blockedQueued && !IsDisposed)
                 {
                     _blockedQueued = true;
                     BeginInvoke(() => { _blockedQueued = false; RenderBar(); });
                 }
+            }
+            // محجوب: الطلب يفشل بـ ERR_BLOCKED_BY_CLIENT
+            core.GetDevToolsProtocolEventReceiver("Network.loadingFailed").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                if (SiteWeb.IsBlockedByClient(e.ParameterObjectAsJson)) Count("blocked");
+            };
+            // أو مستبدَل: سكربتات الإعلانات (مثل adsbygoogle وgpt) يُستبدل بها ملف فارغ من داخل المانع حتى لا تنكسر الصفحة
+            core.GetDevToolsProtocolEventReceiver("Network.requestWillBeSent").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                if (SiteWeb.IsRedirectedByBlocker(e.ParameterObjectAsJson, Extension?.Id)) Count("redirected");
             };
             await core.CallDevToolsProtocolMethodAsync("Network.enable", "{\"maxTotalBufferSize\":65536,\"maxResourceBufferSize\":32768}");
         }
