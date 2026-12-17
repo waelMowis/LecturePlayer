@@ -305,8 +305,10 @@ internal static class Cleanup
     {
         string full;
         try { full = Path.GetFullPath(path); } catch { return false; }
-        bool inside = IsUnder(full, D) || IsUnder(full, Path.Combine(Path.GetTempPath(), "LecturePlayer-subs")) ||
-            IsUnder(full, Path.Combine(Path.GetTempPath(), "LecturePlayer-whisper")) || IsUnder(full, UpdateTemp) ||
+        // مجلدات البرنامج المؤقتة نفسها (أو ما بداخلها)
+        bool OwnTemp(string dir) => SamePath(full, dir) || IsUnder(full, dir);
+        bool inside = IsUnder(full, D) || OwnTemp(Path.Combine(Path.GetTempPath(), "LecturePlayer-subs")) ||
+            OwnTemp(Path.Combine(Path.GetTempPath(), "LecturePlayer-whisper")) || OwnTemp(UpdateTemp) ||
             (Storage.IsPortable && IsUnder(full, Path.Combine(Storage.LegacyDataDir, "tools")));
         if (!inside || SamePath(full, D)) return false;
         string ext = Path.GetExtension(full);

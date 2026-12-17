@@ -69,7 +69,7 @@ internal sealed partial class MainForm
             // ---------------- CL-02: الحارس الأخير يرفض ما لا يُحذف ----------------
             Check(!Cleanup.IsAllowed(Storage.SettingsPath) && !Cleanup.IsAllowed(vault) && !Cleanup.IsAllowed(lib) && !Cleanup.IsAllowed(d) &&
                   !Cleanup.IsAllowed(Path.Combine(d, "sites")) && !Cleanup.IsAllowed(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) &&
-                  !Cleanup.IsAllowed(Path.Combine(Path.GetTempPath(), "other-app")) && Cleanup.IsAllowed(Path.Combine(d, "cache")) &&
+                  !Cleanup.IsAllowed(Path.Combine(Path.GetTempPath(), "other-app")) && Cleanup.IsAllowed(Path.Combine(d, "cache")) && Cleanup.IsAllowed(Path.Combine(Path.GetTempPath(), "LecturePlayer-subs")) &&
                   Cleanup.IsAllowed(Path.Combine(bdir, "old" + Storage.LibraryExtension)), "CL-02 guard refuses protected paths");
 
             // ---------------- CL-03: النافذة تفتح وتقيس ----------------
