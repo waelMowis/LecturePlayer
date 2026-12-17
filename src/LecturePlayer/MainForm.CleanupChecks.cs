@@ -76,7 +76,7 @@ internal sealed partial class MainForm
             CleanupForm.SitesStarted = () => false;   // متصفح «مواقعي» لم يُفتح: ملفاته تُحذف مباشرة
             ShowCleanup();
             Check(Until(() => _cleanupForm is { PageReady: true } && _cleanScan != null, 30_000), "CL-03 page ready + scan");
-            Check(Until(() => Eval("String(document.querySelectorAll('.row').length)") == "12", 8_000), "CL-03 twelve rows: " + Eval("String(document.querySelectorAll('.row').length)"));
+            Check(Until(() => Eval("String(document.querySelectorAll('.list .row').length)") == "12", 8_000), "CL-03 twelve rows: " + Eval("String(document.querySelectorAll('.list .row').length)"));
             var r = _cleanScan!;
             Check(r.Of("temp") >= 1100 * 1024 && r.Of("logs") >= 300 * 1024 && r.Of("logs") < 2048 * 1024 && r.Of("backups") >= 2 * 50 * 1024 &&
                   r.Of("whisper") >= 2048 * 1024 && r.Of("scipacks") >= 64 * 1024 && r.Count.GetValueOrDefault("offline") == 1 && r.Of("history") >= 128 * 1024 && r.Of("cookies") >= 64 * 1024,
