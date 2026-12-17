@@ -164,6 +164,9 @@ internal sealed partial class MainForm
 
             // ---------------- UF-04: زر المتصفح في الشريط العلوي ----------------
             Check(_browserItem is { Visible: true } && _menu.Items.Contains(_browserItem), "UF-04 browser button in the top bar");
+            FitMenuDividers();
+            Check(_browserItem!.Placement == ToolStripItemPlacement.Main && _bellItem!.Placement == ToolStripItemPlacement.Main && _profileItem!.Placement == ToolStripItemPlacement.Main,
+                $"UF-04 browser button, bell and account all fit in {_menu.ClientSize.Width}px (account compact {_profileItem!.Compact})");
             int tabs = _siteTabs.Count;
             OpenBrowserFromBar();
             Check(Until(() => SiteShown && _siteTabs.Count == tabs + 1 && ActiveSiteTab?.View is { IsNewTab: true }, 30_000), "UF-04 opens a new tab page");

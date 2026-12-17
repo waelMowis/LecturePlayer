@@ -430,12 +430,15 @@ internal sealed class TopBarItem : ToolStripItem
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Color BadgeColor { get; set; } = Theme.Accent;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool Highlight { get; set; }
 
+    /// <summary>نافذة أضيق من الشريط: الصورة وحدها، والاسم في التلميح (يتسع زر المتصفح بجانب الجرس).</summary>
+    internal bool Compact;
+
     public override Size GetPreferredSize(Size constrainingSize)
     {
         int h = Owner?.Height ?? 28;
         int dot = Math.Max(20, h - 8);
         if (Glyph != null) return new Size(dot + 14, h - 4);
-        int tw = Label.Length > 0 ? TextRenderer.MeasureText(Label, Font).Width + 6 : 0;
+        int tw = Label.Length > 0 && !Compact ? TextRenderer.MeasureText(Label, Font).Width + 6 : 0;
         return new Size(dot + tw + 12, h - 4);
     }
 
@@ -467,7 +470,7 @@ internal sealed class TopBarItem : ToolStripItem
         // الصورة على اليسار، والاسم بعدها
         var ar = new Rectangle(4, (r.Height - dot) / 2, dot, dot);
         AvatarBox.Draw(g, ar, Avatar, Initial);
-        if (Label.Length > 0)
+        if (Label.Length > 0 && !Compact)
             TextRenderer.DrawText(g, Label, Font, new Rectangle(ar.Right + 4, 0, r.Width - ar.Right - 6, r.Height), Theme.Text,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
