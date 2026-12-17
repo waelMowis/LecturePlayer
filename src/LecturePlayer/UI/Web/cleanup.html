@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>التنظيف والمساحة</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+/* «التنظيف والمساحة» (مساعدة ← التنظيف والمساحة…). التصميم المعتمد 2026-12-17: designs/cleanup.
+   «مسار» يرسل الحالة كلها بـ masarClean.render(model)، والصفحة ترسل أوامرها نصًا (JSON) {a,id,ids,auto}.
+   الألوان من ثيم البرنامج (--th-* من Palette.CssVars). القيم هنا = الغامق */
+:root{color-scheme:dark;
+  --th-window:#111112;--th-back:#1b1b1d;--th-panel:#202022;--th-panel-light:#303034;--th-border:#36363a;
+  --th-text:#cccccc;--th-muted:#9d9d9d;--th-strong:#ffffff;--th-accent:#0078d4;
+  --th-success:#89d185;--th-danger:#f14c4c;--th-warning:#f0b45a;--th-input:#18181a;--th-input-border:#424248;
+  /* ألوان أجزاء المساحة: ترتيب ثابت من لوحة الرسوم المعتمدة (الغامق) */
+  --s-app:#338ced;--s-clean:#e76624;--s-mine:#00a888;--s-big:#d28e05;
+  --hair:color-mix(in srgb,var(--th-strong) 9%,transparent);
+  --tint:color-mix(in srgb,var(--th-accent) 16%,transparent);
+  --card:color-mix(in srgb,var(--th-panel-light) 40%,var(--th-panel));
+  --okbg:color-mix(in srgb,var(--th-success) 14%,transparent);
+  --warnbg:color-mix(in srgb,var(--th-warning) 13%,transparent);
+}
+html[data-theme-dark="0"]{color-scheme:light;--card:var(--th-back);--s-app:#257de0;--s-clean:#f47230;--s-mine:#00b894;--s-big:#f2a600}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--th-panel);color:var(--th-text);font:13.5px/1.5 "Readex Pro",Tahoma,sans-serif;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased;visibility:hidden}
+body.ready{visibility:visible}
+button{font:inherit;cursor:pointer;color:inherit}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+bdi{unicode-bidi:isolate}
+.num{font-variant-numeric:tabular-nums}
+
+.page{height:100%;display:grid;grid-template-columns:392px 1fr;grid-template-rows:auto 1fr;gap:14px 16px;padding:16px 20px 16px}
+/* ---------- الرأس ---------- */
+.head{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+.head .ic{width:40px;height:40px;border-radius:12px;background:var(--tint);color:var(--th-accent);display:grid;place-items:center}
+.head .ic svg{width:22px;height:22px}
+.head h1{margin:0;font-size:19px;font-weight:600;color:var(--th-strong);line-height:1.25}
+.head p{margin:0;color:var(--th-muted);font-size:12.5px}
+.sp{flex:1}
+.gbtn{height:32px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--th-text);border:1px solid var(--th-border);background:var(--th-back);white-space:nowrap}
+.gbtn svg{width:15px;height:15px}
+.gbtn:hover{border-color:var(--th-input-border);color:var(--th-strong)}
+.gbtn.pri{background:var(--th-accent);border-color:var(--th-accent);color:#fff;font-weight:500}
+.gbtn.pri:hover{filter:brightness(1.08)}
+.gbtn.dng{color:var(--th-danger);border-color:color-mix(in srgb,var(--th-danger) 45%,var(--th-border))}
+.gbtn:disabled{opacity:.45;cursor:default}
+.when{color:var(--th-muted);font-size:12px}
+
+/* ---------- العمود الأيمن ---------- */
+.side{display:flex;flex-direction:column;gap:10px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:12px 14px;flex:none}
+.ctitle{font-size:12.5px;color:var(--th-muted);font-weight:500;display:flex;align-items:center;gap:6px}
+.hero{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.hero b{font-size:30px;font-weight:600;color:var(--th-strong);letter-spacing:-.5px;line-height:1.15}
+.hero span{color:var(--th-muted);font-size:13px}
+.save{margin-top:2px;font-size:13px;color:var(--th-text)}
+.save b{color:var(--th-strong);font-weight:600}
+.bar{display:flex;gap:2px;height:12px;margin:10px 0 9px;border-radius:4px;overflow:hidden;background:var(--th-back)}
+.bar i{display:block;height:100%;min-width:3px;transition:flex-grow .5s}
+.leg{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.leg div{display:flex;align-items:center;gap:7px;font-size:12.5px;white-space:nowrap}
+.leg i{width:10px;height:10px;border-radius:3px;flex:none}
+.leg span{color:var(--th-text);overflow:hidden;text-overflow:ellipsis}
+.leg em{font-style:normal;color:var(--th-strong);margin-inline-start:auto;font-weight:500}
+.disk{margin-top:10px;padding-top:9px;border-top:1px solid var(--th-border);font-size:12.5px}
+.disk .row{display:flex;align-items:center;gap:6px;color:var(--th-muted)}
+.disk .row b{color:var(--th-text);font-weight:500}
+.disk .track{height:6px;border-radius:3px;background:var(--th-back);margin-top:7px;overflow:hidden;border:1px solid var(--hair)}
+.disk .track i{display:block;height:100%;background:var(--th-muted);border-radius:3px}
+
+.quick{flex:none;display:flex;flex-direction:column;gap:8px}
+.qbtn{border-radius:12px;border:1px solid var(--th-border);background:var(--th-back);display:flex;align-items:center;gap:12px;padding:9px 12px;text-align:start;width:100%}
+.qbtn .qi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--tint);color:var(--th-accent)}
+.qbtn .qt{flex:1;display:flex;flex-direction:column}
+.qbtn .qt b{color:var(--th-strong);font-weight:600;font-size:14px}
+.qbtn .qt span{color:var(--th-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qbtn.main{background:var(--th-accent);border-color:var(--th-accent)}
+.qbtn.main .qi{background:rgba(255,255,255,.18);color:#fff}
+.qbtn.main .qt b,.qbtn.main .qt span{color:#fff}
+.qbtn:disabled{opacity:.6;cursor:default}
+.qbtn:hover{border-color:var(--th-input-border)}
+.qbtn.main:hover{filter:brightness(1.07)}
+.qbtn .chev{color:var(--th-muted);font-size:16px}
+.qbtn.main .chev{color:#fff}
+
+.stats{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--hair);border-radius:12px;padding:6px 11px}
+.stat span{display:block;color:var(--th-muted);font-size:11.5px;white-space:nowrap}
+.stat b{display:block;color:var(--th-strong);font-weight:600;font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b small{font-size:11.5px;color:var(--th-muted);font-weight:400}
+.auto{display:flex;align-items:center;gap:10px;font-size:13px}
+.auto .t{flex:1}
+.auto .t span{display:block;color:var(--th-muted);font-size:11.5px}
+.sw{width:36px;height:20px;border-radius:10px;background:var(--th-panel-light);border:1px solid var(--th-input-border);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:14px;height:14px;border-radius:50%;background:var(--th-muted);transition:.2s}
+.sw.on{background:var(--th-accent);border-color:var(--th-accent)}
+.sw.on::after{inset-inline-start:18px;background:#fff}
+
+/* ---------- القائمة ---------- */
+.mainc{display:flex;flex-direction:column;gap:10px;overflow:hidden;background:var(--card);border:1px solid var(--hair);border-radius:14px;padding:6px 6px 0}
+.list{flex:1;overflow-y:auto;padding:4px 10px 8px;scrollbar-gutter:stable}
+.list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-thumb{background:var(--th-panel-light);border-radius:4px}
+.grp{display:flex;align-items:center;gap:9px;margin:10px 0 6px}
+.grp:first-child{margin-top:4px}
+.grp .gi{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none}
+.grp .gi svg{width:15px;height:15px}
+.grp.safe .gi{background:var(--okbg);color:var(--th-success)}
+.grp.browse .gi{background:var(--warnbg);color:var(--th-warning)}
+.grp.big .gi{background:var(--tint);color:var(--th-accent)}
+.grp .gt{display:flex;flex-direction:column}
+.grp .gt b{color:var(--th-strong);font-weight:600;font-size:14px;line-height:1.3}
+.grp .gt span{color:var(--th-muted);font-size:12px}
+.grp .gs{margin-inline-start:auto;color:var(--th-text);font-size:12.5px;white-space:nowrap}
+.grp .gs b{color:var(--th-strong);font-weight:600}
+.row{display:grid;grid-template-columns:22px 30px minmax(0,1fr) 120px 78px 88px;align-items:center;gap:10px;padding:5px 10px;margin-bottom:2px;border-radius:10px;border:1px solid transparent}
+.row:hover{background:var(--th-back);border-color:var(--hair)}
+.row.sel{background:var(--tint);border-color:color-mix(in srgb,var(--th-accent) 35%,transparent)}
+.row.done .rt b{color:var(--th-text);font-weight:400}
+.row.done .ri{opacity:.6}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--th-input-border);background:var(--th-input);display:grid;place-items:center;color:#fff;padding:0}
+.ck svg{width:12px;height:12px;stroke-width:2.6;visibility:hidden}
+.row.sel .ck{background:var(--th-accent);border-color:var(--th-accent)}
+.row.sel .ck svg{visibility:visible}
+.ck.off{opacity:.35}
+.ri{width:30px;height:30px;border-radius:8px;background:var(--th-back);border:1px solid var(--hair);display:grid;place-items:center;color:var(--th-text)}
+.ri svg{width:16px;height:16px}
+.rt{display:flex;flex-direction:column}
+.rt b{color:var(--th-strong);font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt span{color:var(--th-muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .warn{color:var(--th-warning)}
+.rbar{height:6px;border-radius:3px;background:var(--th-back);overflow:hidden;border:1px solid var(--hair)}
+.rbar i{display:block;height:100%;border-radius:3px;background:var(--s-clean)}
+.big .rbar i,.row.bigr .rbar i{background:var(--s-big)}
+.rs{text-align:left;color:var(--th-strong);font-weight:500;font-size:13px;white-space:nowrap}
+.rs.zero{color:var(--th-success);font-weight:400}
+.ra{display:flex;justify-content:flex-end}
+.ra .gbtn{height:28px;padding:0 10px;font-size:12.5px;min-width:72px}
+.prot{display:flex;align-items:center;gap:10px;margin:12px 0 2px;padding:10px 12px;border-radius:10px;border:1px dashed var(--th-border);color:var(--th-muted);font-size:12.5px}
+.prot svg{color:var(--th-success)}
+.prot b{color:var(--th-text);font-weight:500}
+.foot{flex:none;display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--th-border);margin:0 -6px;background:color-mix(in srgb,var(--th-panel) 60%,var(--card));border-radius:0 0 14px 14px}
+.foot .ft{flex:1;font-size:13px}
+.foot .ft b{color:var(--th-strong);font-weight:600}
+.foot .ft span{color:var(--th-muted);font-size:12px;display:block}
+.link{border:0;background:none;color:color-mix(in srgb,var(--th-accent) 62%,var(--th-strong));font-size:12.5px;padding:0 4px}
+
+/* ---------- حالات: جارٍ التنظيف / تم ---------- */
+.prog{height:6px;border-radius:3px;background:var(--th-back);overflow:hidden;width:220px}
+.prog i{display:block;height:100%;background:var(--th-accent);border-radius:3px}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;display:flex;align-items:center;gap:12px;padding:12px 18px;border-radius:14px;background:var(--th-back);border:1px solid color-mix(in srgb,var(--th-success) 45%,var(--th-border));box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast .ti{width:34px;height:34px;border-radius:50%;background:var(--okbg);color:var(--th-success);display:grid;place-items:center}
+.toast b{color:var(--th-strong);font-weight:600;font-size:15px}
+.toast span{display:block;color:var(--th-muted);font-size:12px}
+
+/* ---------- نافذة التأكيد ---------- */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.dlg{width:500px;background:var(--th-panel);border:1px solid var(--th-border);border-radius:16px;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.dlg h2{margin:0 0 4px;font-size:17px;color:var(--th-strong);font-weight:600;display:flex;align-items:center;gap:8px}
+.dlg h2 svg{color:var(--th-warning)}
+.dlg p{margin:0 0 12px;color:var(--th-muted);font-size:13px}
+.dlg ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.dlg li{display:flex;align-items:center;gap:8px;font-size:13px}
+.dlg li em{font-style:normal;margin-inline-start:auto;color:var(--th-strong);font-weight:500}
+.dlg li.w{color:var(--th-warning)}
+.dlg li svg{width:15px;height:15px}
+.dlg .keep{background:var(--okbg);border-radius:10px;padding:9px 12px;font-size:12.5px;color:var(--th-text);display:flex;gap:8px;align-items:flex-start}
+.dlg .keep svg{color:var(--th-success);margin-top:2px}
+.dlg .btns{display:flex;gap:8px;justify-content:flex-start;margin-top:16px}
+/* ---------- شاشة صغيرة (1024 وما حولها) ---------- */
+@media (max-width:1200px){
+  .page{grid-template-columns:336px 1fr;gap:12px 12px;padding:12px 14px}
+  .row{grid-template-columns:22px 30px minmax(0,1fr) 74px 80px;gap:8px}
+  .rbar{display:none}
+  .head p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hero b{font-size:26px}
+  .leg{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="page" id="app"></div>
+<script>
+(function(){
+const I={
+ broom:'<path d="M14 4l6 6"/><path d="M17 7l-6.5 6.5"/><path d="M10.5 13.5c-2-1-4.5-.5-5.5 1.5L3 20h5l2-1 1 1 1.5-2.5c1-1.5.5-3.5-.5-4.5"/><path d="M6 20l1.5-3"/>',
+ refresh:'<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>',
+ spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+ deep:'<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+ cookie:'<path d="M20 12a8 8 0 1 1-8-8 3 3 0 0 0 3 3 3 3 0 0 0 3 3 2 2 0 0 0 2 2z"/><circle cx="9" cy="10" r=".8"/><circle cx="14" cy="15" r=".8"/><circle cx="9" cy="15" r=".8"/>',
+ box:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
+ web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.5 5.7 3.5 9s-1 6.3-3.5 9c-2.5-2.7-3.5-5.7-3.5-9s1-6.3 3.5-9z"/>',
+ app:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 6.5h.01M10 6.5h.01"/>',
+ temp:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/>',
+ log:'<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
+ backup:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/>',
+ update:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+ history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+ key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/><path d="M15 8l2 2"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
+ video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
+ flask:'<path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+ disk:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01"/><path d="M11 14h6"/>',
+ warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+};
+const ic=(n)=>'<svg viewBox="0 0 24 24">'+(I[n]||'')+'</svg>';
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=b=>{ if(b<=0) return "0"; const m=b/1048576; if(m>=10240) return Math.round(m/1024)+" جيجا"; if(m>=1024) return (m/1024).toFixed(2).replace(/\.?0+$/,"")+" جيجا"; if(m>=100) return Math.round(m)+" ميجا"; if(m>=1) return m.toFixed(1).replace(/\.0$/,"")+" ميجا"; return Math.max(1,Math.round(b/1024))+" ك.ب"; };
+const nf=n=>Number(n).toLocaleString("en-US");
+let M=null;
+function post(m){ try{ window.chrome.webview.postMessage(JSON.stringify(m)); }catch(e){} }
+const selIds=()=>M.groups.flatMap(g=>g.items).filter(it=>it.sel&&it.size>0).map(it=>it.id);
+
+function render(model){
+  M=model||M; const m=M; const app=document.getElementById("app");
+  const items=m.groups.flatMap(g=>g.items.map(it=>Object.assign({g:g.kind},it)));
+  const selected=items.filter(it=>it.sel&&it.size>0);
+  const selSize=selected.reduce((a,b)=>a+b.size,0);
+  const quick=items.filter(it=>it.g==="safe").reduce((a,b)=>a+b.size,0);
+  const all=items.filter(it=>it.g!=="big").reduce((a,b)=>a+b.size,0);
+  const parts=[["app","البرنامج نفسه",m.space.app],["clean","يمكن تنظيفه",m.space.clean],["mine","بياناتك (محميّة)",m.space.mine],["big","ملفات كبيرة",m.space.big]];
+  const total=parts.reduce((a,p)=>a+p[2],0);
+  const busy=m.state==="busy";
+  let h=`<div class="head">
+    <div class="ic">${ic("broom")}</div>
+    <div><h1>التنظيف والمساحة</h1><p>خفّف مسار على جهازك بأمان، فمكتبتك وتقدّمك ودفاترك ومواقعك المحفوظة لا تُلمس أبدًا.</p></div>
+    <div class="sp"></div>
+    <span class="when">${esc(m.scanned)}</span>
+    <button class="gbtn" data-a="rescan" ${busy?"disabled":""}>${ic("refresh")}أعد الفحص</button>
+  </div>`;
+  // ----- العمود الأيمن -----
+  h+=`<div class="side">
+   <div class="card">
+    <div class="ctitle">${ic("disk")}حجم مسار على جهازك</div>
+    <div class="hero"><b class="num"><bdi>${fmt(total)}</bdi></b><span>في ${nf(m.space.files)} ملف</span></div>
+    <div class="save">${m.space.clean>0?`منها <b><bdi>${fmt(m.space.clean)}</bdi></b> يمكن تنظيفها الآن`:`<b>لا توجد ملفات زائدة</b>، والبرنامج خفيف الآن`}</div>
+    <div class="bar" role="img" aria-label="توزيع المساحة">${parts.filter(p=>p[2]>0).map(p=>`<i title="${p[1]}: ${fmt(p[2])}" style="flex-grow:${p[2]};background:var(--s-${p[0]})"></i>`).join("")}</div>
+    <div class="leg">${parts.map(p=>`<div><i style="background:var(--s-${p[0]})"></i><span>${p[1]}</span><em class="num"><bdi>${fmt(p[2])}</bdi></em></div>`).join("")}</div>
+    <div class="disk"><div class="row">القرص <b><bdi>${esc(m.disk.name)}</bdi></b><span class="sp"></span>متاح <b class="num"><bdi>${fmt(m.disk.free)}</bdi></b> من <bdi class="num">${fmt(m.disk.size)}</bdi></div>
+     <div class="track"><i style="width:${(100*(m.disk.size-m.disk.free)/m.disk.size).toFixed(1)}%"></i></div></div>
+   </div>
+   <div class="quick">
+    <button class="qbtn main" data-a="quick" ${busy||!quick?"disabled":""}><div class="qi">${ic("spark")}</div><div class="qt"><b>تنظيف سريع آمن</b><span>${quick?`يوفّر <bdi>${fmt(quick)}</bdi>، ولا يُخرجك من أي موقع`:"الملفات المؤقتة نظيفة الآن ✓"}</span></div><span class="chev">‹</span></button>
+    <button class="qbtn" data-a="full" ${busy?"disabled":""}><div class="qi">${ic("deep")}</div><div class="qt"><b>تنظيف شامل…</b><span>يشمل الكوكيز وسجل التصفح (<bdi>${fmt(all)}</bdi>)، ويسألك أولًا</span></div><span class="chev">‹</span></button>
+   </div>
+   <div class="stats">
+    <div class="stat"><span>الإصدار</span><b class="num"><bdi>${esc(m.stats.version)}</bdi></b></div>
+    <div class="stat"><span>الدورات</span><b class="num">${nf(m.stats.courses)}</b></div>
+    <div class="stat"><span>المحاضرات</span><b class="num">${nf(m.stats.lectures)}</b></div>
+    <div class="stat"><span>الفيديوهات المنزّلة</span><b class="num">${nf(m.stats.downloads)}</b></div>
+    <div class="stat"><span>المواقع المحفوظة</span><b class="num">${nf(m.stats.sites)}</b></div>
+    <div class="stat"><span>وفّرت حتى الآن</span><b class="num">${m.stats.freedTotal>0?`<bdi>${fmt(m.stats.freedTotal)}</bdi>`:"<small>لا شيء بعد</small>"}</b></div>
+   </div>
+   <div class="card auto"><div class="t">نظّف الملفات المؤقتة تلقائيًا كل أسبوع<span>الملفات المؤقتة والسجلات والنسخ القديمة، عند فتح البرنامج</span></div><span class="sw ${m.auto?"on":""}" data-a="auto" role="switch" aria-checked="${!!m.auto}"></span></div>
+  </div>`;
+  // ----- القائمة -----
+    h+=`<div class="mainc"><div class="list">`;
+  for(const g of m.groups){
+    const gs=g.items.reduce((a,b)=>a+b.size,0);
+    h+=`<div class="grp ${g.kind}"><div class="gi">${ic(g.icon)}</div><div class="gt"><b>${esc(g.title)}</b><span>${esc(g.note)}</span></div><div class="gs">${gs>0?`<b class="num"><bdi>${fmt(gs)}</bdi></b>`:`<span class="rs zero">نظيف ✓</span>`}</div></div>`;
+    const max=Math.max(1,...g.items.map(it=>it.size));
+    for(const it of g.items){
+      const zero=!(it.size>0); const sel=it.sel&&!zero;
+      const act=zero?`<span class="rs zero">نظيف ✓</span>`:
+        it.action==="open"?`<button class="gbtn" data-a="open" data-id="${it.id}">${ic("folder")}افتح</button>`:
+        `<button class="gbtn ${g.kind==="big"?"dng":""}" data-a="one" data-id="${it.id}" ${busy?"disabled":""}>${g.kind==="big"?"احذف…":"نظّف"}</button>`;
+      h+=`<div class="row ${sel?"sel":""} ${zero?"done":""} ${g.kind==="big"?"bigr":""}" data-id="${it.id}">
+        <button class="ck ${zero?"off":""}" data-a="toggle" data-id="${it.id}" aria-label="اختر" ${zero?"disabled":""}>${ic("check")}</button>
+        <div class="ri">${ic(it.icon)}</div>
+        <div class="rt"><b>${esc(it.name)}</b><span class="${it.warn?"warn":""}">${esc(it.desc)}</span></div>
+        <div class="rbar"><i style="width:${zero?0:Math.max(2,100*it.size/max).toFixed(1)}%"></i></div>
+        <div class="rs num ${zero?"zero":""}">${zero?"نظيف ✓":`<bdi>${fmt(it.size)}</bdi>`}</div>
+        <div class="ra">${zero?"":act}</div>
+      </div>`;
+    }
+  }
+  h+=`<div class="prot">${ic("shield")}<div><b>لا يُلمس أبدًا:</b> المكتبة والتقدّم، والدفاتر والسبورات والمخططات، والمواقع المحفوظة، وكلمات المرور المستوردة، والإعدادات (<bdi class="num">${fmt(m.space.mine)}</bdi>).</div></div>`;
+  h+=`</div><div class="foot">`;
+  if(busy){
+    h+=`<div class="ft"><b>جارٍ التنظيف…</b><span>${esc(m.busyText||"")}</span></div><div class="prog"><i style="width:${m.progress||0}%"></i></div>`;
+  } else {
+    h+=`<div class="ft">${selected.length?`المحدد: <b>${selected.length===1?"عنصر واحد":selected.length===2?"عنصران":selected.length+(selected.length<=10?" عناصر":" عنصرًا")}</b> — <b class="num"><bdi>${fmt(selSize)}</bdi></b>`:`<b>لم تحدد شيئًا</b>`}<span>${selected.some(s=>s.g==="browse")?"⚠ يشمل بيانات تصفح: ستحتاج تسجيل الدخول في بعض المواقع مرة أخرى":"اختر من القائمة ما تريد تنظيفه، أو استخدم التنظيف السريع"}</span></div>
+      <button class="link" data-a="none">إلغاء التحديد</button>
+      <button class="gbtn pri" data-a="clean" ${selected.length?"":"disabled"}>${ic("broom")}نظّف المحدد</button>`;
+  }
+  h+=`</div></div>`;
+  if(m.state==="done") h+=`<div class="toast"><div class="ti">${ic("check")}</div><div><b>تم! وفّرت <bdi class="num">${fmt(m.freed)}</bdi></b><span>${esc(m.doneText||"")}</span></div></div>`;
+  if(m.state==="confirm"){
+    const browse=items.filter(it=>it.g==="browse"&&it.size>0), safe=items.filter(it=>it.g==="safe"&&it.size>0);
+    h+=`<div class="veil"><div class="dlg" role="dialog">
+      <h2>${ic("warn")}تنظيف شامل</h2>
+      <p>سيُنظَّف كل ما يلي. بعد الكوكيز ستحتاج تسجيل الدخول في المواقع والمنصات مرة أخرى.</p>
+      <ul>
+       <li>${ic("check")}الملفات المؤقتة والسجلات والنسخ القديمة<em class="num"><bdi>${fmt(safe.reduce((a,b)=>a+b.size,0))}</bdi></em></li>
+       ${browse.map(b=>`<li class="${b.warn?"w":""}">${ic(b.warn?"warn":"check")}${esc(b.name)}<em class="num"><bdi>${fmt(b.size)}</bdi></em></li>`).join("")}
+      </ul>
+      <div class="keep">${ic("shield")}<div>تبقى كما هي: مكتبتك وتقدّمك، ودفاترك، ومواقعك المحفوظة، وكلمات المرور المستوردة، وإعداداتك. ونموذج تفريغ الصوت والفيديوهات المنزّلة لا تُحذف إلا من القائمة.</div></div>
+      <div class="btns"><button class="gbtn pri" data-a="fullok">${ic("deep")}نظّف <bdi>${fmt(all)}</bdi></button><button class="gbtn" data-a="cancel">إلغاء</button></div>
+    </div></div>`;
+  }
+  app.innerHTML=h;
+  document.body.classList.add("ready");
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-a]"); if(!b||b.disabled) return;
+  const a=b.dataset.a, id=b.dataset.id;
+  if(a==="toggle"){ for(const g of M.groups) for(const it of g.items) if(it.id===id) it.sel=!it.sel; render(); post({a:"sel",ids:selIds()}); return; }
+  if(a==="none"){ for(const g of M.groups) for(const it of g.items) it.sel=false; render(); post({a:"sel",ids:selIds()}); return; }
+  if(a==="auto"){ M.auto=!M.auto; render(); }
+  if(a==="full"){ M.state="confirm"; render(); return; }
+  if(a==="cancel"){ M.state="main"; render(); return; }
+  post({a, id, ids:selIds(), auto:!!M.auto});
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&M&&M.state==="confirm"){ M.state="main"; render(); } });
+window.masarClean={render};
+post({a:"ready"});
+})();
+</script>
+</body>
+</html>

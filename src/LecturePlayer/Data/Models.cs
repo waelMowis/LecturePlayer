@@ -979,6 +979,13 @@ public sealed class AppSettings
     /// <summary>جهاز مشترك خرج منه حساب: جلسات المنصات (يوديمي وغيرها) في المتصفح الداخلي تُمسح عند التشغيل التالي.</summary>
     public bool WipeWebViewOnStart { get; set; }
 
+    /// <summary>«التنظيف والمساحة»: تنظيف الملفات المؤقتة تلقائيًا كل أسبوع عند فتح البرنامج.</summary>
+    public bool CleanupAuto { get; set; }
+    /// <summary>آخر تنظيف (يدوي أو تلقائي).</summary>
+    public DateTime? CleanupLastUtc { get; set; }
+    /// <summary>مجموع ما وفّره التنظيف حتى الآن (بايت).</summary>
+    public long CleanupFreedTotal { get; set; }
+
     /// <summary>التبويبات المفتوحة لكل مكتبة (المفتاح = مسار ملف المكتبة).</summary>
     public Dictionary<string, TabsState> OpenTabs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
