@@ -217,7 +217,12 @@ public sealed class DriveMirror
         foreach (var (rel, existing) in uploads)
             await Step("رفع", rel, async () => { await Upload(rel, existing, ct); report.Uploaded++; });
         foreach (var (rel, rf) in downloads)
-            await Step("تنزيل", rel, async () => { if (await Download(rel, rf, ct)) report.Downloaded++; else report.Skipped++; });
+            await Step("تنزيل", rel, async () =>
+            {
+                // سجل «عبادتي» لا يُكتب فوقه أبدًا: يُدمج (قد يكون تغيّر هنا بعد فحص التغييرات وقبل التنزيل، كصفحة قُلبت الآن)
+                if (rel.EndsWith(IbadaLog.Extension, StringComparison.OrdinalIgnoreCase) && File.Exists(Full(rel))) { await MergeIbada(rel, rf, ct); report.Downloaded++; }
+                else if (await Download(rel, rf, ct)) report.Downloaded++; else report.Skipped++;
+            });
         foreach (var (rel, rf) in conflicts)
             await Step("دمج", rel, async () =>
             {
@@ -326,19 +331,30 @@ public sealed class DriveMirror
         await Upload(rel, rf.Id, ct);
     }
 
-    /// <summary>سجل «عبادتي» تغيّر في الجهتين: دمج (العلامة الأحدث تكسب، والعدّادات لكل جهاز) ثم رفع الناتج.</summary>
+    /// <summary>
+    /// سجل «عبادتي» من Drive: يُدمج في الملف هنا (العلامة الأحدث تكسب، والعدّادات لكل جهاز) تحت قفل الكتابة نفسه الذي يحفظ به البرنامج.
+    /// يُرفع الناتج فقط إن زاد على نسخة Drive، وإلا يُسجَّل متطابقًا (فلا يتبادل جهازان الرفع بلا نهاية).
+    /// </summary>
     private async Task MergeIbada(string rel, GoogleDrive.RemoteFile rf, CancellationToken ct)
     {
         string path = Full(rel), tmp = path + ".masar-dl";
         await _drive.DownloadAsync(rf.Id, tmp, ct);
+        bool same;
         try
         {
-            var mine = IbadaLog.Load(path);
-            mine.Merge(IbadaLog.Load(tmp));
-            mine.Save(path);
+            lock (Storage.LibraryWriteLock)
+            {
+                var theirs = IbadaLog.Load(tmp);
+                var mine = IbadaLog.Load(path);
+                mine.Merge(theirs);
+                var check = IbadaLog.Load(tmp); check.Merge(mine);   // الدمج في نسخة Drive لا يضيف شيئًا = لا جديد هنا
+                same = IbadaLog.Serialize(check) == IbadaLog.Serialize(theirs);
+                mine.Save(path);
+            }
         }
         finally { try { File.Delete(tmp); } catch { } }
-        await Upload(rel, rf.Id, ct);
+        if (same) Record(rel, rf, new FileInfo(path));
+        else await Upload(rel, rf.Id, ct);
     }
 
     /// <summary>ملف غير المكتبة تغيّر في الجهتين: ما هنا يبقى ويُرفع، وما هناك ينزل نسخة بجواره وتُرفع النسخة أيضًا (لا يضيع شيء).</summary>

@@ -26,6 +26,24 @@ public sealed class IbadaDayLog
     public Dictionary<string, int> QuranPages { get; set; } = new();
 }
 
+/// <summary>علامة توقف في المصحف: تتزامن بين الأجهزة، ويكسب الأحدث لكل علامة، والحذف علامة «محذوفة» تبقى حتى لا تعود من جهاز آخر.</summary>
+public sealed class QuranBookmark
+{
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    public string Id { get; set; } = "";
+    public int Sura { get; set; }
+    public int Aya { get; set; }
+    /// <summary>اسم يختاره المستخدم (فارغ = بلا اسم).</summary>
+    public string Name { get; set; } = "";
+    /// <summary>لون العلامة (#rrggbb).</summary>
+    public string Color { get; set; } = "";
+    /// <summary>الجهاز الذي وُضعت أو عُدّلت عليه.</summary>
+    public string Device { get; set; } = "";
+    public DateTime CreatedUtc { get; set; }
+    public DateTime UpdatedUtc { get; set; }
+    public bool Deleted { get; set; }
+}
+
 /// <summary>
 /// سجل «عبادتي»: الصلوات، والأذكار، وورد القرآن، والقضاء. ملف واحد يُزامَن مع حساب Google (عبادتي.ibada)
 /// ويُدمج عند التعديل على جهازين: علامة الصلاة الأحدث تكسب، والأذكار تُجمع، وعدّادات كل جهاز (القضاء والصفحات) تؤخذ بأكبرها.
@@ -49,6 +67,70 @@ public sealed class IbadaLog
     /// <summary>آخر صفحة وصلت إليها في المصحف (1..604).</summary>
     public int QuranPage { get; set; }
     public DateTime QuranPageUpdatedUtc { get; set; }
+    /// <summary>
+    /// مكان القراءة بالآية: أول آية ظاهرة أعلى الشاشة لما وقفت (0 = غير معروف، فتُفتح أول الصفحة).
+    /// يُحفظ مع <see cref="QuranPage"/> بالوقت نفسه ويُدمج معه، فالصفحة والآية لا يفترقان.
+    /// </summary>
+    public int ReadSura { get; set; }
+    public int ReadAya { get; set; }
+    /// <summary>الجهاز الذي قُرئ عليه آخر مكان.</summary>
+    public string QuranPageDevice { get; set; } = "";
+    /// <summary>علامات التوقف (ومنها المحذوفة، لئلا تعود من جهاز آخر).</summary>
+    public List<QuranBookmark> Bookmarks { get; set; } = new();
+
+    /// <summary>ألوان العلامات الجديدة بالتتابع.</summary>
+    public static readonly string[] BookmarkColors = { "#3f9d5a", "#2a74c9", "#c9772a", "#8a5ad0", "#c94a6a" };
+    /// <summary>معرّف العلامة المنقولة من «وقفت هنا» القديمة (ثابت: ينقلها أي جهاز إلى العلامة نفسها).</summary>
+    public const string LegacyMarkId = "mark";
+
+    /// <summary>العلامات الظاهرة، الأحدث أولًا.</summary>
+    public IEnumerable<QuranBookmark> LiveBookmarks => Bookmarks.Where(b => !b.Deleted && b.Sura > 0 && b.Aya > 0).OrderByDescending(b => b.CreatedUtc).ThenBy(b => b.Id, StringComparer.Ordinal);
+
+    public QuranBookmark AddBookmark(int sura, int aya, string device, DateTime nowUtc)
+    {
+        int n = Bookmarks.Count(b => !b.Deleted);
+        var b = new QuranBookmark { Id = Guid.NewGuid().ToString("N"), Sura = sura, Aya = aya, Device = device, Color = BookmarkColors[n % BookmarkColors.Length], CreatedUtc = nowUtc, UpdatedUtc = nowUtc };
+        Bookmarks.Add(b);
+        return b;
+    }
+
+    public QuranBookmark? Bookmark(string id) => Bookmarks.FirstOrDefault(b => b.Id == id && !b.Deleted);
+
+    public bool RenameBookmark(string id, string name, string device, DateTime nowUtc)
+    {
+        if (Bookmark(id) is not { } b) return false;
+        b.Name = (name ?? "").Trim();
+        if (b.Name.Length > 40) b.Name = b.Name[..40];
+        b.Device = device;
+        b.UpdatedUtc = Later(b.UpdatedUtc, nowUtc);
+        return true;
+    }
+
+    public bool DeleteBookmark(string id, DateTime nowUtc)
+    {
+        if (Bookmark(id) is not { } b) return false;
+        b.Deleted = true;
+        b.UpdatedUtc = Later(b.UpdatedUtc, nowUtc);
+        return true;
+    }
+
+    /// <summary>
+    /// «وقفت هنا» من الإصدارات القديمة تصير علامة في القائمة باسمها (ومعرّف ثابت)، وتتبعها إن حرّكها إصدار قديم بعد ذلك.
+    /// true = تغيّر السجل.
+    /// </summary>
+    public bool MigrateLegacyMark()
+    {
+        if (MarkSura <= 0 || MarkAya <= 0) return false;
+        var b = Bookmarks.FirstOrDefault(x => x.Id == LegacyMarkId);
+        if (b == null)
+        {
+            Bookmarks.Add(new QuranBookmark { Id = LegacyMarkId, Sura = MarkSura, Aya = MarkAya, Name = "وقفت هنا", Color = BookmarkColors[0], CreatedUtc = MarkUpdatedUtc, UpdatedUtc = MarkUpdatedUtc });
+            return true;
+        }
+        if (b.Deleted || MarkUpdatedUtc <= b.UpdatedUtc || (b.Sura == MarkSura && b.Aya == MarkAya)) return false;
+        b.Sura = MarkSura; b.Aya = MarkAya; b.UpdatedUtc = MarkUpdatedUtc;
+        return true;
+    }
     /// <summary>علامة «وقفت هنا» على آية بعينها (0 = لا علامة)، وتُفتح عليها على أي جهاز.</summary>
     public int MarkSura { get; set; }
     public int MarkAya { get; set; }
@@ -86,7 +168,14 @@ public sealed class IbadaLog
     }
     public int Pages(DateOnly d) => Find(d)?.QuranPages.Values.Sum() ?? 0;
 
-    public void SetQuranPage(int page, DateTime nowUtc) { QuranPage = Math.Clamp(page, 1, 604); QuranPageUpdatedUtc = Later(QuranPageUpdatedUtc, nowUtc); }
+    /// <summary>مكان القراءة: الصفحة، والآية الظاهرة أعلى الشاشة إن عُرفت.</summary>
+    public void SetQuranPage(int page, DateTime nowUtc, int sura = 0, int aya = 0, string? device = null)
+    {
+        QuranPage = Math.Clamp(page, 1, 604);
+        if (device != null) QuranPageDevice = device;
+        (ReadSura, ReadAya) = sura > 0 && aya > 0 ? (sura, aya) : (0, 0);
+        QuranPageUpdatedUtc = Later(QuranPageUpdatedUtc, nowUtc);
+    }
     public void SetGoal(int pages, DateTime nowUtc) { QuranGoal = Math.Max(0, pages); QuranGoalUpdatedUtc = Later(QuranGoalUpdatedUtc, nowUtc); }
 
     // ---- القضاء ----
@@ -131,7 +220,14 @@ public sealed class IbadaLog
         MaxMerge(QadaAdded, other.QadaAdded);
         MaxMerge(QadaDone, other.QadaDone);
         if (other.QuranGoalUpdatedUtc > QuranGoalUpdatedUtc) { QuranGoal = other.QuranGoal; QuranGoalUpdatedUtc = other.QuranGoalUpdatedUtc; }
-        if (other.QuranPageUpdatedUtc > QuranPageUpdatedUtc) { QuranPage = other.QuranPage; QuranPageUpdatedUtc = other.QuranPageUpdatedUtc; }
+        if (other.QuranPageUpdatedUtc > QuranPageUpdatedUtc)
+        { QuranPage = other.QuranPage; ReadSura = other.ReadSura; ReadAya = other.ReadAya; QuranPageDevice = other.QuranPageDevice; QuranPageUpdatedUtc = other.QuranPageUpdatedUtc; }
+        foreach (var ob in other.Bookmarks)
+        {
+            int i = Bookmarks.FindIndex(b => b.Id == ob.Id);
+            if (i < 0) Bookmarks.Add(CloneBookmark(ob));
+            else if (ob.UpdatedUtc > Bookmarks[i].UpdatedUtc) Bookmarks[i] = CloneBookmark(ob);
+        }
         if (other.MarkUpdatedUtc > MarkUpdatedUtc) { MarkSura = other.MarkSura; MarkAya = other.MarkAya; MarkUpdatedUtc = other.MarkUpdatedUtc; }
     }
 
@@ -143,6 +239,8 @@ public sealed class IbadaLog
             foreach (var (dev, n) in per) m[dev] = Math.Max(n, m.GetValueOrDefault(dev));
         }
     }
+
+    private static QuranBookmark CloneBookmark(QuranBookmark b) => JsonSerializer.Deserialize<QuranBookmark>(JsonSerializer.Serialize(b, Options), Options)!;
 
     private static IbadaDayLog Clone(IbadaDayLog d) => JsonSerializer.Deserialize<IbadaDayLog>(JsonSerializer.Serialize(d, Options), Options)!;
 

@@ -62,7 +62,8 @@ internal sealed partial class MainForm
         if (_ibadaLog == null || _ibadaLogPath == null || _ibadaLogPath != IbadaLogPath) return;
         try
         {
-            _ibadaLog.Save(_ibadaLogPath);
+            // المزامنة تدمج في الملف نفسه من خيط آخر: لا يكتب الاثنان معًا فيضيع تعديل أحدهما
+            lock (Storage.LibraryWriteLock) _ibadaLog.Save(_ibadaLogPath);
             _ibadaLogStamp = File.GetLastWriteTimeUtc(_ibadaLogPath);
             if (Account != null) ScheduleSync(TimeSpan.FromSeconds(20));
         }
@@ -111,5 +112,7 @@ internal sealed partial class MainForm
     private void IbadaAfterSync()
     {
         if (_trackPage is { IsDisposed: false }) _trackPage.RefreshAll();
+        // مكان قراءة أحدث من جهاز آخر: يُفتح عليه إن كان المصحف ظاهرًا ولم تبدأ القراءة بعد
+        try { if (_quranPage is { IsDisposed: false } q) q.AfterSync(); } catch (Exception ex) { Log.Error("quran after sync", ex); }
     }
 }

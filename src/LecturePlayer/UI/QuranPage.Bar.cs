@@ -32,6 +32,8 @@ internal sealed partial class QuranPage
             ["light"] = Light,
             ["audio"] = _h.Audio != null,
             ["muallim"] = _mOn,
+            ["bmcount"] = MarkCount,
+            ["marksOn"] = _bmOn,
         };
         return JsonSerializer.Serialize(o);
     }
@@ -53,6 +55,7 @@ internal sealed partial class QuranPage
             case "slower": SetSpeed(_h.Settings().QuranScrollSpeed - 4); break;
             case "faster": SetSpeed(_h.Settings().QuranScrollSpeed + 4); break;
             case "mark": GoToMark(); break;
+            case "marks": SetMarksPanel(!_bmOn); break;
             case "theme": ToggleTheme(); break;
             case "muallim": SetMuallimBar(!_mOn); break;
             case "site": Open(Quran.SurahQuranUrl(_suraShown)); break;
@@ -115,6 +118,8 @@ internal sealed partial class QuranPage
         ".qfoot{margin:40px 0 0;padding-top:12px;border-top:1px solid var(--rule);font:12px 'Segoe UI',sans-serif;color:var(--muted);text-align:center;line-height:1.8}" +
         ".qfoot span{cursor:pointer}.qfoot span:hover{text-decoration:underline}" +
         "#mbar .grp{flex-shrink:0}#mbar .grp.mkg{flex-shrink:1;min-width:0}" +
+        "#mbar .bmc{background:var(--accfg);color:var(--acc);border-radius:9px;padding:1px 7px;font-size:12px;line-height:1.3}" +
+        "#mbar .acc.open{box-shadow:0 0 0 2px var(--accsoft)}" +
         "@media (max-width:1320px){#mbar .lbl{display:none}#mbar{gap:8px;padding:0 12px}}" +
         "@media (max-width:1060px){#mbar .mkg{display:none}#mbar select{min-width:120px}}";
 
@@ -122,6 +127,7 @@ internal sealed partial class QuranPage
     private const string BarScript = Icons + """
         function masarBar(b) {
           const bar = document.getElementById('mbar'); if (!bar || !b) return;
+          window.__qaudio = !!b.audio; window.__suraNames = [''].concat(b.suras.map(x => String(x).replace(/^\d+\.\s*/, '')));
           const page = b.mode === 'page';
           const sel = '<select data-nav="sura" title="السورة">' + b.suras.map((n, i) => `<option value="${i + 1}"${i + 1 === b.sura ? ' selected' : ''}>${n}</option>`).join('') + '</select>';
           bar.innerHTML = `
@@ -136,7 +142,7 @@ internal sealed partial class QuranPage
               <button data-nav="mode:sura" class="${page ? '' : 'on'}">السورة كاملة</button>
             </div>
             <span class="sp"></span>
-            ${b.mark ? `<div class="grp mkg"><button data-nav="mark" class="mk" title="انتقل إلى آخر موضع وقفت عنده: ${b.mark}">${ico('mark', 16)}<span class="lbl">وقفت عند:</span> ${b.mark}</button></div>` : ''}
+            <div class="grp acc${b.marksOn ? ' open' : ''}"><button data-nav="marks" title="علامات التوقف: آخر مكان قرأت فيه وعلاماتك على كل أجهزتك">${ico('mark', 16)}<span class="lbl">العلامات</span>${b.bmcount ? `<span class="bmc">${ar(b.bmcount)}</span>` : ''}</button></div>
             <div class="grp">
               <button data-nav="scroll" class="${b.scrolling ? 'on' : ''}" title="تمرير تلقائي">${ico(b.scrolling ? 'pause' : 'scroll', 16)}<span class="lbl">${b.scrolling ? 'إيقاف التمرير' : 'تمرير تلقائي'}</span></button>
               <button data-nav="slower" class="ib" title="أبطأ">${ico('minus', 16)}</button>

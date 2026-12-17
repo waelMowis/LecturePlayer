@@ -94,14 +94,21 @@ internal sealed partial class MainForm
                 if (page == null) return "لم تُفتح";
                 try
                 {
+                    page.Go(2);   // العلامة على آية في الصفحة المعروضة (فحوص سابقة تركت المصحف على الصفحة الأخيرة)
                     page.HandleMessage("mark:2:1");
                     var log = IbadaLog.Load(LocalIbadaLogPath);
                     if (log.MarkSura != 2 || log.MarkAya != 1 || log.QuranPage != 2) return $"السجل {log.MarkSura}:{log.MarkAya} ص{log.QuranPage}";
                     if (!page.MarkButtonTextForTest.Contains("الثانية 1")) return "زر العلامة: " + page.MarkButtonTextForTest;
+                    // قرأ بعد العلامة: يفتح حيث وقف فعلًا (الأحدث)، لا على العلامة القديمة — شكوى المستخدمين
                     page.Go(4);
                     HideIbadaView();
                     ShowIbada("quran");
-                    if (page.PageForTest != 2) return "لم يفتح على العلامة: " + page.PageForTest;
+                    if (page.PageForTest != 4) return "لم يفتح حيث وقف (رجع إلى العلامة القديمة): " + page.PageForTest;
+                    _ibadaLog = null; _quranPage!.ForgetRenderForTest();   // كأنه فتح البرنامج من جديد
+                    HideIbadaView(); ShowIbada("quran");
+                    if (page.PageForTest != 4) return "بعد إعادة الفتح لم يفتح حيث وقف: " + page.PageForTest;
+                    page.NavForTest("mark");
+                    if (page.PageForTest != 2) return "زر العلامة لم يذهب إليها: " + page.PageForTest;
                     if (!page.HtmlForTest.Contains("<span class=\"a bm\" id=\"a2_1\"") || !page.HtmlForTest.Contains("masarGo('a2_1')")) return "التمييز أو التمرير إلى الآية";
                     var other = new IbadaLog(); other.SetMark(3, 1, DateTime.UtcNow.AddMinutes(5));
                     var mine = IbadaLog.Load(LocalIbadaLogPath); mine.Merge(other);
