@@ -114,12 +114,20 @@ internal sealed partial class MainForm
             {
                 case "unlock":
                     {
+                        pop.HoldOpen = true;
                         string? err = TryUnlockGuard(m.TryGetProperty("pin", out var pv) ? pv.GetString() ?? "" : "");
                         if (!pop.IsDisposed) pop.Render(err == null ? VpnPopModel() : new { perr = err });
+                        if (err == null) _ = HoldVpnPopupAsync(pop); else pop.HoldOpen = false;
                         break;
                     }
                 case "phone":
-                    _ = ApprovePhoneAsync(x => { if (!pop.IsDisposed) pop.Render(x); }, () => { if (!pop.IsDisposed) pop.Render(VpnPopModel()); });
+                    _ = ApprovePhoneAsync(x => { if (!pop.IsDisposed) pop.Render(x); }, () =>
+                    {
+                        if (pop.IsDisposed) return;
+                        pop.HoldOpen = true;
+                        pop.Render(VpnPopModel());
+                        _ = HoldVpnPopupAsync(pop);
+                    });
                     break;
                 case "phonecancel":
                     CancelPhoneApproval();

@@ -62,13 +62,27 @@ internal sealed partial class MainForm
     }
 
     /// <summary>الإذن تغيّر أو فُتح القفل أو أُعيد: يُوقف الـVPN أو يشغّله، ويعيد فتح المتصفح إن تغيّر البروكسي.</summary>
+    /// <summary>إعادة تشغيل متصفح المواقع الجارية بسبب تغيّر الإذن (تنتظرها لوحة الـVPN قبل أن تعود لسلوكها العادي).</summary>
+    private Task _guardRestart = Task.CompletedTask;
+
     private void ApplyGuard()
     {
         if (!VpnAllowedNow && VpnEngine.Current != VpnEngine.State.Off) VpnEngine.Stop();
         if (!AllSiteBrowsers().Any()) return;
         if (VpnAllowedNow) EnsureVpnEngine();
-        if (SiteWeb.NeedsRestart(_settings)) _ = RestartSitesBrowserAsync();
+        if (SiteWeb.NeedsRestart(_settings)) _guardRestart = RestartSitesBrowserAsync();
         else OnVpnChanged();
+    }
+
+    /// <summary>بعد فتح القفل من لوحة الـVPN: تبقى اللوحة ظاهرة حتى يعود متصفح المواقع، ثم تعرض زر التشغيل.</summary>
+    private async Task HoldVpnPopupAsync(ShieldPopup pop)
+    {
+        try { await _guardRestart; } catch { }
+        await Task.Delay(300);
+        if (pop.IsDisposed) return;
+        pop.HoldOpen = false;
+        pop.Render(VpnPopModel());
+        if (!pop.ContainsFocus) pop.Activate();
     }
 
     /// <summary>الرمز من لوحة الـVPN أو من الإعدادات. null = فُتح القفل.</summary>

@@ -185,6 +185,8 @@ internal sealed partial class MainForm
             bool OpenVpnPop()
             {
                 ShieldPopup.Last?.Close();
+                // فتح القفل أو إعادة قفله يعيد تشغيل متصفح المواقع: ننتظر صفحته الجديدة
+                Until(() => _guardRestart.IsCompleted && !SiteWeb.NeedsRestart(_settings) && ActiveSiteTab?.View is { Ready: true }, 30_000);
                 var bar = ActiveSiteTab?.View?.BarForTest;
                 if (!Until(() => EvalOn(bar, "document.querySelector('.ib.vpnb') ? 'y' : ''") == "y", 8_000)) return false;
                 EvalOn(bar, "document.querySelector('.ib.vpnb').click(); 'ok'");
@@ -206,6 +208,9 @@ internal sealed partial class MainForm
             EvalOn(vp.PageForTest, "document.getElementById('pin').value='2468'; document.querySelector('[data-a=unlock]').click(); 'ok'");
             Check(Until(() => GuardSession.Unlocked && VpnAllowedNow, 5_000), "UF-07 right pin unlocks");
             Check(Until(() => EvalOn(vp.PageForTest, "document.querySelector('[data-a=toggle]') && document.querySelector('[data-a=relock]') ? 'y' : ''") == "y", 5_000), "UF-07 unlocked popup: toggle + lock again");
+            // البروكسي تغيّر فأُعيد تشغيل متصفح المواقع: اللوحة نفسها تبقى ظاهرة بعده
+            Check(Until(() => _guardRestart.IsCompleted, 30_000) && Until(() => !vp.IsDisposed && vp.Visible && !vp.HoldOpen, 5_000), "UF-07 the popup stays open while the browser restarts");
+            SaveSmokeShot(this, "vpn-unlocked");
             Check(SiteWeb.ProxyFor(_settings) != null, "UF-07 the proxy works after the pin");
             EvalOn(vp.PageForTest, "document.querySelector('[data-a=relock]').click(); 'ok'");
             Check(Until(() => !GuardSession.Unlocked && !VpnAllowedNow, 5_000), "UF-07 lock again");
@@ -220,8 +225,12 @@ internal sealed partial class MainForm
             Check(Until(() => EvalOn(vp.PageForTest, "document.querySelector('.phone img') ? 'y' : ''") == "y", 5_000), "UF-07 QR + code shown");
             SaveSmokeShot(this, "vpn-phone");
             Check(Until(() => GuardSession.Unlocked, 8_000), "UF-07 guardian approved from the phone");
+            Check(Until(() => _guardRestart.IsCompleted, 30_000) && Until(() => ShieldPopup.Last is { Visible: true, HoldOpen: false } p2 && p2 == vp, 5_000)
+                  && Until(() => EvalOn(vp.PageForTest, "document.querySelector('[data-a=toggle]') ? 'y' : ''") == "y", 5_000), "UF-07 the popup stays and shows the switch after approval");
             GuardSession.Unlocked = false;
             ShieldPopup.Last?.Close();
+            ApplyGuard();
+            Until(() => _guardRestart.IsCompleted, 30_000);
             // خمس محاولات خاطئة = انتظار (حتى الرمز الصحيح يُرفض)
             for (int i = 0; i < GuardSession.MaxFails; i++) TryUnlockGuard("0000");
             Check(_settings.GuardLockUntilUtc > DateTime.UtcNow && TryUnlockGuard("2468") != null && !GuardSession.Unlocked, "UF-07 five wrong tries = wait");
