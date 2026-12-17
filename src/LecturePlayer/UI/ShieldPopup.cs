@@ -67,7 +67,7 @@ internal sealed class ShieldPopup : Form
     /// تبقى اللوحة مفتوحة وإن فقدت التركيز: فتح قفل الـVPN يعيد تشغيل متصفح المواقع (يتغيّر البروكسي)،
     /// فتنتقل الواجهة إلى صفحته الجديدة لحظة. اللوحة تعرض بعدها زر التشغيل بدل أن تختفي.
     /// </summary>
-    internal bool HoldOpen { get; set; }
+    internal bool HoldOpen;
 
     protected override void OnDeactivate(EventArgs e)
     {
