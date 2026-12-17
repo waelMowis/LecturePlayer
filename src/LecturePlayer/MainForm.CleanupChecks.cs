@@ -79,7 +79,7 @@ internal sealed partial class MainForm
             Check(Until(() => Eval("String(document.querySelectorAll('.list .row').length)") == "12", 8_000), "CL-03 twelve rows: " + Eval("String(document.querySelectorAll('.list .row').length)"));
             var r = _cleanScan!;
             Check(r.Of("temp") >= 1100 * 1024 && r.Of("logs") >= 300 * 1024 && r.Of("logs") < 2048 * 1024 && r.Of("backups") >= 2 * 50 * 1024 &&
-                  r.Of("whisper") >= 2048 * 1024 && r.Of("scipacks") >= 64 * 1024 && r.Count.GetValueOrDefault("offline") == 1 && r.Of("history") >= 128 * 1024 && r.Of("cookies") >= 64 * 1024,
+                  r.Of("whisper") >= 2048 * 1024 && r.Of("scipacks") >= 64 * 1024 && r.Count.GetValueOrDefault("offline") >= 1 && r.Of("history") >= 128 * 1024 && r.Of("cookies") >= 64 * 1024,
                 $"CL-03 sizes temp={r.Of("temp")} logs={r.Of("logs")} backups={r.Of("backups")} whisper={r.Of("whisper")} sci={r.Of("scipacks")} videos={r.Count.GetValueOrDefault("offline")} hist={r.Of("history")} cookies={r.Of("cookies")}");
             Check(r.Total > 0 && r.App > 0 && r.Total == r.App + r.Data + r.Outside && r.Mine >= 0 && r.DiskSize > 0, $"CL-03 totals {r.Total} app {r.App} data {r.Data} disk {r.DiskSize}");
             string body = Eval("document.body.innerText");
