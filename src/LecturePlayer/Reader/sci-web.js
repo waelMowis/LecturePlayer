@@ -90,13 +90,14 @@ export async function commonsSearch(q) {
   if (/[؀-ۿ]/.test(q)) { const g = queryTerms(q).filter(x => !x[0].startsWith("\u0000")); if (g.length) en = g.map(x => x[0]).join(" "); }
   const params = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrlimit: "30", gsrsearch: `${en} filetype:bitmap|drawing`,
     prop: "imageinfo", iiprop: "url|extmetadata|size|mime", iiurlwidth: "320", iiextmetadatafilter: "LicenseShortName|Artist|ObjectName|UsageTerms" });
-  // «البحث مشغول الآن» (cirrussearch-too-busy-error) عارض في Commons: نعيد المحاولة مرتين بعد ثانية ثم ثانيتين
+  // «البحث مشغول الآن» (cirrussearch-too-busy-error) عارض في Commons وقد يدوم ثوانيَ: نعيد المحاولة 5 مرات
+  // بانتظار يتضاعف (1، 2، 4، 8 ث تقريبًا مع تفاوت عشوائي) قبل أن نستسلم
   const ask = async () => {
     for (let i = 0; ; i++) {
       const r = await fetch("/scipack/wiki/api?" + params); if (!r.ok) throw new Error("تعذّر الاتصال بـ Wikimedia Commons");
       const j = await r.json();
-      if (!/too-busy|maxlag|ratelimited/.test(j?.error?.code || "") || i >= 2) return j;
-      await new Promise(ok => setTimeout(ok, 1000 * (i + 1)));
+      if (!/too-busy|maxlag|ratelimited/.test(j?.error?.code || "") || i >= 4) return j;
+      await new Promise(ok => setTimeout(ok, 1000 * 2 ** i + Math.random() * 500));
     }
   };
   let d = await ask();
