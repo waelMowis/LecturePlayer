@@ -1120,7 +1120,7 @@ internal sealed partial class MainForm
         menu.Items.Add(Item($"الحجم الأصلي ({Math.Round(v.Zoom * 100)}٪)", () => v.Zoom = 1, display: "Ctrl+0"));
         menu.Items.Add(Item("طباعة…", v.Print, display: "Ctrl+P"));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("إعدادات المتصفح…", OpenBrowserSettings));
+        menu.Items.Add(Item("إعدادات المتصفح…", () => OpenBrowserSettings()));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("إغلاق التبويب", () => CloseSiteTab(_siteTabs.IndexOf(t)), display: "Ctrl+W"));
         menu.Closed += (_, _) => BeginInvoke(() => menu.Dispose());
@@ -1241,7 +1241,7 @@ internal sealed partial class MainForm
         menu.DropDownItems.Add(With(Item("صدّر مواقعي إلى ملف…", ExportSites), "export"));
         menu.DropDownItems.Add(With(Item("احذف كل مواقعي…", DeleteAllSites), "delete"));
         menu.DropDownItems.Add(new ToolStripSeparator());
-        menu.DropDownItems.Add(With(Item("إعدادات المتصفح (مانع الإعلانات وVPN)…", OpenBrowserSettings), "shield"));
+        menu.DropDownItems.Add(With(Item("إعدادات المتصفح (مانع الإعلانات وVPN)…", () => OpenBrowserSettings()), "shield"));
     }
 
     private Bitmap SiteLetterBitmap(string letter, Color back)

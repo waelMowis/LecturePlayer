@@ -139,7 +139,7 @@ internal sealed partial class MainForm
             {
                 case "gunlock":
                     {
-                        string? err = TryUnlockGuard(m.TryGetProperty("pin", out var pv) ? pv.GetString() ?? "" : "");
+                        string? err = TryUnlockGuard(m.TryGetProperty("pin", out var pinv) ? pinv.GetString() ?? "" : "");
                         dlg.Render(err == null ? GuardModel() : new { perr = err });
                         return;
                     }
