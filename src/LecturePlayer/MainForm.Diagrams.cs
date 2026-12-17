@@ -224,7 +224,9 @@ internal sealed partial class MainForm
         if (_dgPanelCollapsed)
         {
             _dgPanelCollapsed = false;
-            if (_split.Panel2Collapsed && _settings.SidePanelVisible && !_fullscreen)
+            // الرجوع إلى سبورة أو دفتر ما زال مفتوحًا: القائمة تبقى مطوية لهما، وترجع عند الخروج منهما
+            if (ReaderShown && _currentBook is { IsBoard: true } && _split.Panel2Collapsed) _boardPanelCollapsed = true;
+            else if (_split.Panel2Collapsed && _settings.SidePanelVisible && !_fullscreen)
             {
                 _split.Panel2Collapsed = false;
                 ApplySidePanelWidth();

@@ -100,7 +100,8 @@ mark{background:color-mix(in srgb,var(--th-warning) 30%,transparent);color:inher
 .empty p{margin:0;font-size:12.5px;color:var(--th-muted);line-height:1.8}
 .empty .gbtn{width:250px;height:38px;font-size:13.5px}
 /* قائمة الزر الأيمن */
-.menu{position:fixed;z-index:10;background:var(--th-panel);border:1px solid var(--th-border);border-radius:11px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px;width:250px;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.menu{position:fixed;z-index:10;background:var(--th-panel);border:1px solid var(--th-border);border-radius:11px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px;width:min(250px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.menu .it>span{overflow:hidden;text-overflow:ellipsis}
 .menu .it{height:32px;display:flex;align-items:center;gap:9px;padding:0 10px;border-radius:7px;color:var(--th-text);white-space:nowrap;cursor:pointer;border:0;background:none;width:100%;text-align:start}
 .menu .it svg{width:16px;height:16px;color:var(--th-muted)}
 .menu .it:hover,.menu .it.hl{background:var(--tint);color:var(--th-strong)}
@@ -817,7 +818,7 @@ function guardView() {
      ${gopt('off', 'ممنوع', 'يختفي زر VPN من المتصفح، ولا يعمل أي VPN أو بروكسي للمواقع.')}
      ${!lockedNow && needPin ? `<div class="pins"><span class="inp ltr"><input id="pin1" type="password" inputmode="numeric" maxlength="8" placeholder="رمز جديد: 4 إلى 8 أرقام" autocomplete="off"></span><span class="inp ltr"><input id="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="أعد كتابته للتأكيد" autocomplete="off"></span></div>` : ''}
      ${!lockedNow && W.g !== 'allow' && W.hasPin && !W.chg ? `<span class="gnote">✓ الرمز السري محفوظ (يتزامن مع أجهزة حسابك) · <a data-a="chg">غيّر الرمز</a></span>` : ''}
-     ${W.g !== 'allow' ? `<span class="gnote">${W.acct ? `الموافقة من الجوال بحساب <bdi dir="ltr">${esc(W.acct)}</bdi>` : 'للموافقة من جوالك سجّل الدخول بحساب Google في «مسار». الرمز السري يكفي وحده.'}</span>` : ''}
+     ${W.g !== 'allow' ? `<span class="gnote">${W.acct ? `الموافقة من الجوال بحساب <bdi dir="ltr">${esc(W.acct)}</bdi>، وبها تستعيد الإذن إن نسيت الرمز.` : 'للموافقة من جوالك سجّل الدخول بحساب Google في «مسار». بدونه احفظ الرمز في مكان آمن: لا طريقة لاسترجاعه إن نسيته.'}</span>` : ''}
    </div>`;
 }
 function bsView() {

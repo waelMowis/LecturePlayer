@@ -6,7 +6,7 @@ namespace LecturePlayer.UI;
 /// القوائم المنسدلة (قوائم الشريط والزر الأيمن) تُغلق بالضغط في أي مكان.
 /// ويندوز يغلقها وحده عند الضغط على عنصر من «مسار» أو برنامج آخر، لكن صفحات WebView2 (الرئيسية، و«مواقعي»، والقنوات،
 /// والمتصفح…) نوافذ من عملية أخرى داخل «مسار» فلا تصل ضغطتها للقائمة فتبقى مفتوحة. هنا: ما دامت قائمة مفتوحة
-/// نراقب زر الفأرة، والضغط خارج القوائم على نافذة من عملية أخرى يغلقها. بلا خطاف فأرة عام (لا يبطئ الجهاز).
+/// نراقب زر الفأرة، والضغط خارج القوائم على نافذة من خيط آخر (صفحة WebView2، أو صورة الفيديو من VLC) يغلقها. بلا خطاف فأرة عام (لا يبطئ الجهاز).
 /// </summary>
 internal static class MenuDismiss
 {
@@ -39,8 +39,10 @@ internal static class MenuDismiss
         if (open.Any(d => d.Bounds.Contains(pt))) return;
         IntPtr h = WindowFromPoint(pt);
         if (h == IntPtr.Zero) return;
-        GetWindowThreadProcessId(h, out uint pid);
-        if (pid == (uint)Environment.ProcessId) return;   // عنصر من «مسار» نفسه: ويندوز يتولى الإغلاق
+        // نافذة من خيط الواجهة نفسه: ويندوز يتولى الإغلاق. غيرها (صفحات WebView2 من عملية أخرى، وصورة الفيديو التي يرسمها VLC
+        // من خيطه) لا تصل ضغطتها للقائمة فنغلقها نحن.
+        uint tid = GetWindowThreadProcessId(h, out _);
+        if (tid == GetCurrentThreadId()) return;
         foreach (var d in open)
         {
             try { d.Close(ToolStripDropDownCloseReason.AppClicked); ClosedCount++; } catch { }
