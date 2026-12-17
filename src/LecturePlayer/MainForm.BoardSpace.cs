@@ -12,10 +12,33 @@ internal sealed partial class MainForm
 
     internal bool BoardPanelCollapsedForTest => _boardPanelCollapsed;
 
-    /// <summary>بيتنده كل مرة القارئ يعرض كتابًا: سبورة/دفتر → تنطوي، كتاب عادي → ترجع.</summary>
+    /// <summary>طيّ مؤجَّل لم يُنفَّذ بعد: يُلغى إن أظهر المستخدم القائمة أو أُغلقت السبورة قبله.</summary>
+    private int _boardFoldGen;
+
+    /// <summary>السبورة/الدفتر هي الظاهرة فعلًا (لا شاشة أخرى فوقها).</summary>
+    private bool BoardOnTop => ReaderShown && _currentBook is { IsBoard: true } && !DiagramShown
+        && !IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !SiteShown;
+
+    /// <summary>
+    /// بيتنده كل مرة القارئ يعرض كتابًا: سبورة/دفتر → تنطوي، كتاب عادي → ترجع.
+    /// الطيّ بعد أن تظهر السبورة (الرسالة التالية): ضغطة «ابدأ الحصة» أو فتح السبورة تعود فورًا،
+    /// ثم يُعاد ترتيب مساحة العرض (فيها صفحات WebView2 كثيرة) مرة واحدة.
+    /// </summary>
     private void ApplyBoardWorkspace(Book b)
     {
         if (!b.IsBoard) { RestoreBoardWorkspace(); return; }
+        if (_split.Panel2Collapsed || _fullscreen) return;
+        int gen = ++_boardFoldGen;
+        BeginInvoke(() =>
+        {
+            if (gen != _boardFoldGen || IsDisposed || _currentBook != b || !ReaderShown) return;
+            if (BoardOnTop) FoldForBoard();
+            else _boardPanelSuspended = true;   // غطّتها شاشة أخرى قبل الطيّ: تنطوي عند الرجوع إليها
+        });
+    }
+
+    private void FoldForBoard()
+    {
         if (_split.Panel2Collapsed || _fullscreen) return;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         _split.Panel2Collapsed = true;
@@ -36,16 +59,12 @@ internal sealed partial class MainForm
     {
         if (DiagramShown || _fullscreen) return;
         bool board = ReaderShown && _currentBook is { IsBoard: true };
-        bool onTop = board && !IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !SiteShown;
-        if (onTop)
+        if (BoardOnTop)
         {
             if (!_boardPanelSuspended) return;
             _boardPanelSuspended = false;
             if (_split.Panel2Collapsed) { _boardPanelCollapsed = true; return; }
-            _split.Panel2Collapsed = true;
-            if (_split.Panel1.Size != _split.ClientSize) FixSplitPanelSize();
-            UpdateActivityIndicators();
-            _boardPanelCollapsed = true;
+            FoldForBoard();
         }
         else if (_boardPanelCollapsed)
         {
@@ -57,6 +76,7 @@ internal sealed partial class MainForm
     /// <summary>السبورة/الدفتر اتقفلت أو اتبدلت: القائمة ترجع لو كانت ظاهرة قبلها.</summary>
     private void RestoreBoardWorkspace()
     {
+        _boardFoldGen++;   // طيّ مؤجَّل لم يُنفَّذ: لا يُنفَّذ
         _boardPanelSuspended = false;
         if (!_boardPanelCollapsed) return;
         _boardPanelCollapsed = false;
