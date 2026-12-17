@@ -43,11 +43,19 @@ bdi{unicode-bidi:isolate}
 .seg button:hover{color:var(--th-strong)}
 .seg button.on{background:var(--th-accent);color:#fff}
 .seg em{font-style:normal;font-size:11px}
+.seg button{overflow:hidden;text-overflow:ellipsis}
+.seg i{font-style:normal}
+.seg .ls{display:none}
+/* اللوحة الضيقة (أقل عرض 240): الأزرار تصغر بدل أن تخرج عن الإطار */
+@media (max-width:360px){.seg i{display:none}.seg button{gap:3px;padding:0 2px}}
+@media (max-width:330px){.shead .lbl{display:none}.shead .gbtn{padding:0 8px}}
+@media (max-width:290px){.seg .lf{display:none}.seg .ls{display:inline}.seg button{font-size:12px}.foot .gbtn{padding:0 8px}}
 .search{height:34px;border-radius:10px;background:var(--th-input);border:1px solid var(--th-input-border);display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--th-muted);font-size:13px;white-space:nowrap;flex:none}
 .search svg{width:15px;height:15px}
 .search:focus-within{border-color:var(--th-accent);box-shadow:0 0 0 3px var(--tint)}
 .search input{flex:1;background:transparent;border:0;outline:0;color:var(--th-strong);font:inherit;height:100%;user-select:text;padding:0}
 .search input::placeholder{color:var(--th-muted)}
+.search input{text-overflow:ellipsis}
 .search kbd{font:11px "Readex Pro",Tahoma,sans-serif;color:var(--th-muted);border:1px solid var(--th-border);border-radius:5px;padding:0 5px}
 .list{flex:1;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;margin-inline-end:-6px;padding-inline-end:6px;scrollbar-gutter:stable}
 .list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-thumb{background:var(--th-panel-light);border-radius:4px}
@@ -92,7 +100,8 @@ mark{background:color-mix(in srgb,var(--th-warning) 30%,transparent);color:inher
 .empty p{margin:0;font-size:12.5px;color:var(--th-muted);line-height:1.8}
 .empty .gbtn{width:250px;height:38px;font-size:13.5px}
 /* قائمة الزر الأيمن */
-.menu{position:fixed;z-index:10;background:var(--th-panel);border:1px solid var(--th-border);border-radius:11px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px;width:250px;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.menu{position:fixed;z-index:10;background:var(--th-panel);border:1px solid var(--th-border);border-radius:11px;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:6px;width:min(250px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.menu .it>span{overflow:hidden;text-overflow:ellipsis}
 .menu .it{height:32px;display:flex;align-items:center;gap:9px;padding:0 10px;border-radius:7px;color:var(--th-text);white-space:nowrap;cursor:pointer;border:0;background:none;width:100%;text-align:start}
 .menu .it svg{width:16px;height:16px;color:var(--th-muted)}
 .menu .it:hover,.menu .it.hl{background:var(--tint);color:var(--th-strong)}
@@ -198,7 +207,9 @@ body.popmode{background:var(--th-panel)}
 .sw.on i::after{right:18px}
 
 /* ================= إعدادات المتصفح ================= */
-.bs{gap:10px}
+.bs{gap:10px;overflow-y:auto}
+.bs .dact{position:sticky;bottom:-18px;background:var(--th-panel);padding:10px 0 6px;margin-top:auto}
+.bs::-webkit-scrollbar{width:8px}.bs::-webkit-scrollbar-thumb{background:var(--th-panel-light);border-radius:4px}
 .bs .sec{border:1px solid var(--th-border);border-radius:11px;padding:11px 13px;background:var(--th-back);display:flex;flex-direction:column;gap:8px}
 .bs .sec h3{margin:0;font-size:13.5px;color:var(--th-strong);font-weight:600;display:flex;align-items:center;gap:7px}
 .bs .sec h3 svg{width:17px;height:17px;color:var(--th-accent)}
@@ -240,6 +251,28 @@ body.popmode{background:var(--th-panel)}
 .vp .vst span{font-size:12px;color:var(--th-muted)}
 .vp .vst span bdi{color:var(--th-text)}
 .vp .ctry{display:flex;flex-direction:column;gap:6px}
+/* إذن ولي الأمر */
+.lockbox{display:flex;flex-direction:column;gap:7px;border:1px solid var(--th-border);border-radius:11px;padding:11px 12px;background:var(--th-back)}
+.lockbox>label{font-size:12.5px;color:var(--th-strong);font-weight:500;display:flex;align-items:center;gap:6px}
+.lockbox>label svg{width:15px;height:15px;color:var(--th-warning)}
+.pinrow{display:flex;gap:8px;align-items:center}
+.pinrow .inp{flex:1;height:34px}
+.pinrow .inp input{letter-spacing:.3em;text-align:center}
+.pinerr{font-size:12px;color:var(--th-danger)}
+.orl{display:flex;align-items:center;gap:8px;color:var(--th-muted);font-size:11.5px}
+.orl::before,.orl::after{content:"";flex:1;height:1px;background:var(--th-border)}
+.gbtn.wide{width:100%;height:34px}
+.phone{display:flex;gap:12px;align-items:center}
+.phone img{width:118px;height:118px;border-radius:8px;background:#fff;padding:4px;flex:none;image-rendering:pixelated}
+.phone ol{margin:0;padding-inline-start:18px;font-size:12px;color:var(--th-text);display:flex;flex-direction:column;gap:4px}
+.phone ol b{color:var(--th-strong);direction:ltr;unicode-bidi:isolate;font-size:15px;letter-spacing:.06em;white-space:nowrap;display:inline-block}
+.phone .wt{font-size:11.5px;color:var(--th-muted)}
+.opt.dis{opacity:.5;pointer-events:none}
+.sec.dis .opt,.sec.dis .sw,.sec.dis .tst{opacity:.5;pointer-events:none}
+.pins{display:flex;gap:8px}
+.pins .inp{flex:1;height:32px}
+.gnote{font-size:11.5px;color:var(--th-muted)}
+.gnote a{color:var(--live);cursor:pointer}
 .vp .ctry>label{font-size:12.5px;color:var(--th-strong);font-weight:500}
 .vp .cl{display:flex;flex-wrap:wrap;gap:6px}
 .vp .cl button{height:27px;border-radius:14px;border:1px solid var(--th-border);background:var(--th-back);color:var(--th-text);font-size:12px;padding:0 10px;display:flex;align-items:center;gap:5px}
@@ -415,7 +448,7 @@ function groupsOf(items, closable) {
   return out.join('');
 }
 function panelView() {
-  const head = `<div class="shead"><span class="ttl">${I.globe}مواقعي</span><div class="sp"></div><button class="gbtn" data-a="library">📚 المكتبة</button><button class="gbtn" data-a="hide" title="إخفاء القائمة">إخفاء ›</button></div>`;
+  const head = `<div class="shead"><span class="ttl">${I.globe}مواقعي</span><div class="sp"></div><button class="gbtn" data-a="library" title="المكتبة">📚<span class="lbl"> المكتبة</span></button><button class="gbtn" data-a="hide" title="إخفاء القائمة"><span class="lbl">إخفاء </span>›</button></div>`;
   if (!S.sites.length) return head + `
     <div class="empty">
       <div class="big">${I.globe}</div>
@@ -426,8 +459,8 @@ function panelView() {
       <p style="font-size:11.5px">تتزامن مواقعك مع كل أجهزتك مثل المكتبة.</p>
     </div>`;
   const favs = S.sites.filter(x => x.fav);
-  const tabs = [['fav', '⭐ المفضلة', favs.length], ['recent', '🕘 الأخيرة', 0], ['all', '🗂 كل المواقع', S.sites.length]]
-    .map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}${c ? ` <em>${c}</em>` : ''}</button>`).join('');
+  const tabs = [['fav', '⭐', 'المفضلة', '', favs.length], ['recent', '🕘', 'الأخيرة', '', 0], ['all', '🗂', 'كل المواقع', 'الكل', S.sites.length]]
+    .map(([k, i, t, sh, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" title="${t}"><i>${i}</i><span class="lf">${t}</span><span class="ls">${sh || t}</span>${c ? `<em>${c}</em>` : ''}</button>`).join('');
   const q = typed.trim();
   let list = '';
   if (q) {
@@ -446,7 +479,7 @@ function panelView() {
     <label class="search">${I.search}<input id="q" placeholder="ابحث باسم الموقع أو المجموعة…" autocomplete="off" spellcheck="false"><kbd id="qk">${q ? 'Esc' : '/'}</kbd></label>
     <div class="list" id="list">${list}</div>
     <div class="foot"><button class="gbtn pri" data-a="add">${I.plus}أضف موقعًا</button><button class="gbtn" data-a="groups">${I.folder}المجموعات</button></div>
-    <div class="hint">ضغطة واحدة تفتح الموقع داخل مسار · الزر الأيمن للتعديل والنقل والحذف</div>`;
+    <div class="hint">ضغطة واحدة تفتح الموقع داخل مسار · الزر الأيمن على الموقع أو المجموعة للتعديل والنقل والحذف</div>`;
 }
 function renderPanel() {
   const root = document.getElementById('root');
@@ -554,7 +587,10 @@ function wirePanel() {
   document.addEventListener('contextmenu', e => {
     e.preventDefault();
     const c = e.target.closest('.card');
-    if (c) openMenu(c.dataset.k, e.clientX, e.clientY); else closeMenu();
+    if (c) { openMenu(c.dataset.k, e.clientX, e.clientY); return; }
+    closeMenu();
+    const g = e.target.closest('.grp');
+    if (g) post({ t: 'gmenu', g: g.dataset.g || '' });
   });
   document.addEventListener('input', e => {
     if (e.target.id !== 'q') return;
@@ -572,6 +608,7 @@ function wirePanel() {
     if (e.key === 'Enter' && inBox) { const f = document.querySelector('.card'); if (f) post({ t: 'open', k: f.dataset.k }); return; }
   });
   document.getElementById('root').addEventListener('scroll', closeMenu, true);
+  window.addEventListener('blur', () => closeMenu());   // ضغطة في أي مكان آخر من «مسار» تغلق القائمة
   wireDrag();
 }
 
@@ -768,7 +805,22 @@ function wirePop() {
 
 // ============================== إعدادات المتصفح ==============================
 // W: ad, allow[], vpn (off|builtin|custom), proxy, eng {st, txt} (حالة الـVPN المدمج), dns, test {st, txt}
-let W = { ad: true, allow: [], vpn: 'off', proxy: '', eng: null, dns: true, test: null, err: '' };
+let W = { ad: true, allow: [], vpn: 'off', proxy: '', eng: null, dns: true, test: null, err: '', g: 'allow', glocked: false, hasPin: false, chg: false, acct: '', phone: '', perr: '', ph: null };
+function guardView() {
+  const lockedNow = W.glocked;
+  const gopt = (k, title, sub) => `<button class="opt${W.g === k ? ' on' : ''}${lockedNow ? ' dis' : ''}" data-a="g" data-k="${k}"><span class="rd"></span><span class="tx"><b>${title}</b><small>${sub}</small></span></button>`;
+  const needPin = W.g !== 'allow' && (!W.hasPin || W.chg);
+  return `<div class="sec gsec">
+     <h3>${I.lock}من يستطيع تشغيل الـVPN؟</h3>
+     ${lockedNow ? lockBox({ title: 'هذه الإعدادات محمية: اكتب رمز ولي الأمر لتغييرها', act: 'gunlock', err: W.perr, phone: !!W.phone, ph: W.ph }) : ''}
+     ${gopt('allow', 'مسموح لكل من يستخدم الجهاز', 'زر VPN يظهر في المتصفح ويعمل مباشرة.')}
+     ${gopt('pin', 'بإذن ولي الأمر', 'يُطلب رمز سري أو موافقة من جوالك بحساب Google عند التشغيل، ويبقى متاحًا حتى إغلاق «مسار».')}
+     ${gopt('off', 'ممنوع', 'يختفي زر VPN من المتصفح، ولا يعمل أي VPN أو بروكسي للمواقع.')}
+     ${!lockedNow && needPin ? `<div class="pins"><span class="inp ltr"><input id="pin1" type="password" inputmode="numeric" maxlength="8" placeholder="رمز جديد: 4 إلى 8 أرقام" autocomplete="off"></span><span class="inp ltr"><input id="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="أعد كتابته للتأكيد" autocomplete="off"></span></div>` : ''}
+     ${!lockedNow && W.g !== 'allow' && W.hasPin && !W.chg ? `<span class="gnote">✓ الرمز السري محفوظ (يتزامن مع أجهزة حسابك) · <a data-a="chg">غيّر الرمز</a></span>` : ''}
+     ${W.g !== 'allow' ? `<span class="gnote">${W.acct ? `الموافقة من الجوال بحساب <bdi dir="ltr">${esc(W.acct)}</bdi>، وبها تستعيد الإذن إن نسيت الرمز.` : 'للموافقة من جوالك سجّل الدخول بحساب Google في «مسار». بدونه احفظ الرمز في مكان آمن: لا طريقة لاسترجاعه إن نسيته.'}</span>` : ''}
+   </div>`;
+}
 function bsView() {
   const opt = (k, title, sub, extra) => `<button class="opt${W.vpn === k ? ' on' : ''}" data-a="vpn" data-k="${k}"><span class="rd"></span><span class="tx"><b>${title}</b>${sub}${extra || ''}</span></button>`;
   const engSub = '<small>مجاني ولا يحتاج أي برنامج: Cloudflare WARP، وشبكة Tor لاختيار دولة أو إن تعذّر WARP. شغّله وأوقفه من زر VPN في الشريط.</small>' +
@@ -782,8 +834,9 @@ function bsView() {
      <div class="help">المواقع المستثناة (يتزامن مع أجهزتك):</div>
      <div class="chips">${W.allow.length ? W.allow.map(h => `<span class="chip">${esc(h)}<button data-a="unallow" data-h="${esc(h)}" title="أعد الحجب في ${esc(h)}">✕</button></span>`).join('') : '<span class="help">لا يوجد</span>'}</div>
    </div>
-   <div class="sec">
-     <h3>${I.vpn}VPN للمواقع</h3>
+   ${guardView()}
+   <div class="sec${W.glocked || W.g === 'off' ? ' dis' : ''}">
+     <h3>${I.vpn}VPN للمواقع${W.g === 'off' ? ' <small style="font-weight:400;color:var(--th-muted)">(ممنوع بإذن ولي الأمر)</small>' : ''}</h3>
      ${opt('off', 'بدون VPN', '<small>المواقع تتصل مباشرة كعادتها.</small>')}
      ${opt('builtin', 'الـVPN المدمج في «مسار»', engSub)}
      ${opt('custom', 'VPN أو بروكسي خاص بك', '<small>عنوان البروكسي المحلي من برنامج الـVPN، مثل socks5://127.0.0.1:1080</small>',
@@ -797,24 +850,35 @@ function bsView() {
    <div class="dact"><button class="gbtn pri" data-a="save">حفظ</button><button class="gbtn" data-a="cancel">إلغاء</button></div>
   </div>`;
 }
-function renderBs() { document.getElementById('root').innerHTML = bsView(); }
+function renderBs() {
+  const keep = {}; for (const id of ['proxy', 'pin', 'pin1', 'pin2']) { const e = document.getElementById(id); if (e) keep[id] = e.value; }
+  document.getElementById('root').innerHTML = bsView();
+  for (const id in keep) { const e = document.getElementById(id); if (e && !(id === 'pin' && W.perr)) e.value = keep[id]; }
+}
+const bsSave = () => post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns, g: W.g, chg: !!W.chg, pin1: (document.getElementById('pin1') || {}).value || '', pin2: (document.getElementById('pin2') || {}).value || '' });
 function wireBs() {
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-a]'); if (!t) return;
     const a = t.dataset.a;
     const px = document.getElementById('proxy'); if (px) W.proxy = px.value;
+    if (a === 'g') { if (W.glocked || W.g === t.dataset.k) return; W.g = t.dataset.k; W.err = ''; renderBs(); const p = document.getElementById('pin1'); if (p) p.focus(); return; }
+    if (a === 'chg') { W.chg = true; renderBs(); const p = document.getElementById('pin1'); if (p) p.focus(); return; }
+    if (a === 'gunlock') { const p = document.getElementById('pin'); post({ t: 'gunlock', pin: p ? p.value : '' }); return; }
+    if (a === 'phone') { W.ph = { st: 'wait', txt: 'جارٍ طلب كود من Google…' }; renderBs(); post({ t: 'phone' }); return; }
+    if (a === 'phonecancel') { W.ph = null; renderBs(); post({ t: 'phonecancel' }); return; }
     if (a === 'ad') { W.ad = !W.ad; renderBs(); return; }
     if (a === 'dns') { W.dns = !W.dns; renderBs(); return; }
     if (a === 'unallow') { W.allow = W.allow.filter(h => h !== t.dataset.h); renderBs(); return; }
     if (a === 'vpn') { if (W.vpn !== t.dataset.k) { W.vpn = t.dataset.k; W.test = null; W.err = ''; renderBs(); const p = document.getElementById('proxy'); if (p) p.focus(); } return; }
     if (a === 'test') { if (W.vpn !== 'custom') return; W.test = { st: 'wait', txt: 'جارٍ الاختبار…' }; renderBs(); post({ t: 'test', vpn: W.vpn, proxy: W.proxy }); return; }
-    if (a === 'save') { post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns }); return; }
+    if (a === 'save') { bsSave(); return; }
     if (a === 'cancel') post({ t: 'cancel' });
   });
   document.addEventListener('input', e => { if (e.target.id === 'proxy') { W.proxy = e.target.value; W.err = ''; } });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); post({ t: 'cancel' }); }
-    if (e.key === 'Enter' && e.target.id === 'proxy') { e.preventDefault(); post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns }); }
+    if (e.key === 'Enter' && e.target.id === 'proxy') { e.preventDefault(); bsSave(); }
+    if (e.key === 'Enter' && e.target.id === 'pin') { e.preventDefault(); post({ t: 'gunlock', pin: e.target.value }); }
   });
 }
 
@@ -825,12 +889,38 @@ const ctryName = cc => CTRY[String(cc || '').toLowerCase()] || String(cc || '').
 function vpnBtn() {
   const v = B.vpn || { st: 'off' };
   const st = v.st || 'off';
+  if (st === 'hidden') return '';
   const tip = st === 'on' ? `الـVPN متصل${v.cc ? ' · ' + ctryName(v.cc) : ''}: اضغط للتحكم` : st === 'wait' ? 'جارٍ تشغيل الـVPN…' : st === 'down' ? 'الـVPN لا يستجيب: اضغط للتفاصيل' : 'الـVPN متوقف: اضغط لتشغيله';
   const cc = st === 'on' && v.cc ? `<span class="cc">${esc(String(v.cc).toUpperCase())}</span>` : '';
   return `<button class="ib vpnb ${st}" data-a="vpnpop" title="${tip}">${st === 'wait' ? I.reload : I.vpn}VPN${cc}</button>`;
 }
-let V = { st: 'off', engine: 'warp', ip: '', cc: '', country: '', consent: false, err: '' };
+let V = { st: 'off', engine: 'warp', ip: '', cc: '', country: '', consent: false, err: '', lock: false, unlocked: false, phone: '', perr: '', ph: null };
+function phoneView(P) {
+  if (!P) return `<button class="gbtn wide" data-a="phone">📱 وافق من جوالك · <bdi dir="ltr">${esc(V.phone || W.phone || '')}</bdi></button>`;
+  if (P.st === 'bad') return `<div class="pinerr">${esc(P.txt)}</div><button class="gbtn wide" data-a="phone">حاول مرة أخرى</button>`;
+  return `<div class="phone">${P.qr ? `<img src="${P.qr}" alt="">` : ''}<ol>
+    <li>امسح الرمز بجوالك أو افتح <bdi dir="ltr">${esc(P.url || 'google.com/device')}</bdi></li>
+    <li>اكتب الكود: <b>${esc(P.code || '')}</b></li>
+    <li>ادخل بحساب ولي الأمر ووافق</li>
+    <li class="wt">${esc(P.txt || 'ينتظر موافقتك…')} <a href="#" data-a="phonecancel">إلغاء</a></li></ol></div>`;
+}
+function lockBox(o) {
+  return `<div class="lockbox">
+   <label>${I.lock}${o.title}</label>
+   <div class="pinrow"><span class="inp ltr"><input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" spellcheck="false"></span><button class="gbtn pri" data-a="${o.act}">افتح</button></div>
+   ${o.err ? `<div class="pinerr">${esc(o.err)}</div>` : ''}
+   ${o.phone ? `<div class="orl">أو</div>${phoneView(o.ph)}` : ''}
+  </div>`;
+}
+function vpnLockedView() {
+  return `<div class="pop vp">
+   <div class="hd"><span class="ic off">${I.lock}</span><div><b>VPN المتصفح</b><span style="direction:rtl">تشغيله يحتاج إذن ولي الأمر</span></div></div>
+   ${lockBox({ title: 'اكتب الرمز السري لتشغيل الـVPN', act: 'unlock', err: V.perr, phone: !!V.phone, ph: V.ph })}
+   <div class="hint">بعد الإذن يبقى الـVPN متاحًا حتى تغلق «مسار». يغيّر ولي الأمر هذا من «إعدادات المتصفح».</div>
+  </div>`;
+}
 function vpnPopView() {
+  if (V.lock) return vpnLockedView();
   const on = V.st !== 'off';
   const via = V.engine === 'tor' ? 'شبكة Tor' : 'Cloudflare WARP';
   const stat = V.st === 'on' ? `<b><span class="dot"></span>متصل عبر ${via}</b><span>عنوانك الظاهر للمواقع <bdi dir="ltr">${esc(V.ip)}</bdi>${V.cc ? ' · ' + esc(ctryName(V.cc)) : ''}</span>`
@@ -849,19 +939,30 @@ function vpnPopView() {
    </div>
    ${V.consent ? '' : '<div class="hint">بتشغيله توافق على <a href="#" data-a="tos">شروط خدمة Cloudflare WARP</a>. «مسار» لا يرى ما تتصفحه ولا يحفظه.</div>'}
    <button class="lnk" data-a="settings">إعدادات المتصفح…</button>
+   ${V.unlocked ? `<button class="lnk" data-a="relock" style="margin-top:0">🔒 أقفل الـVPN الآن (يُطلب الإذن مرة أخرى)</button>` : ''}
   </div>`;
 }
-function renderVpnPop() { document.getElementById('root').innerHTML = vpnPopView(); }
+function renderVpnPop() {
+  const p = document.getElementById('pin'); const keep = p ? p.value : null;
+  document.getElementById('root').innerHTML = vpnPopView();
+  const n = document.getElementById('pin'); if (n) { if (keep && !V.perr) n.value = keep; n.focus(); }
+}
 function wireVpnPop() {
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-a]'); if (!t) return;
     e.preventDefault();
     const a = t.dataset.a;
     if (a === 'toggle') { const on = V.st === 'off'; V.st = on ? 'wait' : 'off'; renderVpnPop(); post({ t: 'vpn', on, country: V.country }); return; }
+    if (a === 'unlock') { const p = document.getElementById('pin'); post({ t: 'unlock', pin: p ? p.value : '' }); return; }
+    if (a === 'phone') { V.ph = { st: 'wait', txt: 'جارٍ طلب كود من Google…' }; renderVpnPop(); post({ t: 'phone' }); return; }
+    if (a === 'phonecancel') { V.ph = null; renderVpnPop(); post({ t: 'phonecancel' }); return; }
     if (a === 'country') { if (V.country === t.dataset.k) return; V.country = t.dataset.k; if (V.st !== 'off') V.st = 'wait'; renderVpnPop(); post({ t: 'country', country: V.country, on: V.st !== 'off' }); return; }
     post({ t: a });
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') post({ t: 'close' }); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') post({ t: 'close' });
+    if (e.key === 'Enter' && e.target.id === 'pin') { e.preventDefault(); post({ t: 'unlock', pin: e.target.value }); }
+  });
 }
 
 // ============================== الصفحة الجديدة ==============================
@@ -876,7 +977,7 @@ function ntpView() {
   return `<div class="ntp">
    <div class="logo"><span class="g">${I.globe}</span><h1>صفحة جديدة</h1></div>
    <label class="q">${I.search}<input id="ntpq" placeholder="اكتب رابطًا أو ابحث في Google" spellcheck="false" autocomplete="off"><kbd>Enter</kbd></label>
-   <div class="st"><span class="${N.ad ? 'g' : 'm'}">${N.ad ? I.shield : I.shieldOff}${N.ad ? 'مانع الإعلانات يعمل' : 'مانع الإعلانات متوقف'}</span><span class="${v.st === 'on' ? 'g' : 'm'}">${vpnTxt}</span></div>
+   <div class="st"><span class="${N.ad ? 'g' : 'm'}">${N.ad ? I.shield : I.shieldOff}${N.ad ? 'مانع الإعلانات يعمل' : 'مانع الإعلانات متوقف'}</span>${v.st === 'hidden' ? '' : `<span class="${v.st === 'on' ? 'g' : 'm'}">${vpnTxt}</span>`}</div>
    <div class="sec"><h2>⭐ المفضلة</h2>${N.favs.length ? `<div class="tiles">${N.favs.map(tile).join('')}</div>` : '<div class="empty">اضغط النجمة ⭐ في شريط أي موقع تفتحه ليظهر هنا</div>'}</div>
    ${N.recent.length ? `<div class="sec"><h2>🕘 فتحتها مؤخرًا</h2><div class="rec">${N.recent.map(row).join('')}</div></div>` : ''}
   </div>`;
@@ -960,7 +1061,7 @@ window.masarSites = data => {
   } else if (MODE === 'shield') {
     Object.assign(P, data); renderPop();
   } else if (MODE === 'bset') {
-    Object.assign(W, data); renderBs();
+    Object.assign(W, data); if (data.gm) Object.assign(W, data.gm); renderBs();
   } else if (MODE === 'vpn') {
     Object.assign(V, data); renderVpnPop();
   } else if (MODE === 'ntp') {

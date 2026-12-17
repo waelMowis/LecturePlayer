@@ -1311,6 +1311,8 @@ internal sealed partial class MainForm
 
         _welcome.Visible = false; HideIbadaView();
         _videoView.Visible = false;
+        // السبورة والدفتر: مساحة عمل أكبر. تنطوي القائمة قبل إظهار القارئ وشريط التحكم، فيُرصّ الجزء مرة واحدة بمقاسه الأخير
+        ApplyBoardWorkspace(b);
         pane.Visible = true;
         pane.BringToFront();
         ControlChromeVisible = false;
@@ -1348,6 +1350,7 @@ internal sealed partial class MainForm
             _ = _reader.CloseBookAsync();
         }
         if (b != null) QueueAnnotated(b);
+        RestoreBoardWorkspace();
         _videoView.Visible = true;
         if (!_fullscreen) ControlChromeVisible = true;
         if (showHome) { _welcome.Visible = true; HideIbadaView(); RefreshHome(); }

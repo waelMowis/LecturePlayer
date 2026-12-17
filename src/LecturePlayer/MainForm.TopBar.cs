@@ -27,7 +27,8 @@ internal sealed partial class MainForm
     private const int MaxNotes = 60;
     private readonly List<Note> _notes = new();
     private long _noteSeq;
-    private TopBarItem? _profileItem, _bellItem;
+    private TopBarItem? _profileItem, _bellItem, _browserItem;
+    internal TopBarItem? BrowserItemForTest => _browserItem;
     private Image? _avatar;
     private string _avatarFor = "";
     private Task? _avatarTask;
@@ -49,8 +50,12 @@ internal sealed partial class MainForm
         _bellItem = new TopBarItem { Alignment = ToolStripItemAlignment.Right, Glyph = "", Margin = new Padding(2, 0, 2, 0) };
         _bellItem.Click += (_, _) => ShowNotificationsPopup();
         // في شريط من اليمين لليسار: Alignment=Right يضعها في أقصى اليسار (الصورة أولًا ثم الجرس)
+        // «المتصفح»: يفتح آخر تبويب موقع، أو صفحة جديدة إن لم يكن مفتوحًا
+        _browserItem = new TopBarItem { Alignment = ToolStripItemAlignment.Right, Glyph = "\uE774", Margin = new Padding(2, 0, 2, 0), ToolTipText = "المتصفح (Ctrl+T صفحة جديدة)" };
+        _browserItem.Click += (_, _) => OpenBrowserFromBar();
         _menu.Items.Add(_profileItem);
         _menu.Items.Add(_bellItem);
+        _menu.Items.Add(_browserItem);
         _bellFlash.Tick += (_, _) =>
         {
             if (_bellItem == null || --_bellFlashLeft <= 0) { _bellFlash.Stop(); if (_bellItem != null) _bellItem.Highlight = false; _bellItem?.Invalidate(); return; }
@@ -425,12 +430,15 @@ internal sealed class TopBarItem : ToolStripItem
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public Color BadgeColor { get; set; } = Theme.Accent;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)] public bool Highlight { get; set; }
 
+    /// <summary>نافذة أضيق من الشريط: الصورة وحدها، والاسم في التلميح (يتسع زر المتصفح بجانب الجرس).</summary>
+    internal bool Compact;
+
     public override Size GetPreferredSize(Size constrainingSize)
     {
         int h = Owner?.Height ?? 28;
         int dot = Math.Max(20, h - 8);
         if (Glyph != null) return new Size(dot + 14, h - 4);
-        int tw = Label.Length > 0 ? TextRenderer.MeasureText(Label, Font).Width + 6 : 0;
+        int tw = Label.Length > 0 && !Compact ? TextRenderer.MeasureText(Label, Font).Width + 6 : 0;
         return new Size(dot + tw + 12, h - 4);
     }
 
@@ -462,7 +470,7 @@ internal sealed class TopBarItem : ToolStripItem
         // الصورة على اليسار، والاسم بعدها
         var ar = new Rectangle(4, (r.Height - dot) / 2, dot, dot);
         AvatarBox.Draw(g, ar, Avatar, Initial);
-        if (Label.Length > 0)
+        if (Label.Length > 0 && !Compact)
             TextRenderer.DrawText(g, Label, Font, new Rectangle(ar.Right + 4, 0, r.Width - ar.Right - 6, r.Height), Theme.Text,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }

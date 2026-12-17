@@ -1090,6 +1090,7 @@ internal sealed partial class MainForm : Form
         _menu.SizeChanged += (_, _) => FitMenuDividers();
         _menu.ItemAdded += (_, _) => FitMenuDividers();
         BuildTopBar();
+        MenuDismiss.Start();
     }
 
     private void FitMenuDividers()
@@ -1101,6 +1102,12 @@ internal sealed partial class MainForm : Form
         // العرض الكامل (GetPreferredSize يقيس النص كله حتى لو الزر مضغوط)
         int used = _menu.Padding.Horizontal + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
             .Sum(i => (i is MenuGroupHead ? headW : i.GetPreferredSize(Size.Empty).Width) + i.Margin.Horizontal);
+        // صورة الحساب تُقاس بعرضها الكامل (مع الاسم) ولو كانت مضغوطة الآن
+        if (_profileItem is { Compact: true, Available: true } cp)
+        {
+            int small = cp.GetPreferredSize(Size.Empty).Width;
+            cp.Compact = false; used += cp.GetPreferredSize(Size.Empty).Width - small; cp.Compact = true;
+        }
         int avail = _menu.ClientSize.Width;
         int w = used + divs.Count * wide <= avail ? wide : thin;
         // نافذة أضيق من التصميم (شاشة 1024 مثلًا): الأزرار السريعة رمزها فقط، واسمها في التلميح، بدل أن تختفي «مساعدة»
@@ -1110,6 +1117,12 @@ internal sealed partial class MainForm : Form
         int quickNatural = quicks.Sum(q => q.GetPreferredSize(Size.Empty).Width);
         if (compact && used - quickNatural + quicks.Count * qw + divs.Count * thin > avail) qw = LogicalToDeviceUnits(24);
         bool changed = false;
+        // وأضيق من ذلك (شاشة 1024): صورة الحساب وحدها بلا اسم (الاسم في تلميحه)، فيبقى زر المتصفح والجرس ظاهرين
+        if (_profileItem is { } pi)
+        {
+            bool squeeze = compact && used - quickNatural + quicks.Count * qw + divs.Count * thin > avail;
+            if (pi.Compact != squeeze) { pi.Compact = squeeze; changed = true; }
+        }
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
         int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
         hh = Math.Max(hh, LogicalToDeviceUnits(22));
@@ -1626,6 +1639,8 @@ internal sealed partial class MainForm : Form
     private void ToggleSidePanel()
     {
         if (_fullscreen) return;
+        _boardFoldGen++;
+        _boardPanelCollapsed = _boardPanelSuspended = false;   // المستخدم اختار بنفسه أثناء السبورة: لا نغيّر اختياره عند الإغلاق
         _settings.SidePanelVisible = _split.Panel2Collapsed;
         _split.Panel2Collapsed = !_settings.SidePanelVisible;
         if (_settings.SidePanelVisible) ApplySidePanelWidth(); else FixSplitPanelSize();

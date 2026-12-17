@@ -185,6 +185,9 @@ public static class LibrarySync
         // إعدادات المؤثرات الصوتية: الأحدث يغلب (تُطبَّق على الجهاز بعد الدمج)
         if (remote.AudioFx is { } rfx && (local.AudioFx == null || rfx.UpdatedUtc > local.AudioFx.UpdatedUtc))
             local.AudioFx = rfx;
+        // إذن ولي الأمر للـVPN: الأحدث يغلب (يُنسخ لإعدادات الجهاز بعد الدمج)
+        if (remote.Guard is { } rGuard && (local.Guard == null || rGuard.UpdatedUtc > local.Guard.UpdatedUtc))
+            local.Guard = rGuard.Clone();
         // استثناءات مانع الإعلانات: لكل نطاق الأحدث يغلب
         local.AdAllow ??= new();
         foreach (var (host, re) in remote.AdAllow ?? new())

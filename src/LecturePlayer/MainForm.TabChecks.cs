@@ -212,7 +212,8 @@ internal sealed partial class MainForm
             Check(!_homeRole.Visible && lm.Any(t => t.Contains("شرح حصة")) && lm.Any(t => t.Contains("جلسة مذاكرة")),
                   "empty home: no generic lessons section, its commands in «الحصص»: " + string.Join(" | ", lm));
             Check(Tiles().All(t => t.Height <= LogicalToDeviceUnits(70)), "home action tiles are compact");
-            Check(_tabStrip!.SessionText.Contains("الحصص"), "session button «📘 الحصص» when nothing is open: " + _tabStrip.SessionText);
+            // لا حصة ولا جلسة مفتوحة: لا زر «الحصص» في شريط التبويبات (يزاحم التبويبات وشريط المتصفح)، والقائمة نفسها في الشريط الجانبي وشريط القوائم
+            Check(_tabStrip!.SessionText.Length == 0 && _tabStrip.SessionRectForTest.IsEmpty, "no «الحصص» button in the tab strip when nothing is open: " + _tabStrip.SessionText);
             ShowToolsMenu(_activityTools);
             var heads = LastToolsMenu!.Items.OfType<ToolStripLabel>().Select(x => x.Text).ToList();
             LastToolsMenu.Close();

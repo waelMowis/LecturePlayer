@@ -215,7 +215,8 @@ internal sealed partial class MainForm
     }
 
     /// <summary>يخفي المخطط (فتح محتوى آخر). تبويبه يبقى في الشريط للرجوع إليه، وآخر تعديل يتحفظ.</summary>
-    internal void HideDiagramView()
+    /// <param name="toBoard">الرجوع إلى السبورة/الدفتر الذي خلف المخطط (✕ أو «أرسل صورة إلى» سبورة): القائمة تبقى مطوية لهما.</param>
+    internal void HideDiagramView(bool toBoard = false)
     {
         if (_dgKeep || _dgView is not { Visible: true } v) return;
         _ = FlushDiagramAsync();
@@ -224,7 +225,9 @@ internal sealed partial class MainForm
         if (_dgPanelCollapsed)
         {
             _dgPanelCollapsed = false;
-            if (_split.Panel2Collapsed && _settings.SidePanelVisible && !_fullscreen)
+            // الرجوع إلى سبورة أو دفتر ما زال مفتوحًا: القائمة تبقى مطوية لهما، وترجع عند الخروج منهما
+            if (toBoard && ReaderShown && _currentBook is { IsBoard: true } && _split.Panel2Collapsed) _boardPanelCollapsed = true;
+            else if (_split.Panel2Collapsed && _settings.SidePanelVisible && !_fullscreen)
             {
                 _split.Panel2Collapsed = false;
                 ApplySidePanelWidth();
@@ -241,7 +244,7 @@ internal sealed partial class MainForm
         bool was = DiagramShown;
         await FlushDiagramAsync();
         _dgOpen = false;
-        HideDiagramView();
+        HideDiagramView(toBoard: true);
         var b = _dgBook;
         _dgBook = null;
         foreach (var w in _dgExports.Values) w.TrySetResult("");
@@ -512,7 +515,7 @@ internal sealed partial class MainForm
         string name = "◆ " + b.Title;
         if (ReaderShown && _currentBook == board && _reader != null)
         {
-            HideDiagramView();
+            HideDiagramView(toBoard: true);
             await _reader.BoardImageAsync(png, name);
         }
         else

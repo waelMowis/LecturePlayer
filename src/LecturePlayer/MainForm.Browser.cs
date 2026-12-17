@@ -20,9 +20,9 @@ internal sealed partial class MainForm
         string? proxy = SiteWeb.ProxyFor(_settings);
         b.VpnProxy = proxy;
         b.VpnName = proxy == null ? null : _settings.SitesVpn == "builtin" ? "الـVPN المدمج" : _settings.SitesVpn == "warp" ? "Cloudflare WARP" : proxy;
-        b.VpnBuiltin = _settings.SitesVpn == "builtin";
+        b.VpnBuiltin = BuiltinVpn;
         b.VpnBar = VpnBarState;
-        b.HoldNavigation = () => _settings.SitesVpn == "builtin" && VpnEngine.Current == VpnEngine.State.Starting;
+        b.HoldNavigation = () => BuiltinVpn && VpnEngine.Current == VpnEngine.State.Starting;
         b.NewTabData = NewTabModel;
         EnsureVpnEngine();
     }
@@ -113,11 +113,15 @@ internal sealed partial class MainForm
 
     // ---------------- إعدادات المتصفح ----------------
 
-    internal void OpenBrowserSettings()
+    internal void OpenBrowserSettings(Form? over = null)
     {
         var s = _settings;
+        var gm = GuardModel();
+        var wa = Screen.FromControl(over ?? this).WorkingArea;
+        int h = Math.Min(820, Math.Max(560, wa.Height * 96 / Math.Max(96, DeviceDpi) - 40));
         var dlg = new SiteDialog(new
         {
+            gm,
             ad = s.SitesAdBlock,
             allow = AdAllowedHosts(),
             vpn = s.SitesVpn is "builtin" or "custom" ? s.SitesVpn : s.SitesVpn == "warp" ? "custom" : "off",
@@ -126,10 +130,26 @@ internal sealed partial class MainForm
             dns = s.SitesSecureDns,
             test = (object?)null,
             err = ""
-        }, null, "bset", 640);
+        }, null, "bset", h);
+        LastBrowserSettingsForTest = dlg;
         CancellationTokenSource? testCts = null;
         dlg.Command += (t, m) =>
         {
+            switch (t)
+            {
+                case "gunlock":
+                    {
+                        string? err = TryUnlockGuard(m.TryGetProperty("pin", out var pinv) ? pinv.GetString() ?? "" : "");
+                        dlg.Render(err == null ? GuardModel() : new { perr = err });
+                        return;
+                    }
+                case "phone":
+                    _ = ApprovePhoneAsync(x => { if (!dlg.IsDisposed) dlg.Render(x); }, () => { if (!dlg.IsDisposed) dlg.Render(GuardModel()); });
+                    return;
+                case "phonecancel":
+                    CancelPhoneApproval();
+                    return;
+            }
             if (t != "test") return;
             string vpn = m.TryGetProperty("vpn", out var vv) ? vv.GetString() ?? "" : "";
             string proxyText = m.TryGetProperty("proxy", out var pv) ? pv.GetString() ?? "" : "";
@@ -148,8 +168,12 @@ internal sealed partial class MainForm
         {
             bool B(string n) => m.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.True;
             string S(string n) => m.TryGetProperty(n, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "";
+            string gErr = SaveGuardFrom(m, out bool guardLocked) ?? "";
+            if (gErr.Length > 0) return gErr;
             string vpn = S("vpn") is "builtin" or "custom" ? S("vpn") : "off";
             string proxyText = S("proxy").Trim();
+            // مقفل بإذن ولي الأمر أو ممنوع: الـVPN والبروكسي كما هما (لا يتغيّران من هنا)
+            if (guardLocked || Guard.Vpn == "off") { vpn = s.SitesVpn is "builtin" or "custom" ? s.SitesVpn : s.SitesVpn == "warp" ? "custom" : "off"; proxyText = s.SitesVpn == "custom" ? s.SitesProxy : proxyText; }
             if (vpn == "custom" && SiteWeb.NormalizeProxy(proxyText) == null)
                 return proxyText.Length == 0 ? "اكتب عنوان البروكسي، مثل socks5://127.0.0.1:1080" : "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080";
             var keep = new HashSet<string>(m.TryGetProperty("allow", out var al) && al.ValueKind == JsonValueKind.Array
@@ -157,8 +181,8 @@ internal sealed partial class MainForm
             ApplyBrowserSettings(B("ad"), keep, vpn, vpn == "custom" ? SiteWeb.NormalizeProxy(proxyText)! : s.SitesProxy, B("dns"));
             return null;
         };
-        try { dlg.ShowOver(this); }
-        finally { testCts?.Cancel(); dlg.Dispose(); }
+        try { dlg.ShowOver(over ?? this); }
+        finally { testCts?.Cancel(); CancelPhoneApproval(); dlg.Dispose(); }
     }
 
     private void ApplyBrowserSettings(bool ad, HashSet<string> keepAllowed, string vpn, string proxy, bool dns)

@@ -193,7 +193,10 @@ internal sealed partial class MainForm
                 CloseDiagrams();
                 if (!Until(() => !_dgOpen && _dgView == null && _tabStrip!.DgText.Length == 0, 10_000)) return "الإغلاق";
                 if (!File.Exists(path)) return "الملف اختفى";
-                if (panelWas && _split.Panel2Collapsed) return "المكتبة لم ترجع بعد الإغلاق";
+                // خلف المخطط سبورة (من DG-06): القائمة تبقى مطوية لها (مساحة عمل السبورة)، وإلا ترجع
+                bool boardBehind = ReaderShown && _currentBook is { IsBoard: true };
+                if (boardBehind && !(_split.Panel2Collapsed && BoardPanelCollapsedForTest)) return "الرجوع للسبورة بعد الإغلاق: القائمة ظهرت";
+                if (!boardBehind && panelWas && _split.Panel2Collapsed) return "المكتبة لم ترجع بعد الإغلاق";
                 return null;
             });
 

@@ -201,6 +201,7 @@ internal partial class MainForm
     private void RefreshTabStrip()
     {
         if (_tabStrip == null) return;
+        SyncBoardWorkspace();   // شاشة غطّت السبورة أو انكشفت عنها: القائمة الجانبية تتبعها
         if (_uiBatch > 0) { _pendingStrip = true; return; }
         StatStripBuilds++;
         var items = new List<TabStrip.Item>();
@@ -225,7 +226,7 @@ internal partial class MainForm
         _tabStrip.SessionActive = s != null;
         bool lesson = s?.ClassId != null || s is { Lesson: true, ImportedFrom: null };
         _tabStrip.SessionText = s != null ? (lesson || s.Lesson ? $"{(s.ClassId != null ? "👥" : "📘")}  {s.Name}{LessonRemainingText(s)}  ▾" : $"📚  {s.Name}  ▾")
-            : "📘  الحصص  ▾";
+            : "";   // لا حصة ولا جلسة: لا زر في شريط التبويبات (قائمة «الحصص» في الشريط الجانبي وفي شريط القوائم)
         _tabStrip.SessionTip = "الحصص والجلسات: اشرح حصة، أو ابدأ حصة مجموعة من حيث توقفت، أو افتح حصة من معلمك، أو احفظ التبويبات كجلسة مذاكرة";
         bool received = s is { Lesson: true, ImportedFrom: not null, ClassId: null } || IsLessonLibrary && !lesson;
         _tabStrip.ActionText = lesson ? "⏹  إنهاء الحصة" : received ? "⏹  إغلاق الحصة" : "";

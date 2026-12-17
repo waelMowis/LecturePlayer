@@ -226,7 +226,7 @@ internal sealed partial class MainForm
 
     private void SettingsDialog()
     {
-        if (UI.SettingsDialog.Show(this, _settings))
+        if (UI.SettingsDialog.Show(this, _settings, f => OpenBrowserSettings(f)))
         {
             YtDlp.CookiesBrowser = _settings.OnlineCookiesBrowser;
             ApplyMode();

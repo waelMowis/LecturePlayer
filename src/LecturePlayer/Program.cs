@@ -70,14 +70,15 @@ internal static class Program
         if (instance.IsFirst) _ = Task.Run(LecturePlayer.Data.DiskCleanup.Run);
 
         MainForm form;
-        LecturePlayer.UI.Splash? splash = null;
+        LecturePlayer.UI.Splash.Host? splash = null;
         try
         {
             // تحميل مكتبة VLC الأصلية (libvlc) اللي جاية مع باكدج VideoLAN.LibVLC.Windows
             Boot.Mark("single instance");
             // شاشة البداية: تظهر الآن (قبل VLC وبناء النافذة ≈1.2 ث) فيعرف المستخدم أن الضغطة وصلت
-            try { splash = new LecturePlayer.UI.Splash(LecturePlayer.Data.CrashReport.Version); splash.ShowNow(); }
-            catch (Exception ex) { LecturePlayer.Data.Log.Error("splash", ex); splash?.Dispose(); splash = null; }
+            // على خيط خاص بها: تتحرك بنعومة والخيط الرئيسي يحمّل VLC ويبني النافذة
+            try { splash = LecturePlayer.UI.Splash.Host.Start(LecturePlayer.Data.CrashReport.Version); }
+            catch (Exception ex) { LecturePlayer.Data.Log.Error("splash", ex); splash?.Close(); splash = null; }
             Boot.Mark("splash");
             LibVLCSharp.Shared.Core.Initialize();
             Boot.Mark("vlc core");
@@ -86,7 +87,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            splash?.Dispose();
+            splash?.Close();
             // البرنامج مقدرش يفتح خالص: بدل ما يختفي من غير ولا كلمة، نقول للمستخدم ونسيبله تقرير
             LecturePlayer.Data.CrashReport.Record("startup", ex, fatal: true);
             var answer = MessageBox.Show(
@@ -98,7 +99,7 @@ internal static class Program
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LecturePlayer.Data.Log.LogDir) { UseShellExecute = true }); } catch { }
             return 1;
         }
-        if (splash != null) form.Shown += (_, _) => { splash.Close(); splash.Dispose(); };
+        if (splash != null) form.Shown += (_, _) => splash.Close();
         form.Shown += (_, _) => instance.Listen(paths =>
         {
             try { form.BeginInvoke(() => form.ReceiveFromOtherInstance(paths, ActivateToken)); }

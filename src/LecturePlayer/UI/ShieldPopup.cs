@@ -63,10 +63,17 @@ internal sealed class ShieldPopup : Form
         _ = _page.EnsureAsync();
     }
 
+    /// <summary>
+    /// تبقى اللوحة مفتوحة وإن فقدت التركيز: فتح قفل الـVPN يعيد تشغيل متصفح المواقع (يتغيّر البروكسي)،
+    /// فتنتقل الواجهة إلى صفحته الجديدة لحظة. اللوحة تعرض بعدها زر التشغيل بدل أن تختفي.
+    /// </summary>
+    internal bool HoldOpen;
+
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
-        if (!IsDisposed && !Disposing) BeginInvoke(Close);
+        if (HoldOpen) return;
+        if (!IsDisposed && !Disposing) BeginInvoke(() => { if (!HoldOpen && !IsDisposed) Close(); });
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

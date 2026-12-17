@@ -19,6 +19,15 @@ internal sealed partial class MainForm
         ShowSiteTab(OpenSiteTabCore("", "صفحة جديدة", null));
     }
 
+    /// <summary>زر المتصفح في الشريط العلوي: آخر تبويب موقع مفتوح، وإلا صفحة جديدة.</summary>
+    internal void OpenBrowserFromBar()
+    {
+        EnsureSiteTabsLoaded();
+        if (SiteShown) { OpenNewSiteTab(); return; }
+        if (_siteTabs.Count > 0) { ShowSiteTab(_siteActive >= 0 && _siteActive < _siteTabs.Count ? _siteActive : _siteTabs.Count - 1); return; }
+        OpenNewSiteTab();
+    }
+
     private object NewTabModel()
     {
         object Tile(SiteLink x) => new { k = x.Id, n = x.DisplayName, u = x.Url, icon = SiteLogoSrc(x) };
@@ -31,11 +40,14 @@ internal sealed partial class MainForm
         };
     }
 
-    private bool BuiltinVpn => _settings.SitesVpn == "builtin";
+    private bool BuiltinVpn => _settings.SitesVpn == "builtin" && VpnAllowedNow;
 
     /// <summary>حالة زر الـVPN: off أو wait أو on أو down، والدولة الظاهرة.</summary>
     private object VpnBarState()
     {
+        // ولي الأمر منع الـVPN: الزر يختفي. بإذن ولم يُفتح: يظهر متوقفًا (الضغط يطلب الإذن)
+        if (Guard.Vpn == "off") return new { st = "hidden", cc = "", engine = "" };
+        if (!VpnAllowedNow) return new { st = "off", cc = "", engine = "" };
         if (!BuiltinVpn)
             return _settings.SitesVpn is "custom" or "warp" ? new { st = "on", cc = "", engine = "custom" } : new { st = "off", cc = "", engine = "" };
         string st = VpnEngine.Current switch { VpnEngine.State.On => "on", VpnEngine.State.Starting => "wait", VpnEngine.State.Down => "down", _ => "wait" };
@@ -69,11 +81,16 @@ internal sealed partial class MainForm
 
     private object VpnPopModel()
     {
-        string st = !BuiltinVpn ? (_settings.SitesVpn is "custom" or "warp" ? "custom" : "off")
+        string st = !VpnAllowedNow ? "off" : !BuiltinVpn ? (_settings.SitesVpn is "custom" or "warp" ? "custom" : "off")
             : VpnEngine.Current switch { VpnEngine.State.On => "on", VpnEngine.State.Down => "down", _ => "wait" };
         return new
         {
             st,
+            @lock = Guard.Vpn == "pin" && !GuardSession.Unlocked,
+            unlocked = Guard.Vpn == "pin" && GuardSession.Unlocked,
+            phone = GuardPhoneHint(),
+            perr = "",
+            ph = (object?)null,
             engine = VpnEngine.Engine,
             ip = VpnEngine.Ip,
             cc = VpnEngine.Cc,
@@ -87,13 +104,43 @@ internal sealed partial class MainForm
     private void ShowVpnPopup(Point screen)
     {
         ShieldPopup.Last?.Close();
+        if (Guard.Vpn == "off") return;   // ممنوع: لا لوحة (والزر مخفي أصلًا)
         var pop = new ShieldPopup(VpnPopModel(), "vpn", 360);
+        pop.FormClosed += (_, _) => CancelPhoneApproval();
+        LastVpnPopupForTest = pop;
         pop.Command += (t, m) =>
         {
             switch (t)
             {
+                case "unlock":
+                    {
+                        pop.HoldOpen = true;
+                        string? err = TryUnlockGuard(m.TryGetProperty("pin", out var pv) ? pv.GetString() ?? "" : "");
+                        if (!pop.IsDisposed) pop.Render(err == null ? VpnPopModel() : new { perr = err });
+                        if (err == null) _ = HoldVpnPopupAsync(pop); else pop.HoldOpen = false;
+                        break;
+                    }
+                case "phone":
+                    _ = ApprovePhoneAsync(x => { if (!pop.IsDisposed) pop.Render(x); }, () =>
+                    {
+                        if (pop.IsDisposed) return;
+                        pop.HoldOpen = true;
+                        pop.Render(VpnPopModel());
+                        _ = HoldVpnPopupAsync(pop);
+                    });
+                    break;
+                case "phonecancel":
+                    CancelPhoneApproval();
+                    break;
+                case "relock":
+                    GuardSession.Unlocked = false;
+                    Log.Info("browser guard: locked again");
+                    ApplyGuard();
+                    pop.Close();
+                    break;
                 case "vpn":
                     {
+                        if (!VpnAllowedNow) { pop.Render(VpnPopModel()); break; }
                         bool on = m.TryGetProperty("on", out var o) && o.ValueKind == JsonValueKind.True;
                         string country = m.TryGetProperty("country", out var c) ? c.GetString() ?? "" : _settings.SitesVpnCountry;
                         _ = SetBuiltinVpnAsync(on, country);
@@ -125,6 +172,7 @@ internal sealed partial class MainForm
     internal async Task SetBuiltinVpnAsync(bool on, string country)
     {
         var s = _settings;
+        if (on && !VpnAllowedNow) { Log.Info("sites vpn: blocked by guard"); return; }
         s.SitesVpnCountry = country ?? "";
         if (on)
         {

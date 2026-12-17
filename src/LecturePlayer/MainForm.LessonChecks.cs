@@ -111,6 +111,8 @@ internal sealed partial class MainForm
             Check(s2.ShelfId != null && s2.ShelfId != s1.ShelfId && _library.Shelves.First(x => x.Id == s2.ShelfId).ParentId == clsShelf.Id, "second lesson: its own shelf in the class shelf");
 
             // ---------- تبويب «الحصص»: المجموعة ← الحصة ← كل محتواها ----------
+            // سبورة الحصة مفتوحة فالقائمة الجانبية مطوية لها: زر «الحصص» يظهرها أولًا (كما يفعل _segLessons وقائمة «المكتبة: الحصص»)
+            if (_split.Panel2Collapsed) ToggleSidePanel();
             ShowLessonsView();
             Check(_lessonsMode && _lessonsCard.Visible && !_shelfCard.Visible && !_treeCard.Visible && _segLessons!.Style == PillStyle.Primary && _segBooks!.Style != PillStyle.Primary, "lessons view shown");
             var clsNode = _lessonsTree.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.Tag == cls);
