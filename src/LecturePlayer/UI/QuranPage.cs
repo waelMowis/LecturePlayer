@@ -118,7 +118,10 @@ internal sealed partial class QuranPage : Panel
     /// <summary>بعد المزامنة: لو وصل مكان أحدث من جهاز آخر والمصحف ظاهر ولم يتحرك القارئ منذ فتحه، يُفتح عليه.</summary>
     internal void AfterSync()
     {
-        if (!Visible || _movedSinceRender || _mOn) return;
+        if (!Visible) return;
+        MigrateMark();
+        RefreshMarks();   // علامات أُضيفت أو حُذفت على جهاز آخر
+        if (_movedSinceRender || _mOn) return;
         var q = _h.Quran();
         if (q != null && _h.Log() is { } log && log.QuranPageUpdatedUtc > _posStamp) OpenAtSaved(q, log);
     }
@@ -187,7 +190,7 @@ internal sealed partial class QuranPage : Panel
         if (_h.Log() is { } log)
         {
             if (read) log.AddPages(_h.Today(), _h.Device, 1);
-            log.SetQuranPage(page, DateTime.UtcNow, at?.Sura ?? 0, at?.Aya ?? 0);
+            log.SetQuranPage(page, DateTime.UtcNow, at?.Sura ?? 0, at?.Aya ?? 0, _h.Device);
             _h.Save();
             _posStamp = log.QuranPageUpdatedUtc;
         }
@@ -200,7 +203,7 @@ internal sealed partial class QuranPage : Panel
     {
         if (_h.Log() is not { } log) return;
         if (log.QuranPage == page && log.ReadSura == sura && log.ReadAya == aya) return;
-        log.SetQuranPage(page, DateTime.UtcNow, sura, aya);
+        log.SetQuranPage(page, DateTime.UtcNow, sura, aya, _h.Device);
         _h.Save();
         _posStamp = log.QuranPageUpdatedUtc;
     }
@@ -224,9 +227,10 @@ internal sealed partial class QuranPage : Panel
         _shown = ayahs.Select(x => (x.Sura, x.Aya)).ToHashSet();
         if (!MuallimActive) ResetMuallimRange(ayahs);
         string? playId = PlayingAyah is { } pl && _shown.Contains(pl) ? $"a{pl.Sura}_{pl.Aya}" : null;
-        HtmlForTest = BuildHtml(q, ayahs, sura > 0 ? null : page, log?.MarkSura ?? 0, log?.MarkAya ?? 0,
+        MigrateMark();
+        HtmlForTest = BuildHtml(q, ayahs, sura > 0 ? null : page, 0, 0,
             markSura is int s && markAya is int a ? $"a{s}_{a}" : playId, sura > 0 ? q : null, Light, playId, _mOn ? PlayerJson() : null, BarJson(),
-            top: top && markSura != null);
+            top: top && markSura != null, marks: MarkedAyahs(), theme: ReaderKey, marksPanel: _bmOn ? MarksJson() : null);
         if (_scrolling) SetScrolling(false);
         Navigate();
     }
@@ -314,17 +318,29 @@ internal sealed partial class QuranPage : Panel
                 if (_h.Log() is { } log)
                 {
                     log.SetMark(s, a, DateTime.UtcNow);
-                    if (_h.Quran() is { } q) log.SetQuranPage(q.PageOf(s, a), DateTime.UtcNow, s, a);
+                    if (_h.Quran() is { } q) log.SetQuranPage(q.PageOf(s, a), DateTime.UtcNow, s, a, _h.Device);
                     _h.Save();
                     _posStamp = log.QuranPageUpdatedUtc;
                 }
                 _movedSinceRender = true;
-                Exec($"masarMark('a{s}_{a}')");
-                UpdateBars();
+                MigrateMark();   // «وقفت هنا» (من إصدار أو فحص قديم) علامة في القائمة
+                RefreshMarks();
                 if (_mOn) MuallimStartAt(s, a);
                 break;
             case "m" when parts.Length >= 2:
                 HandleMuallimMessage(parts);
+                break;
+            case "bm" when parts.Length >= 2:
+                HandleMarksMessage(parts);
+                break;
+            case "am" when parts.Length >= 2:
+                HandleAyahMenu(parts);
+                break;
+            case "play" when parts.Length == 3 && int.TryParse(parts[1], out int ls) && int.TryParse(parts[2], out int la):
+                // لوحة المصحف المعلم مفتوحة: الضغط على آية يبدأ التلاوة منها (كما كان)
+                _movedSinceRender = true;
+                if (_h.Quran() is { } lq) Remember(lq.PageOf(ls, la), ls, la);
+                if (_mOn) MuallimStartAt(ls, la);
                 break;
             case "nav" when parts.Length >= 2:
                 HandleNav(parts);
@@ -359,10 +375,11 @@ internal sealed partial class QuranPage : Panel
     /// <param name="light">لون الصفحة الفاتح (ورق المصحف) بدل الغامق.</param>
     /// <param name="playing">الآية التي يقرؤها «المصحف المعلم» الآن (تُظلَّل).</param>
     internal static string BuildHtml(Quran q, IReadOnlyList<Quran.Ayah> ayahs, int? page, int markSura, int markAya, string? target, Quran? pagesOf,
-        bool light = false, string? playing = null, string? player = null, string? bar = null, bool top = false)
+        bool light = false, string? playing = null, string? player = null, string? bar = null, bool top = false,
+        IReadOnlyCollection<(int, int)>? marks = null, string? theme = null, string? marksPanel = null)
     {
         var sb = new StringBuilder();
-        sb.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"").Append(light ? " class=\"light\"" : "").Append("><head><meta charset=\"utf-8\"><style>")
+        sb.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"").Append(light ? " class=\"light\"" : "").Append(theme is "blue" or "sepia" ? $" data-th=\"{theme}\"" : "").Append("><head><meta charset=\"utf-8\"><style>")
           .Append(FontCss())
           .Append(ThemeCss())
           .Append("html{background:var(--bg)}body{background:var(--bg);color:var(--fg);margin:0;padding:0 0 60vh}")
@@ -373,7 +390,7 @@ internal sealed partial class QuranPage : Panel
           .Append(".play{background:var(--play) !important;border-radius:6px}")
           .Append(".n{color:var(--gold);font-size:.8em}.pg{text-align:center;color:var(--muted);font-size:14px;font-family:'Segoe UI',sans-serif;margin:14px 0}")
           .Append(".pb{text-align:center;color:var(--muted);font-size:13px;font-family:'Segoe UI',sans-serif;border-top:1px dashed var(--rule);margin:16px 0 6px;padding-top:4px}")
-          .Append(BarCss).Append(PlayerCss)
+          .Append(BarCss).Append(PlayerCss).Append(MarksCss).Append(ExtraThemesCss)
           .Append("</style></head><body").Append(bar != null ? " class=\"hasbar\"" : "").Append("><div id=\"mbar\"></div><main id=\"mq\">");
         int lastPage = 0;
         foreach (var a in ayahs)
@@ -384,7 +401,7 @@ internal sealed partial class QuranPage : Panel
                 if (p != lastPage) { sb.Append("<div class=\"pb\" data-page=\"").Append(p).Append("\">صفحة ").Append(p).Append("</div>"); lastPage = p; }
             }
             if (a.Aya == 1) sb.Append("<div class=\"sura\">سورة ").Append(WebUtility.HtmlEncode(q.SuraName(a.Sura))).Append("</div>");
-            bool bm = a.Sura == markSura && a.Aya == markAya;
+            bool bm = marks != null ? marks.Contains((a.Sura, a.Aya)) : a.Sura == markSura && a.Aya == markAya;
             string text = a.Text;
             if (a.Aya == 1 && a.Sura != 1)
             {
@@ -399,9 +416,10 @@ internal sealed partial class QuranPage : Panel
         }
         if (page is int pg) sb.Append("<div class=\"pg\">").Append(pg).Append("</div>");
         if (bar != null) sb.Append("<footer class=\"qfoot\"><span data-nav=\"tanzil\">").Append(WebUtility.HtmlEncode(Quran.Attribution)).Append("</span> · <span data-nav=\"site\">اقرأها على surahquran.com</span></footer>");
-        sb.Append("</main><aside id=\"mplayer\"></aside><script>").Append(Script).Append(BarScript).Append(PlayerScript)
+        sb.Append("</main><aside id=\"mplayer\"></aside><aside id=\"mbm\"></aside><script>").Append(Script).Append(BarScript).Append(PlayerScript).Append(MarksScript)
           .Append("/*bar*/").Append(bar != null ? $"masarBar({bar});" : "").Append("/*bar*/")
           .Append("/*player*/").Append(player != null ? $"masarPlayer({player});" : "").Append("/*player*/")
+          .Append("/*marks*/").Append(marksPanel != null ? $"masarMarks({marksPanel});" : "").Append("/*marks*/")
           .Append(target != null ? $"masarGo('{target}'{(top ? ", true" : "")});" : "").Append("masarTrack();").Append("</script></body></html>");
         return sb.ToString();
     }
@@ -412,7 +430,15 @@ internal sealed partial class QuranPage : Panel
     /// </summary>
     private const string Script = """
         const post = m => { try { window.chrome.webview.postMessage(m); } catch (e) {} };
-        document.addEventListener('click', e => { const a = e.target.closest('#mq .a'); if (a) post('mark:' + a.dataset.s + ':' + a.dataset.a); });
+        // الضغط على آية: قائمة صغيرة (علامة، استماع، نسخ)؛ ولوحة المصحف المعلم مفتوحة: التلاوة من الآية مباشرة
+        document.addEventListener('click', e => {
+          if (e.target.closest('#amenu')) return;
+          const a = e.target.closest('#mq .a');
+          if (!a) { closeMenu(); return; }
+          const mp = document.getElementById('mplayer');
+          if (mp && mp.classList.contains('on') && !document.body.classList.contains('bm-pad')) post('play:' + a.dataset.s + ':' + a.dataset.a);
+          else ayahMenu(a, e.clientX, e.clientY);
+        });
         function masarMark(id) { document.querySelectorAll('.bm').forEach(x => x.classList.remove('bm')); const el = document.getElementById(id); if (el) el.classList.add('bm'); }
         // الذهاب إلى آية: الآن، ثم مرة أخرى بعد تحميل الخط (الخط يغيّر طول الأسطر فتنزاح الآية عن مكانها)
         let goId = null, goTop = false, tracking = false;
@@ -426,7 +452,7 @@ internal sealed partial class QuranPage : Panel
         window.addEventListener('scroll', () => { if (!tracking) return; clearTimeout(posT); if (Date.now() - posLast > 2000) sendPos(); else posT = setTimeout(sendPos, 500); }, { passive: true });
         function masarTrack() { const start = () => { goNow(); setTimeout(() => { shownPage = topPage(); posLast = Date.now(); tracking = true; }, 250); }; (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(start)); }
         function masarPlay(id) { document.querySelectorAll('.play').forEach(x => x.classList.remove('play')); const el = id && document.getElementById(id); if (el) { el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
-        function masarTheme(light) { document.documentElement.classList.toggle('light', !!light); }
+        function masarTheme(light, th) { document.documentElement.classList.toggle('light', !!light); if (th === 'blue' || th === 'sepia') document.documentElement.dataset.th = th; else delete document.documentElement.dataset.th; }
         let speed = 0, raf = 0, last = 0, acc = 0;
         function step(t) { if (!speed) return; if (last) { acc += speed * (t - last) / 1000; const d = Math.floor(acc); if (d >= 1) { acc -= d; window.scrollBy(0, d); } }
           last = t; const se = document.scrollingElement; if (se.scrollTop + window.innerHeight >= se.scrollHeight - 2) { masarStop(); post('stopped'); return; } raf = requestAnimationFrame(step); }
@@ -450,6 +476,29 @@ internal sealed partial class QuranPage : Panel
     }
 
     private bool Light => _h.Settings().ReaderLightFor(Theme.IsDark);
+
+    /// <summary>
+    /// ألوان صفحة المصحف: ما اختاره المستخدم بزر الفاتح/الغامق، وإلا ثيم البرنامج بألوانه الأربعة
+    /// (الأزرق والورقي لهما ألوانهما في الصفحة واللوحات).
+    /// </summary>
+    private string ReaderKey
+    {
+        get
+        {
+            var st = _h.Settings();
+            if (!(st.ReaderThemeChosen || st.ReaderLight) && Theme.Current.Key is "blue" or "sepia") return Theme.Current.Key;
+            return Light ? "light" : "dark";
+        }
+    }
+    internal string ReaderKeyForTest => ReaderKey;
+    private string ThemeCall => $"masarTheme({(Light ? "true" : "false")},'{ReaderKey}')";
+
+    /// <summary>ألوان الأزرق والورقي: الصفحة (--bg…) والشريط واللوحات (--ui…).</summary>
+    private const string ExtraThemesCss =
+        "html[data-th=\"blue\"]{--bg:#0f1d31;--fg:#dbe7f5;--gold:#e3bb72;--rule:#23406a;--hover:#1c3352;--mark:#1d4a3c;--ring:#3f8a6c;--play:#1a4a80;--muted:#93a9c4;" +
+        "--ui:#12233a;--ui2:#162a45;--uiline:#23406a;--btn:#183052;--btnh:#1f3c63;--uitext:#dbe7f5;--uimuted:#93a9c4;--acc:#e3bb72;--accfg:#0b1626;--accsoft:rgba(227,187,114,.16);--shadow:0 1px 0 rgba(255,255,255,.03),0 6px 18px rgba(0,0,0,.35)}" +
+        "html[data-th=\"sepia\"]{--bg:#fbf6ea;--fg:#2e2618;--gold:#8a5a1c;--rule:#d6c8a8;--hover:#ece2c9;--mark:#e4efd9;--ring:#8fb47a;--play:#ead6b0;--muted:#6b5f4b;" +
+        "--ui:#f2e9d4;--ui2:#fbf6ea;--uiline:#d6c8a8;--btn:#fbf6ea;--btnh:#ece2c9;--uitext:#2e2618;--uimuted:#6b5f4b;--acc:#8a5a1c;--accfg:#ffffff;--accsoft:rgba(138,90,28,.13);--shadow:0 1px 0 rgba(0,0,0,.02),0 4px 14px rgba(80,60,20,.10)}";
     internal bool LightForTest => Light;
     internal void ToggleThemeForTest() => ToggleTheme();
 
@@ -459,11 +508,11 @@ internal sealed partial class QuranPage : Panel
         _h.Settings().ReaderThemeChosen = true;
         _h.SaveSettings();
         ApplyTheme();
-        Exec($"masarTheme({(Light ? "true" : "false")})");
+        Exec(ThemeCall);
         UpdateBars();
         var q = _h.Quran();
         if (q != null && HtmlForTest.Length > 0)
-            HtmlForTest = HtmlForTest.Replace("<html lang=\"ar\" dir=\"rtl\" class=\"light\">", "<html lang=\"ar\" dir=\"rtl\">")
+            HtmlForTest = System.Text.RegularExpressions.Regex.Replace(HtmlForTest, "^(<!DOCTYPE html>)<html[^>]*>", "$1<html lang=\"ar\" dir=\"rtl\">")
                                      .Replace("<html lang=\"ar\" dir=\"rtl\">", Light ? "<html lang=\"ar\" dir=\"rtl\" class=\"light\">" : "<html lang=\"ar\" dir=\"rtl\">");
     }
 
@@ -471,7 +520,7 @@ internal sealed partial class QuranPage : Panel
     internal void SyncAppTheme()
     {
         ApplyTheme();
-        try { Exec($"masarTheme({(Light ? "true" : "false")})"); } catch { }
+        try { Exec(ThemeCall); } catch { }
         UpdateBars();
     }
 
@@ -479,9 +528,18 @@ internal sealed partial class QuranPage : Panel
     private void ApplyTheme()
     {
         var c = ReaderTheme.For(Light);
-        BackColor = _empty.BackColor = c.Back;
+        string key = ReaderKey;
+        BackColor = _empty.BackColor = key switch { "blue" => Color.FromArgb(11, 22, 38), "sepia" => Color.FromArgb(230, 220, 198), _ => c.Back };
         _empty.ForeColor = c.Muted;
-        try { _web.DefaultBackgroundColor = Light ? ReaderTheme.Light.Card : Color.FromArgb(27, 27, 29); } catch { }
+        try
+        {
+            _web.DefaultBackgroundColor = key switch
+            {
+                "blue" => Color.FromArgb(15, 29, 49), "sepia" => Color.FromArgb(251, 246, 234),
+                _ => Light ? ReaderTheme.Light.Card : Color.FromArgb(27, 27, 29),
+            };
+        }
+        catch { }
         Invalidate(true);
     }
 
@@ -491,10 +549,15 @@ internal sealed partial class QuranPage : Panel
     private static string FontCss()
     {
         if (_fontCss != null) return _fontCss;
-        using var s = typeof(QuranPage).Assembly.GetManifestResourceStream("AmiriQuran.ttf");
-        if (s == null) return _fontCss = "";
-        using var ms = new MemoryStream();
-        s.CopyTo(ms);
-        return _fontCss = "@font-face{font-family:'AmiriQuranMasar';src:url(data:font/ttf;base64," + Convert.ToBase64String(ms.ToArray()) + ") format('truetype')}";
+        static string Face(string resource, string family)
+        {
+            using var s = typeof(QuranPage).Assembly.GetManifestResourceStream(resource);
+            if (s == null) return "";
+            using var ms = new MemoryStream();
+            s.CopyTo(ms);
+            return "@font-face{font-family:'" + family + "';src:url(data:font/ttf;base64," + Convert.ToBase64String(ms.ToArray()) + ") format('truetype')}";
+        }
+        // نص المصحف بخط Amiri Quran، والشريط واللوحات بخط Readex Pro (خط واجهات «مسار»)
+        return _fontCss = Face("AmiriQuran.ttf", "AmiriQuranMasar") + Face("ReadexPro.ttf", "Readex Pro");
     }
 }

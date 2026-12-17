@@ -177,6 +177,116 @@ internal sealed partial class MainForm
             finally { GoogleFake.Uninstall(); }
         });
 
+        A("I-36", "علامات التوقف (البيانات): إضافة وتسمية وحذف، والدمج بين جهازين (الأحدث لكل علامة، والمحذوفة لا تعود)، و«وقفت هنا» القديمة تصير علامة مرة واحدة، والنص المنسوخ كما في المصحف", () =>
+        {
+            var a = new IbadaLog();
+            var b1 = a.AddBookmark(3, 92, "أ", t0);
+            var b2 = a.AddBookmark(18, 1, "أ", t0.AddMinutes(1));
+            if (b1.Color == b2.Color || a.LiveBookmarks.First().Id != b2.Id) return "اللون أو الترتيب (الأحدث أولًا)";
+            var b = IbadaLog.Deserialize(IbadaLog.Serialize(a));
+            a.RenameBookmark(b1.Id, "  ورد الفجر  ", "أ", t0.AddMinutes(5));
+            b.DeleteBookmark(b1.Id, t0.AddMinutes(3));               // حذف أقدم من التسمية: التسمية تكسب
+            b.DeleteBookmark(b2.Id, t0.AddMinutes(6));               // حذف أحدث: لا تعود
+            var b3 = b.AddBookmark(67, 1, "ب", t0.AddMinutes(7));
+            var ab = IbadaLog.Deserialize(IbadaLog.Serialize(a)); ab.Merge(b);
+            var ba = IbadaLog.Deserialize(IbadaLog.Serialize(b)); ba.Merge(a);
+            foreach (var (n, l) in new[] { ("أ←ب", ab), ("ب←أ", ba) })
+            {
+                var live = l.LiveBookmarks.ToList();
+                if (live.Count != 2 || live.All(x => x.Id != b1.Id) || live.All(x => x.Id != b3.Id)) return $"{n}: {string.Join(",", live.Select(x => x.Sura + ":" + x.Aya))}";
+                if (l.Bookmark(b1.Id)!.Name != "ورد الفجر") return n + ": الاسم";
+                if (l.Bookmark(b2.Id) != null) return n + ": المحذوفة عادت";
+            }
+            string once = IbadaLog.Serialize(ab); ab.Merge(b); ab.Merge(a);
+            if (IbadaLog.Serialize(ab) != once) return "الدمج المتكرر غيّر السجل";
+            // «وقفت هنا» القديمة
+            var old = new IbadaLog(); old.SetMark(2, 255, t0);
+            if (!old.MigrateLegacyMark() || old.MigrateLegacyMark()) return "النقل مرة واحدة";
+            if (old.Bookmark(IbadaLog.LegacyMarkId) is not { Sura: 2, Aya: 255, Name: "وقفت هنا" }) return "العلامة المنقولة";
+            old.SetMark(2, 256, t0.AddMinutes(1));   // إصدار قديم على جهاز آخر حرّكها
+            if (!old.MigrateLegacyMark() || old.Bookmark(IbadaLog.LegacyMarkId)!.Aya != 256) return "لم تتبع العلامة القديمة";
+            old.DeleteBookmark(IbadaLog.LegacyMarkId, t0.AddMinutes(2));
+            if (old.MigrateLegacyMark() || old.LiveBookmarks.Any()) return "عادت بعد حذفها";
+            if (QuranPage.Ago(t0, t0.AddSeconds(20)) != "الآن" || QuranPage.Ago(t0, t0.AddMinutes(2)) != "قبل دقيقتين" || QuranPage.Ago(t0, t0.AddMinutes(5)) != "قبل ٥ دقائق") return "الوقت";
+            var real = Quran.Current;
+            if (real == null) return null;
+            if (!QuranPage.AyahForCopy(real, 2, 255).StartsWith(real.Page(42).First(x => x.Sura == 2 && x.Aya == 255).Text + " ﴿٢٥٥﴾", StringComparison.Ordinal)) return "النسخ: آية الكرسي";
+            string ya = QuranPage.AyahForCopy(real, 36, 1);
+            if (ya.Contains("ٱللَّهِ") || !ya.Contains("[سورة يس: ١]")) return "النسخ: البسملة ليست من الآية الأولى، أو اسم السورة";
+            string kahf1 = Quran.SplitBasmala(real.Page(real.PageOf(18, 1)).First(x => x.Sura == 18 && x.Aya == 1).Text).Remainder;
+            return QuranPage.Snippet(real, 18, 1) == string.Join(' ', kahf1.Split(' ').Take(7)) + " …" ? null : "أول كلمات الكهف: " + QuranPage.Snippet(real, 18, 1);
+        });
+
+        var oldQ2 = Quran.ForTest; var oldAcc2 = _settings.Account; var oldTheme = ThemeManager.Choice;
+        var oldChosen = _settings.Ibada.ReaderThemeChosen; var oldLight = _settings.Ibada.ReaderLight; var oldMode2 = _settings.Ibada.QuranMode;
+        string logBackup2 = LocalIbadaLogPath + ".before-marks-test";
+        try
+        {
+            Quran.ForTest = null;
+            _settings.Account = null;
+            if (File.Exists(LocalIbadaLogPath)) File.Move(LocalIbadaLogPath, logBackup2, overwrite: true);
+            _ibadaLog = null;
+            _settings.Ibada.ReaderThemeChosen = false; _settings.Ibada.ReaderLight = false; _settings.Ibada.QuranMode = "page";
+
+            A("I-37", "علامات التوقف في WebView2: زر «العلامات» يفتح اللوحة بآخر مكان وعلاماتك، والضغط على آية يفتح قائمتها فتضيف علامة، والحذف من اللوحة، والأربعة ثيمات", () =>
+            {
+                var log = IbadaLogNow()!;
+                var now = DateTime.UtcNow;
+                log.SetQuranPage(62, now.AddMinutes(-2), 3, 92, Storage.DeviceName);
+                log.AddBookmark(3, 92, Storage.DeviceName, now.AddMinutes(-2));
+                var fajr = log.AddBookmark(3, 190, "لابتوب البيت", now.AddDays(-1)); log.RenameBookmark(fajr.Id, "ورد الفجر", "لابتوب البيت", now.AddDays(-1));
+                var kahf = log.AddBookmark(18, 1, "الجوال", now.AddDays(-4)); log.RenameBookmark(kahf.Id, "الكهف يوم الجمعة", "الجوال", now.AddDays(-4));
+                SaveIbadaLog();
+                _quranPage?.ForgetRenderForTest();
+                ShowIbada("quran");
+                var page = _quranPage!;
+                string Js(string js) { var t = page.WebForTest.CoreWebView2.ExecuteScriptAsync(js); return Until(() => t.IsCompleted, 5000) && t.IsCompletedSuccessfully ? t.Result : ""; }
+                try
+                {
+                    if (!Until(() => page.ReadyForTest, 30_000)) return "WebView2 لم يجهز";
+                    if (page.PageForTest != 62) return "لم يفتح على آخر مكان: " + page.PageForTest;
+                    if (!Until(() => Js("document.querySelectorAll('#mq .a.bm').length") == "1", 8000)) return "تظليل العلامة في الصفحة";
+                    Js("document.querySelector('#mbar [data-nav=marks]').click()");
+                    if (!Until(() => page.MarksOpenForTest && Js("document.querySelectorAll('#mbm .bm-row').length") == "3", 8000)) return "اللوحة لم تُفتح بالعلامات الثلاث: " + Js("document.querySelectorAll('#mbm .bm-row').length");
+                    if (!Js("document.querySelector('#mbm .bm-last').textContent").Contains("آل عمران ٩٢")) return "آخر مكان في اللوحة";
+                    Until(() => false, 600);
+                    foreach (var p in Palette.All)
+                    {
+                        ThemeManager.Apply(p.Key);
+                        Until(() => false, 500);
+                        SaveSmokeShot(_ibadaView!, "quran-marks-" + p.Key);
+                    }
+                    ThemeManager.Apply("light");
+                    // قائمة الآية ← «ضع علامة هنا»
+                    Js("(() => { const a = document.getElementById('a3_95'); const r = a.getClientRects()[0]; a.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 20, clientY: r.top + 10 })); })()");
+                    if (!Until(() => Js("!!document.getElementById('amenu')") == "true", 5000)) return "قائمة الآية لم تظهر";
+                    Until(() => false, 300);
+                    SaveSmokeShot(_ibadaView!, "quran-ayah-menu");
+                    Js("document.querySelector('#amenu [data-am=add]').click()");
+                    if (!Until(() => IbadaLogNow()!.LiveBookmarks.Any(x => x.Sura == 3 && x.Aya == 95), 5000)) return "لم تُضف العلامة من القائمة";
+                    if (!Until(() => Js("document.querySelectorAll('#mbm .bm-row').length") == "4" && Js("document.querySelectorAll('#mq .a.bm').length") == "2", 5000)) return "اللوحة أو التظليل بعد الإضافة";
+                    if (IbadaLog.Load(LocalIbadaLogPath).LiveBookmarks.Count() != 4) return "لم تُحفظ في الملف (فلا تتزامن)";
+                    // الحذف
+                    Js($"document.querySelector('#mbm .bm-row[data-id=\"{kahf.Id}\"] [data-bm=del]').click()");
+                    if (!Until(() => Js("document.querySelectorAll('#mbm .bm-row').length") == "3", 5000)) return "الحذف من اللوحة";
+                    // الإغلاق
+                    Js("document.querySelector('#mbm [data-bm=close]').click()");
+                    return Until(() => !page.MarksOpenForTest && Js("document.getElementById('mbm').className") == "\"\"", 5000) ? null : "الإغلاق";
+                }
+                finally { ThemeManager.Apply(oldTheme); if (page.MarksOpenForTest) page.ToggleMarksForTest(); HideIbadaView(); }
+            });
+        }
+        finally
+        {
+            HideIbadaView();
+            Quran.ForTest = oldQ2; _settings.Account = oldAcc2;
+            _settings.Ibada.ReaderThemeChosen = oldChosen; _settings.Ibada.ReaderLight = oldLight; _settings.Ibada.QuranMode = oldMode2;
+            _ibadaLog = null;
+            try { _quranPage?.ForgetRenderForTest(); } catch { }
+            try { File.Delete(LocalIbadaLogPath); } catch { }
+            if (File.Exists(logBackup2)) File.Move(logBackup2, LocalIbadaLogPath, overwrite: true);
+        }
+
         A("I-35", "البسملة منفصلة فوق كل سورة (عدا الفاتحة والتوبة) بلا حرف ناقص، ومنها التين والقدر (بِّسْمِ في نص Tanzil)", () =>
         {
             var old = Quran.ForTest; Quran.ForTest = null;
