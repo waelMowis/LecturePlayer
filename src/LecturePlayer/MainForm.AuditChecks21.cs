@@ -94,6 +94,7 @@ internal sealed partial class MainForm
                 if (page == null) return "لم تُفتح";
                 try
                 {
+                    page.Go(2);   // العلامة على آية في الصفحة المعروضة (فحوص سابقة تركت المصحف على الصفحة الأخيرة)
                     page.HandleMessage("mark:2:1");
                     var log = IbadaLog.Load(LocalIbadaLogPath);
                     if (log.MarkSura != 2 || log.MarkAya != 1 || log.QuranPage != 2) return $"السجل {log.MarkSura}:{log.MarkAya} ص{log.QuranPage}";
