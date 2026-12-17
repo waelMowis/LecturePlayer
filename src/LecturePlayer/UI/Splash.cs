@@ -26,6 +26,7 @@ internal sealed class Splash : Form
     /// <summary>للفحص: الوقت المثبّت للرسم (null = الساعة الحقيقية).</summary>
     internal int? FixedTimeForTest;
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string Status { get; set; } = "يجهّز مكتبتك…";
 
     public Splash(string version)
