@@ -582,6 +582,8 @@ public sealed class CourseLibrary
     public List<SiteGroup> SiteGroups { get; set; } = new();
     /// <summary>مواقع أوقف المستخدم فيها مانع الإعلانات (النطاق ← الحالة ووقتها). الأحدث يغلب لكل نطاق عند الدمج؛ الإلغاء يبقى سجلًا بـ Allow=false.</summary>
     public Dictionary<string, AdAllowEntry> AdAllow { get; set; } = new();
+    /// <summary>إذن ولي الأمر للـVPN (null = لم يُضبط على أي جهاز). الأحدث يغلب عند الدمج.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BrowserGuard? Guard { get; set; }
 
     /// <summary>«الكتب»: الرفوف بالترتيب (كل رف ممكن يبقى جوه رف تاني).</summary>
     public List<Shelf> Shelves { get; set; } = new();
@@ -1148,6 +1150,10 @@ public sealed class AppSettings
     public int SitesWarpPort { get; set; } = 40000;
     /// <summary>DNS آمن (DNS عبر HTTPS) لمتصفح المواقع.</summary>
     public bool SitesSecureDns { get; set; } = true;
+    /// <summary>إذن ولي الأمر للـVPN على هذا الجهاز (نسخة منه في المكتبة تصل لأجهزة الحساب).</summary>
+    public BrowserGuard Guard { get; set; } = new();
+    /// <summary>بعد خمس محاولات رمز خاطئة: لا محاولة قبل هذا الوقت.</summary>
+    public DateTime? GuardLockUntilUtc { get; set; }
     /// <summary>نُقلت جلسات الدخول من ملف «sites» القديم (داخل بيئة البرنامج المشتركة) إلى بيئة المواقع المستقلة.</summary>
     public bool SitesProfileMoved { get; set; }
 

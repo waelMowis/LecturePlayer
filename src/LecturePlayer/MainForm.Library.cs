@@ -148,7 +148,8 @@ internal sealed partial class MainForm
         RememberLibraryStamp(path);
         if (lib != null && _library.LessonOf == null) Storage.BackupIfDue(path);
         MigrateLessonsIfNeeded();   // حصص الإصدارات السابقة: إلى «مكتبة الحصص» مرة واحدة
-        try { PullSharedAudioFx(); } catch (Exception ex) { Log.Error("fx shared settings", ex); }   // المؤثرات كما ضُبطت على جهاز آخر
+        try { PullSharedAudioFx(); } catch (Exception ex) { Log.Error("fx shared settings", ex); }
+        try { PullGuard(); } catch (Exception ex) { Log.Error("browser guard pull", ex); }   // إذن ولي الأمر للـVPN   // المؤثرات كما ضُبطت على جهاز آخر
         Log.Info($"library loaded: {path} ({_library.Courses.Count} courses)");
 
         // مكتبة حصة مستلَمة لا تُتذكَّر أبدًا كمكتبتك (لا «آخر مكتبة» ولا «الأخيرة»)
@@ -481,6 +482,7 @@ internal sealed partial class MainForm
         _libraryLength = length;
         // المؤثرات كما ضُبطت على جهاز آخر (بعد انتهاء الحفظ الجاري، على خيط الواجهة)
         if (remote.AudioFx != null) Ui(() => { try { PullSharedAudioFx(); } catch (Exception ex) { Log.Error("fx shared settings", ex); } });
+        if (remote.Guard != null) Ui(() => { try { PullGuard(); } catch (Exception ex) { Log.Error("browser guard pull", ex); } });
         // عنصر مفتوح الآن حذفه الجهاز الآخر: يُغلق
         if (_currentVideo != null && !TempPlaying && _library.FindGroupOf(_currentVideo) == null) StopPlaybackCore(clearCurrent: true);   // المقطع المؤقت ليس من المكتبة أصلًا: لا يغلقه دمج
         if (_currentBook != null && !_library.Books.Contains(_currentBook)) CloseReader(showHome: true);

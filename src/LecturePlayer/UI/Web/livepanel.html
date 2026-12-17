@@ -33,10 +33,18 @@ button{font:inherit;cursor:pointer;color:inherit}
 .seg button:hover{color:var(--th-strong)}
 .seg button.on{background:var(--th-accent);color:#fff}
 .seg em{font-style:normal;font-size:11px}
+.seg button{overflow:hidden;text-overflow:ellipsis}
+.seg i{font-style:normal}
+.seg .ls,.foot .ls{display:none}
+/* اللوحة الضيقة (أقل عرض 240): الأزرار تصغر بدل أن تخرج عن الإطار */
+@media (max-width:360px){.seg i{display:none}.seg button{gap:3px;padding:0 2px}}
+@media (max-width:330px){.shead .lbl{display:none}.shead .gbtn{padding:0 8px}.foot .lf{display:none}.foot .ls{display:inline}}
+@media (max-width:290px){.seg .lf{display:none}.seg .ls{display:inline}.seg button{font-size:12px}.chips button{padding:0 9px}}
 .search{height:34px;border-radius:10px;background:var(--th-input);border:1px solid var(--th-input-border);display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--th-muted);font-size:13px;white-space:nowrap;flex:none}
 .search:focus-within{border-color:var(--th-accent);box-shadow:0 0 0 3px var(--tint)}
 .search input{flex:1;background:transparent;border:0;outline:0;color:var(--th-strong);font:inherit;height:100%;user-select:text}
 .search input::placeholder{color:var(--th-muted)}
+.search input{text-overflow:ellipsis}
 .search kbd{font:11px "Readex Pro",Tahoma,sans-serif;color:var(--th-muted);border:1px solid var(--th-border);border-radius:5px;padding:0 5px}
 .chips{display:flex;gap:6px;flex:none}
 .chips button{height:28px;padding:0 12px;border-radius:14px;border:1px solid var(--th-border);background:none;font-size:12.5px;color:var(--th-text);white-space:nowrap}
@@ -137,8 +145,8 @@ function card(it, opt) {
 
 function mainView() {
   const q = (typed != null ? typed : S.q) || '';
-  const tabs = [['fav', '⭐ المفضلة', S.fav.length], ['recent', '🕘 الأخيرة', 0], ['all', '🌍 كل القنوات', 0]]
-    .map(([k, t, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${t}${c ? ` <em>${c}</em>` : ''}</button>`).join('');
+  const tabs = [['fav', '⭐', 'المفضلة', '', S.fav.length], ['recent', '🕘', 'الأخيرة', '', 0], ['all', '🌍', 'كل القنوات', 'الكل', 0]]
+    .map(([k, i, t, sh, c]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}" title="${t}"><i>${i}</i><span class="lf">${t}</span><span class="ls">${sh || t}</span>${c ? `<em>${c}</em>` : ''}</button>`).join('');
   const kinds = [['', 'الكل'], ['radio', '📻 راديو'], ['tv', '📺 تلفزيون']]
     .map(([k, t]) => `<button data-kind="${k}" class="${(S.kind || '') === k ? 'on' : ''}">${t}</button>`).join('');
   const opts = (arr, v) => (arr || []).map(([c, n]) => `<option value="${esc(c)}"${c === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -158,7 +166,7 @@ function mainView() {
   else if (!q && S.tab === 'all' && S.allStatus) list += `<div class="empty">${esc(S.allStatus)}</div>`;
   if (q && S.more > 0) list += `<div class="empty">و${S.more} نتيجة أخرى</div>`;
   return `
-    <div class="shead"><span class="ttl">📻 القنوات</span><div class="sp"></div><button class="gbtn" data-a="library">📚 المكتبة</button><button class="gbtn" data-a="hide" title="إخفاء القائمة (F6)">إخفاء ›</button></div>
+    <div class="shead"><span class="ttl">📻 القنوات</span><div class="sp"></div><button class="gbtn" data-a="library" title="المكتبة">📚<span class="lbl"> المكتبة</span></button><button class="gbtn" data-a="hide" title="إخفاء القائمة (F6)"><span class="lbl">إخفاء </span>›</button></div>
     <div class="seg">${tabs}</div>
     <div class="chips">${kinds}</div>
     ${S.tab === 'all' ? `<div class="sels"><select id="country" title="البلد">${opts(F.countries, F.country)}</select><select id="genre" title="التصنيف">${opts(F.genres, F.genre)}</select></div>` : ''}
@@ -166,7 +174,7 @@ function mainView() {
     ${S.tip && !q ? `<div class="tipbox">${esc(S.tip)}</div>` : ''}
     <div class="list" id="list">${list}</div>
     <div class="hint"><span>ضغطة واحدة تشغّل · القناة السابقة <b>PageUp</b> · التالية <b>PageDown</b></span></div>
-    <div class="foot"><button class="gbtn" data-a="addlink">＋ قناة برابط…</button><button class="gbtn" data-a="import">استيراد ملف قنوات…</button></div>`;
+    <div class="foot"><button class="gbtn" data-a="addlink">＋ قناة برابط…</button><button class="gbtn" data-a="import" title="استيراد ملف قنوات…"><span class="lf">استيراد ملف قنوات…</span><span class="ls">استيراد…</span></button></div>`;
 }
 
 function render() {

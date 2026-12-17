@@ -230,6 +230,7 @@ internal sealed partial class MainForm
             case "add": AddSiteDialog(); break;
             case "import": ImportBrowserBookmarks(); break;
             case "groups": ShowSiteGroupsMenu(Cursor.Position); break;
+            case "gmenu": ShowSiteGroupMenu(S("g"), Cursor.Position); break;
             case "library":
                 CloseSitesPanel();
                 if (LivePanelShown) { _libraryPeek = true; SyncLivePanel(); }
@@ -438,37 +439,139 @@ internal sealed partial class MainForm
             int count = _library.Sites.Count(s => s.GroupId != null && tree.Contains(s.GroupId));
             var sub = SubMenu(new string(' ', SiteGroupDepth(g) * 4) + $"●  {g.Name}  ({count})");
             sub.ForeColor = ColorTranslator.FromHtml(g.Color);
-            sub.DropDownItems.Add(Item("إعادة تسمية…", () => RenameSiteGroup(g)));
-            sub.DropDownItems.Add(Item("+  مجموعة فرعية بداخلها…", () => NewSubGroup(g)));
-            var into = SubMenu("انقل داخل");
-            var top = Item("(في الأعلى)", () => MoveSiteGroupInto(g, null));
-            top.Checked = SiteGroupParent(g) == null;
-            into.DropDownItems.Add(top);
-            foreach (var other in groups.Where(o => !tree.Contains(o.Id)))
-            {
-                var o2 = other;
-                var it = Item(SiteGroupPath(o2), () => MoveSiteGroupInto(g, o2));
-                it.Checked = SiteGroupParent(g) == o2.Id;
-                into.DropDownItems.Add(it);
-            }
-            sub.DropDownItems.Add(into);
-            var colors = SubMenu("اللون");
-            foreach (var (hex, cname) in GroupColorNames)
-            {
-                var ci = Item("●  " + cname, () => SetSiteGroupColor(g, hex));
-                ci.ForeColor = ColorTranslator.FromHtml(hex);
-                ci.Checked = string.Equals(g.Color, hex, StringComparison.OrdinalIgnoreCase);
-                colors.DropDownItems.Add(ci);
-            }
-            sub.DropDownItems.Add(colors);
-            var up = Item("انقل لأعلى", () => MoveSiteGroup(g, -1)); up.Enabled = idx > 0; sub.DropDownItems.Add(up);
-            var down = Item("انقل لأسفل", () => MoveSiteGroup(g, 1)); down.Enabled = idx < groups.Count - 1; sub.DropDownItems.Add(down);
-            sub.DropDownItems.Add(new ToolStripSeparator());
-            sub.DropDownItems.Add(Item("حذف المجموعة…", () => DeleteSiteGroup(g)));
+            foreach (var it in SiteGroupMenuItems(g, groups, idx)) sub.DropDownItems.Add(it);
             menu.Items.Add(sub);
         }
         menu.Closed += (_, _) => BeginInvoke(() => menu.Dispose());
         menu.Show(screen);
+    }
+
+    /// <summary>أوامر مجموعة واحدة: من «المجموعات» ومن الزر الأيمن على عنوانها في اللوحة.</summary>
+    private List<ToolStripItem> SiteGroupMenuItems(SiteGroup g, List<SiteGroup> groups, int idx)
+    {
+        var list = new List<ToolStripItem>();
+        var tree = SiteGroupSubtree(g);
+        list.Add(Item("إعادة تسمية…", () => RenameSiteGroup(g)));
+        list.Add(Item("+  مجموعة فرعية بداخلها…", () => NewSubGroup(g)));
+        list.Add(Item("+  أضف موقعًا إليها…", () => AddSiteDialogInGroup(g)));
+        var into = SubMenu("انقل داخل");
+        var top = Item("(في الأعلى)", () => MoveSiteGroupInto(g, null));
+        top.Checked = SiteGroupParent(g) == null;
+        into.DropDownItems.Add(top);
+        foreach (var other in groups.Where(o => !tree.Contains(o.Id)))
+        {
+            var o2 = other;
+            var it = Item(SiteGroupPath(o2), () => MoveSiteGroupInto(g, o2));
+            it.Checked = SiteGroupParent(g) == o2.Id;
+            into.DropDownItems.Add(it);
+        }
+        list.Add(into);
+        var colors = SubMenu("اللون");
+        foreach (var (hex, cname) in GroupColorNames)
+        {
+            var ci = Item("●  " + cname, () => SetSiteGroupColor(g, hex));
+            ci.ForeColor = ColorTranslator.FromHtml(hex);
+            ci.Checked = string.Equals(g.Color, hex, StringComparison.OrdinalIgnoreCase);
+            colors.DropDownItems.Add(ci);
+        }
+        list.Add(colors);
+        var up = Item("انقل لأعلى", () => MoveSiteGroup(g, -1)); up.Enabled = idx > 0; list.Add(up);
+        var down = Item("انقل لأسفل", () => MoveSiteGroup(g, 1)); down.Enabled = idx < groups.Count - 1; list.Add(down);
+        list.Add(new ToolStripSeparator());
+        list.Add(Item("حذف المجموعة فقط (تبقى مواقعها)…", () => DeleteSiteGroup(g)));
+        int all = _library.Sites.Count(x => x.GroupId != null && tree.Contains(x.GroupId));
+        var delAll = Item($"حذف المجموعة بكل ما فيها ({all} موقعًا)…", () => DeleteSiteGroupDeep(g));
+        delAll.ForeColor = Theme.Danger;
+        list.Add(delAll);
+        return list;
+    }
+
+    /// <summary>الزر الأيمن على عنوان مجموعة في اللوحة («بلا مجموعة» = id فارغ).</summary>
+    internal void ShowSiteGroupMenu(string id, Point screen)
+    {
+        var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
+        if (id.Length == 0)
+        {
+            int n = _library.Sites.Count(x => x.GroupId == null || !_library.SiteGroups.Any(g => g.Id == x.GroupId));
+            menu.Items.Add(Item("+  أضف موقعًا…", () => AddSiteDialog()));
+            menu.Items.Add(Item("+  مجموعة جديدة…", () => NewSiteGroupDialog()));
+            menu.Items.Add(new ToolStripSeparator());
+            var del = Item($"حذف كل المواقع بلا مجموعة ({n})…", DeleteLooseSites);
+            del.ForeColor = Theme.Danger;
+            del.Enabled = n > 0;
+            menu.Items.Add(del);
+        }
+        else
+        {
+            var groups = OrderedSiteGroups();
+            var g = groups.FirstOrDefault(x => x.Id == id);
+            if (g == null) { menu.Dispose(); return; }
+            var cap = new ToolStripLabel("●  " + SiteGroupPath(g)) { ForeColor = ColorTranslator.FromHtml(g.Color) };
+            menu.Items.Add(cap);
+            menu.Items.Add(new ToolStripSeparator());
+            foreach (var it in SiteGroupMenuItems(g, groups, groups.IndexOf(g))) menu.Items.Add(it);
+        }
+        LastSiteMenuForTest = menu;
+        menu.Closed += (_, _) => BeginInvoke(() => { menu.Dispose(); if (LastSiteMenuForTest == menu) LastSiteMenuForTest = null; });
+        menu.Show(screen);
+    }
+
+    internal ContextMenuStrip? LastSiteMenuForTest;
+
+    /// <summary>يحذف المواقع (مع تسجيل الحذف للمزامنة) — أساس كل حذف جماعي.</summary>
+    private void RemoveSitesTracked(IEnumerable<SiteLink> sites)
+    {
+        foreach (var x in sites.ToList())
+        {
+            _library.Sites.Remove(x);
+            _deletedKeys.Add(LibrarySync.SiteKey(x));
+            _settings.SitesRecent.Remove(x.Id);
+        }
+    }
+
+    /// <summary>حذف مجموعة بمجموعاتها الفرعية وكل مواقعها (يُتراجع عنه بـ Ctrl+Z).</summary>
+    internal void DeleteSiteGroupDeep(SiteGroup g)
+    {
+        var tree = SiteGroupSubtree(g);
+        var sites = _library.Sites.Where(x => x.GroupId != null && tree.Contains(x.GroupId)).ToList();
+        int subs = tree.Count - 1;
+        string text = $"هل تريد حذف «{g.Name}» بكل ما فيها؟\n{sites.Count} موقعًا" + (subs > 0 ? $" و{subs} مجموعة فرعية" : "") + " تُحذف من كل أجهزتك.\nيمكنك التراجع بـ Ctrl+Z.";
+        if (!Dialogs.Confirm(this, text, "حذف المجموعة بكل ما فيها")) return;
+        Checkpoint("حذف مجموعة بمواقعها");
+        RemoveSitesTracked(sites);
+        foreach (var x in _library.SiteGroups.Where(x => tree.Contains(x.Id)).ToList())
+        {
+            _library.SiteGroups.Remove(x);
+            _deletedKeys.Add(LibrarySync.SiteGroupKey(x));
+            _settings.SitesCollapsed.Remove(x.Id);
+        }
+        _sitesToast = $"حُذفت «{g.Name}» و{sites.Count} موقعًا";
+        SitesChanged();
+    }
+
+    private void DeleteLooseSites()
+    {
+        var loose = _library.Sites.Where(x => x.GroupId == null || !_library.SiteGroups.Any(g => g.Id == x.GroupId)).ToList();
+        if (loose.Count == 0) return;
+        if (!Dialogs.Confirm(this, $"هل تريد حذف {loose.Count} موقعًا بلا مجموعة من كل أجهزتك؟\nيمكنك التراجع بـ Ctrl+Z.", "حذف المواقع بلا مجموعة")) return;
+        Checkpoint("حذف المواقع بلا مجموعة");
+        RemoveSitesTracked(loose);
+        _sitesToast = $"حُذف {loose.Count} موقعًا";
+        SitesChanged();
+    }
+
+    /// <summary>«احذف كل مواقعي…» من قائمة «المواقع»: كل المواقع والمجموعات (يُتراجع عنه بـ Ctrl+Z).</summary>
+    internal void DeleteAllSites()
+    {
+        int n = _library.Sites.Count, gcount = _library.SiteGroups.Count;
+        if (n == 0 && gcount == 0) { Dialogs.Info(this, "لا توجد مواقع لحذفها."); return; }
+        if (!Dialogs.Confirm(this, $"هل تريد حذف كل مواقعك ({n} موقعًا و{gcount} مجموعة) من كل أجهزتك؟\nيمكنك التراجع بـ Ctrl+Z، أو صدّرها إلى ملف قبل الحذف.", "احذف كل مواقعي")) return;
+        Checkpoint("حذف كل المواقع");
+        RemoveSitesTracked(_library.Sites);
+        foreach (var x in _library.SiteGroups.ToList()) { _library.SiteGroups.Remove(x); _deletedKeys.Add(LibrarySync.SiteGroupKey(x)); }
+        _settings.SitesCollapsed.Clear();
+        _sitesToast = $"حُذف {n} موقعًا";
+        SitesChanged();
     }
 
     private void RenameSiteGroup(SiteGroup g)
@@ -525,12 +628,14 @@ internal sealed partial class MainForm
     private object SiteDialogGroups() => OrderedSiteGroups().Select(g => new { id = g.Id, n = SiteGroupPath(g), c = g.Color }).ToList();
 
     /// <summary>«أضف موقعًا»: فارغة، أو برابط الصفحة المفتوحة واسمها («احفظ الصفحة في مواقعي»).</summary>
-    internal void AddSiteDialog(string? url = null, string? name = null, string? icon = null, bool fav = true)
+    private void AddSiteDialogInGroup(SiteGroup g) => AddSiteDialog(groupName: SiteGroupPath(g), fav: false);
+
+    internal void AddSiteDialog(string? url = null, string? name = null, string? icon = null, bool fav = true, string groupName = "")
     {
         var init = new
         {
             groups = SiteDialogGroups(),
-            dlg = new { mode = "add", url = url ?? "", name = name ?? "", title = "", groupName = "", fav, meta = url != null && !string.IsNullOrWhiteSpace(name) ? "ok" : "", icon, key = (string?)null, err = "" }
+            dlg = new { mode = "add", url = url ?? "", name = name ?? "", title = "", groupName, fav, meta = url != null && !string.IsNullOrWhiteSpace(name) ? "ok" : "", icon, key = (string?)null, err = "" }
         };
         using var dlg = new SiteDialog(init, icon);
         dlg.Validate = r => ValidateSite(r, null);
@@ -1134,6 +1239,7 @@ internal sealed partial class MainForm
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(With(Item("استورد مفضلاتك من أي متصفح…", ImportBrowserBookmarks), "import"));
         menu.DropDownItems.Add(With(Item("صدّر مواقعي إلى ملف…", ExportSites), "export"));
+        menu.DropDownItems.Add(With(Item("احذف كل مواقعي…", DeleteAllSites), "delete"));
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(With(Item("إعدادات المتصفح (مانع الإعلانات وVPN)…", OpenBrowserSettings), "shield"));
     }
@@ -1191,6 +1297,10 @@ internal sealed partial class MainForm
                 break;
             case "export":
                 g.DrawLine(pen, P(12, 15), P(12, 4)); g.DrawLines(pen, new[] { P(7, 9), P(12, 4), P(17, 9) }); g.DrawLine(pen, P(4, 20), P(20, 20));
+                break;
+            case "delete":
+                g.DrawLine(pen, P(4, 7), P(20, 7)); g.DrawLines(pen, new[] { P(9, 7), P(9, 4), P(15, 4), P(15, 7) });
+                g.DrawPolygon(pen, new[] { P(6, 7), P(18, 7), P(17, 20), P(7, 20) });
                 break;
         }
         return bmp;

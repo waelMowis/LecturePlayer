@@ -70,7 +70,7 @@ internal static class SiteWeb
     }
 
     /// <summary>عنوان البروكسي حسب الإعداد، أو null (بلا VPN).</summary>
-    public static string? ProxyFor(AppSettings s) => s.SitesVpn switch
+    public static string? ProxyFor(AppSettings s) => !GuardSession.VpnAllowed(s.Guard ??= new()) ? null : s.SitesVpn switch
     {
         "builtin" => "socks5://127.0.0.1:" + Math.Clamp(s.SitesVpnPort, 1024, 65535).ToString(System.Globalization.CultureInfo.InvariantCulture),
         // قديم (4.3.176): برنامج WARP على الجهاز في وضع البروكسي

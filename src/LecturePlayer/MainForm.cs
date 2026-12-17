@@ -1090,6 +1090,7 @@ internal sealed partial class MainForm : Form
         _menu.SizeChanged += (_, _) => FitMenuDividers();
         _menu.ItemAdded += (_, _) => FitMenuDividers();
         BuildTopBar();
+        MenuDismiss.Start();
     }
 
     private void FitMenuDividers()
@@ -1626,6 +1627,7 @@ internal sealed partial class MainForm : Form
     private void ToggleSidePanel()
     {
         if (_fullscreen) return;
+        _boardPanelCollapsed = false;   // المستخدم اختار بنفسه أثناء السبورة: لا نغيّر اختياره عند الإغلاق
         _settings.SidePanelVisible = _split.Panel2Collapsed;
         _split.Panel2Collapsed = !_settings.SidePanelVisible;
         if (_settings.SidePanelVisible) ApplySidePanelWidth(); else FixSplitPanelSize();

@@ -30,11 +30,13 @@ internal partial class MainForm
             SmokeDialogShots = true;
             try { NewBoardDialog(); } finally { SmokeDialogShots = false; }   // صورة الشباك
             SmokeBoardChoice = ("سبورة الفحص", 0, 0, 0);
+            if (_split.Panel2Collapsed) ToggleSidePanel();   // UF-08: القائمة ظاهرة قبل السبورة
             var b = NewBoardDialog();
             Check(b != null && File.Exists(b.LocalPath) && b.LocalPath.Contains(BoardsFolderName) && b.IsBoard, "board file in «سبوراتي»: " + b?.LocalPath);
             made.Add(b!);
             Check(_library.Shelves.First(s => s.Id == b!.ShelfId).Kind == BoardsShelfKind, "board shelf");
             Check(Until(() => ReaderShown && _currentBook == b && _reader!.Info?.Pages == 1, 20_000), "board opened in the reader");
+            Check(_split.Panel2Collapsed && BoardPanelCollapsedForTest, "UF-08 the side panel folds for more board space");
             Check(Until(() => Js("String(masar.inkTest().Ink.on && document.querySelectorAll('.bd-page .ink-layer').length===1)") == "true", 10_000), "pens ready on the board");
             string count = Js("""
                 (()=>{const L=document.querySelector('.bd-page .ink-layer');const R=L.getBoundingClientRect();const k=R.width/1000;
@@ -75,6 +77,7 @@ internal partial class MainForm
 
             // ---------- إعادة الفتح ----------
             GoHome();
+            Check(!_split.Panel2Collapsed && !BoardPanelCollapsedForTest, "UF-08 the side panel is back after leaving the board");
             Check(Until(() => InkStore.Count(InkStore.Load(InkStore.FileFor(_libraryPath, b.Id))) == 13, 8000), "screenshot image saved as ink");
             OpenBook(b);
             Check(Until(() => ReaderShown && _currentBook == b && _reader!.Info?.Pages == 3, 20_000), "board reopens with 3 pages");

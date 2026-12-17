@@ -27,7 +27,8 @@ internal sealed partial class MainForm
     private const int MaxNotes = 60;
     private readonly List<Note> _notes = new();
     private long _noteSeq;
-    private TopBarItem? _profileItem, _bellItem;
+    private TopBarItem? _profileItem, _bellItem, _browserItem;
+    internal TopBarItem? BrowserItemForTest => _browserItem;
     private Image? _avatar;
     private string _avatarFor = "";
     private Task? _avatarTask;
@@ -49,8 +50,12 @@ internal sealed partial class MainForm
         _bellItem = new TopBarItem { Alignment = ToolStripItemAlignment.Right, Glyph = "", Margin = new Padding(2, 0, 2, 0) };
         _bellItem.Click += (_, _) => ShowNotificationsPopup();
         // في شريط من اليمين لليسار: Alignment=Right يضعها في أقصى اليسار (الصورة أولًا ثم الجرس)
+        // «المتصفح»: يفتح آخر تبويب موقع، أو صفحة جديدة إن لم يكن مفتوحًا
+        _browserItem = new TopBarItem { Alignment = ToolStripItemAlignment.Right, Glyph = "\uE774", Margin = new Padding(2, 0, 2, 0), ToolTipText = "المتصفح (Ctrl+T صفحة جديدة)" };
+        _browserItem.Click += (_, _) => OpenBrowserFromBar();
         _menu.Items.Add(_profileItem);
         _menu.Items.Add(_bellItem);
+        _menu.Items.Add(_browserItem);
         _bellFlash.Tick += (_, _) =>
         {
             if (_bellItem == null || --_bellFlashLeft <= 0) { _bellFlash.Stop(); if (_bellItem != null) _bellItem.Highlight = false; _bellItem?.Invalidate(); return; }

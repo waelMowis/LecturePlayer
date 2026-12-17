@@ -9,8 +9,18 @@ internal static class SettingsDialog
     internal static ThemePicker? ThemePickerForTest;
     /// <summary>للفحص: بيعرض الشباك ويتحكم فيه بدل ما يستنى المستخدم.</summary>
     internal static Func<FormKit, DialogResult>? SmokeShow;
+    /// <summary>للفحص: زر «اضبط الإذن وإعدادات المتصفح…».</summary>
+    internal static Control? GuardButtonForTest;
 
-    public static bool Show(IWin32Window owner, AppSettings s)
+    /// <summary>نص إذن الـVPN الحالي (للإعدادات).</summary>
+    internal static string GuardText(BrowserGuard g) => g.Vpn switch
+    {
+        "pin" => "🔒 بإذن ولي الأمر: رمز سري أو موافقة من الجوال",
+        "off" => "⛔ ممنوع: زر VPN مخفي في المتصفح",
+        _ => "مسموح لكل من يستخدم الجهاز",
+    };
+
+    public static bool Show(IWin32Window owner, AppSettings s, Action<Form>? openBrowser = null)
     {
         using var kit = new FormKit("الإعدادات", 600);
         bool adv = s.AdvancedMode == true;
@@ -65,6 +75,16 @@ internal static class SettingsDialog
         cookies.SelectedIndex = Math.Max(0, Array.FindIndex(browsers, b => string.Equals(b.Item1, s.OnlineCookiesBrowser, StringComparison.OrdinalIgnoreCase)));
         kit.Note("إن قال يوتيوب «Sign in to confirm you're not a bot» أو احتاج الفيديو تسجيل دخول: اختر المتصفح الذي سجّلت فيه الدخول إلى يوتيوب، " +
                  "وسيستخدم البرنامج تسجيل دخولك. Firefox الأضمن؛ Chrome وEdge يمنعان ذلك أحيانًا، فإن لم ينجح أغلق المتصفح وحاول مرة أخرى.", 54);
+
+        if (openBrowser != null)
+        {
+            kit.Header("المتصفح والـVPN");
+            var guardNote = kit.Note("الـVPN في متصفح «مواقعي»: " + GuardText(s.Guard ?? new()), 22, Theme.Strong);
+            var gb = kit.Row("من يستطيع تشغيل الـVPN", new PillButton("اضبط الإذن وإعدادات المتصفح…", PillStyle.Subtle) { Height = 32 });
+            gb.Click += (_, _) => { openBrowser(kit.Form); guardNote.Text = "الـVPN في متصفح «مواقعي»: " + GuardText(s.Guard ?? new()); };
+            GuardButtonForTest = gb;
+            kit.Note("اختر «بإذن ولي الأمر» أو «ممنوع» لتجنّب الاستخدام السيئ للـVPN ووصول الأطفال إلى المواقع المحظورة.", 40);
+        }
 
         kit.Header("دروس المنصات (يوديمي، كلاسيرا…)");
         var quality = kit.Row("الجودة", new SelectBox());

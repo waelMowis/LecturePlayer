@@ -1314,6 +1314,7 @@ internal sealed partial class MainForm
         pane.Visible = true;
         pane.BringToFront();
         ControlChromeVisible = false;
+        ApplyBoardWorkspace(b);   // السبورة والدفتر: مساحة عمل أكبر
         HideBanner("reader");
         _nowPlayingLabel.Text = "";
         UpdateTitle();
@@ -1348,6 +1349,7 @@ internal sealed partial class MainForm
             _ = _reader.CloseBookAsync();
         }
         if (b != null) QueueAnnotated(b);
+        RestoreBoardWorkspace();
         _videoView.Visible = true;
         if (!_fullscreen) ControlChromeVisible = true;
         if (showHome) { _welcome.Visible = true; HideIbadaView(); RefreshHome(); }

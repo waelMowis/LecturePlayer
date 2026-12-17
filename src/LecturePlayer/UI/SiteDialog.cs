@@ -94,8 +94,15 @@ internal sealed class SiteDialog : Form
         switch (S("t"))
         {
             case "ready":
+                {
+                    HiddenUntilReadyForTest = Location.X < -10000;
+                    // إطار واحد لترسم الصفحة محتواها ثم تظهر النافذة
+                    var t = new System.Windows.Forms.Timer { Interval = 60 };
+                    t.Tick += (_, _) => { t.Dispose(); Reveal(); };
+                    t.Start();
+                }
                 _page.FocusPage();
-                SmokeHook?.Invoke(this);
+                if (SmokeHook != null) { Reveal(); SmokeHook(this); }
                 break;
             case "cancel": DialogResult = DialogResult.Cancel; break;
             case "meta": _ = FetchMetaAsync(S("url")); break;
@@ -152,25 +159,60 @@ internal sealed class SiteDialog : Form
             g.FillRectangle(dark, 0, 0, area.Width, area.Height);
         }
         catch (Exception ex) { Log.Info("site dialog dim: " + ex.Message); shot?.Dispose(); shot = null; }
-        using var dim = new Form
-        {
-            FormBorderStyle = FormBorderStyle.None,
-            ShowInTaskbar = false,
-            StartPosition = FormStartPosition.Manual,
-            BackColor = Color.Black,
-            BackgroundImage = shot,
-            BackgroundImageLayout = ImageLayout.None,
-            Bounds = area
-        };
+        // بلا وميض: الطبقة المعتمة تُرسم خارج الشاشة أولًا ثم تُنقل فوق «مسار» مرسومة كاملة،
+        // والنافذة نفسها تبقى خارج الشاشة حتى تجهز صفحتها (لا مستطيل فارغ يظهر ثم يمتلئ).
+        var offscreen = new Point(-32000, -32000);
+        using var dim = new DimForm(shot) { Bounds = new Rectangle(offscreen, area.Size) };
         if (shot == null) dim.Opacity = 0.42;
         dim.Show(owner);
+        dim.Refresh();
+        dim.Location = area.Location;
         try
         {
             StartPosition = FormStartPosition.Manual;
-            Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            _target = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            Location = offscreen;
+            var guard = new System.Windows.Forms.Timer { Interval = 1500 };   // الصفحة تأخرت: تظهر النافذة على أي حال
+            guard.Tick += (_, _) => { guard.Dispose(); Reveal(); };
+            guard.Start();
             return ShowDialog(dim);
         }
         finally { dim.Close(); shot?.Dispose(); }
+    }
+
+    private Point? _target;
+
+    /// <summary>الصفحة جاهزة: النافذة تنتقل إلى مكانها (رُسمت خارج الشاشة).</summary>
+    private void Reveal()
+    {
+        if (_target is not { } t || IsDisposed) return;
+        _target = null;
+        Location = t;
+        RevealedForTest = true;
+    }
+
+    internal bool RevealedForTest { get; private set; }
+    /// <summary>للفحص: كانت النافذة خارج الشاشة حين جهزت صفحتها (لا مستطيل فارغ يظهر ثم يمتلئ).</summary>
+    internal bool HiddenUntilReadyForTest { get; private set; }
+
+    /// <summary>الطبقة المعتمة: صورة الشاشة المعتمة تُرسم في الخلفية مباشرة (بلا لون أسود قبلها).</summary>
+    private sealed class DimForm : Form
+    {
+        private readonly Bitmap? _shot;
+        public DimForm(Bitmap? shot)
+        {
+            _shot = shot;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.Black;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        }
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (_shot != null) e.Graphics.DrawImageUnscaled(_shot, 0, 0);
+            else base.OnPaintBackground(e);
+        }
     }
 
     protected override void Dispose(bool disposing)

@@ -334,6 +334,7 @@ function openMenu(anchor, items, onPick) {
   menuFor = { items, onPick };
 }
 function closeMenu() { $('menu').classList.remove('show'); menuFor = null; }
+window.addEventListener('blur', () => closeMenu());   // ضغطة في أي مكان آخر من «مسار» تغلق القائمة
 
 function destMenu(anchor, onPick, extra) {
   openMenu(anchor, [{ head:'أضف إلى' }].concat(S.menu.map(x => x.key === '-' ? { sep:true } : x.key === '#' ? { head:x.label } : x), extra || []), onPick);
