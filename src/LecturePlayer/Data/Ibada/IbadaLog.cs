@@ -49,6 +49,12 @@ public sealed class IbadaLog
     /// <summary>آخر صفحة وصلت إليها في المصحف (1..604).</summary>
     public int QuranPage { get; set; }
     public DateTime QuranPageUpdatedUtc { get; set; }
+    /// <summary>
+    /// مكان القراءة بالآية: أول آية ظاهرة أعلى الشاشة لما وقفت (0 = غير معروف، فتُفتح أول الصفحة).
+    /// يُحفظ مع <see cref="QuranPage"/> بالوقت نفسه ويُدمج معه، فالصفحة والآية لا يفترقان.
+    /// </summary>
+    public int ReadSura { get; set; }
+    public int ReadAya { get; set; }
     /// <summary>علامة «وقفت هنا» على آية بعينها (0 = لا علامة)، وتُفتح عليها على أي جهاز.</summary>
     public int MarkSura { get; set; }
     public int MarkAya { get; set; }
@@ -86,7 +92,13 @@ public sealed class IbadaLog
     }
     public int Pages(DateOnly d) => Find(d)?.QuranPages.Values.Sum() ?? 0;
 
-    public void SetQuranPage(int page, DateTime nowUtc) { QuranPage = Math.Clamp(page, 1, 604); QuranPageUpdatedUtc = Later(QuranPageUpdatedUtc, nowUtc); }
+    /// <summary>مكان القراءة: الصفحة، والآية الظاهرة أعلى الشاشة إن عُرفت.</summary>
+    public void SetQuranPage(int page, DateTime nowUtc, int sura = 0, int aya = 0)
+    {
+        QuranPage = Math.Clamp(page, 1, 604);
+        (ReadSura, ReadAya) = sura > 0 && aya > 0 ? (sura, aya) : (0, 0);
+        QuranPageUpdatedUtc = Later(QuranPageUpdatedUtc, nowUtc);
+    }
     public void SetGoal(int pages, DateTime nowUtc) { QuranGoal = Math.Max(0, pages); QuranGoalUpdatedUtc = Later(QuranGoalUpdatedUtc, nowUtc); }
 
     // ---- القضاء ----
@@ -131,7 +143,8 @@ public sealed class IbadaLog
         MaxMerge(QadaAdded, other.QadaAdded);
         MaxMerge(QadaDone, other.QadaDone);
         if (other.QuranGoalUpdatedUtc > QuranGoalUpdatedUtc) { QuranGoal = other.QuranGoal; QuranGoalUpdatedUtc = other.QuranGoalUpdatedUtc; }
-        if (other.QuranPageUpdatedUtc > QuranPageUpdatedUtc) { QuranPage = other.QuranPage; QuranPageUpdatedUtc = other.QuranPageUpdatedUtc; }
+        if (other.QuranPageUpdatedUtc > QuranPageUpdatedUtc)
+        { QuranPage = other.QuranPage; ReadSura = other.ReadSura; ReadAya = other.ReadAya; QuranPageUpdatedUtc = other.QuranPageUpdatedUtc; }
         if (other.MarkUpdatedUtc > MarkUpdatedUtc) { MarkSura = other.MarkSura; MarkAya = other.MarkAya; MarkUpdatedUtc = other.MarkUpdatedUtc; }
     }
 

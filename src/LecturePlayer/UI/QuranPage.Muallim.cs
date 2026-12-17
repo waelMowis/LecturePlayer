@@ -360,7 +360,7 @@ internal sealed partial class QuranPage
             return;
         }
         int page = q.PageOf(sura, aya);
-        CountAndRemember(page);
+        CountAndRemember(page, new Quran.Ayah(sura, aya, ""));
         Render(SuraMode ? sura : 0, page, null, null);
     }
 

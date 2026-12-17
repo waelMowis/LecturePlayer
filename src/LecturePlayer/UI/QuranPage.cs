@@ -24,6 +24,13 @@ internal sealed partial class QuranPage : Panel
     private int _page = 1, _suraShown = 1;
     private DateTime _openedUtc = DateTime.UtcNow;
     private bool _ready, _scrolling;
+    /// <summary>
+    /// وقت آخر مكان قراءة عرضته هذه الصفحة أو حفظته (QuranPageUpdatedUtc). عند الرجوع إلى المصحف لا يُعاد رسمه
+    /// إلا إن جاء مكان أحدث من جهاز آخر، فيبقى القارئ على السطر الذي تركه بالضبط.
+    /// </summary>
+    private DateTime _posStamp = DateTime.MinValue;
+    /// <summary>القارئ تحرّك بنفسه بعد آخر رسم (فلا يُنقل إلى مكان وصل بالمزامنة وهو يقرأ).</summary>
+    private bool _movedSinceRender;
     private static string? _fontCss;
 
     internal int PageForTest => _page;
@@ -37,6 +44,10 @@ internal sealed partial class QuranPage : Panel
     internal static Func<DateTime>? NowForTest;
     private static DateTime Now => NowForTest?.Invoke() ?? DateTime.UtcNow;
     internal int ReadSeconds => _h.ReadSeconds();
+    /// <summary>للفحص: عدد مرات رسم الصفحة (الرجوع إلى المصحف لا يعيد الرسم إلا لمكان أحدث).</summary>
+    internal int RenderCountForTest { get; private set; }
+    /// <summary>للفحص: كأن البرنامج فُتح من جديد (لا صفحة مرسومة).</summary>
+    internal void ForgetRenderForTest() { HtmlForTest = ""; _posStamp = DateTime.MinValue; }
 
     public QuranPage(Host h)
     {
@@ -53,7 +64,10 @@ internal sealed partial class QuranPage : Panel
 
     private bool SuraMode => _h.Settings().QuranMode == "sura";
 
-    /// <summary>عند ظهور الصفحة: يجهّز القارئ ويفتح على علامة «وقفت هنا» إن وُجدت، وإلا آخر صفحة.</summary>
+    /// <summary>
+    /// عند ظهور الصفحة: يفتح على آخر مكان قرأت فيه (على هذا الجهاز أو غيره، الأحدث يكسب)، بالآية التي كانت أعلى الشاشة.
+    /// ولو المصحف معروض من قبل ومكانه هو الأحدث، يبقى كما هو بلا إعادة رسم.
+    /// </summary>
     public async void OnShown()
     {
         ApplyTheme();
@@ -62,13 +76,8 @@ internal sealed partial class QuranPage : Panel
         _web.Visible = q != null;
         if (q == null) return;
         var log = _h.Log();
-        if (log is { MarkSura: > 0 } m) ShowAt(m.MarkSura, m.MarkAya, count: false);
-        else
-        {
-            int start = Math.Clamp(log?.QuranPage is int p and > 0 ? p : 1, 1, q.PageCount);
-            var first = q.Page(start).FirstOrDefault();
-            if (SuraMode && first != null) Render(first.Sura, start, first.Sura, first.Aya); else Render(0, start, null, null);
-        }
+        bool rendered = HtmlForTest.Length > 0;
+        if (!rendered || (log != null && log.QuranPageUpdatedUtc > _posStamp)) OpenAtSaved(q, log);
         if (_ready) return;
         try
         {
@@ -78,6 +87,40 @@ internal sealed partial class QuranPage : Panel
         }
         catch (Exception ex) { Data.Log.Error("quran webview", ex); _empty.Text = "يحتاج المصحف مكوّن WebView2 من Microsoft."; _empty.Visible = true; _web.Visible = false; return; }
         Navigate();
+    }
+
+    /// <summary>مكان القراءة المحفوظ: (الصفحة، الآية الظاهرة أعلى الشاشة أو null).</summary>
+    internal static (int Page, (int Sura, int Aya)? Ayah) SavedPosition(Quran q, IbadaLog? log)
+    {
+        if (log == null) return (1, null);
+        // سجلّ قديم فيه علامة أحدث من الصفحة (قبل أن تُحفظ الصفحة مع العلامة): العلامة
+        if (log.MarkSura > 0 && log.MarkUpdatedUtc > log.QuranPageUpdatedUtc && Valid(q, log.MarkSura, log.MarkAya))
+            return (q.PageOf(log.MarkSura, log.MarkAya), (log.MarkSura, log.MarkAya));
+        int page = Math.Clamp(log.QuranPage > 0 ? log.QuranPage : 1, 1, Math.Max(1, q.PageCount));
+        // الآية مع صفحتها فقط: سجلّ دمجه إصدار قديم قد يحمل صفحة جديدة وآية قديمة
+        if (Valid(q, log.ReadSura, log.ReadAya) && q.PageOf(log.ReadSura, log.ReadAya) == page) return (page, (log.ReadSura, log.ReadAya));
+        return (page, null);
+    }
+
+    private static bool Valid(Quran q, int sura, int aya) => sura >= 1 && sura <= q.Suras.Count && aya >= 1 && aya <= q.Suras[sura - 1].Ayas;
+
+    /// <summary>يرسم المصحف على المكان المحفوظ (والعلامة مميَّزة إن كانت فيه).</summary>
+    private void OpenAtSaved(Quran q, IbadaLog? log)
+    {
+        var (page, at) = SavedPosition(q, log);
+        var first = q.Page(page).FirstOrDefault();
+        var (s, a) = at ?? (first is { } f ? (f.Sura, f.Aya) : (1, 1));
+        bool isMark = log != null && log.MarkSura == s && log.MarkAya == a;
+        Render(SuraMode ? s : 0, page, s, a, top: !isMark);
+        _posStamp = log?.QuranPageUpdatedUtc ?? DateTime.MinValue;
+    }
+
+    /// <summary>بعد المزامنة: لو وصل مكان أحدث من جهاز آخر والمصحف ظاهر ولم يتحرك القارئ منذ فتحه، يُفتح عليه.</summary>
+    internal void AfterSync()
+    {
+        if (!Visible || _movedSinceRender || _mOn) return;
+        var q = _h.Quran();
+        if (q != null && _h.Log() is { } log && log.QuranPageUpdatedUtc > _posStamp) OpenAtSaved(q, log);
     }
 
     // =====================================================================
@@ -91,7 +134,7 @@ internal sealed partial class QuranPage : Panel
         if (q == null) return;
         page = Math.Clamp(page, 1, q.PageCount);
         if (page == _page && !SuraMode) return;
-        CountAndRemember(page);
+        CountAndRemember(page, q.Page(page).FirstOrDefault());
         Render(0, page, null, null);
     }
 
@@ -104,8 +147,8 @@ internal sealed partial class QuranPage : Panel
         if (!SuraMode) { Go(page); return; }
         var first = q.Page(page).FirstOrDefault();
         if (first == null) return;
-        CountAndRemember(page);
-        Render(first.Sura, page, first.Sura, first.Aya);
+        CountAndRemember(page, first);
+        Render(first.Sura, page, first.Sura, first.Aya, top: true);
     }
 
     internal void GoSura(int sura)
@@ -114,7 +157,7 @@ internal sealed partial class QuranPage : Panel
         if (q == null) return;
         sura = Math.Clamp(sura, 1, q.Suras.Count);
         int page = q.PageOf(sura, 1);
-        if (SuraMode) { CountAndRemember(page); Render(sura, page, null, null); }
+        if (SuraMode) { CountAndRemember(page, new Quran.Ayah(sura, 1, "")); Render(sura, page, null, null); }
         else Go(page);
     }
 
@@ -124,27 +167,42 @@ internal sealed partial class QuranPage : Panel
         var q = _h.Quran();
         if (q == null) return;
         int page = q.PageOf(sura, aya);
-        if (count) CountAndRemember(page);
+        if (count) CountAndRemember(page, new Quran.Ayah(sura, aya, ""));
         Render(SuraMode ? sura : 0, page, sura, aya);
     }
 
+    /// <summary>الذهاب إلى علامة «وقفت هنا»: يصير هو مكان القراءة.</summary>
     private void GoToMark()
     {
-        if (_h.Log() is { MarkSura: > 0 } log) ShowAt(log.MarkSura, log.MarkAya, count: false);
+        if (_h.Log() is not { MarkSura: > 0 } log || _h.Quran() is not { } q) return;
+        int s = log.MarkSura, a = log.MarkAya;
+        Remember(q.PageOf(s, a), s, a);
+        ShowAt(s, a, count: false);
     }
 
-    /// <summary>الصفحة التالية بعد مدة القراءة تُحسب في ورد اليوم، ومكان القراءة يُحفظ.</summary>
-    private void CountAndRemember(int page)
+    /// <summary>الصفحة التالية بعد مدة القراءة تُحسب في ورد اليوم، ومكان القراءة يُحفظ (بالآية إن عُرفت).</summary>
+    private void CountAndRemember(int page, Quran.Ayah? at = null)
     {
         bool read = page == _page + 1 && (Now - _openedUtc).TotalSeconds >= _h.ReadSeconds();
         if (_h.Log() is { } log)
         {
             if (read) log.AddPages(_h.Today(), _h.Device, 1);
-            log.SetQuranPage(page, DateTime.UtcNow);
+            log.SetQuranPage(page, DateTime.UtcNow, at?.Sura ?? 0, at?.Aya ?? 0);
             _h.Save();
+            _posStamp = log.QuranPageUpdatedUtc;
         }
         _page = page;
         _openedUtc = Now;
+    }
+
+    /// <summary>يحفظ مكان القراءة وحده (بلا حساب ورد).</summary>
+    private void Remember(int page, int sura, int aya)
+    {
+        if (_h.Log() is not { } log) return;
+        if (log.QuranPage == page && log.ReadSura == sura && log.ReadAya == aya) return;
+        log.SetQuranPage(page, DateTime.UtcNow, sura, aya);
+        _h.Save();
+        _posStamp = log.QuranPageUpdatedUtc;
     }
 
     // =====================================================================
@@ -152,11 +210,14 @@ internal sealed partial class QuranPage : Panel
     // =====================================================================
 
     /// <param name="sura">0 = عرض الصفحة؛ وإلا السورة كاملة.</param>
-    private void Render(int sura, int page, int? markSura, int? markAya)
+    /// <param name="top">الآية الهدف أعلى الشاشة (رجوع إلى مكان القراءة) بدل وسطها (علامة).</param>
+    private void Render(int sura, int page, int? markSura, int? markAya, bool top = false)
     {
         var q = _h.Quran()!;
         _page = page;
         _openedUtc = Now;
+        _movedSinceRender = false;
+        RenderCountForTest++;
         var ayahs = sura > 0 ? SuraAyahs(q, sura) : q.Page(page).ToList();
         _suraShown = sura > 0 ? sura : ayahs.FirstOrDefault()?.Sura ?? 1;
         var log = _h.Log();
@@ -164,7 +225,8 @@ internal sealed partial class QuranPage : Panel
         if (!MuallimActive) ResetMuallimRange(ayahs);
         string? playId = PlayingAyah is { } pl && _shown.Contains(pl) ? $"a{pl.Sura}_{pl.Aya}" : null;
         HtmlForTest = BuildHtml(q, ayahs, sura > 0 ? null : page, log?.MarkSura ?? 0, log?.MarkAya ?? 0,
-            markSura is int s && markAya is int a ? $"a{s}_{a}" : playId, sura > 0 ? q : null, Light, playId, _mOn ? PlayerJson() : null, BarJson());
+            markSura is int s && markAya is int a ? $"a{s}_{a}" : playId, sura > 0 ? q : null, Light, playId, _mOn ? PlayerJson() : null, BarJson(),
+            top: top && markSura != null);
         if (_scrolling) SetScrolling(false);
         Navigate();
     }
@@ -191,9 +253,12 @@ internal sealed partial class QuranPage : Panel
         _h.SaveSettings();
         var q = _h.Quran();
         if (q == null) return;
+        // يبقى على الآية نفسها: مكان القراءة المحفوظ إن كان في هذه الصفحة، وإلا أول الصفحة
+        var (page, at) = SavedPosition(q, _h.Log());
         var first = q.Page(_page).FirstOrDefault();
-        if (mode == "sura" && first != null) Render(first.Sura, _page, first.Sura, first.Aya);
-        else Render(0, _page, null, null);
+        var (s, a) = page == _page && at is { } p ? p : first is { } f ? (f.Sura, f.Aya) : (1, 1);
+        if (mode == "sura") Render(s, _page, s, a, top: true);
+        else Render(0, _page, s, a, top: true);
     }
 
     internal void SetModeForTest(string mode) => SetMode(mode);
@@ -249,9 +314,11 @@ internal sealed partial class QuranPage : Panel
                 if (_h.Log() is { } log)
                 {
                     log.SetMark(s, a, DateTime.UtcNow);
-                    if (_h.Quran() is { } q) log.SetQuranPage(q.PageOf(s, a), DateTime.UtcNow);
+                    if (_h.Quran() is { } q) log.SetQuranPage(q.PageOf(s, a), DateTime.UtcNow, s, a);
                     _h.Save();
+                    _posStamp = log.QuranPageUpdatedUtc;
                 }
+                _movedSinceRender = true;
                 Exec($"masarMark('a{s}_{a}')");
                 UpdateBars();
                 if (_mOn) MuallimStartAt(s, a);
@@ -263,10 +330,19 @@ internal sealed partial class QuranPage : Panel
                 HandleNav(parts);
                 break;
             case "page" when parts.Length == 2 && int.TryParse(parts[1], out int p):
+                _movedSinceRender = true;
                 if (p != _page)
                 {
-                    CountAndRemember(p);
+                    CountAndRemember(p, _h.Quran() is { } qp ? qp.Page(p).FirstOrDefault(x => x.Sura == _suraShown) : null);
                     UpdateBars();
+                }
+                break;
+            case "pos" when parts.Length == 3 && int.TryParse(parts[1], out int ps) && int.TryParse(parts[2], out int pa):
+                // القارئ مرّر: الآية الظاهرة أعلى الشاشة هي مكان القراءة (يُفتح عليها بعد ذلك على أي جهاز)
+                if (_shown.Contains((ps, pa)) && _h.Quran() is { } qq)
+                {
+                    _movedSinceRender = true;
+                    Remember(qq.PageOf(ps, pa), ps, pa);
                 }
                 break;
             case "stopped":
@@ -283,7 +359,7 @@ internal sealed partial class QuranPage : Panel
     /// <param name="light">لون الصفحة الفاتح (ورق المصحف) بدل الغامق.</param>
     /// <param name="playing">الآية التي يقرؤها «المصحف المعلم» الآن (تُظلَّل).</param>
     internal static string BuildHtml(Quran q, IReadOnlyList<Quran.Ayah> ayahs, int? page, int markSura, int markAya, string? target, Quran? pagesOf,
-        bool light = false, string? playing = null, string? player = null, string? bar = null)
+        bool light = false, string? playing = null, string? player = null, string? bar = null, bool top = false)
     {
         var sb = new StringBuilder();
         sb.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"").Append(light ? " class=\"light\"" : "").Append("><head><meta charset=\"utf-8\"><style>")
@@ -326,7 +402,7 @@ internal sealed partial class QuranPage : Panel
         sb.Append("</main><aside id=\"mplayer\"></aside><script>").Append(Script).Append(BarScript).Append(PlayerScript)
           .Append("/*bar*/").Append(bar != null ? $"masarBar({bar});" : "").Append("/*bar*/")
           .Append("/*player*/").Append(player != null ? $"masarPlayer({player});" : "").Append("/*player*/")
-          .Append(target != null ? $"masarGo('{target}');" : "").Append("</script></body></html>");
+          .Append(target != null ? $"masarGo('{target}'{(top ? ", true" : "")});" : "").Append("masarTrack();").Append("</script></body></html>");
         return sb.ToString();
     }
 
@@ -338,7 +414,17 @@ internal sealed partial class QuranPage : Panel
         const post = m => { try { window.chrome.webview.postMessage(m); } catch (e) {} };
         document.addEventListener('click', e => { const a = e.target.closest('#mq .a'); if (a) post('mark:' + a.dataset.s + ':' + a.dataset.a); });
         function masarMark(id) { document.querySelectorAll('.bm').forEach(x => x.classList.remove('bm')); const el = document.getElementById(id); if (el) el.classList.add('bm'); }
-        function masarGo(id) { const el = document.getElementById(id); if (el) { el.scrollIntoView({ block: 'center' }); } }
+        // الذهاب إلى آية: الآن، ثم مرة أخرى بعد تحميل الخط (الخط يغيّر طول الأسطر فتنزاح الآية عن مكانها)
+        let goId = null, goTop = false, tracking = false;
+        function goNow() { const el = goId && document.getElementById(goId); if (el) el.scrollIntoView({ block: goTop ? 'start' : 'center' }); }
+        function masarGo(id, top) { goId = id; goTop = !!top; goNow(); }
+        // مكان القراءة: أول آية ظاهرة تحت الشريط، تُرسل بعد توقف التمرير (لا يُرسل تحريك البرنامج نفسه عند الفتح)
+        function topAyah() { const y = (document.body.classList.contains('hasbar') ? 64 : 0) + 8; for (const a of document.querySelectorAll('#mq .a')) { if (a.getBoundingClientRect().bottom > y) return a; } return null; }
+        // يُرسل بعد توقف التمرير بنصف ثانية، وأثناء التمرير الطويل (التلقائي) كل ثانيتين على الأكثر
+        let posT = 0, posLast = 0, posSent = '';
+        function sendPos() { posLast = Date.now(); const a = topAyah(); if (!a) return; const m = 'pos:' + a.dataset.s + ':' + a.dataset.a; if (m !== posSent) { posSent = m; post(m); } }
+        window.addEventListener('scroll', () => { if (!tracking) return; clearTimeout(posT); if (Date.now() - posLast > 2000) sendPos(); else posT = setTimeout(sendPos, 500); }, { passive: true });
+        function masarTrack() { const start = () => { goNow(); setTimeout(() => { shownPage = topPage(); posLast = Date.now(); tracking = true; }, 250); }; (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(start)); }
         function masarPlay(id) { document.querySelectorAll('.play').forEach(x => x.classList.remove('play')); const el = id && document.getElementById(id); if (el) { el.classList.add('play'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
         function masarTheme(light) { document.documentElement.classList.toggle('light', !!light); }
         let speed = 0, raf = 0, last = 0, acc = 0;
@@ -350,8 +436,7 @@ internal sealed partial class QuranPage : Panel
         ['wheel', 'mousedown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, userStop, { passive: true }));
         let shownPage = 0;
         function topPage() { const pbs = document.querySelectorAll('.pb'); let p = 0; for (const b of pbs) { if (b.getBoundingClientRect().top <= 110) p = +b.dataset.page; else break; } if (!p && pbs.length) p = +pbs[0].dataset.page; return p; }
-        window.addEventListener('scroll', () => { const p = topPage(); if (p && p !== shownPage) { if (shownPage) post('page:' + p); shownPage = p; } }, { passive: true });
-        window.addEventListener('load', () => { shownPage = topPage(); });
+        window.addEventListener('scroll', () => { if (!tracking) return; const p = topPage(); if (p && p !== shownPage) { if (shownPage) post('page:' + p); shownPage = p; } }, { passive: true });
         """;
 
     /// <summary>ألوان الصفحة متغيرات CSS: الغامق افتراضيًا، والفاتح مع الصنف «light» (فيتبدل اللون دون إعادة تحميل الصفحة).</summary>

@@ -21,9 +21,16 @@ public sealed class Quran
     /// </summary>
     public static (bool HasBasmala, string Remainder) SplitBasmala(string text)
     {
-        if (text.StartsWith(Basmala + " ", StringComparison.Ordinal)) return (true, text[(Basmala.Length + 1)..].TrimStart());
+        foreach (string b in BasmalaForms)
+            if (text.StartsWith(b + " ", StringComparison.Ordinal)) return (true, text[(b.Length + 1)..].TrimStart());
         return (false, text);
     }
+
+    /// <summary>
+    /// صور البسملة في أول السور كما في نص Tanzil: المعتادة، وفي التين (95) والقدر (97) بشدّة على الباء («بِّسْمِ»)
+    /// لأن Tanzil يكتب إدغام ما قبلها. تُكتب فوق السورة بالصورة المعتادة كما في مصحف المدينة.
+    /// </summary>
+    internal static readonly string[] BasmalaForms = { Basmala, "\u0628\u0651\u0650" + Basmala[2..] };
 
     public const string TextResource = "quran-uthmani.txt", DataResource = "quran-data.xml";
     public const string Attribution = "نص المصحف من مشروع Tanzil (tanzil.net) برخصة CC BY 3.0، كما هو دون تعديل.";
