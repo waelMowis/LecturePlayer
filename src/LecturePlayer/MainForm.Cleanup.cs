@@ -179,7 +179,7 @@ internal sealed partial class MainForm
         var big = ids.Where(x => Cleanup.Big.Contains(x)).ToList();
         var browse = ids.Where(x => Cleanup.Browse.Contains(x)).ToList();
         if (big.Count == 0 && browse.Count == 0) return true;
-        string Line(string x) => "• " + CleanNames[x] + (_cleanScan is { } r ? $" ({FormatBytes(r.Of(x))})" : "");
+        string Line(string x) => "• " + CleanNames[x] + (_cleanScan is { } r ? $" ({CleanBytes(r.Of(x))})" : "");
         var lines = new List<string>();
         if (big.Count > 0) lines.Add("سيُحذف:\n" + string.Join("\n", big.Select(Line)) + "\nويُنزَّل مرة أخرى تلقائيًا عند الحاجة إليه.");
         if (browse.Count > 0) lines.Add("سيُمسح:\n" + string.Join("\n", browse.Select(Line)) +
@@ -188,7 +188,7 @@ internal sealed partial class MainForm
         return Dialogs.Confirm(owner, string.Join("\n\n", lines), "التنظيف والمساحة");
     }
 
-    private static string FormatBytes(long b)
+    private static string CleanBytes(long b)
     {
         double mb = b / 1048576.0;
         if (mb >= 1024) return (mb / 1024).ToString(mb >= 10240 ? "0" : "0.##", System.Globalization.CultureInfo.InvariantCulture) + " جيجا";
