@@ -230,6 +230,7 @@ internal sealed partial class MainForm
 
             A("I-37", "علامات التوقف في WebView2: زر «العلامات» يفتح اللوحة بآخر مكان وعلاماتك، والضغط على آية يفتح قائمتها فتضيف علامة، والحذف من اللوحة، والأربعة ثيمات", () =>
             {
+                var oldBounds = Bounds; var oldState = WindowState;
                 var log = IbadaLogNow()!;
                 var now = DateTime.UtcNow;
                 log.SetQuranPage(62, now.AddMinutes(-2), 3, 92, Storage.DeviceName);
@@ -249,7 +250,13 @@ internal sealed partial class MainForm
                     Js("document.querySelector('#mbar [data-nav=marks]').click()");
                     if (!Until(() => page.MarksOpenForTest && Js("document.querySelectorAll('#mbm .bm-row').length") == "3", 8000)) return "اللوحة لم تُفتح بالعلامات الثلاث: " + Js("document.querySelectorAll('#mbm .bm-row').length");
                     if (!Js("document.querySelector('#mbm .bm-last').textContent").Contains("آل عمران ٩٢")) return "آخر مكان في اللوحة";
-                    Until(() => false, 600);
+                    // الصور بحجم شاشة لابتوب (نافذة الفحص صغيرة جدًا فتظهر اللوحة وحدها)
+                    var wa = Screen.FromControl(this).WorkingArea;
+                    WindowState = FormWindowState.Normal;
+                    Bounds = new Rectangle(wa.X, wa.Y, Math.Min(1366, wa.Width), Math.Min(800, wa.Height));
+                    Until(() => false, 1200);
+                    Js("document.getElementById('a3_92').scrollIntoView({ block: 'start' })");
+                    Until(() => false, 400);
                     foreach (var p in Palette.All)
                     {
                         ThemeManager.Apply(p.Key);
@@ -273,7 +280,7 @@ internal sealed partial class MainForm
                     Js("document.querySelector('#mbm [data-bm=close]').click()");
                     return Until(() => !page.MarksOpenForTest && Js("document.getElementById('mbm').className") == "\"\"", 5000) ? null : "الإغلاق";
                 }
-                finally { ThemeManager.Apply(oldTheme); if (page.MarksOpenForTest) page.ToggleMarksForTest(); HideIbadaView(); }
+                finally { ThemeManager.Apply(oldTheme); if (page.MarksOpenForTest) page.ToggleMarksForTest(); HideIbadaView(); WindowState = oldState; Bounds = oldBounds; }
             });
         }
         finally

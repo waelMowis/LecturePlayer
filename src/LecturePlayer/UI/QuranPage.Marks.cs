@@ -220,14 +220,14 @@ internal sealed partial class QuranPage
         ".bm-list-h{display:flex;align-items:center;gap:8px;margin:0 4px 8px;font-weight:600;font-size:13px;color:var(--uimuted)}.bm-count{background:var(--accsoft);color:var(--acc);border-radius:9px;padding:0 8px;font-size:12px}" +
         ".bm-list{padding:4px}.bm-row{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;cursor:pointer;position:relative}.bm-row+.bm-row{border-top:1px solid var(--uiline)}" +
         ".bm-row:hover,.bm-row.cur{background:var(--accsoft)}.bm-row.cur::before{content:'';position:absolute;right:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--acc)}" +
-        ".bm-flag{margin-top:2px}.bm-main{flex:1;min-width:0}.bm-t{display:flex;align-items:center;gap:8px;min-width:0}.bm-t b{font-weight:600;font-size:14px;white-space:nowrap}" +
+        ".bm-flag{margin-top:2px}.bm-main{flex:1;min-width:0}.bm-t{display:flex;align-items:center;gap:8px;min-width:0}.bm-t strong{font-weight:600;font-size:14px;white-space:nowrap}" +
         ".bm-name{font-size:11.5px;background:var(--btn);border:1px solid var(--uiline);border-radius:8px;padding:0 7px;color:var(--uitext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
         ".bm-in{flex:1;min-width:0;font:12.5px 'Readex Pro','Segoe UI',sans-serif;color:var(--uitext);background:var(--btn);border:1px solid var(--acc);border-radius:8px;padding:2px 7px;outline:none}" +
         ".bm-snip{font-family:'AmiriQuranMasar','Amiri Quran',serif;font-size:15px;line-height:1.9;color:var(--uitext);opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
         ".bm-meta{font-size:11.5px;color:var(--uimuted)}" +
         ".bm-act{display:flex;gap:2px;opacity:0}.bm-row:hover .bm-act,.bm-row.cur .bm-act,.bm-act:focus-within{opacity:1}" +
         ".bm-act button{width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--uimuted);display:grid;place-items:center;cursor:pointer}.bm-act button:hover{background:var(--btnh);color:var(--uitext)}" +
-        ".bm-empty{text-align:center;padding:22px 16px}.bm-empty-ic{color:var(--acc);margin-bottom:6px}.bm-empty b{font-weight:600}.bm-empty p{color:var(--uimuted);font-size:12.5px;margin:6px 0 0;line-height:1.7}" +
+        ".bm-empty{text-align:center;padding:22px 16px}.bm-empty-ic{color:var(--acc);margin-bottom:6px}.bm-empty strong{font-weight:600;display:block}.bm-empty p{color:var(--uimuted);font-size:12.5px;margin:6px 0 0;line-height:1.7}" +
         ".amenu{position:absolute;z-index:20;width:250px;background:var(--ui2);border:1px solid var(--uiline);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);padding:6px;" +
         "font:13.5px 'Readex Pro','Segoe UI',sans-serif;color:var(--uitext);direction:rtl;text-align:right;line-height:1.45}" +
         ".am-h{font-size:12px;color:var(--uimuted);padding:4px 10px 6px}" +
@@ -235,7 +235,9 @@ internal sealed partial class QuranPage
         ".am-b:hover{background:var(--btnh)}.am-b.first{background:var(--accsoft);color:var(--acc);font-weight:600}" +
         "#mq .a.sel{background:var(--hover);box-shadow:0 0 0 2px var(--acc)}" +
         "#mbar,#mplayer,.qfoot{font-family:'Readex Pro','Segoe UI',Tahoma,sans-serif}#mbar{font-size:13px}" +
-        "#mplayer button,#mplayer input{font-family:'Readex Pro','Segoe UI',Tahoma,sans-serif}";
+        "#mplayer button,#mplayer input{font-family:'Readex Pro','Segoe UI',Tahoma,sans-serif}" +
+        // نافذة ضيقة: اللوحة فوق النص بعرضها كله بدل أن تعصره
+        "@media (max-width:760px){#mbm{width:100%;border-left:0}body.bm-pad{padding-right:0}}";
 
     /// <summary>رسم اللوحة وقائمة الآية. «window.__qaudio» من الشريط (المصحف المعلم متاح).</summary>
     private const string MarksScript = """
@@ -257,12 +259,12 @@ internal sealed partial class QuranPage
             + `<div class="bm-sub">${esc(L.sub)}</div>${L.go ? `<button class="bm-go" data-bm="last">تابع من هنا ${ico('left', 18)}</button>` : ''}</div>`;
           const add = `<button class="bm-add" data-bm="addtop">${ico('plus', 18)}ضع علامة عند الآية الظاهرة</button>`;
           const rows = s.list.map(b => `<div class="bm-row${b.cur ? ' cur' : ''}" data-id="${esc(b.id)}"><span class="bm-flag" style="color:${esc(b.color)}">${mico('flag')}</span>`
-            + `<div class="bm-main"><div class="bm-t"><b>${esc(b.t)}</b>${b.name ? `<span class="bm-name">${esc(b.name)}</span>` : ''}</div>`
+            + `<div class="bm-main"><div class="bm-t"><strong>${esc(b.t)}</strong>${b.name ? `<span class="bm-name">${esc(b.name)}</span>` : ''}</div>`
             + `<div class="bm-snip">${esc(b.snip)}</div><div class="bm-meta">${esc(b.meta)}</div></div>`
             + `<div class="bm-act"><button data-bm="rename" title="أعد التسمية">${mico('edit')}</button><button data-bm="del" title="احذف العلامة">${mico('del')}</button></div></div>`).join('');
           const list = s.list.length
             ? `<div class="bm-list-h"><span>علاماتي</span><span class="bm-count">${ar(s.list.length)}</span></div><div class="mp-card bm-list">${rows}</div>`
-            : `<div class="mp-card bm-empty"><div class="bm-empty-ic">${mico('flag')}</div><b>لا علامات بعد</b><p>اضغط على أي آية واختر «ضع علامة هنا»، أو استعمل الزر أعلاه. تظهر علاماتك هنا وعلى كل أجهزتك.</p></div>`;
+            : `<div class="mp-card bm-empty"><div class="bm-empty-ic">${mico('flag')}</div><strong>لا علامات بعد</strong><p>اضغط على أي آية واختر «ضع علامة هنا»، أو استعمل الزر أعلاه. تظهر علاماتك هنا وعلى كل أجهزتك.</p></div>`;
           box.innerHTML = `<div class="mp-head"><div class="mp-av">${mico('flag')}</div><div><strong>علامات التوقف</strong><small>تتزامن مع كل أجهزتك ✓</small></div>`
             + `<button class="mp-x" data-bm="close" title="إغلاق">${ico('close', 18)}</button></div>${last}${add}${list}`;
         }
