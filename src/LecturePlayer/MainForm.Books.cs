@@ -1311,10 +1311,11 @@ internal sealed partial class MainForm
 
         _welcome.Visible = false; HideIbadaView();
         _videoView.Visible = false;
+        // السبورة والدفتر: مساحة عمل أكبر. تنطوي القائمة قبل إظهار القارئ وشريط التحكم، فيُرصّ الجزء مرة واحدة بمقاسه الأخير
+        ApplyBoardWorkspace(b);
         pane.Visible = true;
         pane.BringToFront();
         ControlChromeVisible = false;
-        ApplyBoardWorkspace(b);   // السبورة والدفتر: مساحة عمل أكبر
         HideBanner("reader");
         _nowPlayingLabel.Text = "";
         UpdateTitle();

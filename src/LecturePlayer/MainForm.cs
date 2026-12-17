@@ -1627,7 +1627,7 @@ internal sealed partial class MainForm : Form
     private void ToggleSidePanel()
     {
         if (_fullscreen) return;
-        _boardPanelCollapsed = false;   // المستخدم اختار بنفسه أثناء السبورة: لا نغيّر اختياره عند الإغلاق
+        _boardPanelCollapsed = _boardPanelSuspended = false;   // المستخدم اختار بنفسه أثناء السبورة: لا نغيّر اختياره عند الإغلاق
         _settings.SidePanelVisible = _split.Panel2Collapsed;
         _split.Panel2Collapsed = !_settings.SidePanelVisible;
         if (_settings.SidePanelVisible) ApplySidePanelWidth(); else FixSplitPanelSize();

@@ -17,15 +17,47 @@ internal sealed partial class MainForm
     {
         if (!b.IsBoard) { RestoreBoardWorkspace(); return; }
         if (_split.Panel2Collapsed || _fullscreen) return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         _split.Panel2Collapsed = true;
-        FixSplitPanelSize();
+        if (_split.Panel1.Size != _split.ClientSize) FixSplitPanelSize();
         UpdateActivityIndicators();
         _boardPanelCollapsed = true;
+        if (sw.ElapsedMilliseconds >= Data.Perf.LogAboveMs) Log.Info($"perf board workspace: {sw.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>السبورة ما زالت مفتوحة خلف شاشة أخرى («عبادتي»، «خطتي»، موقع…): القائمة رجعت، وتنطوي ثانية عند الرجوع إليها.</summary>
+    private bool _boardPanelSuspended;
+
+    /// <summary>
+    /// بيتنده مع كل تحديث لشريط التبويبات (أي فتح أو إخفاء لشاشة): القائمة مطوية ما دامت السبورة/الدفتر
+    /// هي الظاهرة فعلًا، وترجع لو غطّتها شاشة أخرى. المخطط له منطقه الخاص (MainForm.Diagrams).
+    /// </summary>
+    private void SyncBoardWorkspace()
+    {
+        if (DiagramShown || _fullscreen) return;
+        bool board = ReaderShown && _currentBook is { IsBoard: true };
+        bool onTop = board && !IbadaShown && !PlanShown && !YtSearchShown && !PvTabShown && !SiteShown;
+        if (onTop)
+        {
+            if (!_boardPanelSuspended) return;
+            _boardPanelSuspended = false;
+            if (_split.Panel2Collapsed) { _boardPanelCollapsed = true; return; }
+            _split.Panel2Collapsed = true;
+            if (_split.Panel1.Size != _split.ClientSize) FixSplitPanelSize();
+            UpdateActivityIndicators();
+            _boardPanelCollapsed = true;
+        }
+        else if (_boardPanelCollapsed)
+        {
+            RestoreBoardWorkspace();
+            _boardPanelSuspended = board;
+        }
     }
 
     /// <summary>السبورة/الدفتر اتقفلت أو اتبدلت: القائمة ترجع لو كانت ظاهرة قبلها.</summary>
     private void RestoreBoardWorkspace()
     {
+        _boardPanelSuspended = false;
         if (!_boardPanelCollapsed) return;
         _boardPanelCollapsed = false;
         if (_split.Panel2Collapsed && _settings.SidePanelVisible && !_fullscreen && _dgView is not { Visible: true })

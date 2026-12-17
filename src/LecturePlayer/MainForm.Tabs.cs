@@ -201,6 +201,7 @@ internal partial class MainForm
     private void RefreshTabStrip()
     {
         if (_tabStrip == null) return;
+        SyncBoardWorkspace();   // شاشة غطّت السبورة أو انكشفت عنها: القائمة الجانبية تتبعها
         if (_uiBatch > 0) { _pendingStrip = true; return; }
         StatStripBuilds++;
         var items = new List<TabStrip.Item>();
