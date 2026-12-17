@@ -170,7 +170,12 @@ internal sealed class SiteDialog : Form
         try
         {
             StartPosition = FormStartPosition.Manual;
-            _target = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+            // داخل مساحة العمل في الشاشة دائمًا: «مسار» قد يكون أطول من الشاشة أو جزء منه خلف شريط المهام
+            var wa = Screen.FromRectangle(area).WorkingArea;
+            if (Height > wa.Height) Height = wa.Height;
+            if (Width > wa.Width) Width = wa.Width;
+            int x = area.Left + (area.Width - Width) / 2, y = area.Top + (area.Height - Height) / 2;
+            _target = new Point(Math.Clamp(x, wa.Left, wa.Right - Width), Math.Clamp(y, wa.Top, wa.Bottom - Height));
             Location = offscreen;
             var guard = new System.Windows.Forms.Timer { Interval = 1500 };   // الصفحة تأخرت: تظهر النافذة على أي حال
             guard.Tick += (_, _) => { guard.Dispose(); Reveal(); };
