@@ -118,8 +118,23 @@ internal sealed class SiteBrowser : UserControl
             core.DocumentTitleChanged += (_, _) => Fire();
             core.NewWindowRequested += (_, e) =>
             {
+                // نافذة منبثقة حقيقية (بمقاس أو موقع، أو about:blank يملؤها الموقع): الدخول بحساب Google وأمثاله
+                // يحتاج window.opener، فتبويب جديد لا يكفي ويظن الموقع أن النوافذ المنبثقة ممنوعة
+                var f = e.WindowFeatures;
+                bool blank = e.Uri.Length == 0 || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase);
+                if (f.HasSize || f.HasPosition || blank)
+                {
+                    if (!blank && !SiteTools.IsAllowed(e.Uri)) { e.Handled = true; return; }
+                    var deferral = e.GetDeferral();
+                    var owner = FindForm();
+                    var pop = new SitePopup(f, owner);
+                    if (owner != null) pop.Show(owner); else pop.Show();
+                    _ = pop.AttachAsync(e, deferral);
+                    return;
+                }
+                // رابط عادي «في صفحة جديدة»: تبويب جديد
                 e.Handled = true;
-                if (SiteTools.IsAllowed(e.Uri) && !e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) NewWindow?.Invoke(e.Uri);
+                if (SiteTools.IsAllowed(e.Uri)) NewWindow?.Invoke(e.Uri);
             };
             core.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;   // mailto: وغيرها لا تفتح برامج من داخل صفحة
             core.ProcessFailed += (_, e) => Log.Info("site process failed: " + e.ProcessFailedKind);

@@ -59,6 +59,9 @@ internal sealed partial class MainForm
         string dict = Path.Combine(dir, "dict.html");
         File.WriteAllText(dict, "<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>معجم المعاني الجامع</title></head><body style=\"font:15px Tahoma;padding:28px\"><h1>معجم المعاني الجامع</h1></body></html>", new System.Text.UTF8Encoding(false));
         http.Serve("dict.html", dict, "text/html; charset=utf-8");
+        string popPage = Path.Combine(dir, "popup.html");
+        File.WriteAllText(popPage, "<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>نافذة الدخول</title></head><body style=\"font:15px Tahoma;padding:20px\"><h2>الدخول بحساب Google</h2><script>if (window.opener) window.opener.postMessage('signed-in', '*');</script></body></html>", new System.Text.UTF8Encoding(false));
+        http.Serve("popup.html", popPage, "text/html; charset=utf-8");
         try
         {
             // ---------------- UF-01: شاشة البداية مربعة ومتحركة على خيطها والخيط الرئيسي مشغول ----------------
@@ -176,6 +179,38 @@ internal sealed partial class MainForm
             Check(Until(() => nb.NewTabForTest.PageReady, 20_000), "UF-07 new tab ready");
             nb.Navigate(http.Url("dict.html"));
             Check(Until(() => nb.Title == "معجم المعاني الجامع", 15_000), "UF-07 page loaded");
+
+            // ---------------- UF-10: النوافذ المنبثقة (الدخول بحساب Google وأمثاله) ----------------
+            var pageCore = nb.WebForTest.CoreWebView2;
+            string popUrl = System.Text.Json.JsonSerializer.Serialize(http.Url("popup.html"));
+            // أزرار في الصفحة تُضغط بالفأرة فعلًا (كما يضغط المستخدم «الدخول بحساب Google»)
+            EvalCore(pageCore, "window.__pm=null; window.__open=''; addEventListener('message', e => window.__pm = e.data);" +
+                "var mk=(id,t,f)=>{var b=document.createElement('button'); b.id=id; b.textContent=t; b.style.cssText='display:block;margin:8px;padding:10px 18px'; b.onclick=f; document.body.appendChild(b);};" +
+                "mk('g','Google',()=>{var w=window.open(" + popUrl + ",'signin','width=480,height=560'); window.__open=w?'win':'null';});" +
+                "mk('m','Microsoft',()=>{var w=window.open('','x'); if(w){w.location.href=" + popUrl + "; window.__open='win2';} else window.__open='null2';});" +
+                "var a=document.createElement('a'); a.id='l'; a.href=" + System.Text.Json.JsonSerializer.Serialize(http.Url("dict.html")) + "; a.target='_blank'; a.textContent='رابط'; a.style.cssText='display:block;margin:8px;padding:10px'; document.body.appendChild(a); 'ok'");
+            RealClick(pageCore, "#g", "left");
+            Check(Until(() => EvalCore(pageCore, "window.__open") == "win", 10_000), "UF-10 window.open returns a window (the page doesn't see a blocked popup): " + EvalCore(pageCore, "window.__open"));
+            Check(Until(() => SitePopup.LastForTest is { Visible: true, CoreForTest: not null }, 15_000), "UF-10 a real popup window opens");
+            var popup = SitePopup.LastForTest!;
+            Check(Until(() => EvalCore(pageCore, "String(window.__pm)") == "signed-in", 15_000), "UF-10 the popup talks back through window.opener");
+            Check(popup.Owner == this && popup.Width < Width, "UF-10 small window owned by «مسار»");
+            Pump(300);
+            SaveSmokeShot(this, "site-popup");
+            EvalCore(popup.CoreForTest, "window.close(); 'ok'");
+            Check(Until(() => popup.IsDisposed || !popup.Visible, 8_000), "UF-10 the site closes its popup (window.close)");
+            // about:blank يكتب فيها الموقع ثم ينقلها (Microsoft وApple يفعلان هذا)
+            RealClick(pageCore, "#m", "left");
+            Check(Until(() => EvalCore(pageCore, "window.__open") == "win2" && SitePopup.LastForTest is { Visible: true } p2 && p2 != popup, 15_000), "UF-10 about:blank popup: " + EvalCore(pageCore, "window.__open"));
+            Check(Until(() => SitePopup.LastForTest?.CoreForTest?.DocumentTitle == "نافذة الدخول", 15_000), "UF-10 about:blank popup then navigates");
+            SitePopup.LastForTest?.Close();
+            // رابط عادي target=_blank يبقى تبويبًا جديدًا
+            int tabsBefore = _siteTabs.Count;
+            RealClick(pageCore, "#l", "left");
+            Check(Until(() => _siteTabs.Count == tabsBefore + 1, 10_000) && SitePopup.LastForTest == null, "UF-10 a plain target=_blank link still opens a tab");
+            CloseSiteTab(_siteTabs.Count - 1);
+            if (ActiveSiteTab?.View != nb) ShowSiteTab(_siteTabs.FindIndex(t => t.View == nb));
+            Check(Until(() => ActiveSiteTab?.View == nb && SiteShown, 5_000), "UF-10 back to the page");
             _settings.SitesVpn = "custom";
             _settings.SitesProxy = "socks5://127.0.0.1:1080";
             var guard = new BrowserGuard { Vpn = "pin", Guardian = "guardian@example.com" };
