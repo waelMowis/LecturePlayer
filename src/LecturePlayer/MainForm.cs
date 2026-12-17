@@ -1020,6 +1020,7 @@ internal sealed partial class MainForm : Form
             Item("التحقق من التحديثات", () => _ = CheckForUpdatesAsync(manual: true)),
             Item("مستودع التحديثات على GitHub…", SetUpdateRepoDialog),
             new ToolStripSeparator(),
+            Item("التنظيف والمساحة…", ShowCleanup),
             SubMenu("فتح مجلد",
                 Item("البيانات (المكتبات والإعدادات)", () =>
                 {
@@ -1294,6 +1295,7 @@ internal sealed partial class MainForm : Form
             if (_recoverOnShown) { _recoverOnShown = false; BeginInvoke(new Action(async () => { try { await RecoverLeftoverSharedSessionAsync(); } catch (Exception ex) { Log.Error("leftover recovery", ex); } })); }
             if (_openRestoredOnShown is { } openTab) { _openRestoredOnShown = null; BeginInvoke(openTab); }
             BeginInvoke(MaybeShowThemeHint);
+            BeginInvoke(ScheduleAutoCleanup);
             BeginInvoke(new Action(() =>
             {
                 try

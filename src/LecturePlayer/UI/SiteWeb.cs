@@ -34,6 +34,8 @@ internal static class SiteWeb
     public static string? ExtensionError { get; private set; }
 
     public static Task<CoreWebView2Environment> EnvironmentAsync() => _env ??= CreateAsync();
+    /// <summary>متصفح «مواقعي» فُتح في هذا التشغيل (ملفاته مستعملة: تُمسح بياناته بواجهة WebView2 لا بحذف الملفات).</summary>
+    internal static bool Started => _env != null;
 
     /// <summary>
     /// تُغلق البيئة لتُنشأ من جديد بإعدادات جديدة (VPN أو DNS). يُستدعى بعد إغلاق كل صفحات المواقع (المتحكمات):

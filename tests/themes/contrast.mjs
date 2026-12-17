@@ -56,6 +56,8 @@ function serve() {
       if (u.startsWith("/sites/")) u = "/UI/Web/" + u.slice(7);
       if (u.startsWith("/live/")) u = "/UI/Web/" + u.slice(6);
       if (u.startsWith("/home/")) u = "/UI/Web/" + u.slice(6);
+      if (u === "/cleanup/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u.startsWith("/cleanup/")) u = "/UI/Web/" + u.slice(9);
       const f = path.join(SRC, u);
       if (!f.startsWith(SRC)) { res.statusCode = 403; res.end(); return; }
       fs.readFile(f, (e, d) => { if (e) { res.statusCode = 404; res.end(); return; } res.setHeader("Content-Type", types[path.extname(f)] || "application/octet-stream"); res.end(d); });
@@ -97,6 +99,25 @@ const LIVE = {
   recent: [LIVE_CH("rb:2", "Al Arabiya FM", "Saudi Arabia · news", 1)],
   all: [LIVE_CH("rb:9", "MBC FM", "Saudi Arabia · منوعات"), LIVE_CH("preset:makkah", "مكة المكرمة — المسجد الحرام", "بث رسمي")],
   filters: { countries: [["", "كل الدول"], ["SA", "السعودية"]], genres: [["", "كل الأنواع"], ["quran", "قرآن"]], country: "SA", genre: "" },
+};
+// «التنظيف والمساحة»: نفس حالة التصميم المعتمد (designs/cleanup)
+const MB = 1048576;
+const CLEAN = {
+  state: "main", scanned: "آخر فحص: الآن", auto: false,
+  space: { app: 840 * MB, clean: 107 * MB, mine: 13.6 * MB, big: 505 * MB, files: 10438 },
+  disk: { name: "C:", free: 41.2 * 1024 * MB, size: 237 * 1024 * MB },
+  stats: { version: "4.3.178", courses: 38, lectures: 1755, downloads: 12, sites: 46, freedTotal: 0 },
+  groups: [
+    { kind: "safe", icon: "check", title: "ملفات مؤقتة", note: "آمنة تمامًا", items: [
+      { id: "webcache", icon: "app", name: "كاش صفحات البرنامج", desc: "يُعاد إنشاؤه عند الحاجة", size: 31 * MB, sel: true },
+      { id: "logs", icon: "log", name: "سجلات الأخطاء القديمة", desc: "أقدم من 30 يومًا", size: 3.1 * MB, sel: true },
+      { id: "updates", icon: "update", name: "بقايا التحديثات", desc: "ملفات التثبيت المؤقتة", size: 0, sel: true }] },
+    { kind: "browse", icon: "cookie", title: "بيانات التصفح", note: "قد تحتاج تسجيل الدخول مرة أخرى", items: [
+      { id: "cookies", icon: "cookie", name: "الكوكيز", desc: "ستخرج من كل المواقع", size: 4.6 * MB, sel: false, warn: true }] },
+    { kind: "big", icon: "box", title: "ملفات كبيرة باختيارك", note: "لا تُحذف إلا إذا طلبت", items: [
+      { id: "whisper", icon: "mic", name: "نموذج تحويل الكلام إلى نص (small)", desc: "يُنزَّل مرة أخرى", size: 465 * MB, sel: false },
+      { id: "offline", icon: "video", name: "الفيديوهات المنزّلة", desc: "12 فيديو", size: 33.6 * MB, sel: false, action: "open" }] }],
+  freed: 0, doneText: "", busyText: "", progress: 0,
 };
 // «مواقعي»: مجموعات ومفضلة كما في التصميم المعتمد
 const SITES = {
@@ -227,6 +248,18 @@ const PAGES = [
           pw: { st: "ok", txt: "✓ استُورد 37 كلمة مرور من Firefox · احذف ملف CSV الآن" } }));
       },
       "بلا متصفحات": async page => { await page.evaluate(() => window.masarSites({ sources: [], sel: "", tree: [], dup: 0, pw: null })); },
+    },
+  },
+  {
+    name: "cleanup", url: "/cleanup/cleanup.html",
+    ready: () => !!window.masarClean,
+    states: {
+      "الشاشة": async page => { await page.evaluate(m => window.masarClean.render(m), CLEAN); },
+      "مرور على صف": async page => { await page.hover('.row[data-id="logs"]'); },
+      "تنظيف شامل": async page => { await page.click('[data-a="full"]'); },
+      "جارٍ التنظيف": async page => { await page.evaluate(m => window.masarClean.render(Object.assign({}, m, { state: "busy", busyText: "كاش صفحات البرنامج (1 من 3)", progress: 33 })), CLEAN); },
+      "بعد التنظيف": async page => { await page.evaluate(m => window.masarClean.render(Object.assign({}, m, { state: "done", freed: 35651584, doneText: "نُظّف عنصران، ولم يُلمس شيء من بياناتك" })), CLEAN); },
+      "شاشة صغيرة": async page => { await page.setViewportSize({ width: 1024, height: 700 }); await page.evaluate(m => window.masarClean.render(m), CLEAN); },
     },
   },
   {
