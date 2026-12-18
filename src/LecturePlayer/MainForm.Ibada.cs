@@ -315,15 +315,44 @@ internal sealed partial class MainForm
         var remind = kit.Row("التذكير بالصلاة", new ToggleSwitch { Text = "ذكّرني بالصلاة", Checked = s.Remind });
         var before = kit.Row("قبل الوقت (دقيقة)", new NumberBox { Minimum = 0, Maximum = 60, Value = Math.Clamp(s.RemindBefore, 0, 60) });
         var pause = kit.Row("الفيديو", new ToggleSwitch { Text = "أوقف الفيديو عند دخول الوقت", Checked = s.PauseAtAdhan });
-        var sounds = new[] { ("none", "بلا صوت"), ("tone", "نغمة هادئة"), ("file", "ملف صوت من جهازي…") };
+        // أصوات الأذان (مكة والمدينة ومصر) تُنزَّل مرة عند اختيارها، والفجر بأذانه
+        var sounds = new[] { ("none", "بلا صوت"), ("tone", "نغمة هادئة") }
+            .Concat(AdhanVoices.All.Select(v => (AdhanVoices.Prefix + v.Key, v.Label)))
+            .Append(("file", "ملف صوت من جهازي…")).ToArray();
         var sound = kit.Row("الصوت", new SelectBox());
         foreach (var (_, l) in sounds) sound.Items.Add(l);
         sound.SelectedIndex = Math.Max(0, Array.FindIndex(sounds, x => x.Item1 == s.Sound));
         string? file = s.SoundFile;
-        var fileNote = kit.Note(file != null ? "الملف: " + Path.GetFileName(file) : "", 22);
-        sound.SelectedIndexChanged += (_, _) =>
+        string NoteFor(string key) => AdhanVoices.Of(key) is { } av
+            ? AdhanVoices.Downloaded(av) ? "✓ الأذان على جهازك، وأذان الفجر بـ«الصلاة خير من النوم»" : $"يُنزَّل مرة واحدة ({AdhanVoices.DownloadSize(av) / 1024.0 / 1024:0.#} ميجابايت) ويعمل بعدها بلا إنترنت"
+            : key == "file" && file != null ? "الملف: " + Path.GetFileName(file) : "";
+        var fileNote = kit.Note(NoteFor(s.Sound), 22);
+        CancellationTokenSource? dlCts = null;
+        kit.Form.FormClosed += (_, _) => dlCts?.Cancel();
+        sound.SelectedIndexChanged += async (_, _) =>
         {
-            if (sounds[Math.Max(0, sound.SelectedIndex)].Item1 != "file") return;
+            string key = sounds[Math.Max(0, sound.SelectedIndex)].Item1;
+            fileNote.Text = NoteFor(key);
+            if (AdhanVoices.Of(key) is { } av)
+            {
+                if (AdhanVoices.Downloaded(av)) return;
+                dlCts?.Cancel();
+                var cts = dlCts = new CancellationTokenSource();
+                try
+                {
+                    await AdhanVoices.DownloadAsync(av, new Progress<int>(pc => { if (!cts.IsCancellationRequested) fileNote.Text = $"جارٍ تنزيل الأذان… {pc}٪"; }), cts.Token);
+                    if (!cts.IsCancellationRequested) fileNote.Text = NoteFor(key);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Log.Error("adhan download", ex);
+                    if (!cts.IsCancellationRequested && !fileNote.IsDisposed)
+                        fileNote.Text = "تعذّر التنزيل الآن (الإنترنت؟): سيُعاد تلقائيًا، وحتى ذلك تعمل النغمة الهادئة";
+                }
+                return;
+            }
+            if (key != "file") return;
             using var d = new OpenFileDialog { Title = "اختر صوت التنبيه", Filter = "ملفات صوت|*.mp3;*.wav;*.m4a;*.ogg;*.opus;*.aac;*.wma|كل الملفات|*.*" };
             if (d.ShowDialog(kit.Form) == DialogResult.OK) { file = d.FileName; fileNote.Text = "الملف: " + Path.GetFileName(file); }
             else if (file == null) sound.SelectedIndex = 1;
@@ -355,6 +384,7 @@ internal sealed partial class MainForm
         s.Sound = sounds[Math.Max(0, sound.SelectedIndex)].Item1;
         if (s.Sound == "file" && file == null) s.Sound = "tone";
         s.SoundFile = file;
+        if (AdhanVoices.Of(s.Sound) is { } chosen && !AdhanVoices.Downloaded(chosen)) _ = EnsureAdhanAsync(chosen);   // لم يكتمل تنزيله: يُكمل في الخلفية
         s.RemindAdhkar = adhkar.Checked;
         s.AdhkarAfter = (int)after.Value;
         _ibadaFired.Clear();
@@ -431,14 +461,17 @@ internal sealed partial class MainForm
             _ibadaPausedVideo = true;
         }
         string text = $"حان الآن وقت صلاة {name} ({IbadaView.Clock(at)})" + (_ibadaPausedVideo ? " — أوقفنا الفيديو، وتكمل من حيث توقفت" : "");
+        bool adhanVoice = !quiet && AdhanVoices.Of(s.Sound) != null;
         if (_ibadaPausedVideo)
             ShowBanner(text, BannerKind.Success, "أكمل الفيديو", ResumeAfterIbada, seconds: 0, key: "ibada");
+        else if (adhanVoice)
+            ShowBanner(text, BannerKind.Success, "أوقف الأذان", StopIbadaSound, seconds: 300, key: "ibada");
         else
             ShowBanner(text, BannerKind.Success, seconds: 120, key: "ibada");
         if (!quiet)
         {
             Notify("عبادتي", $"حان وقت صلاة {name}");
-            IbadaPlaySound(s);
+            IbadaPlaySound(s, p == Prayer.Fajr);
         }
         Log.Info($"ibada adhan: {p}{(quiet ? " (quiet)" : "")}{(_ibadaPausedVideo ? ", paused video" : "")}");
     }
@@ -451,10 +484,15 @@ internal sealed partial class MainForm
         _ibadaPausedVideo = false;
     }
 
-    private void IbadaPlaySound(IbadaSettings s)
+    private void IbadaPlaySound(IbadaSettings s, bool fajr = false)
     {
         if (s.Sound == "none") return;
         string? file = s.Sound == "file" && s.SoundFile != null && File.Exists(s.SoundFile) ? s.SoundFile : null;
+        if (AdhanVoices.Of(s.Sound) is { } voice)
+        {
+            file = AdhanVoices.FileFor(voice, fajr);
+            if (file == null || !AdhanVoices.Downloaded(voice)) _ = EnsureAdhanAsync(voice);   // لم يُنزَّل بعد: النغمة الآن، والأذان من المرة القادمة
+        }
         if (IbadaSoundForTest != null) { IbadaSoundForTest(file ?? "tone"); return; }
         try
         {
@@ -472,6 +510,19 @@ internal sealed partial class MainForm
             _ibadaSound.Play(media);
         }
         catch (Exception ex) { Log.Error("ibada sound", ex); }
+    }
+
+    private Task? _adhanDownload;
+
+    /// <summary>ينزّل صوت الأذان المختار في الخلفية (مرة واحدة في الوقت نفسه).</summary>
+    private Task EnsureAdhanAsync(AdhanVoices.Voice v)
+    {
+        if (_adhanDownload is { IsCompleted: false } running) return running;
+        return _adhanDownload = Task.Run(async () =>
+        {
+            try { await AdhanVoices.DownloadAsync(v, null, CancellationToken.None); }
+            catch (Exception ex) { Log.Info("adhan background download: " + ex.Message); }
+        });
     }
 
     private void StopIbadaSound()

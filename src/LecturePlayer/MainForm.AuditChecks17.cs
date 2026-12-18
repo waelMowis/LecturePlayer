@@ -123,6 +123,44 @@ internal sealed partial class MainForm
             _settings.Ibada = new IbadaSettings();
             IbadaSoundForTest = f => sounds.Add(f);
 
+            A("I-AD", "أصوات الأذان (مكة والمدينة ومصر): الفجر بأذانه، وقبل التنزيل نغمة ويبدأ التنزيل", () =>
+            {
+                string oldDir = AdhanVoices.DirOverride ?? "";
+                string dir = Path.Combine(Path.GetTempPath(), "masar-adhan-" + Guid.NewGuid().ToString("N"));
+                AdhanVoices.DirOverride = dir;
+                AdhanVoices.BaseOverride = "http://127.0.0.1:9/";   // لا تنزيل حقيقي في الفحص
+                try
+                {
+                    if (AdhanVoices.All.Select(v => v.Key).Distinct().Count() != AdhanVoices.All.Length || AdhanVoices.All.Length < 3) return "القائمة";
+                    var mk = AdhanVoices.Of("adhan:makkah");
+                    if (mk == null || AdhanVoices.Of("tone") != null || AdhanVoices.Of("adhan:x") != null) return "Of";
+                    _settings.Ibada.Sound = "adhan:makkah";
+                    sounds.Clear();
+                    IbadaPlaySound(_settings.Ibada, fajr: true);
+                    if (sounds.LastOrDefault() != "tone") return "قبل التنزيل يجب النغمة: " + sounds.LastOrDefault();
+                    Directory.CreateDirectory(dir);
+                    foreach (var f in new[] { mk.Adhan, mk.Fajr })
+                        File.WriteAllBytes(Path.Combine(dir, f.Sha256[..16] + ".mp3"), new byte[f.Size]);
+                    if (!AdhanVoices.Downloaded(mk)) return "Downloaded";
+                    sounds.Clear();
+                    IbadaPlaySound(_settings.Ibada, fajr: true);
+                    string fajrFile = sounds.LastOrDefault() ?? "";
+                    IbadaPlaySound(_settings.Ibada, fajr: false);
+                    string dhuhrFile = sounds.LastOrDefault() ?? "";
+                    if (!fajrFile.EndsWith(mk.Fajr.Sha256[..16] + ".mp3", StringComparison.Ordinal)) return "الفجر: " + fajrFile;
+                    if (!dhuhrFile.EndsWith(mk.Adhan.Sha256[..16] + ".mp3", StringComparison.Ordinal)) return "الظهر: " + dhuhrFile;
+                    var fresh = new IbadaSettings();
+                    return fresh.Sound == "tone" ? null : "الافتراضي تغيّر: " + fresh.Sound;
+                }
+                finally
+                {
+                    AdhanVoices.DirOverride = oldDir.Length > 0 ? oldDir : null;
+                    AdhanVoices.BaseOverride = null;
+                    _settings.Ibada.Sound = "tone";
+                    try { Directory.Delete(dir, true); } catch { }
+                }
+            });
+
             A("I-05", "اختيار المدينة يضبط طريقة البلد، ولا يغيّر اختيارك في البلد نفسه", () =>
             {
                 ApplyIbadaPlace(new IbadaPlace { Name = "القاهرة", CountryCode = "EG", Latitude = 30.0444, Longitude = 31.2357, TimeZone = "Africa/Cairo" });
