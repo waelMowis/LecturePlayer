@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using LecturePlayer.Data;
+using LecturePlayer.UI;
 using LibVLCSharp.Shared;
 
 namespace LecturePlayer;
