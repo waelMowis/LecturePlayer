@@ -161,6 +161,48 @@ internal sealed partial class MainForm
                 }
             });
 
+            A("I-AP", "نافذة الأذان: الصلاة وسننها الرواتب والدعاء، و«صلّيتها» تُسجَّل، بالثيمات الأربعة", () =>
+            {
+                string oldTheme = ThemeManager.Choice;
+                AdhanPopupForTest = true;
+                try
+                {
+                    _settings.Ibada.Place ??= riyadh;
+                    ShowAdhanPopup(Prayer.Maghrib, DateTime.Now);
+                    if (AdhanFormForTest is not { } f) return "لم تظهر";
+                    if (!Until(() => f.PageReady, 20_000)) return "الصفحة لم تجهز";
+                    string E(string js) { var t = f.EvalForTestAsync(js); return Until(() => t.IsCompleted, 8_000) && !t.IsFaulted ? (t.Result.Length >= 2 && t.Result[0] == '"' ? JsonSerializer.Deserialize<string>(t.Result) ?? "" : t.Result) : ""; }
+                    if (!Until(() => E("document.querySelector('h1') ? document.querySelector('h1').textContent : ''") == "أذان المغرب", 8_000)) return "العنوان: " + E("document.body.innerText.slice(0,80)");
+                    string tiles = E("[...document.querySelectorAll('.rak .r b')].map(x=>x.textContent).join('|')");
+                    if (tiles != "2|3|2") return "الركعات: " + tiles;
+                    if (!E("document.querySelector('.dua') ? document.querySelector('.dua').textContent : ''").Contains("الوسيلة والفضيلة")) return "الدعاء";
+                    if (f.Height < LogicalToDeviceUnits(380) || f.Height > Screen.FromControl(this).WorkingArea.Height) return "الارتفاع " + f.Height;
+                    foreach (var pal in Palette.All)
+                    {
+                        ThemeManager.Apply(pal.Key);
+                        Until(() => E("document.documentElement.dataset.theme") == pal.Key, 5_000);
+                        Thread.Sleep(250); Application.DoEvents();
+                        SaveSmokeShot(f, "adhan-" + pal.Key);
+                        var bad = WebContrastProblems().Where(x => x.StartsWith("adhan.html", StringComparison.Ordinal)).ToList();
+                        if (bad.Count > 0) return "التباين في " + pal.Key + ": " + string.Join("؛ ", bad.Take(6));
+                    }
+                    ThemeManager.Apply(oldTheme);
+                    E("document.querySelector('[data-a=prayed]').click(); 'ok'");
+                    if (!Until(() => IbadaLogNow()?.Status(IbadaToday(), Prayer.Maghrib) == PrayerStatus.OnTime, 5_000)) return "«صلّيتها» لم تُسجَّل";
+                    if (!Until(() => E("document.querySelector('.btn.done') ? 'y' : ''") == "y", 5_000)) return "الزر لم يتغيّر بعد التسجيل";
+                    E("document.querySelector('[data-a=close]').click(); 'ok'");
+                    if (!Until(() => AdhanFormForTest == null && f.IsDisposed, 5_000)) return "الإغلاق";
+                    return null;
+                }
+                finally
+                {
+                    AdhanPopupForTest = false;
+                    CloseAdhanPopup();
+                    ThemeManager.Apply(oldTheme);
+                    if (IbadaLogNow() is { } lg) { lg.Mark(IbadaToday(), Prayer.Maghrib, PrayerStatus.None, DateTime.UtcNow); SaveIbadaLog(); }
+                }
+            });
+
             A("I-05", "اختيار المدينة يضبط طريقة البلد، ولا يغيّر اختيارك في البلد نفسه", () =>
             {
                 ApplyIbadaPlace(new IbadaPlace { Name = "القاهرة", CountryCode = "EG", Latitude = 30.0444, Longitude = 31.2357, TimeZone = "Africa/Cairo" });

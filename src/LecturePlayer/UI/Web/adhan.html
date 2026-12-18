@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>نافذة الأذان</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+/* نافذة الأذان (ملاحظة المستخدمين 6، التصميم المعتمد 2026-12-18: designs/adhan-popup): تظهر عند دخول الوقت فوق البرنامج.
+   «مسار» يرسل الحالة بـ masarAdhan.render(model). الألوان من ثيم البرنامج (--th-*). القيم هنا = الغامق */
+:root{color-scheme:dark;
+  --th-window:#111112;--th-back:#1b1b1d;--th-panel:#202022;--th-panel-light:#303034;--th-border:#36363a;
+  --th-text:#cccccc;--th-muted:#9d9d9d;--th-strong:#ffffff;--th-accent:#0078d4;
+  --th-success:#89d185;--th-danger:#f14c4c;--th-warning:#f0b45a;
+  --hair:color-mix(in srgb,var(--th-strong) 9%,transparent);
+  --tint:color-mix(in srgb,var(--th-accent) 16%,transparent);
+  --card:color-mix(in srgb,var(--th-panel-light) 40%,var(--th-panel));
+}
+html[data-theme-dark="0"]{color-scheme:light;--card:var(--th-back)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:13.5px/1.55 "Readex Pro",Tahoma,sans-serif;color:var(--th-text);overflow:hidden;-webkit-font-smoothing:antialiased}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;cursor:pointer;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+body{background:var(--th-panel);user-select:none;visibility:hidden}
+body.ready{visibility:visible}
+.pop{width:100%;background:var(--th-panel);border:1px solid var(--th-border);overflow:hidden}
+.wave span{transition:height .25s}
+.playing .wave span{animation:wv 1s ease-in-out infinite alternate}
+.playing .wave span:nth-child(2n){animation-delay:-.35s}.playing .wave span:nth-child(3n){animation-delay:-.7s}
+@keyframes wv{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+.btn.done{opacity:.75;cursor:default}
+/* ---------- الرأس ---------- */
+.top{position:relative;padding:22px 24px 20px;background:
+  radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--th-accent) 34%,transparent),transparent 60%),
+  linear-gradient(180deg,color-mix(in srgb,var(--th-accent) 14%,var(--th-panel)),var(--th-panel));
+  border-bottom:1px solid var(--hair);display:flex;gap:18px;align-items:center}
+.orb{position:relative;width:78px;height:78px;flex:none;display:grid;place-items:center}
+.orb i{position:absolute;inset:0;border-radius:50%;border:2px solid color-mix(in srgb,var(--th-accent) 55%,transparent);opacity:.55}
+.orb i:nth-child(2){inset:-9px;opacity:.28}.orb i:nth-child(3){inset:-18px;opacity:.12}
+.orb b{width:58px;height:58px;border-radius:50%;background:var(--th-accent);color:#fff;display:grid;place-items:center;box-shadow:0 6px 22px color-mix(in srgb,var(--th-accent) 50%,transparent)}
+.orb b svg{width:28px;height:28px}
+.ttl small{display:block;color:var(--th-muted);font-size:12.5px}
+.ttl h1{margin:0;font-size:27px;line-height:1.25;font-weight:600;color:var(--th-strong)}
+.ttl p{margin:2px 0 0;color:var(--th-text);font-size:13px}
+.ttl p .k{color:var(--th-accent);font-weight:500}
+html[data-theme-dark="0"] .ttl p .k{color:color-mix(in srgb,var(--th-accent) 85%,#000)}
+.x{position:absolute;top:12px;left:12px;width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:var(--th-muted);display:grid;place-items:center}
+.x svg{width:15px;height:15px}
+/* ---------- مشغّل الأذان ---------- */
+.play{margin:16px 20px 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--hair);display:flex;align-items:center;gap:12px}
+.wave{display:flex;align-items:center;gap:3px;height:26px;width:46px;flex:none}
+.wave span{width:4px;border-radius:2px;background:var(--th-accent)}
+.who{flex:1}
+.who b{display:block;color:var(--th-strong);font-weight:500;font-size:13px}
+.who small{color:var(--th-muted);font-size:11.5px}
+.bar{height:4px;border-radius:2px;background:var(--hair);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--th-accent);border-radius:2px}
+.stop{height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--th-border);background:var(--th-back);display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap}
+.stop svg{width:14px;height:14px}
+/* ---------- الصلاة وسننها ---------- */
+.sec{padding:16px 20px 0}
+.sec h3{margin:0 0 9px;font-size:12.5px;font-weight:500;color:var(--th-muted);display:flex;align-items:center;gap:6px}
+.sec h3 svg{width:15px;height:15px}
+.rak{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px}
+.r{border-radius:12px;border:1px solid var(--hair);background:var(--card);padding:10px 8px 9px;text-align:center}
+.r small{display:block;color:var(--th-muted);font-size:11.5px}
+.r b{display:block;font-size:22px;line-height:1.3;font-weight:600;color:var(--th-strong)}
+.r em{font-style:normal;font-size:11.5px;display:inline-block;margin-top:2px;padding:0 8px;border-radius:9px;line-height:19px}
+.r.f{border-color:color-mix(in srgb,var(--th-accent) 55%,transparent);background:color-mix(in srgb,var(--th-accent) 12%,var(--card))}
+.r.f b{color:var(--th-accent)}
+html[data-theme-dark="0"] .r.f b{color:color-mix(in srgb,var(--th-accent) 85%,#000)}
+.r.none b{color:var(--th-muted);font-size:15px;line-height:1.95;font-weight:400}
+.mu{background:color-mix(in srgb,var(--th-success) 16%,transparent);color:var(--th-success)}
+.mo{background:color-mix(in srgb,var(--th-warning) 16%,transparent);color:var(--th-warning)}
+.fa{background:var(--tint);color:var(--th-accent)}
+html[data-theme-dark="0"] .mu{color:color-mix(in srgb,var(--th-success) 62%,#000)}
+html[data-theme-dark="0"] .mo{color:color-mix(in srgb,var(--th-warning) 55%,#000)}
+html[data-theme-dark="0"] .fa{color:color-mix(in srgb,var(--th-accent) 80%,#000)}
+.hadith{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--th-success) 8%,transparent);border-inline-start:3px solid var(--th-success);font-size:12.5px;color:var(--th-text)}
+.hadith cite{font-style:normal;color:var(--th-muted);font-size:11.5px;margin-inline-start:4px}
+/* ---------- الدعاء ---------- */
+.dua{margin:0;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--hair);font-size:13.5px;line-height:1.85;color:var(--th-strong)}
+.dua cite{display:block;font-style:normal;color:var(--th-muted);font-size:11.5px}
+/* ---------- الأزرار ---------- */
+.act{display:flex;gap:8px;padding:16px 20px 18px;align-items:center}
+.btn{height:38px;padding:0 16px;border-radius:10px;border:1px solid var(--th-border);background:var(--th-back);display:inline-flex;align-items:center;gap:7px;font-size:13.5px;white-space:nowrap}
+.btn svg{width:16px;height:16px}
+.btn.pri{background:var(--th-accent);border-color:var(--th-accent);color:#fff;font-weight:500}
+.btn.ok{color:var(--th-success)}
+html[data-theme-dark="0"] .btn.ok{color:color-mix(in srgb,var(--th-success) 62%,#000)}
+.sp{flex:1}
+.note{color:var(--th-muted);font-size:11.5px;display:flex;align-items:center;gap:5px}
+.note svg{width:13px;height:13px}
+</style>
+</head>
+<body>
+<div class="pop" id="pop"></div>
+<script>
+const I = {
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  dawn: '<path d="M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  play: '<path d="M7 5v14l11-7z"/>',
+  kaaba: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10M4 11.5l8 4 8-4"/>',
+  hands: '<path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V11M10 9.5V4a1.5 1.5 0 0 1 3 0v6M13 9.5V5.5a1.5 1.5 0 0 1 3 0V13"/><path d="M16 11a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.3 14.6a1.5 1.5 0 0 1 2.4-1.8L7 14"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'
+};
+const sv = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// السنن الرواتب لكل صلاة (before/after: [عدد, نوع]؛ النوع mu مؤكدة، mo مستحبة)
+const P = {
+  fajr: { n: 'الفجر', ic: 'dawn', f: 2, before: [2, 'mu'], after: null, h: '«ركعتا الفجر خيرٌ من الدنيا وما فيها»', src: 'رواه مسلم', first: 'الله أكبر، الله أكبر · الصلاة خيرٌ من النوم' },
+  dhuhr: { n: 'الظهر', ic: 'sun', f: 4, before: [4, 'mu'], after: [2, 'mu'], h: '«من صلّى اثنتي عشرة ركعةً في يومٍ وليلة بُني له بهنّ بيتٌ في الجنة»', src: 'رواه مسلم' },
+  asr: { n: 'العصر', ic: 'sun', f: 4, before: [4, 'mo'], after: null, h: '«رحم الله امرأً صلّى قبل العصر أربعًا»', src: 'رواه أبو داود والترمذي' },
+  maghrib: { n: 'المغرب', ic: 'moon', f: 3, before: [2, 'mo'], after: [2, 'mu'], h: '«صلّوا قبل صلاة المغرب»، قال في الثالثة: «لمن شاء»', src: 'رواه البخاري' },
+  isha: { n: 'العشاء', ic: 'moon', f: 4, before: [2, 'mo'], after: [2, 'mu'], h: 'وبعدها الوتر: «اجعلوا آخر صلاتكم بالليل وترًا»', src: 'متفق عليه' }
+};
+const kindTxt = k => k === 'mu' ? 'سنة مؤكدة' : 'مستحبة';
+const rakTxt = n => n === 2 ? 'ركعتان' : n === 3 ? 'ثلاث' : 'أربع';
+function tile(label, x) {
+  if (!x) return `<div class="r none"><small>${label}</small><b>لا راتبة</b></div>`;
+  return `<div class="r"><small>${label}</small><b class="num">${x[0]}</b><em class="${x[1]}">${kindTxt(x[1])}</em></div>`;
+}
+function view(m) {
+  const p = P[m.prayer];
+  const bars = [10, 20, 26, 16, 22, 12, 18, 24].map((h, i) => `<span style="height:${Math.round(h * (m.wave ? m.wave[i % m.wave.length] : 1))}px"></span>`).join('');
+  return `
+  <div class="top">
+    <button class="x" data-a="close" title="إغلاق (Esc)">${sv(I.x)}</button>
+    <div class="orb"><i></i><i></i><i></i><b>${sv(I[p.ic])}</b></div>
+    <div class="ttl">
+      <small>حان الآن وقت الصلاة · ${esc(m.city)}</small>
+      <h1>أذان ${p.n}</h1>
+      <p><span class="k">${esc(p.first || 'الله أكبر، الله أكبر')}</span> · <span class="num">${esc(m.time)}</span></p>
+    </div>
+  </div>
+  ${m.voice ? `<div class="play${m.playing ? ' playing' : ''}">
+    <div class="wave">${bars}</div>
+    <div class="who"><b>${esc(m.voice)}</b><small class="num">${m.playing ? `${esc(m.pos)} من ${esc(m.len)} · ردّد مع المؤذن` : 'انتهى الأذان'}</small><div class="bar"><i style="width:${m.pct}%"></i></div></div>
+    ${m.playing ? `<button class="stop" data-a="stop">${sv(I.stop)}أوقف الأذان</button>` : ``}
+  </div>` : ''}
+  <div class="sec">
+    <h3>${sv(I.kaaba)}صلاة ${p.n} وسننها الرواتب</h3>
+    <div class="rak">
+      ${tile('قبلها', p.before)}
+      <div class="r f"><small>الفريضة</small><b class="num">${p.f}</b><em class="fa">${rakTxt(p.f)} · ${m.prayer === 'dhuhr' || m.prayer === 'asr' ? 'سرية' : 'جهرية'}</em></div>
+      ${tile('بعدها', p.after)}
+    </div>
+    <p class="hadith">${esc(p.h)}<cite>${esc(p.src)}</cite></p>
+  </div>
+  <div class="sec">
+    <h3>${sv(I.hands)}الدعاء بعد الأذان</h3>
+    <p class="dua">اللهم ربَّ هذه الدعوة التامة، والصلاة القائمة، آتِ محمدًا الوسيلة والفضيلة، وابعثه مقامًا محمودًا الذي وعدته<cite>رواه البخاري · «حلّت له شفاعتي يوم القيامة»</cite></p>
+  </div>
+  <div class="act">
+    ${m.prayed ? `<button class="btn ok done">${sv(I.check)}سُجّلت في متابعتك</button>` : `<button class="btn pri" data-a="prayed">${sv(I.check)}صلّيتها</button>`}
+    ${m.paused ? `<button class="btn" data-a="resume">${sv(I.play)}أكمل الفيديو</button>` : ''}
+    ${m.prayed ? '' : `<button class="btn" data-a="snooze">${sv(I.bell)}ذكّرني بعد 10 دقائق</button>`}
+    <span class="sp"></span>
+  </div>`;
+}
+const post = o => { try { window.chrome.webview.postMessage(JSON.stringify(o)); } catch (e) { } };
+let M = null;
+window.masarAdhan = {
+  render(m) {
+    M = Object.assign(M || {}, m);
+    document.getElementById('pop').innerHTML = view(M);
+    document.body.classList.add('ready');
+    post({ a: 'size', h: Math.ceil(document.getElementById('pop').getBoundingClientRect().height) });
+  }
+};
+document.addEventListener('click', e => { const t = e.target.closest('[data-a]'); if (t) post({ a: t.dataset.a }); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); post({ a: 'close' }); } });
+document.addEventListener('contextmenu', e => e.preventDefault());
+post({ a: 'ready' });
+</script>
+</body>
+</html>

@@ -52,6 +52,8 @@ public sealed class IbadaSettings
     public string PinMode { get; set; } = "full";
     /// <summary>وميض التبويب وقت الصلاة حتى يُلتفت إليه.</summary>
     public bool FlashAtAdhan { get; set; } = true;
+    /// <summary>نافذة الأذان عند دخول الوقت: الصلاة وسننها الرواتب والدعاء بعد الأذان.</summary>
+    public bool AdhanPopup { get; set; } = true;
 
     /// <summary>تذكير بأذكار الصباح بعد الفجر، وبأذكار المساء بعد العصر.</summary>
     public bool RemindAdhkar { get; set; } = true;

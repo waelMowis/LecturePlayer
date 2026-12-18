@@ -358,6 +358,7 @@ internal sealed partial class MainForm
             else if (file == null) sound.SelectedIndex = 1;
         };
         var flash = kit.Row("الوميض", new ToggleSwitch { Text = "يومض تبويب «عبادتي» عند دخول الوقت حتى أفتحه", Checked = s.FlashAtAdhan });
+        var popup = kit.Row("نافذة الأذان", new ToggleSwitch { Text = "أظهر نافذة الأذان: الصلاة وسننها الرواتب والدعاء بعد الأذان", Checked = s.AdhanPopup });
         kit.Note("على شاشة الفصل وأثناء التسجيل: شريط صامت فقط، فلا صوت ولا إيقاف للعرض.");
 
         kit.Header("التبويب");
@@ -380,6 +381,7 @@ internal sealed partial class MainForm
         s.RemindBefore = (int)before.Value;
         s.PauseAtAdhan = pause.Checked;
         s.FlashAtAdhan = flash.Checked;
+        s.AdhanPopup = popup.Checked;
         s.PinMode = pins[Math.Max(0, pin.SelectedIndex)].Item1;
         s.Sound = sounds[Math.Max(0, sound.SelectedIndex)].Item1;
         if (s.Sound == "file" && file == null) s.Sound = "tone";
@@ -472,6 +474,7 @@ internal sealed partial class MainForm
         {
             Notify("عبادتي", $"حان وقت صلاة {name}");
             IbadaPlaySound(s, p == Prayer.Fajr);
+            if (s.AdhanPopup) ShowAdhanPopup(p, at);
         }
         Log.Info($"ibada adhan: {p}{(quiet ? " (quiet)" : "")}{(_ibadaPausedVideo ? ", paused video" : "")}");
     }
