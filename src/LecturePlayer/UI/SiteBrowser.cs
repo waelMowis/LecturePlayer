@@ -467,7 +467,7 @@ internal sealed class SiteBrowser : UserControl
             if (_web.CoreWebView2 is not { } core) return;
             await core.ExecuteScriptAsync(script);
             foreach (var f in _frames.ToArray())
-                try { if (!f.IsDestroyed()) await f.ExecuteScriptAsync(script); } catch { }
+                try { if (f.IsDestroyed() == 0) await f.ExecuteScriptAsync(script); } catch { }
         }
         catch (Exception ex) { Log.Info("site media pause: " + ex.Message); }
     }
