@@ -47,6 +47,8 @@ internal sealed partial class MainForm
     {
         // ولي الأمر منع الـVPN: الزر يختفي. بإذن ولم يُفتح: يظهر متوقفًا (الضغط يطلب الإذن)
         if (Guard.Vpn == "off") return new { st = "hidden", cc = "", engine = "" };
+        // مخفي افتراضيًا: لا يظهر وهو متوقف إلا إذا اختار المستخدم إظهاره من «إعدادات المتصفح»
+        if (!_settings.SitesVpnButton && _settings.SitesVpn == "off" && VpnEngine.Current == VpnEngine.State.Off) return new { st = "hidden", cc = "", engine = "" };
         if (!VpnAllowedNow) return new { st = "off", cc = "", engine = "" };
         if (!BuiltinVpn)
             return _settings.SitesVpn is "custom" or "warp" ? new { st = "on", cc = "", engine = "custom" } : new { st = "off", cc = "", engine = "" };

@@ -113,6 +113,7 @@ internal sealed class SiteBrowser : UserControl
                     _ = Task.Delay(400).ContinueWith(_ => { try { BeginInvoke(() => { if (!IsDisposed && _lastTarget == again) Navigate(again); }); } catch { } });
                 }
             };
+            core.FrameCreated += (_, e) => TrackFrame(e.Frame);
             core.SourceChanged += (_, _) => Fire();
             core.HistoryChanged += (_, _) => Fire();
             core.DocumentTitleChanged += (_, _) => Fire();
@@ -426,11 +427,73 @@ internal sealed class SiteBrowser : UserControl
         set { try { _web.ZoomFactor = Math.Clamp(value, 0.25, 5); } catch { } }
     }
 
-    /// <summary>التبويب مخفي: صوت الموقع يُكتم (لا يكمل فيديو في الخلفية بلا شاشة).</summary>
+    /// <summary>التبويب مخفي: صوت الموقع يُكتم ويتوقف ما يعمل فيه من فيديو وصوت (يوتيوب وغيره، ولو داخل إطار)،
+    /// ويعود ما أوقفناه نحن فقط إلى العمل حين يرجع التبويب. الكتم وحده كان يترك الفيديو يكمل بلا صوت.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool Muted
     {
-        set { try { if (_web.CoreWebView2 != null) _web.CoreWebView2.IsMuted = value; } catch { } }
+        set
+        {
+            try
+            {
+                if (_web.CoreWebView2 == null) return;
+                _web.CoreWebView2.IsMuted = value;
+                _ = RunInAllFramesAsync(value ? PauseMediaScript : ResumeMediaScript);
+            }
+            catch { }
+        }
+    }
+
+    private const string PauseMediaScript =
+        "(()=>{const l=[];document.querySelectorAll('video,audio').forEach(m=>{try{if(!m.paused&&!m.ended){m.pause();l.push(m);}}catch(e){}});" +
+        "window.__masarPaused=(window.__masarPaused||[]).concat(l);return l.length;})()";
+    private const string ResumeMediaScript =
+        "(()=>{const l=window.__masarPaused||[];window.__masarPaused=[];l.forEach(m=>{try{if(m.isConnected&&m.paused){const p=m.play();if(p&&p.catch)p.catch(()=>{});}}catch(e){}});return l.length;})()";
+
+    // إطارات الصفحة (فيديو يوتيوب المضمّن في موقع آخر يعمل داخل iframe لا يصله سكربت الصفحة الرئيسية)
+    private readonly List<CoreWebView2Frame> _frames = new();
+
+    private void TrackFrame(CoreWebView2Frame f)
+    {
+        _frames.Add(f);
+        f.Destroyed += (_, _) => _frames.Remove(f);
+        try { f.FrameCreated += (_, e) => TrackFrame(e.Frame); } catch { }   // إطار داخل إطار (WebView2 1.0.2420+)
+    }
+
+    private async Task RunInAllFramesAsync(string script)
+    {
+        try
+        {
+            if (_web.CoreWebView2 is not { } core) return;
+            await core.ExecuteScriptAsync(script);
+            foreach (var f in _frames.ToArray())
+                try { if (f.IsDestroyed() == 0) await f.ExecuteScriptAsync(script); } catch { }
+        }
+        catch (Exception ex) { Log.Info("site media pause: " + ex.Message); }
+    }
+
+    /// <summary>في الصفحة فيديو (لـ«أضف هذا الفيديو إلى دورة»). مهلة قصيرة كي لا تتأخر القائمة.</summary>
+    internal async Task<bool> HasVideoAsync()
+    {
+        try
+        {
+            if (_web.CoreWebView2 is not { } core) return false;
+            var t = core.ExecuteScriptAsync("[...document.querySelectorAll('video')].some(v=>v.currentSrc||v.src)?1:0");
+            return await Task.WhenAny(t, Task.Delay(400)) == t && t.Result == "1";
+        }
+        catch { return false; }
+    }
+
+    /// <summary>للفحص: عدد الفيديو/الصوت الذي يعمل الآن في الصفحة الرئيسية.</summary>
+    internal async Task<int> PlayingMediaCountAsync()
+    {
+        try
+        {
+            if (_web.CoreWebView2 is not { } core) return -1;
+            string r = await core.ExecuteScriptAsync("[...document.querySelectorAll('video,audio')].filter(m=>!m.paused&&!m.ended).length");
+            return int.TryParse(r, out int n) ? n : -1;
+        }
+        catch { return -1; }
     }
 
     public void FocusSite() { try { _web.Focus(); } catch { } }

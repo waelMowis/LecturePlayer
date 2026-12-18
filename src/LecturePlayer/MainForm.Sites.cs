@@ -803,7 +803,9 @@ internal sealed partial class MainForm
                             foreach (var x in o.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) off.Add(x.GetString() ?? "");
                         bool keep = !m.TryGetProperty("keep", out var k) || k.ValueKind != JsonValueKind.False;
                         bool skip = !m.TryGetProperty("skipDup", out var d) || d.ValueKind != JsonValueKind.False;
+                        var before = _library.Sites.Select(x => x.Url).ToList();   // ما كان عندك قبل الاستيراد لا يُنسب للمتصفح
                         added = ImportFlat(BrowserImport.Flatten(r, off, keep), skip);
+                        if (sources.FirstOrDefault(x => x.Id == S("id")) is { } usedSrc) RememberImport(usedSrc, r, off, keep, before);
                         dlg.DialogResult = DialogResult.OK;
                         break;
                     }
@@ -1092,7 +1094,10 @@ internal sealed partial class MainForm
             case "more":
                 {
                     int x = m.TryGetProperty("x", out var xv) ? xv.GetInt32() : 0, y = m.TryGetProperty("y", out var yv) ? yv.GetInt32() : 0;
-                    ShowSiteMoreMenu(t, v, v.BarPointToScreen(x, y));
+                    var at = v.BarPointToScreen(x, y);
+                    string url = v.Url;
+                    if (IsYouTubeVideoPage(url) || !MediaFiles.IsUrl(url)) ShowSiteMoreMenu(t, v, at, false);
+                    else _ = v.HasVideoAsync().ContinueWith(h => { try { BeginInvoke(() => { if (!IsDisposed && v.Url == url) ShowSiteMoreMenu(t, v, at, h.Result); }); } catch { } });
                     break;
                 }
             case "shield":
@@ -1106,10 +1111,21 @@ internal sealed partial class MainForm
         }
     }
 
-    private void ShowSiteMoreMenu(SiteTab t, SiteBrowser v, Point screen)
+    internal ContextMenuStrip? LastSiteMoreMenuForTest;
+
+    /// <param name="pageVideo">صفحة غير يوتيوب فيها فيديو: تُعرض «أضف هذا الفيديو إلى دورة» أيضًا.</param>
+    private void ShowSiteMoreMenu(SiteTab t, SiteBrowser v, Point screen, bool pageVideo)
     {
         var saved = _library.Sites.FirstOrDefault(x => SiteTools.SameUrl(x.Url, v.Url));
         var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
+        LastSiteMoreMenuForTest = menu;
+        // فيديو يوتيوب (أو صفحة فيها فيديو) مفتوح: يُضاف إلى دورة أو محاضرة في المكتبة
+        if (IsYouTubeVideoPage(v.Url) || pageVideo)
+        {
+            bool pl = Moodle.YouTubeIdIn(v.Url) == null && v.Url.Contains("list=", StringComparison.OrdinalIgnoreCase);
+            menu.Items.Add(SiteToCourseMenu(v.Url, pl));
+            menu.Items.Add(new ToolStripSeparator());
+        }
         menu.Items.Add(Item(saved != null ? "تعديل في مواقعي…" : "احفظ الصفحة في مواقعي…", () => { if (saved != null) EditSite(saved); else SaveOpenPage(t); }));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("افتح في متصفح الجهاز", () => OpenInDeviceBrowser(v.Url)));
@@ -1238,6 +1254,8 @@ internal sealed partial class MainForm
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(With(Item("استورد مفضلاتك من أي متصفح…", ImportBrowserBookmarks), "import"));
+        foreach (var mem in _settings.SitesImports.Take(4).ToList())
+            menu.DropDownItems.Add(With(Item("حدّث المفضلات من " + ImportSourceLabel(mem), () => UpdateImportedBookmarks(mem)), "import"));
         menu.DropDownItems.Add(With(Item("صدّر مواقعي إلى ملف…", ExportSites), "export"));
         menu.DropDownItems.Add(With(Item("احذف كل مواقعي…", DeleteAllSites), "delete"));
         menu.DropDownItems.Add(new ToolStripSeparator());

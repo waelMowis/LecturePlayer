@@ -128,6 +128,7 @@ internal sealed partial class MainForm
             proxy = s.SitesVpn == "warp" ? "socks5://127.0.0.1:" + s.SitesWarpPort : s.SitesProxy,
             eng = EngineStatusText(),
             dns = s.SitesSecureDns,
+            vbtn = s.SitesVpnButton,
             test = (object?)null,
             err = ""
         }, null, "bset", h);
@@ -178,6 +179,7 @@ internal sealed partial class MainForm
                 return proxyText.Length == 0 ? "اكتب عنوان البروكسي، مثل socks5://127.0.0.1:1080" : "اكتب العنوان مع المنفذ، مثل socks5://127.0.0.1:1080";
             var keep = new HashSet<string>(m.TryGetProperty("allow", out var al) && al.ValueKind == JsonValueKind.Array
                 ? al.EnumerateArray().Select(x => x.GetString() ?? "") : Array.Empty<string>(), StringComparer.Ordinal);
+            s.SitesVpnButton = B("vbtn") || (vpn != "off" && s.SitesVpn != vpn);   // اختيار VPN جديد يُظهر زره ليُوقف ويُشغّل منه
             ApplyBrowserSettings(B("ad"), keep, vpn, vpn == "custom" ? SiteWeb.NormalizeProxy(proxyText)! : s.SitesProxy, B("dns"));
             return null;
         };
@@ -203,7 +205,8 @@ internal sealed partial class MainForm
         s.SitesSecureDns = dns;
         SaveSettings();
         if (vpn == "builtin") EnsureVpnEngine(); else VpnEngine.Stop();
-        Log.Info($"sites browser settings: ad={ad} vpn={vpn} dns={dns} allowed={AdAllowedHosts().Count}");
+        Log.Info($"sites browser settings: ad={ad} vpn={vpn} button={s.SitesVpnButton} dns={dns} allowed={AdAllowedHosts().Count}");
+        foreach (var b in AllSiteBrowsers().ToList()) { b.RenderBar(); b.RefreshNewTab(); }   // زر VPN ظهر أو اختفى
         if (SiteWeb.NeedsRestart(s)) { _ = RestartSitesBrowserAsync(); return; }
         _ = ApplyAdChangesAsync(adChanged, allowChanged);
     }

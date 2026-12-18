@@ -52,6 +52,8 @@ internal sealed partial class MainForm
         var oldGuard = (_settings.Guard ?? new()).Clone();
         var oldLibGuard = _library.Guard?.Clone();
         var oldVpn = (_settings.SitesVpn, _settings.SitesProxy, _settings.SitesVpnConsent);
+        bool oldVpnButton = _settings.SitesVpnButton;
+        _settings.SitesVpnButton = true;   // زر VPN مخفي افتراضيًا: هذه الفحوص تحتاجه ظاهرًا
         int oldWidth = _settings.SidePanelWidth;
         using var http = new TestHttpServer();
         string dir = Path.Combine(Path.GetTempPath(), "masar-uifix-check");
@@ -345,6 +347,7 @@ internal sealed partial class MainForm
             _settings.Guard = oldGuard;
             _library.Guard = oldLibGuard;
             (_settings.SitesVpn, _settings.SitesProxy, _settings.SitesVpnConsent) = oldVpn;
+            _settings.SitesVpnButton = oldVpnButton;
             _settings.SidePanelWidth = oldWidth;
             while (_siteTabs.Count > 0) CloseSiteTab(0);
             _library.Sites.Clear(); _library.Sites.AddRange(oldSites);

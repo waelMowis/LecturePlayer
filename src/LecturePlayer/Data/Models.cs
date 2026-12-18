@@ -179,6 +179,22 @@ public sealed class SiteLink
     [JsonIgnore] public string DisplayName => !string.IsNullOrWhiteSpace(Title) ? Title!.Trim() : !string.IsNullOrWhiteSpace(Name) ? Name.Trim() : SiteTools.HostOf(Url);
 }
 
+/// <summary>مصدر مفضلات استُورد منه (متصفح بملفه الشخصي، أو ملف HTML) وما اختير منه، لتحديثه لاحقًا.</summary>
+public sealed class SiteImportMemory
+{
+    public string SourceId { get; set; } = "";
+    public string Browser { get; set; } = "";
+    public string Profile { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Path { get; set; } = "";
+    /// <summary>مسارات المجلدات التي أُلغي اختيارها (/جذر/مجلد…).</summary>
+    public List<string> Off { get; set; } = new();
+    public bool Keep { get; set; } = true;
+    /// <summary>روابط آخر استيراد أو تحديث: ما اختفى منها من المتصفح يُحذف، وما ليس منها جديد.</summary>
+    public List<string> Urls { get; set; } = new();
+    public DateTime LastUtc { get; set; }
+}
+
 /// <summary>استثناء موقع من مانع الإعلانات (يتزامن).</summary>
 public sealed class AdAllowEntry
 {
@@ -1151,6 +1167,11 @@ public sealed class AppSettings
     public int SitesVpnPort { get; set; } = 40801;
     /// <summary>وافق المستخدم على شروط خدمة Cloudflare WARP (يُطلب مرة قبل أول تشغيل).</summary>
     public bool SitesVpnConsent { get; set; }
+    /// <summary>زر VPN ظاهر في شريط المتصفح وفي الصفحة الجديدة وهو متوقف. مخفي افتراضيًا (ملاحظات المستخدمين 2026-12-18):
+    /// يظهر حين يفعّله المستخدم من «إعدادات المتصفح»، أو ما دام الـVPN مختارًا.</summary>
+    public bool SitesVpnButton { get; set; }
+    /// <summary>مصادر المفضلات التي استُورد منها (على هذا الجهاز): لتحديثها لاحقًا بآخر ما في المتصفح.</summary>
+    public List<SiteImportMemory> SitesImports { get; set; } = new();
     /// <summary>بروكسي المستخدم للمواقع: http://مضيف:منفذ أو socks5://مضيف:منفذ (اسم المستخدم وكلمة المرور تُطلب عند أول اتصال).</summary>
     public string SitesProxy { get; set; } = "";
     /// <summary>منفذ البروكسي المحلي لبرنامج WARP (40000 افتراضيًا عنده).</summary>

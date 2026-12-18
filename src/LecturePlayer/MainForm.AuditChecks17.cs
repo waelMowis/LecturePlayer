@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using LecturePlayer.Data;
+using LecturePlayer.UI;
 using LibVLCSharp.Shared;
 
 namespace LecturePlayer;
@@ -122,6 +123,86 @@ internal sealed partial class MainForm
         {
             _settings.Ibada = new IbadaSettings();
             IbadaSoundForTest = f => sounds.Add(f);
+
+            A("I-AD", "أصوات الأذان (مكة والمدينة ومصر): الفجر بأذانه، وقبل التنزيل نغمة ويبدأ التنزيل", () =>
+            {
+                string oldDir = AdhanVoices.DirOverride ?? "";
+                string dir = Path.Combine(Path.GetTempPath(), "masar-adhan-" + Guid.NewGuid().ToString("N"));
+                AdhanVoices.DirOverride = dir;
+                AdhanVoices.BaseOverride = "http://127.0.0.1:9/";   // لا تنزيل حقيقي في الفحص
+                try
+                {
+                    if (AdhanVoices.All.Select(v => v.Key).Distinct().Count() != AdhanVoices.All.Length || AdhanVoices.All.Length < 3) return "القائمة";
+                    var mk = AdhanVoices.Of("adhan:makkah");
+                    if (mk == null || AdhanVoices.Of("tone") != null || AdhanVoices.Of("adhan:x") != null) return "Of";
+                    _settings.Ibada.Sound = "adhan:makkah";
+                    sounds.Clear();
+                    IbadaPlaySound(_settings.Ibada, fajr: true);
+                    if (sounds.LastOrDefault() != "tone") return "قبل التنزيل يجب النغمة: " + sounds.LastOrDefault();
+                    Directory.CreateDirectory(dir);
+                    foreach (var f in new[] { mk.Adhan, mk.Fajr })
+                        File.WriteAllBytes(Path.Combine(dir, f.Sha256[..16] + ".mp3"), new byte[f.Size]);
+                    if (!AdhanVoices.Downloaded(mk)) return "Downloaded";
+                    sounds.Clear();
+                    IbadaPlaySound(_settings.Ibada, fajr: true);
+                    string fajrFile = sounds.LastOrDefault() ?? "";
+                    IbadaPlaySound(_settings.Ibada, fajr: false);
+                    string dhuhrFile = sounds.LastOrDefault() ?? "";
+                    if (!fajrFile.EndsWith(mk.Fajr.Sha256[..16] + ".mp3", StringComparison.Ordinal)) return "الفجر: " + fajrFile;
+                    if (!dhuhrFile.EndsWith(mk.Adhan.Sha256[..16] + ".mp3", StringComparison.Ordinal)) return "الظهر: " + dhuhrFile;
+                    var fresh = new IbadaSettings();
+                    return fresh.Sound == "tone" ? null : "الافتراضي تغيّر: " + fresh.Sound;
+                }
+                finally
+                {
+                    AdhanVoices.DirOverride = oldDir.Length > 0 ? oldDir : null;
+                    AdhanVoices.BaseOverride = null;
+                    _settings.Ibada.Sound = "tone";
+                    try { Directory.Delete(dir, true); } catch { }
+                }
+            });
+
+            A("I-AP", "نافذة الأذان: الصلاة وسننها الرواتب والدعاء، و«صلّيتها» تُسجَّل، بالثيمات الأربعة", () =>
+            {
+                string oldTheme = ThemeManager.Choice;
+                AdhanPopupForTest = true;
+                try
+                {
+                    _settings.Ibada.Place ??= riyadh;
+                    ShowAdhanPopup(Prayer.Maghrib, DateTime.Now);
+                    if (AdhanFormForTest is not { } f) return "لم تظهر";
+                    if (!Until(() => f.PageReady, 20_000)) return "الصفحة لم تجهز";
+                    string E(string js) { var t = f.EvalForTestAsync(js); return Until(() => t.IsCompleted, 8_000) && !t.IsFaulted ? (t.Result.Length >= 2 && t.Result[0] == '"' ? JsonSerializer.Deserialize<string>(t.Result) ?? "" : t.Result) : ""; }
+                    if (!Until(() => E("document.querySelector('h1') ? document.querySelector('h1').textContent : ''") == "أذان المغرب", 8_000)) return "العنوان: " + E("document.body.innerText.slice(0,80)");
+                    string tiles = E("[...document.querySelectorAll('.rak .r b')].map(x=>x.textContent).join('|')");
+                    if (tiles != "2|3|2") return "الركعات: " + tiles;
+                    if (!E("document.querySelector('.dua') ? document.querySelector('.dua').textContent : ''").Contains("الوسيلة والفضيلة")) return "الدعاء";
+                    if (f.Height < LogicalToDeviceUnits(380) || f.Height > Screen.FromControl(this).WorkingArea.Height) return "الارتفاع " + f.Height;
+                    foreach (var pal in Palette.All)
+                    {
+                        ThemeManager.Apply(pal.Key);
+                        Until(() => E("document.documentElement.dataset.theme") == pal.Key, 5_000);
+                        Thread.Sleep(250); Application.DoEvents();
+                        SaveSmokeShot(f, "adhan-" + pal.Key);
+                        var bad = WebContrastProblems().Where(x => x.StartsWith("adhan.html", StringComparison.Ordinal)).ToList();
+                        if (bad.Count > 0) return "التباين في " + pal.Key + ": " + string.Join("؛ ", bad.Take(6));
+                    }
+                    ThemeManager.Apply(oldTheme);
+                    E("document.querySelector('[data-a=prayed]').click(); 'ok'");
+                    if (!Until(() => IbadaLogNow()?.Status(IbadaToday(), Prayer.Maghrib) == PrayerStatus.OnTime, 5_000)) return "«صلّيتها» لم تُسجَّل";
+                    if (!Until(() => E("document.querySelector('.btn.done') ? 'y' : ''") == "y", 5_000)) return "الزر لم يتغيّر بعد التسجيل";
+                    E("document.querySelector('[data-a=close]').click(); 'ok'");
+                    if (!Until(() => AdhanFormForTest == null && f.IsDisposed, 5_000)) return "الإغلاق";
+                    return null;
+                }
+                finally
+                {
+                    AdhanPopupForTest = false;
+                    CloseAdhanPopup();
+                    ThemeManager.Apply(oldTheme);
+                    if (IbadaLogNow() is { } lg) { lg.Mark(IbadaToday(), Prayer.Maghrib, PrayerStatus.None, DateTime.UtcNow); SaveIbadaLog(); }
+                }
+            });
 
             A("I-05", "اختيار المدينة يضبط طريقة البلد، ولا يغيّر اختيارك في البلد نفسه", () =>
             {

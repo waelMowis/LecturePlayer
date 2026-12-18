@@ -805,7 +805,7 @@ function wirePop() {
 
 // ============================== إعدادات المتصفح ==============================
 // W: ad, allow[], vpn (off|builtin|custom), proxy, eng {st, txt} (حالة الـVPN المدمج), dns, test {st, txt}
-let W = { ad: true, allow: [], vpn: 'off', proxy: '', eng: null, dns: true, test: null, err: '', g: 'allow', glocked: false, hasPin: false, chg: false, acct: '', phone: '', perr: '', ph: null };
+let W = { ad: true, allow: [], vpn: 'off', vbtn: false, proxy: '', eng: null, dns: true, test: null, err: '', g: 'allow', glocked: false, hasPin: false, chg: false, acct: '', phone: '', perr: '', ph: null };
 function guardView() {
   const lockedNow = W.glocked;
   const gopt = (k, title, sub) => `<button class="opt${W.g === k ? ' on' : ''}${lockedNow ? ' dis' : ''}" data-a="g" data-k="${k}"><span class="rd"></span><span class="tx"><b>${title}</b><small>${sub}</small></span></button>`;
@@ -841,6 +841,7 @@ function bsView() {
      ${opt('builtin', 'الـVPN المدمج في «مسار»', engSub)}
      ${opt('custom', 'VPN أو بروكسي خاص بك', '<small>عنوان البروكسي المحلي من برنامج الـVPN، مثل socks5://127.0.0.1:1080</small>',
        W.vpn === 'custom' ? `<span class="inp ltr"><input id="proxy" value="${esc(W.proxy)}" placeholder="socks5://127.0.0.1:1080" autocomplete="off" spellcheck="false"></span>` : '')}
+     <button class="sw${W.vbtn ? ' on' : ''}" data-a="vbtn"><span class="tx">أظهر زر VPN في شريط المتصفح<small>مخفي افتراضيًا. يظهر وحده ما دام الـVPN مختارًا، لتشغّله وتوقفه بضغطة.</small></span><i></i></button>
      <div class="tst"><button class="gbtn" data-a="test"${W.vpn !== 'custom' ? ' disabled style="opacity:.5;cursor:default"' : ''}>اختبر الاتصال</button>${test}</div>
    </div>
    <div class="sec">
@@ -855,7 +856,7 @@ function renderBs() {
   document.getElementById('root').innerHTML = bsView();
   for (const id in keep) { const e = document.getElementById(id); if (e && !(id === 'pin' && W.perr)) e.value = keep[id]; }
 }
-const bsSave = () => post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, proxy: W.proxy, dns: W.dns, g: W.g, chg: !!W.chg, pin1: (document.getElementById('pin1') || {}).value || '', pin2: (document.getElementById('pin2') || {}).value || '' });
+const bsSave = () => post({ t: 'save', ad: W.ad, allow: W.allow, vpn: W.vpn, vbtn: !!W.vbtn, proxy: W.proxy, dns: W.dns, g: W.g, chg: !!W.chg, pin1: (document.getElementById('pin1') || {}).value || '', pin2: (document.getElementById('pin2') || {}).value || '' });
 function wireBs() {
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-a]'); if (!t) return;
@@ -868,8 +869,9 @@ function wireBs() {
     if (a === 'phonecancel') { W.ph = null; renderBs(); post({ t: 'phonecancel' }); return; }
     if (a === 'ad') { W.ad = !W.ad; renderBs(); return; }
     if (a === 'dns') { W.dns = !W.dns; renderBs(); return; }
+    if (a === 'vbtn') { if (W.glocked || W.g === 'off') return; W.vbtn = !W.vbtn; renderBs(); return; }
     if (a === 'unallow') { W.allow = W.allow.filter(h => h !== t.dataset.h); renderBs(); return; }
-    if (a === 'vpn') { if (W.vpn !== t.dataset.k) { W.vpn = t.dataset.k; W.test = null; W.err = ''; renderBs(); const p = document.getElementById('proxy'); if (p) p.focus(); } return; }
+    if (a === 'vpn') { if (W.vpn !== t.dataset.k) { W.vpn = t.dataset.k; if (W.vpn !== 'off') W.vbtn = true; W.test = null; W.err = ''; renderBs(); const p = document.getElementById('proxy'); if (p) p.focus(); } return; }
     if (a === 'test') { if (W.vpn !== 'custom') return; W.test = { st: 'wait', txt: 'جارٍ الاختبار…' }; renderBs(); post({ t: 'test', vpn: W.vpn, proxy: W.proxy }); return; }
     if (a === 'save') { bsSave(); return; }
     if (a === 'cancel') post({ t: 'cancel' });
