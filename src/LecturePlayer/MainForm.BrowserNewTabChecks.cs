@@ -53,6 +53,7 @@ internal sealed partial class MainForm
         string oldTab = _settings.SitesTab;
         string oldTheme = ThemeManager.Choice;
         var oldVpn = (_settings.SitesVpn, _settings.SitesVpnCountry, _settings.SitesVpnConsent, _settings.SitesProxy);
+        bool oldVpnButton = _settings.SitesVpnButton;
         bool? oldAnswer = Dialogs.SmokeAnswer;
         PasswordVault.FileOverride = Path.Combine(dir, "vault.dat");
         PasswordVault.Clear();
@@ -272,6 +273,40 @@ internal sealed partial class MainForm
             Check(!_library.Sites.Any(s => s.Url.Contains("amazon")) && _library.Sites.Any(s => s.Url.Contains("css-tricks")), "BR-12 unchecked folder skipped, collapsed folder still imported");
             Check(_library.Sites.Count(s => s.Url.Contains("entityframework")) == 1, "BR-12 duplicates skipped");
 
+            // ---------------- BR-17: «حدّث المفضلات من المتصفح» (ملاحظات المستخدمين 2026-12-18) ----------------
+            var mem17 = _settings.SitesImports.FirstOrDefault(x => x.SourceId == ffSrc.Id);
+            Check(mem17 != null && mem17.Off.Any(o => o.EndsWith("/تسوق", StringComparison.Ordinal)),
+                "BR-17 import source remembered with the unchecked folder: " + string.Join(" | ", mem17?.Off ?? new()));
+            Check(mem17 != null && !mem17.Urls.Any(u => u.Contains("shamela")) && mem17.Urls.Any(u => u.Contains("css-tricks")), "BR-17 only links that came from the browser are tracked");
+            Pump(50);
+            using (var sq = DriveFsIndex.Sqlite.Open(Path.Combine(ffProf, "places.sqlite")))
+            {
+                sq.Exec("INSERT INTO moz_places VALUES (900,'https://example.org/new-page')");
+                sq.Exec("INSERT INTO moz_bookmarks VALUES (900,1,900,(SELECT id FROM moz_bookmarks WHERE title='الويب'),5,'صفحة جديدة','b900')");
+                sq.Exec("UPDATE moz_bookmarks SET title='CSS-Tricks الجديد' WHERE fk=(SELECT id FROM moz_places WHERE url='https://css-tricks.com/')");
+                sq.Exec("INSERT INTO moz_places VALUES (901,'https://amazon.eg/deals')");
+                sq.Exec("INSERT INTO moz_bookmarks VALUES (901,1,901,(SELECT id FROM moz_bookmarks WHERE title='تسوق'),5,'عروض','b901')");
+            }
+            if (_library.Sites.FirstOrDefault(x => x.Url.Contains("shamela")) is { } sh17) sh17.Name = "اسم اختاره المستخدم";
+            SmokeImportUpdateConfirm = () => true;
+            UpdateImportedBookmarks(mem17!);
+            var css17 = _library.Sites.FirstOrDefault(x => x.Url.Contains("css-tricks"));
+            Check(LastImportUpdateForTest == (1, 1, 0), "BR-17 update: added/changed/removed = " + LastImportUpdateForTest);
+            Check(_library.Sites.Any(x => x.Url.Contains("example.org/new-page")) && !_library.Sites.Any(x => x.Url.Contains("amazon")), "BR-17 new link added, unchecked folder still skipped");
+            Check(css17?.Name == "CSS-Tricks الجديد", "BR-17 renamed in the browser = renamed here: " + css17?.Name);
+            Check(_library.Sites.Any(x => x.Name == "اسم اختاره المستخدم"), "BR-17 a site that was not imported is never touched");
+            using (var sq = DriveFsIndex.Sqlite.Open(Path.Combine(ffProf, "places.sqlite")))
+                sq.Exec("DELETE FROM moz_bookmarks WHERE id=900");
+            int n17 = _library.Sites.Count;
+            UpdateImportedBookmarks(mem17!);
+            Check(LastImportUpdateForTest == (0, 0, 1) && _library.Sites.Count == n17 - 1 && !_library.Sites.Any(x => x.Url.Contains("example.org/new-page")), "BR-17 deleted in the browser = deleted here: " + LastImportUpdateForTest);
+            if (css17 != null) { css17.Favorite = true; css17.TouchInfo(); }
+            using (var sq = DriveFsIndex.Sqlite.Open(Path.Combine(ffProf, "places.sqlite")))
+                sq.Exec("DELETE FROM moz_bookmarks WHERE fk=(SELECT id FROM moz_places WHERE url='https://css-tricks.com/')");
+            UpdateImportedBookmarks(mem17!);
+            Check(_library.Sites.Any(x => x.Url.Contains("css-tricks")), "BR-17 a site you starred in «مسار» is kept");
+            SmokeImportUpdateConfirm = null;
+
             // ---------------- BR-13: لوحة الـVPN وهو متوقف (أول مرة: الشروط ظاهرة) ----------------
             Check(VpnEngine.Bundled, "BR-13 VPN engines bundled at " + VpnEngine.Dir);
             nb.Navigate(http.Url("dict.html"));
@@ -279,6 +314,12 @@ internal sealed partial class MainForm
             _settings.SitesVpn = "off";
             _settings.SitesVpnConsent = false;
             _settings.SitesVpnCountry = "";
+            // ملاحظة المستخدمين 2: زر VPN مخفي افتراضيًا (شريط المتصفح والصفحة الجديدة)
+            _settings.SitesVpnButton = false;
+            nb.RenderBar();
+            Check(Until(() => Unq(EvalOn(nb.BarForTest, "document.querySelector('.ib.shield') && !document.querySelector('.ib.vpnb') ? 'y' : ''")) == "y", 8_000), "BR-13 VPN button hidden by default");
+            Check(new AppSettings().SitesVpnButton == false, "BR-13 fresh install: VPN button off");
+            _settings.SitesVpnButton = true;   // المستخدم أظهره من «إعدادات المتصفح»
             nb.RenderBar();
             bool OpenVpnPop()
             {
@@ -356,6 +397,8 @@ internal sealed partial class MainForm
         {
             SiteDialog.SmokeHook = null;
             SmokeImportFile = null;
+            SmokeImportUpdateConfirm = null;
+            _settings.SitesImports.RemoveAll(x => x.SourceId.StartsWith("Firefox:", StringComparison.Ordinal) || x.SourceId.StartsWith("Chrome:", StringComparison.Ordinal));
             VpnEngine.SmokeFailWarp = false;
             VpnEngine.Stop();
             ShieldPopup.Last?.Close();
@@ -367,6 +410,7 @@ internal sealed partial class MainForm
             ThemeManager.Apply(oldTheme);
             while (_siteTabs.Count > 0) CloseSiteTab(0);
             (_settings.SitesVpn, _settings.SitesVpnCountry, _settings.SitesVpnConsent, _settings.SitesProxy) = oldVpn;
+            _settings.SitesVpnButton = oldVpnButton;
             _library.Sites.Clear(); _library.Sites.AddRange(oldSites);
             _library.SiteGroups.Clear(); _library.SiteGroups.AddRange(oldGroups);
             _settings.SitesRecent.Clear(); _settings.SitesRecent.AddRange(oldRecent);

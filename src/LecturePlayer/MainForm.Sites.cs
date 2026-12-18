@@ -803,7 +803,9 @@ internal sealed partial class MainForm
                             foreach (var x in o.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) off.Add(x.GetString() ?? "");
                         bool keep = !m.TryGetProperty("keep", out var k) || k.ValueKind != JsonValueKind.False;
                         bool skip = !m.TryGetProperty("skipDup", out var d) || d.ValueKind != JsonValueKind.False;
+                        var before = _library.Sites.Select(x => x.Url).ToList();   // ما كان عندك قبل الاستيراد لا يُنسب للمتصفح
                         added = ImportFlat(BrowserImport.Flatten(r, off, keep), skip);
+                        if (sources.FirstOrDefault(x => x.Id == S("id")) is { } usedSrc) RememberImport(usedSrc, r, off, keep, before);
                         dlg.DialogResult = DialogResult.OK;
                         break;
                     }
@@ -1238,6 +1240,8 @@ internal sealed partial class MainForm
         }
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(With(Item("استورد مفضلاتك من أي متصفح…", ImportBrowserBookmarks), "import"));
+        foreach (var mem in _settings.SitesImports.Take(4).ToList())
+            menu.DropDownItems.Add(With(Item("حدّث المفضلات من " + ImportSourceLabel(mem), () => UpdateImportedBookmarks(mem)), "import"));
         menu.DropDownItems.Add(With(Item("صدّر مواقعي إلى ملف…", ExportSites), "export"));
         menu.DropDownItems.Add(With(Item("احذف كل مواقعي…", DeleteAllSites), "delete"));
         menu.DropDownItems.Add(new ToolStripSeparator());
