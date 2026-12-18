@@ -307,6 +307,26 @@ internal sealed partial class MainForm
             Check(_library.Sites.Any(x => x.Url.Contains("css-tricks")), "BR-17 a site you starred in «مسار» is kept");
             SmokeImportUpdateConfirm = null;
 
+            // ---------------- BR-18: «أضف هذا الفيديو إلى دورة أو محاضرة» من قائمة ⋯ (ملاحظات المستخدمين 2026-12-18) ----------------
+            Check(IsYouTubeVideoPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ") && IsYouTubeVideoPage("https://youtu.be/dQw4w9WgXcQ")
+                && IsYouTubeVideoPage("https://www.youtube.com/playlist?list=PL0123456789") && !IsYouTubeVideoPage("https://www.youtube.com/")
+                && !IsYouTubeVideoPage("https://www.youtube.com/results?search_query=x"), "BR-18 YouTube video pages detected");
+            var lec18 = _library.Courses.SelectMany(c => c.Groups).FirstOrDefault();
+            if (lec18 != null)
+            {
+                string ytUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+                var m18 = SiteToCourseMenu(ytUrl, false);
+                IEnumerable<ToolStripMenuItem> All(ToolStripMenuItem it) => new[] { it }.Concat(it.DropDownItems.OfType<ToolStripMenuItem>().SelectMany(All));
+                var leaf = All(m18).FirstOrDefault(x => x.DropDownItems.Count == 0 && x.Text?.Contains(lec18.Name) == true && x.Text.StartsWith("📂", StringComparison.Ordinal));
+                (string Url, object? Dest)? got = null;
+                SiteToCourseSeamForTest = (u, d) => got = (u, d);
+                leaf?.PerformClick();
+                SiteToCourseSeamForTest = null;
+                Check(leaf != null && got is { } g18 && g18.Url == ytUrl && ReferenceEquals(g18.Dest, lec18), "BR-18 picking a lecture adds the video there: " + (leaf?.Text ?? "no item"));
+                Check(All(m18).Any(x => x.Text?.StartsWith("📚  المكتبة", StringComparison.Ordinal) == true), "BR-18 library (new course) offered");
+                m18.Dispose();
+            }
+
             // ---------------- BR-13: لوحة الـVPN وهو متوقف (أول مرة: الشروط ظاهرة) ----------------
             Check(VpnEngine.Bundled, "BR-13 VPN engines bundled at " + VpnEngine.Dir);
             nb.Navigate(http.Url("dict.html"));

@@ -472,6 +472,18 @@ internal sealed class SiteBrowser : UserControl
         catch (Exception ex) { Log.Info("site media pause: " + ex.Message); }
     }
 
+    /// <summary>في الصفحة فيديو (لـ«أضف هذا الفيديو إلى دورة»). مهلة قصيرة كي لا تتأخر القائمة.</summary>
+    internal async Task<bool> HasVideoAsync()
+    {
+        try
+        {
+            if (_web.CoreWebView2 is not { } core) return false;
+            var t = core.ExecuteScriptAsync("[...document.querySelectorAll('video')].some(v=>v.currentSrc||v.src)?1:0");
+            return await Task.WhenAny(t, Task.Delay(400)) == t && t.Result == "1";
+        }
+        catch { return false; }
+    }
+
     /// <summary>للفحص: عدد الفيديو/الصوت الذي يعمل الآن في الصفحة الرئيسية.</summary>
     internal async Task<int> PlayingMediaCountAsync()
     {
