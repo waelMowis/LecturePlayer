@@ -59,7 +59,7 @@ export default function SignIn() {
         )}
       </Pressable>
       <Txt size={12} muted style={{ marginTop: 10 }}>
-        {signInConfigured ? "استخدم نفس الحساب اللي على الكمبيوتر" : "الدخول بحساب Google يُفعَّل قريبًا في هذه النسخة التجريبية"}
+        {signInConfigured ? "استخدم الحساب نفسه الذي على الكمبيوتر" : "الدخول بحساب Google يُفعَّل قريبًا في هذه النسخة التجريبية"}
       </Txt>
       <Pressable onPress={useDemo} hitSlop={8}><Txt size={13} w={500} color={t.accent} style={{ marginTop: 8 }}>جرّب بمكتبة تجريبية</Txt></Pressable>
       <Txt size={12} color={t.gold} style={{ marginTop: 10 }}>وقف لله تعالى · مجاني بالكامل</Txt>

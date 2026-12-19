@@ -72,9 +72,8 @@ export function LibraryProvider({ children, demo }: { children: ReactNode; demo?
       try {
         const a = await Auth.signIn();
         if (!a) return;
-        const s: Session = { mode: "drive", account: a };
-        save(s);
-        await pull(s);
+        // الجلسة تُحفظ داخل pull بعد نجاح قراءة المكتبة فقط، فيبقى الخطأ ظاهرًا في شاشة الدخول
+        await pull({ mode: "drive", account: a });
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }

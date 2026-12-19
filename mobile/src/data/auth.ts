@@ -28,8 +28,13 @@ function setup(): GS {
 
 export async function signIn(): Promise<Account | null> {
   const g = setup();
-  await g.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  const r = await g.GoogleSignin.signIn();
+  let r;
+  try {
+    await g.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    r = await g.GoogleSignin.signIn();
+  } catch (e) {
+    throw new Error(signInMessage(e));
+  }
   if (r.type !== "success") return null;
   const u = r.data.user;
   return { email: u.email, name: u.name, photo: u.photo };
@@ -54,4 +59,17 @@ export async function accessToken(): Promise<string> {
 export async function signOut(): Promise<void> {
   const g = lib();
   if (g && configured) await g.GoogleSignin.signOut();
+}
+
+/** رسالة مفهومة لأخطاء الدخول الشائعة (الرمز يظهر بين قوسين للدعم). */
+function signInMessage(e: unknown): string {
+  const code = String((e as { code?: unknown })?.code ?? "");
+  const g = lib();
+  const sc = g?.statusCodes;
+  if (code === "10" || code === "DEVELOPER_ERROR")
+    return "إعداد Google لهذا التطبيق غير مكتمل (اسم الحزمة أو بصمة SHA-1 في مشروع Masar). (10)";
+  if (sc && code === sc.PLAY_SERVICES_NOT_AVAILABLE) return "خدمات Google Play غير متاحة على هذا الجهاز.";
+  if (code === "7" || code === "NETWORK_ERROR") return "تعذّر الاتصال بالإنترنت. حاول مرة أخرى. (7)";
+  const msg = e instanceof Error ? e.message : String(e);
+  return `تعذّر الدخول بحساب Google: ${msg}${code ? ` (${code})` : ""}`;
 }
