@@ -321,15 +321,16 @@ internal sealed partial class MainForm
             PullGuard();
             Check(Guard.Vpn == "off" && Guard.CheckPin("9999") && !VpnAllowedNow, "UF-07 a newer guard from another device applies");
 
-            // ---------------- UF-09: الرئيسية بعرض النافذة كلها، والتقويم في أقصى اليسار بجوار «تابع» ----------------
+            // ---------------- UF-09: الرئيسية بعرض النافذة كلها وبلا تمرير، والتقويم ظاهر كاملًا ----------------
             while (_siteTabs.Count > 0) CloseSiteTab(0);
             GoHome();
             if (_homeWeb is { Visible: true, PageReady: true } hw)
             {
-                // الرئيسية 3: شريط الوقت بعرض الصفحة، و«التقويم» في أقصى اليسار بجوار «تابع» (أو تحتها في الشاشة الضيقة جدًا)
-                string side = EvalCore(hw.WebForTest.CoreWebView2, "(function(){var n=document.querySelector('.nowcard'),c=document.querySelector('.cal'); if(!n||!c) return ''; var a=c.getBoundingClientRect(),b=n.getBoundingClientRect(); return Math.round(a.left)+','+Math.round(b.right)+','+innerWidth+','+Math.round(b.left);})()");
+                // شريط الوقت بعرض الصفحة، والصفحة كلها داخل النافذة (لا تمرير طولي ولا عرضي)، والتقويم داخلها
+                string side = EvalCore(hw.WebForTest.CoreWebView2, "(function(){var n=document.querySelector('.nowcard'),c=document.querySelector('.cal'),d=document.documentElement; if(!n||!c) return ''; var a=c.getBoundingClientRect(),b=n.getBoundingClientRect(); return [Math.round(b.left),Math.round(b.right),innerWidth,innerHeight,d.scrollHeight,d.scrollWidth,Math.round(a.top),Math.round(a.bottom),Math.round(a.left)].join(',');})()");
                 var v = side.Split(',').Select(x => int.TryParse(x, out int n) ? n : -1).ToArray();
-                Check(v.Length == 4 && v[0] >= 0 && v[0] <= 48 && v[1] >= v[2] - 48 && v[3] <= 48, "UF-09 home spans the window, calendar at the far left: " + side);
+                Check(v.Length == 9 && v[0] >= 0 && v[0] <= 48 && v[1] >= v[2] - 48 && v[4] <= v[3] + 1 && v[5] <= v[2] + 1 && v[6] >= 0 && v[7] <= v[3] && v[8] >= 0,
+                    "UF-09 home spans the window with no scrolling, calendar fully visible: " + side);
             }
             else Console.WriteLine("SMOKE ui-fixes: UF-09 skipped (legacy home)");
         }
