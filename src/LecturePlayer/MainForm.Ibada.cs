@@ -37,6 +37,8 @@ internal sealed partial class MainForm
 
     /// <summary>مدة الإشعار عند دخول الوقت: بعدها لا يُنبَّه (فتح البرنامج بعد الصلاة بساعة لا يُطلق أذانًا).</summary>
     private const int AdhanWindowMinutes = 15;
+    /// <summary>الأذان بصوته ونافذته فقط إن رأى البرنامج دخول الوقت خلال هذه الثواني؛ بعدها (فُتح البرنامج أو استيقظ الجهاز متأخرًا) تنبيه صامت.</summary>
+    private const int AdhanLateSeconds = 90;
 
     // =====================================================================
     //  النافذة
@@ -438,7 +440,12 @@ internal sealed partial class MainForm
             string k = $"{day.Date:yyyy-MM-dd}|{p}";
             if (now >= at && now < at.AddMinutes(AdhanWindowMinutes))
             {
-                if (_ibadaFired.Add(k + "|at")) { _ibadaFired.Add(k + "|pre"); IbadaAdhan(p, at); }
+                if (_ibadaFired.Add(k + "|at"))
+                {
+                    _ibadaFired.Add(k + "|pre");
+                    if ((now - at).TotalSeconds <= AdhanLateSeconds) IbadaAdhan(p, at);
+                    else IbadaAdhanMissed(p, at, now);
+                }
             }
             else if (s.RemindBefore > 0 && now >= at.AddMinutes(-s.RemindBefore) && now < at)
             {
@@ -458,6 +465,16 @@ internal sealed partial class MainForm
 
     /// <summary>هل التنبيه صامت (شاشة الفصل أو تسجيل جارٍ)؟</summary>
     private bool IbadaQuiet => _settings.Account is { SharedDevice: true } || Recording;
+
+    /// <summary>دخل الوقت والبرنامج مغلق أو الجهاز نائم: لا أذان متأخر ولا نافذة ولا إيقاف للفيديو، بل تذكير صامت بالوقت.</summary>
+    private void IbadaAdhanMissed(Prayer p, DateTime at, DateTime now)
+    {
+        var s = _settings.Ibada;
+        string name = PrayerTimes.Names[(int)p];
+        if (s.FlashAtAdhan) { _ibadaAlert = (p, at); RefreshTabStrip(); }
+        ShowBanner($"دخل وقت صلاة {name} ({IbadaView.Clock(at)}) منذ {IbadaView.Span(now - at)}", BannerKind.Info, seconds: 120, key: "ibada");
+        Log.Info($"ibada adhan missed: {p} ({(int)(now - at).TotalMinutes} min late, silent)");
+    }
 
     private void IbadaAdhan(Prayer p, DateTime at)
     {
