@@ -128,16 +128,31 @@ internal sealed partial class MainForm
         {
             var next = NextOf(hero);
             var all = hero.AllVideos.ToList();
+            // 4 محاضرات حول التالية: آخر ما أنهيته، ثم التالية، ثم ما بعدها
+            int at = next != null ? all.IndexOf(next) : all.Count - 1;
+            int from = Math.Max(0, Math.Min(at - 1, all.Count - 4));
+            var lecs = new List<Dictionary<string, object?>>();
+            for (int i = from; i < Math.Min(all.Count, from + 4); i++)
+            {
+                var v = all[i];
+                bool cur = v == next;
+                lecs.Add(new()
+                {
+                    ["i"] = i, ["no"] = (i + 1).ToString("00"), ["t"] = v.Title, ["ok"] = v.Watched, ["cur"] = cur,
+                    ["m"] = v.Watched ? "تمت" : cur && v.LastPositionMs > 5000
+                        ? "توقفت عند " + TimeFormat.Format(v.LastPositionMs) + (v.DurationMs > 0 ? " من " + TimeFormat.Format(v.DurationMs) : "")
+                        : v.DurationMs > 0 ? Minutes(v.DurationMs) : "",
+                });
+            }
+            string path = HomePath(hero, "");
             resume = new()
             {
                 ["id"] = hero.Id,
                 ["tag"] = hero.LastActivityUtc > DateTime.MinValue ? "تابع من حيث توقفت · " + RelativeDay(hero.LastActivityUtc) : "ابدأ من هنا",
                 ["title"] = hero.Name,
-                ["path"] = HomePath(hero, ""),
-                ["no"] = next != null ? (all.IndexOf(next) + 1).ToString("00") : "✓",
-                ["next"] = next?.Title ?? "أكملت كل المتاح من هذه الدورة",
-                ["dur"] = next is { DurationMs: > 0 } ? Minutes(next.DurationMs) : "",
-                ["at"] = next is { LastPositionMs: > 5000 } ? TimeFormat.Format(next.LastPositionMs) : null,
+                ["sub"] = (path != "" ? path + " · " : "") + LectureCount(hero.VideoCount),
+                ["color"] = MonoColor(hero),
+                ["lecs"] = lecs,
                 ["pct"] = Pct(hero),
                 ["done"] = hero.WatchedCount,
                 ["total"] = hero.VideoCount,
@@ -155,18 +170,19 @@ internal sealed partial class MainForm
             shown.Add(new()
             {
                 ["kind"] = "course", ["id"] = c.Id, ["mono"] = Mono(c.Name), ["color"] = MonoColor(c), ["title"] = c.Name,
-                ["path"] = HomePath(c, _settings.HomeTopicFilter), ["next"] = next?.Title ?? "—", ["pct"] = Pct(c),
-                ["when"] = c.LastActivityUtc > DateTime.MinValue ? RelativeDay(c.LastActivityUtc) : "لم تبدأ",
+                ["tag"] = _library.TopicOf(c)?.Name ?? TopicStats.NoTopicName,
+                ["next"] = next != null ? "التالي: " + next.Title : "أكملت المتاح", ["pct"] = Pct(c),
+                ["count"] = $"{c.WatchedCount} من {LectureCount(c.VideoCount)}",
             });
         }
         foreach (var b in books)
             shown.Add(new()
             {
                 ["kind"] = "book", ["id"] = b.Id, ["color"] = "#8a5a1c", ["title"] = b.Title,
-                ["path"] = "كتاب" + (_library.ShelfOf(b) is { } sh ? " · " + sh.Name : ""),
-                ["next"] = b.PageCount > 0 ? $"صفحة {Math.Max(1, b.LastPage)} من {b.PageCount}" : "في البداية",
+                ["tag"] = "كتاب" + (_library.ShelfOf(b) is { } sh ? " · " + sh.Name : ""),
+                ["next"] = b.PageCount > 0 ? $"وصلت إلى صفحة {Math.Max(1, b.LastPage)}" : "في البداية",
+                ["count"] = b.PageCount > 0 ? $"{b.PageCount} صفحة" : "",
                 ["pct"] = (int)Math.Round(b.Fraction * 100),
-                ["when"] = b.LastOpenedUtc is { } lo ? RelativeDay(lo) : "",
             });
         int more = Math.Max(0, courses.Count - (hero != null ? 1 : 0) - rest.Count);
 
@@ -192,20 +208,12 @@ internal sealed partial class MainForm
         }
 
         var today = BuildHomeToday(now, ar);
-        double mins = TodayMinutes();
-        int goal = _settings.DailyGoalMinutes;
-        var nextVid = hero != null ? NextOf(hero) : null;
-        string summary = mins >= goal
-            ? $"حققت هدف اليوم: <b>{mins:0} دقيقة</b> من {goal} ✓"
-            : $"باقي <b>{Math.Max(1, goal - (int)mins)} دقيقة</b> على هدف اليوم" + (nextVid != null ? $"، وأقرب ما تكمله: <b><bdi>{H(nextVid.Title)}</bdi></b>" : "");
 
         return new()
         {
-            ["now"] = now.ToString("s", CultureInfo.InvariantCulture),
+            ["now"] = now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
             ["greeting"] = now.Hour < 12 ? "صباح الخير" : "مساء الخير",
             ["name"] = first,
-            ["date"] = $"{ar.DateTimeFormat.GetDayName(now.DayOfWeek)} {now.Day} {ar.DateTimeFormat.GetMonthName(now.Month)} {now.Year}",
-            ["summary"] = emptyLibrary ? null : summary,
             ["hasLibrary"] = HasLibrary,
             ["resume"] = resume,
             ["notice"] = notice,
@@ -213,6 +221,8 @@ internal sealed partial class MainForm
             ["items"] = shown,
             ["moreCount"] = more,
             ["today"] = today,
+            ["cal"] = BuildHomeCalendar(now, ar),
+            ["quick"] = BuildHomeQuick(today),
             ["notes"] = BuildHomeNotes(),
         };
     }
@@ -234,7 +244,8 @@ internal sealed partial class MainForm
 
     private Dictionary<string, object?> BuildHomeToday(DateTime now, CultureInfo ar)
     {
-        // الصلاة: القادمة، ومواقيت اليوم بعلامات ما صليته، و«حان الآن» أول 10 دقائق من دخول الوقت
+        // الصلاة: القادمة (وعدّها)، ومواقيت اليوم مع الشروق بالدقائق لمسار اليوم، وعلامات ما صليته، و«حان الآن» أول 10 دقائق من دخول الوقت.
+        // shift = فرق توقيت المدينة عن الجهاز بالدقائق (الساعة في الصفحة تمشي بتوقيت الجهاز، والمسار بتوقيت المدينة)
         Dictionary<string, object?>? prayer = null;
         var s = _settings.Ibada;
         if (s.Place != null && _settings.Ibada.PinMode != "hidden")
@@ -246,29 +257,46 @@ internal sealed partial class MainForm
             var n = IbadaView.NextPrayer(s, at);
             Dictionary<string, object?>? adhan = null;
             var list = new List<Dictionary<string, object?>>();
+            static int Min(DateTime t) => t.Hour * 60 + t.Minute;
             if (day != null)
-                foreach (var p in IbadaLog.FivePrayers)
+                foreach (var p in new[] { Prayer.Fajr, Prayer.Sunrise, Prayer.Dhuhr, Prayer.Asr, Prayer.Maghrib, Prayer.Isha })
                 {
                     var t = day[p];
-                    if (at >= t && at < t.AddMinutes(10)) adhan = new() { ["name"] = PrayerTimes.Names[(int)p], ["time"] = IbadaView.Clock(t) };
-                    var st = log?.Status(date, p) ?? PrayerStatus.None;
+                    bool sun = p == Prayer.Sunrise, isNow = !sun && at >= t && at < t.AddMinutes(10);
+                    if (isNow) adhan = new() { ["name"] = PrayerTimes.Names[(int)p], ["time"] = IbadaView.Clock(t) };
+                    var st = sun ? PrayerStatus.None : log?.Status(date, p) ?? PrayerStatus.None;
                     list.Add(new()
                     {
-                        ["n"] = PrayerTimes.Names[(int)p], ["t"] = t.ToString("h:mm", CultureInfo.InvariantCulture),
+                        ["n"] = PrayerTimes.Names[(int)p], ["min"] = Min(t), ["sun"] = sun, ["now"] = isNow,
                         ["ok"] = st is PrayerStatus.OnTime or PrayerStatus.Jamaah or PrayerStatus.Late,
                         ["next"] = n is { Tomorrow: false } nx && nx.Prayer == p,
                     });
                 }
             if (n is { } np)
+            {
+                int left = Math.Max(1, (int)Math.Ceiling((np.At - at).TotalMinutes));
                 prayer = new()
                 {
-                    ["city"] = s.Place.Name, ["name"] = PrayerTimes.Names[(int)np.Prayer] + (np.Tomorrow ? " (غدًا)" : ""),
-                    ["time"] = IbadaView.Clock(np.At), ["in"] = IbadaView.Span(np.At - at), ["list"] = list, ["adhan"] = adhan,
+                    ["city"] = s.Place.Name, ["list"] = list, ["adhan"] = adhan,
+                    ["shift"] = (int)Math.Round((at - now).TotalMinutes),
+                    ["next"] = new Dictionary<string, object?>
+                    {
+                        ["name"] = PrayerTimes.Names[(int)np.Prayer] + (np.Tomorrow ? " (غدًا)" : ""), ["time"] = IbadaView.Clock(np.At),
+                        ["min"] = Min(np.At) + (np.Tomorrow ? 1440 : 0), ["in"] = IbadaView.Span(np.At - at),
+                        ["cd"] = left >= 60 ? $"{left / 60}:{left % 60:00}" : left.ToString(CultureInfo.InvariantCulture),
+                        ["unit"] = left >= 60 ? "ساعة متبقية" : "دقيقة متبقية",
+                    },
                 };
+            }
         }
 
         // خطتي اليوم
         var occ = CalendarPlan.Occurrences(_library.Calendar ?? new(), now.Date, now.Date.AddDays(1));
+        // مواعيد اليوم على مسار اليوم (بلا مواعيد اليوم كله)، 5 على الأكثر
+        var events = occ.Where(o => !o.Event.AllDay).OrderBy(o => o.Start).Take(5).Select(o => new Dictionary<string, object?>
+        {
+            ["min"] = o.Start.Hour * 60 + o.Start.Minute, ["t"] = o.Event.Title, ["done"] = o.Done, ["color"] = EventColor(o.Event),
+        }).ToList();
         var plan = new Dictionary<string, object?>
         {
             ["count"] = occ.Count == 0 ? "" : occ.Count == 1 ? "موعد واحد" : occ.Count == 2 ? "موعدان" : occ.Count <= 10 ? $"{occ.Count} مواعيد" : $"{occ.Count} موعدًا",
@@ -287,13 +315,84 @@ internal sealed partial class MainForm
             ["d"] = letters[(int)d.DayOfWeek], ["m"] = (int)Math.Round(d == TodayLocal ? TodayMinutes() : daily.GetValueOrDefault(d)),
         }).ToList();
         int cur = streak.Current;
+        // أرقام الأسبوع: مجموع آخر 7 أيام، وأكثر يوم ذاكرت فيه، والمحاضرات التي أنهيتها
+        int weekMin = week.Sum(w => (int)w["m"]!);
+        var best = Enumerable.Range(0, 7).Select(i => TodayLocal.AddDays(i - 6)).Select(d => (d, m: d == TodayLocal ? TodayMinutes() : daily.GetValueOrDefault(d))).MaxBy(x => x.m);
+        var since = DateTime.UtcNow.AddDays(-7);
+        int watched = JournalEntries.Count(e => e.Kind == JournalEntry.Watched && e.StartUtc >= since);
         var study = new Dictionary<string, object?>
         {
             ["min"] = (int)Math.Round(TodayMinutes()), ["goal"] = _settings.DailyGoalMinutes, ["streak"] = cur,
             ["streakText"] = cur == 1 ? "يوم" : cur == 2 ? "يومان" : cur <= 10 ? $"{cur} أيام" : $"{cur} يومًا",
             ["week"] = week,
+            ["stats"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["k"] = "هذا الأسبوع", ["v"] = weekMin > 0 ? Minutes(weekMin * 60_000L) : "0 د" },
+                new() { ["k"] = "أفضل يوم", ["v"] = best.m >= 1 ? ar.DateTimeFormat.GetDayName(best.d.DayOfWeek) : "—" },
+                new() { ["k"] = "محاضرات تمت", ["v"] = watched.ToString(CultureInfo.InvariantCulture) },
+            },
         };
-        return new() { ["prayer"] = prayer, ["plan"] = plan, ["study"] = study };
+        return new() { ["prayer"] = prayer, ["plan"] = plan, ["events"] = events, ["study"] = study };
+    }
+
+    private static string LectureCount(int n) => n == 1 ? "محاضرة واحدة" : n == 2 ? "محاضرتان" : n <= 10 ? $"{n} محاضرات" : $"{n} محاضرة";
+
+    /// <summary>لون الموعد: لونه، أو لون دورته، أو لون الثيم.</summary>
+    private string EventColor(CalendarEvent e)
+    {
+        if (!string.IsNullOrEmpty(e.Color)) return e.Color!;
+        if (e.CourseId != null && _library.Courses.FirstOrDefault(c => c.Id == e.CourseId) is { } c) return MonoColor(c);
+        return "var(--th-accent)";
+    }
+
+    /// <summary>
+    /// التقويم في الرئيسية: عدد المواعيد وأيام المذاكرة من شهرين قبل إلى ثلاثة بعد (التنقل بين الشهور في الصفحة)،
+    /// وأقرب 3 مواعيد لم تتم من الآن.
+    /// </summary>
+    private Dictionary<string, object?> BuildHomeCalendar(DateTime now, CultureInfo ar)
+    {
+        var from = new DateTime(now.Year, now.Month, 1).AddMonths(-2).AddDays(-7);
+        var to = new DateTime(now.Year, now.Month, 1).AddMonths(4).AddDays(7);
+        var occ = CalendarPlan.Occurrences(_library.Calendar ?? new(), from, to);
+        var events = occ.GroupBy(o => CalendarPlan.DayKey(o.Start)).ToDictionary(g => g.Key, g => (object?)g.Count());
+        var studied = StudyStats.DailyMinutes(JournalEntries).Where(kv => kv.Value >= 1 && kv.Key >= DateOnly.FromDateTime(from))
+            .Select(kv => CalendarPlan.DayKey(kv.Key)).ToList();
+        if (TodayMinutes() >= 1 && !studied.Contains(CalendarPlan.DayKey(TodayLocal))) studied.Add(CalendarPlan.DayKey(TodayLocal));
+        string When(DateTime d) => d.Date == now.Date ? "اليوم" : d.Date == now.Date.AddDays(1) ? "غدًا"
+            : d.Date < now.Date.AddDays(7) ? ar.DateTimeFormat.GetDayName(d.DayOfWeek) : $"{d.Day} {ar.DateTimeFormat.GetAbbreviatedMonthName(d.Month)}";
+        var upcoming = occ.Where(o => !o.Done && (o.Event.AllDay ? o.Start.Date >= now.Date : o.End > now))
+            .OrderBy(o => o.Start).Take(3).Select(o => new Dictionary<string, object?>
+            {
+                ["k"] = CalendarPlan.DayKey(o.Start), ["w"] = When(o.Start), ["t"] = o.Event.Title,
+                ["h"] = o.Event.AllDay ? "اليوم كله" : IbadaView.Clock(o.Start),
+            }).ToList();
+        return new() { ["events"] = events, ["studied"] = studied, ["upcoming"] = upcoming };
+    }
+
+    /// <summary>«افتح بسرعة»: 8 أزرار لأكثر ما يُفتح، وتحت كل زر سطر من حالته.</summary>
+    private List<Dictionary<string, object?>> BuildHomeQuick(Dictionary<string, object?> today)
+    {
+        static Dictionary<string, object?> T(string a, string id, string n, string sub, string icon, string color) =>
+            new() { ["a"] = a, ["id"] = id, ["n"] = n, ["s"] = sub, ["i"] = icon, ["c"] = color };
+        int page = IbadaLogNow()?.QuranPage ?? 0;
+        string quran = page > 0 ? $"صفحة {page}" : "اقرأ وردك";
+        if (page > 0 && Quran.Loaded is { } q && page <= q.PageCount && q.Suras.ElementAtOrDefault(q.PageStarts[page - 1].Sura - 1) is { } su)
+            quran = $"{su.Name} · ص {page}";
+        bool morning = IbadaIsMorning();
+        int sites = _library.Sites?.Count ?? 0;
+        var plan = (Dictionary<string, object?>)today["plan"]!;
+        string planCount = (string?)plan["count"] ?? "";
+        return new()
+        {
+            T("quran", "", "المصحف", quran, "quran", "#1a7f37"),
+            T("addYoutube", "", "يوتيوب", "بحث وتحميل", "yt", "#c42b1c"),
+            T("live", "", "البث المباشر", "الراديو والقنوات", "radio", "#0e7c86"),
+            T("sites", "", "مواقعي", sites > 0 ? $"{sites} موقع" : "مواقعك المفضلة", "globe", "#2a74c9"),
+            T("adhkar", morning ? AdhkarBook.Morning : AdhkarBook.Evening, "الأذكار", morning ? "أذكار الصباح" : "أذكار المساء", "beads", "#a15c00"),
+            T("boards", "", "السبورة", "ارسم واشرح", "pen", "#8250df"),
+            T("notebooks", "", "دفاتري", "ملاحظات الدورات", "book", "#b7791f"),
+            T("plan", "", "خطتي", planCount != "" ? planCount + " اليوم" : "لا مواعيد اليوم", "cal", "#5c6470"),
+        };
     }
 
     private List<Dictionary<string, object?>> BuildHomeNotes()
@@ -320,6 +419,19 @@ internal sealed partial class MainForm
         switch (a)
         {
             case "resume" or "course": if (C() is { } c) PlayCourse(c); break;
+            case "lec":
+                // «courseId|رقم المحاضرة» من قائمة «تابع»
+                int bar = id.LastIndexOf('|');
+                if (bar > 0 && _library.Courses.FirstOrDefault(x => x.Id == id[..bar]) is { } lcc && int.TryParse(id[(bar + 1)..], out int li)
+                    && lcc.AllVideos.ElementAtOrDefault(li) is { } lv && _library.FindGroupOf(lv) is { } lg)
+                    PlayVideo(lg, lv);
+                break;
+            case "day": ShowPlan(v => v.Call("gotoDate", id)); break;
+            case "quran": ShowIbada("quran"); break;
+            case "adhkar": ShowAdhkar(id); break;
+            case "sites": if (!SitesPanelShown) ShowSitesPanel(); break;
+            case "boards": ShowBoardsShelf(); break;
+            case "notebooks": ShowNotebooksShelf(); break;
             case "lectures":
                 if (C() is { } lc) { if (_split.Panel2Collapsed) ToggleSidePanel(); SelectItem(lc); }
                 break;

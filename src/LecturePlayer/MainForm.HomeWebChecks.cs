@@ -68,8 +68,9 @@ internal sealed partial class MainForm
                 if (_homeCards.Visible || _homeTop.Visible || _homeSummary.Visible) return "الرئيسية القديمة ظاهرة تحتها";
                 if (_controlCard.Visible) return "شريط التشغيل ظاهر في الرئيسية";
                 if (Eval("document.querySelector('.hero h2') && document.querySelector('.hero h2').textContent") != recent.Name) return "«تابع من حيث توقفت» ليست آخر دورة: " + Eval("document.querySelector('.hero h2')?.textContent");
-                if (Eval("document.querySelector('.hero .l1').textContent") != "02 - Lesson 2") return "المحاضرة التالية: " + Eval("document.querySelector('.hero .l1')?.textContent");
-                if (Eval("String(document.querySelectorAll('.list .item').length)") != "1") return "الدورات في القائمة: " + Eval("String(document.querySelectorAll('.list .item').length)");
+                if (Eval("document.querySelector('.hero .lec.cur .x').textContent") != "02 - Lesson 2") return "المحاضرة التالية: " + Eval("document.querySelector('.hero .lec.cur .x')?.textContent");
+                if (Eval("String(document.querySelectorAll('.hero .lec').length)") != "4") return "محاضرات «تابع»: " + Eval("String(document.querySelectorAll('.hero .lec').length)");
+                if (Eval("String(document.querySelectorAll('.cards .cc').length)") != "1") return "بطاقات الدورات: " + Eval("String(document.querySelectorAll('.cards .cc').length)");
                 if (Eval("String(!!document.querySelector('.pray') && !!document.querySelector('.study .ring'))") != "true") return "«يومك» ناقص";
                 if (Eval("String(document.querySelectorAll('.seg button').length)") is not ("2" or "3")) return "فلتر الموضوعات";
                 // على الشاشة فعلًا (لا يكفي أن الصفحة فيها النص): ألوان كثيرة في مكان الرئيسية، لا لون خلفية واحد
@@ -191,6 +192,33 @@ internal sealed partial class MainForm
                 }
                 finally { HomeWebDisabledForTest = false; GoHome(); }
                 return _homeWebMode ? null : "لم تعد الجديدة";
+            });
+
+            A("HN-11", "الساعة والتقويم ومسار اليوم: العقارب تمشي، واليوم معلَّم في التقويم بالهجري، والمواقيت الخمس والشروق على المسار، و«افتح بسرعة» 8 أزرار، والتنقل بين الشهور", () =>
+            {
+                if (!_homeWebMode) return "ليست الرئيسية الجديدة";
+                IbadaNowForTest = oldNow;
+                RenderWebHome();
+                string? Rot() => Eval("document.getElementById('sh')?.getAttribute('transform') || ''");
+                var r1 = Rot();
+                if (string.IsNullOrEmpty(r1)) return "لا عقرب ثوانٍ";
+                if (!Until(() => Rot() != r1, 3_000)) return "الساعة واقفة";
+                if (Eval("document.getElementById('dg-h')?.textContent") is not { Length: >= 4 } dg) return "لا وقت بالأرقام";
+                if (Eval("document.querySelector('.dy.today b')?.textContent") != DateTime.Now.Day.ToString()) return "اليوم في التقويم: " + Eval("document.querySelector('.dy.today b')?.textContent");
+                if (Eval("document.querySelector('.dy.today i')?.textContent") is not { Length: > 0 }) return "لا يوم هجري تحت اليوم";
+                if (Eval("String(document.querySelectorAll('.tl .pr').length)") != "6") return "المسار: " + Eval("String(document.querySelectorAll('.tl .pr').length)") + " مواقيت";
+                if (Eval("String(document.querySelectorAll('.tiles .tile').length)") != "8") return "أزرار «افتح بسرعة»";
+                string? Month() => Eval("document.querySelector('.cal .mn b')?.textContent");
+                var m0 = Month();
+                Eval("document.querySelector('.cal .nav[data-nav=\"1\"]').click()");
+                if (Month() == m0) return "«الشهر التالي» لم يتغير";
+                Eval("document.querySelector('.cal [data-nav=\"0\"]').click()");
+                if (Month() != m0) return "«اليوم» لم يرجع للشهر الحالي";
+                // محاضرة من قائمة «تابع» تُشغَّل بضغطها
+                OnHomeCommand("lec", recent.Id + "|3", Cursor.Position, Array.Empty<string>());
+                if (!Until(() => _controlCard.Visible, 5_000)) return "المحاضرة لم تعمل";
+                GoHome();
+                return null;
             });
 
             A("HN-10", "الرئيسية التي طُلب بناؤها وهي مخفية تُبنى عند ظهورها (لا بطاقات فارغة عند التشغيل)", () =>
