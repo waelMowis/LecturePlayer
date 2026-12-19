@@ -252,6 +252,26 @@ internal sealed partial class MainForm
                 return BannerNow().Length == 0 && sounds.Count == 0 ? null : "نبّه بعد فوات الوقت: " + BannerNow();
             });
 
+            A("I-LT", "فتح البرنامج بعد دخول الوقت بدقائق: تذكير صامت بلا أذان ولا نافذة ولا إيقاف، ودخول الوقت والبرنامج مفتوح يؤذّن", () =>
+            {
+                _ibadaFired.Clear(); HideBanner(); sounds.Clear();
+                At(day.Asr.AddMinutes(6));
+                IbadaCheck(_settings.Ibada);
+                string b = BannerNow();
+                if (!b.Contains("دخل وقت صلاة العصر") || !b.Contains("منذ")) return "الشريط: " + b;
+                if (sounds.Count > 0) return "أذّن متأخرًا: " + string.Join(",", sounds);
+                if (AdhanFormForTest != null) return "ظهرت نافذة الأذان";
+                IbadaCheck(_settings.Ibada);
+                if (sounds.Count > 0) return "أذّن في الفحص التالي";
+                HideBanner(); _ibadaAlert = null; RefreshTabStrip();
+                _ibadaFired.Clear();
+                At(day.Asr.AddSeconds(20));
+                IbadaCheck(_settings.Ibada);
+                bool ok = sounds is ["tone"];
+                HideBanner(); _ibadaAlert = null; RefreshTabStrip(); _ibadaFired.Clear(); sounds.Clear();
+                return ok ? null : "لم يؤذّن عند دخول الوقت";
+            });
+
             // فيديو يعمل (نغمة) لفحص الإيقاف
             string idir = Path.Combine(dir, "عبادتي");
             Directory.CreateDirectory(idir);
