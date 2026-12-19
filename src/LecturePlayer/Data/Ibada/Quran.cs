@@ -96,6 +96,9 @@ public sealed class Quran
     private static Quran? _loaded;
     private static bool _tried;
 
+    /// <summary>المصحف إن كان قد حُمّل (بلا تحميله): للرئيسية تكتب اسم السورة دون أن تبطئ الفتح.</summary>
+    public static Quran? Loaded => ForTest ?? _loaded;
+
     /// <summary>المصحف المضمّن، أو null إن لم يُضمَّن ملفا Tanzil.</summary>
     public static Quran? Current
     {

@@ -73,23 +73,33 @@ const SAMPLE = [
   { url: "https://youtube.com/playlist?list=p1", title: "دورة ASP.NET من الصفر", channel: "قناة الدروس", kind: "playlist", count: 42 },
 ];
 const HOME = {
-  now: "2026-12-14T20:40:00", greeting: "مساء الخير", name: "وائل", date: "الأحد 14 ديسمبر 2026", hasLibrary: true,
-  summary: "باقي <b>25 دقيقة</b> على هدف اليوم، وأقرب ما تكمله: <b><bdi>Delegates &amp; Events</bdi></b>",
-  resume: { id: "c1", tag: "تابع من حيث توقفت · أمس", title: "03 C# Advanced — Eng. Doaa Amin", path: "BACKEND.NET › Advanced C#", no: "07", next: "07 - Delegates & Events", dur: "38 د", at: "12:40", pct: 38, done: 15, total: 40, left: "9 س 20 د" },
+  now: "2026-12-14T20:40", greeting: "مساء الخير", name: "وائل", hasLibrary: true,
+  resume: { id: "c1", tag: "تابع من حيث توقفت · أمس", title: "03 C# Advanced — Eng. Doaa Amin", sub: "BACKEND.NET › Advanced C# · 40 محاضرة", color: "#2f6fd1", pct: 38, done: 15, total: 40, left: "9 س 20 د",
+    lecs: [{ i: 5, no: "06", t: "06 - Generics", ok: true, cur: false, m: "تمت" }, { i: 6, no: "07", t: "07 - Delegates & Events", ok: false, cur: true, m: "توقفت عند 12:40 من 38:00" },
+      { i: 7, no: "08", t: "08 - LINQ", ok: false, cur: false, m: "41 د" }, { i: 8, no: "09", t: "09 - Async", ok: false, cur: false, m: "35 د" }] },
   topics: [{ key: "", name: "الكل", on: true }, { key: "t1", name: "BACKEND.NET" }, { key: "t2", name: "ISLAMIC" }],
   items: [
-    { kind: "course", id: "c2", mono: "A", color: "#2f6fd1", title: "ASP.NET Core Workshops", path: "BACKEND.NET", next: "Session 4", pct: 52, when: "منذ 3 أيام" },
-    { kind: "course", id: "c3", mono: "س", color: "#1f7a6d", title: "سورة البقرة", path: "ISLAMIC › Quran", next: "الجزء الأول", pct: 15, when: "اليوم" },
-    { kind: "course", id: "c4", mono: "O", color: "#7a4fc4", title: "02 C# OOP", path: "BACKEND.NET", next: "11 - Interfaces", pct: 71, when: "منذ أسبوع" },
-    { kind: "course", id: "c5", mono: "E", color: "#b4532a", title: "Entity Framework Core", path: "BACKEND.NET", next: "03 - Migrations", pct: 12, when: "لم تبدأ" },
-    { kind: "course", id: "c6", mono: "S", color: "#a2386b", title: "SQL", path: "BACKEND.NET", next: "01", pct: 5, when: "أمس" },
-    { kind: "book", id: "b1", color: "#8a5a1c", title: "Clean Code", path: "كتاب", next: "صفحة 142 من 431", pct: 33, when: "منذ يومين" }],
+    { kind: "course", id: "c2", mono: "A", color: "#2f6fd1", title: "ASP.NET Core Workshops", tag: "BACKEND.NET", next: "التالي: Session 4", pct: 52, count: "13 من 25 محاضرة" },
+    { kind: "course", id: "c3", mono: "س", color: "#1f7a6d", title: "سورة البقرة", tag: "ISLAMIC", next: "التالي: الجزء الأول", pct: 15, count: "3 من 20 محاضرة" },
+    { kind: "course", id: "c4", mono: "O", color: "#7a4fc4", title: "02 C# OOP", tag: "BACKEND.NET", next: "التالي: 11 - Interfaces", pct: 71, count: "10 من 14 محاضرة" },
+    { kind: "course", id: "c5", mono: "E", color: "#b4532a", title: "Entity Framework Core", tag: "BACKEND.NET", next: "التالي: 03 - Migrations", pct: 12, count: "2 من 16 محاضرة" },
+    { kind: "course", id: "c6", mono: "S", color: "#a2386b", title: "SQL", tag: "BACKEND.NET", next: "التالي: 01", pct: 5, count: "1 من 20 محاضرة" },
+    { kind: "book", id: "b1", color: "#8a5a1c", title: "Clean Code", tag: "كتاب", next: "وصلت إلى صفحة 142", pct: 33, count: "431 صفحة" }],
   moreCount: 3,
   today: {
-    prayer: { city: "الرياض", name: "الفجر (غدًا)", time: "5:06 ص", in: "8 ساعات", list: [{ n: "الفجر", t: "5:06", ok: true }, { n: "الظهر", t: "11:52", ok: true }, { n: "العصر", t: "2:51", ok: true }, { n: "المغرب", t: "5:12", ok: true }, { n: "العشاء", t: "6:42", next: true }] },
-    plan: { count: "3 مواعيد", items: [{ h: "4:00 م", t: "محاضرة OOP", done: true }, { h: "9:00 م", t: "مراجعة Delegates" }, { h: "اليوم كله", t: "ورد القرآن" }] },
-    study: { min: 35, goal: 60, streak: 4, streakText: "4 أيام", week: [{ d: "ح", m: 70 }, { d: "ن", m: 62 }, { d: "ث", m: 20 }, { d: "ر", m: 65 }, { d: "خ", m: 80 }, { d: "ج", m: 0 }, { d: "س", m: 35 }] },
+    prayer: { city: "الرياض", shift: 0, adhan: null,
+      list: [{ n: "الفجر", min: 306, ok: true }, { n: "الشروق", min: 385, sun: true }, { n: "الظهر", min: 712, ok: true }, { n: "العصر", min: 891, ok: true }, { n: "المغرب", min: 1032, ok: true }, { n: "العشاء", min: 1122, next: true }],
+      next: { name: "العشاء", time: "6:42 م", min: 1122, in: "ساعة", cd: "1:00", unit: "ساعة متبقية" } },
+    plan: { count: "3 مواعيد", items: [] },
+    events: [{ min: 960, t: "محاضرة OOP", done: true, color: "#2f6fd1" }, { min: 1260, t: "مراجعة Delegates", done: false, color: "#7a4fc4" }],
+    study: { min: 35, goal: 60, streak: 4, streakText: "4 أيام", week: [{ d: "ح", m: 70 }, { d: "ن", m: 62 }, { d: "ث", m: 20 }, { d: "ر", m: 65 }, { d: "خ", m: 80 }, { d: "ج", m: 0 }, { d: "س", m: 35 }],
+      stats: [{ k: "هذا الأسبوع", v: "5 س 32 د" }, { k: "أفضل يوم", v: "الخميس" }, { k: "محاضرات تمت", v: "7" }] },
   },
+  cal: { events: { "2026-12-14": 2, "2026-12-16": 1 }, studied: ["2026-12-10", "2026-12-11", "2026-12-13", "2026-12-14"],
+    upcoming: [{ k: "2026-12-14", w: "اليوم", t: "مراجعة Delegates", h: "9:00 م" }, { k: "2026-12-16", w: "الثلاثاء", t: "اختبار", h: "10:00 ص" }] },
+  quick: [["quran", "المصحف", "البقرة · ص 12", "quran", "#1a7f37"], ["addYoutube", "يوتيوب", "بحث وتحميل", "yt", "#c42b1c"], ["live", "البث المباشر", "الراديو والقنوات", "radio", "#0e7c86"], ["sites", "مواقعي", "12 موقع", "globe", "#2a74c9"],
+    ["adhkar", "الأذكار", "أذكار المساء", "beads", "#a15c00"], ["boards", "السبورة", "ارسم واشرح", "pen", "#8250df"], ["notebooks", "دفاتري", "ملاحظات الدورات", "book", "#b7791f"], ["plan", "خطتي", "3 مواعيد اليوم", "cal", "#5c6470"]]
+    .map(([a, n, s, i, c]) => ({ a, id: "", n, s, i, c })),
   notes: [{ a: "review", icon: "review", html: "<b>3</b> مراجعات مستحقة اليوم" }, { a: "deadline", icon: "warn", html: "<b>فات موعد</b> إنهاء <bdi>SQL</bdi>" }],
 };
 const LIVE_CH = (k, n, s, fav) => ({ k, n, s, logo: null, fav: !!fav, saved: !!fav });
@@ -376,8 +386,8 @@ const PAGES = [
         await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { today: Object.assign({}, m.today, { prayer: Object.assign({}, m.today.prayer, { adhan: { name: "المغرب", time: "5:12 م" } }) }) })), HOME);
         await page.evaluate(() => document.getAnimations().forEach(a => a.pause()));
       },
-      "مرور على دورة": async page => { await page.hover(".list .item"); },
-      "مكتبة فارغة": async page => { await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { resume: null, items: [], notes: [], summary: null, today: { prayer: null, plan: { count: "", items: [] }, study: { min: 0, goal: 60, streak: 0, week: m.today.study.week.map(w => ({ d: w.d, m: 0 })) } } })), HOME); },
+      "مرور على دورة": async page => { await page.hover(".cards .cc"); },
+      "مكتبة فارغة": async page => { await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { resume: null, items: [], notes: [], today: { prayer: null, plan: { count: "", items: [] }, events: [], study: { min: 0, goal: 60, streak: 0, week: m.today.study.week.map(w => ({ d: w.d, m: 0 })) } } })), HOME); },
       "لا دورات جارية": async page => { await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { resume: null, items: [], notice: { title: "أكملت كل الدورات ✓", text: "أضف دورة جديدة من «أضف»." } })), HOME); },
     },
   },

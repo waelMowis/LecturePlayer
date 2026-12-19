@@ -88,6 +88,7 @@ internal sealed class GoogleFake : HttpMessageHandler
         Data.GoogleAuth.Http = new HttpClient(this, disposeHandler: false);
         Data.GoogleCalendarSync.Api = Host + "/calendar/v3";
         MainForm.CalendarHttp = new HttpClient(this, disposeHandler: false);
+        MainForm.PrayerEmailHttp = new HttpClient(this, disposeHandler: false);
         Data.GoogleDrive.ApiBase = Host + "/drive/v3";
         Data.GoogleDrive.UploadBase = Host + "/upload/drive/v3";
         Data.GoogleAuth.TestDesktopId = "desk-id"; Data.GoogleAuth.TestDesktopSecret = "desk-secret";
@@ -104,6 +105,7 @@ internal sealed class GoogleFake : HttpMessageHandler
         Data.GoogleAuth.Http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         Data.GoogleCalendarSync.Api = "https://www.googleapis.com/calendar/v3";
         MainForm.CalendarHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+        MainForm.PrayerEmailHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         Data.GoogleDrive.ApiBase = "https://www.googleapis.com/drive/v3";
         Data.GoogleDrive.UploadBase = "https://www.googleapis.com/upload/drive/v3";
         Data.GoogleAuth.TestDesktopId = Data.GoogleAuth.TestDesktopSecret = Data.GoogleAuth.TestTvId = Data.GoogleAuth.TestTvSecret = null;
@@ -254,6 +256,7 @@ internal sealed class GoogleFake : HttpMessageHandler
             return Json(HttpStatusCode.OK, (JsonObject)c.DeepClone());
         }
         if (seg.Length < 2 || seg[0] != "calendars" || !Calendars.ContainsKey(seg[1])) return Json(HttpStatusCode.NotFound, new JsonObject { ["error"] = "calendar" });
+        if (seg.Length == 2 && m == HttpMethod.Delete) { Calendars.Remove(seg[1]); return new HttpResponseMessage(HttpStatusCode.NoContent); }
         if (seg.Length == 2) return Json(HttpStatusCode.OK, (JsonObject)Calendars[seg[1]].DeepClone());
         if (seg[2] != "events") return Json(HttpStatusCode.NotFound, new JsonObject());
         if (seg.Length == 3 && m == HttpMethod.Get)

@@ -136,7 +136,7 @@ internal sealed partial class MainForm
             _tray.ContextMenuStrip.Items.Add("بومودورو", null, (_, _) => TogglePomodoro());
             _tray.ContextMenuStrip.Items.Add("خروج", null, (_, _) => Close());
             foreach (ToolStripItem i in _tray.ContextMenuStrip.Items) i.ForeColor = Theme.Text;
-            _tray.DoubleClick += (_, _) => RestoreFromTray();
+            _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) RestoreFromTray(); };
             _tray.BalloonTipClicked += (_, _) => RestoreFromTray();
         }
         catch (Exception ex) { Log.Error("tray", ex); }
@@ -144,6 +144,7 @@ internal sealed partial class MainForm
 
     private void RestoreFromTray()
     {
+        HiddenInTray = false;
         if (WindowState == FormWindowState.Minimized) WindowState = _settings.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
         Show();
         Activate();

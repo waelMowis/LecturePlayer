@@ -40,6 +40,8 @@ internal static class SettingsDialog
         var openLast = kit.Row("عند فتح البرنامج", new ToggleSwitch { Text = "افتح آخر مكتبة مباشرة", Checked = s.OpenLastLibraryOnStart });
         kit.Note("إن كانت معطّلة: يُفتح البرنامج فارغًا، وتختار المكتبة التي ستعمل عليها من «مكتباتك» أو «ملف ← فتح مكتبة».", 24);
         var openSigned = kit.Row("مع حساب Google", new ToggleSwitch { Text = "افتح آخر مكتبة وتبويباتها (على جهازي الشخصي)", Checked = s.OpenLastWhenSignedIn });
+        var toTray = kit.Row("عند الإغلاق", new ToggleSwitch { Text = "أبقِ «مسار» يعمل بجوار الساعة (للأذان والتذكير)", Checked = s.CloseToTray });
+        kit.Note("زر × يخفي النافذة، ويبقى الأذان ونافذته والتذكير يعملون. للخروج تمامًا: اضغط أيقونة «مسار» بجوار الساعة بالزر الأيمن ← «خروج».", 40);
 
         kit.Header("المذاكرة");
         var goal = kit.Row("الهدف اليومي (دقيقة)", new NumberBox { Minimum = 5, Maximum = 720, Increment = 5, Value = Math.Clamp(s.DailyGoalMinutes, 5, 720) });
@@ -240,6 +242,7 @@ internal static class SettingsDialog
         s.CheckUpdates = updates.Checked;
         s.WebQualityCap = WebQuality.Caps[Math.Max(0, quality.SelectedIndex)].Cap;
         s.OpenLastLibraryOnStart = openLast.Checked;
+        s.CloseToTray = toTray.Checked;
         s.OpenLastWhenSignedIn = openSigned.Checked;
         s.OnlineCookiesBrowser = browsers[Math.Max(0, cookies.SelectedIndex)].Item1;
         if (provider != null && key != null && model != null && baseUrl != null)

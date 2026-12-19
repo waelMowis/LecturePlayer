@@ -977,6 +977,8 @@ public sealed class GoogleAccountInfo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool PendingSignOut { get; set; }
     /// <summary>هذا الجهاز يزامن «خطتي» مع تقويم Google (مُنحت صلاحية التقويم).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool CalendarSync { get; set; }
+    /// <summary>رمز هذا الجهاز يحمل صلاحية التقويم (لـ«خطتي» أو لتنبيه الصلاة على البريد).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool CalendarScope { get; set; }
     public DateTime? CalendarSyncedUtc { get; set; }
     /// <summary>الجهاز المشترك: رمز التجديد في الذاكرة فقط، لا يُكتب على القرص (إن انطفأ الجهاز ضاع الرمز معه، فلا يدخل به أحد بعده).</summary>
     [JsonIgnore] public string? MemoryToken { get; set; }
@@ -1039,6 +1041,10 @@ public sealed class AppSettings
     /// لما البرنامج يفتح: false (الافتراضي) = يفتح فاضي وتختار المكتبة من «مكتباتك» أو «فتح مكتبة»؛ true = يفتح آخر مكتبة على طول.
     /// </summary>
     public bool OpenLastLibraryOnStart { get; set; }
+    /// <summary>زر الإغلاق (×) يُبقي «مسار» يعمل بجوار الساعة: الأذان ونافذته والتذكير تعمل والنافذة مغلقة. «خروج» من أيقونته يغلقه فعلًا.</summary>
+    public bool CloseToTray { get; set; } = true;
+    /// <summary>ظهرت رسالة «مسار ما زال يعمل بجوار الساعة» أول مرة.</summary>
+    public bool TrayHintShown { get; set; }
     /// <summary>داخل بحساب Google على جهاز شخصي: البرنامج يفتح على آخر مكتبة (وتبويباتها) ولو كان الخيار السابق معطّلًا.</summary>
     public bool OpenLastWhenSignedIn { get; set; } = true;
 

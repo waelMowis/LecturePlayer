@@ -361,6 +361,12 @@ internal sealed partial class MainForm
         var popup = kit.Row("نافذة الأذان", new ToggleSwitch { Text = "أظهر نافذة الأذان: الصلاة وسننها الرواتب والدعاء بعد الأذان", Checked = s.AdhanPopup });
         kit.Note("على شاشة الفصل وأثناء التسجيل: شريط صامت فقط، فلا صوت ولا إيقاف للعرض.");
 
+        kit.Header("تنبيه على البريد");
+        string mail = Account?.Email is { Length: > 0 } em ? em : "بريد حسابك في Google";
+        var email = kit.Row("البريد", new ToggleSwitch { Text = "أرسل تنبيه كل صلاة إلى بريدي", Checked = s.EmailReminder });
+        var emailBefore = kit.Row("قبل الوقت (دقيقة)", new NumberBox { Minimum = 0, Maximum = 120, Increment = 5, Value = Math.Clamp(s.EmailBefore, 0, 120) });
+        kit.Note($"يصل إلى {mail} حتى والبرنامج مغلق أو الجهاز مطفأ: «مسار» يضع المواقيت في تقويم مستقل «مواقيت الصلاة — مسار» في تقويم Google، وGoogle يرسل البريد. يحتاج الدخول بحساب Google وموافقة على التقويم مرة واحدة.", 56);
+
         kit.Header("التبويب");
         var pins = new[] { ("full", "كامل (مع وقت الصلاة القادمة)"), ("compact", "مصغّر"), ("hidden", "مخفي (يظهر عند دخول الوقت فقط)") };
         var pin = kit.Row("تبويب عبادتي", new SelectBox());
@@ -389,8 +395,10 @@ internal sealed partial class MainForm
         if (AdhanVoices.Of(s.Sound) is { } chosen && !AdhanVoices.Downloaded(chosen)) _ = EnsureAdhanAsync(chosen);   // لم يكتمل تنزيله: يُكمل في الخلفية
         s.RemindAdhkar = adhkar.Checked;
         s.AdhkarAfter = (int)after.Value;
+        s.EmailBefore = (int)emailBefore.Value;
         _ibadaFired.Clear();
         SaveSettings();
+        if (email.Checked != s.EmailReminder) _ = ApplyPrayerEmailAsync(email.Checked);   // تغيّر شيء آخر (الدقائق، الطريقة): يُرفع من جديد تلقائيًا
         return true;
     }
 
@@ -406,6 +414,8 @@ internal sealed partial class MainForm
         {
             if (_tabStrip != null && _tabStrip.PinText != IbadaPinText()) RefreshTabStrip();
             if (_welcome.Visible) { RefreshHomeIbada(); if (_homeWebMode) RenderWebHome(); }   // العدّ للصلاة وحركة الأذان
+            UpdateTrayText();
+            PrayerEmailTick();
         }
         if (!Due(ref _dueIbada, 1000)) return;
         IbadaAlertExpire();
