@@ -30,14 +30,16 @@ html[data-theme="sepia"]{--gold:#a8721f;--gold-text:#7f5412;--weekend:#a8321f}
 html[data-theme="blue"]{--gold:#e3bb72;--gold-text:#e3bb72;--weekend:#ff8f80}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--th-text);font:14px/1.5 "Readex Pro",Tahoma,sans-serif;user-select:none;overflow-y:auto;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--th-text);font:14px/1.5 "Readex Pro",Tahoma,sans-serif;user-select:none;overflow:hidden;-webkit-font-smoothing:antialiased}
 body::-webkit-scrollbar{width:12px}body::-webkit-scrollbar-thumb{background:var(--th-panel-light);border-radius:6px;border:3px solid var(--bg)}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
 svg{flex:none;display:block}
 .bidi{unicode-bidi:plaintext;text-align:right}
 .num{font-variant-numeric:tabular-nums}
 
-.page{padding:26px 32px 40px;display:flex;flex-direction:column;gap:22px}
+.page{padding:26px 32px 26px;display:flex;flex-direction:column;gap:22px;min-height:100vh;box-sizing:border-box}
+.mid{display:flex;flex-direction:column;gap:22px;flex:1 1 auto}
+.mid>.row2{flex:1 1 auto}
 .card{border-radius:20px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair),var(--shadow)}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--th-muted);font-weight:500}
 .ch .t{display:inline-flex;gap:8px;align-items:center;color:var(--th-strong);font-size:14.5px;font-weight:600}
@@ -194,7 +196,8 @@ html[data-theme-dark="0"] .tile{background:var(--th-back)}
 .seg button{height:28px;padding-inline:12px;border-radius:7px;font-size:12.5px;color:var(--th-muted);font-weight:500}
 .seg button.on{background:var(--raise);color:var(--th-strong)}
 html[data-theme-dark="0"] .seg button.on{background:var(--th-back);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-top:14px}
+/* صف واحد فقط من البطاقات: ما لا يتسع يختفي (الشاشة بلا تمرير) */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));grid-template-rows:auto;grid-auto-rows:0;column-gap:16px;row-gap:0;overflow:hidden;margin-top:14px;padding:1px}
 .cc{display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair),var(--shadow);text-align:right}
 .cc:hover{box-shadow:inset 0 0 0 1.5px var(--th-accent),var(--shadow)}
 .cc .band{height:62px;position:relative;background:linear-gradient(135deg,var(--cc),color-mix(in srgb,var(--cc) 62%,#000))}
@@ -269,26 +272,64 @@ html[data-theme-dark="0"] .start{background:var(--th-back)}
 body.dragging .dropover{display:grid}
 
 /* ===== الشاشات الأضيق (المكتبة مفتوحة / لابتوب صغير) ===== */
-@media (max-width:1180px){
+@media (max-width:860px){
   .nowcard{grid-template-columns:1fr}
   .clockside{border-inline-end:0;border-bottom:1px solid var(--hair);justify-content:flex-start}
+}
+@media (max-width:1180px){
+  .clockside{padding-inline:20px;gap:18px}.dial{width:140px;height:140px}.digital b{font-size:40px}
   .row2{grid-template-columns:minmax(0,1fr) 340px}
   .hero{grid-template-columns:1fr}.cover{display:none}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media (max-width:980px){
-  .page{padding:18px 18px 32px;gap:16px}
-  .row2{grid-template-columns:minmax(0,1fr) 310px;gap:16px}.row3{grid-template-columns:1fr}.cal{padding:16px 12px}
+  .page{padding:18px;gap:16px}
+  .row2{grid-template-columns:minmax(0,1fr) 310px;gap:16px}.row3{gap:16px}.cal{padding:16px 12px}
   .dial{width:150px;height:150px}.digital b{font-size:42px}
 }
+
+/* ===== الشاشات العريضة: المتابعة والتقويم والمذاكرة في صف واحد ===== */
+@media (min-width:1400px){
+  .mid{display:grid;grid-template-columns:minmax(0,1fr) 370px 380px;grid-template-rows:auto minmax(0,1fr);gap:22px}
+  .mid .row2,.mid .row3{display:contents}
+  #s-hero{grid-column:1;grid-row:1/3}#s-cal{grid-column:2;grid-row:1/3}#s-study{grid-column:3;grid-row:1}#s-quick{grid-column:3;grid-row:2}
+  #s-hero>.card,#s-cal>.card,#s-study>.card,#s-quick>.card{height:100%}
+  .quick .tiles{gap:8px}
+  .tile{padding:10px 4px 9px;gap:6px;font-size:12px}
+  .tile .ti{width:34px;height:34px;border-radius:10px}
+  .tile small{display:none}
+}
+
+/* ===== الملاءمة: الشاشة كلها بلا تمرير على أي مقاس. fit() تضيف f1..f5 بالترتيب حتى تتسع، ثم تصغّر الصفحة إن لزم:
+   f1 مسافات أضيق، f2 ساعة وحلقات أصغر، f3 أيام أقصر وبلا مفتاح الألوان، f4 بلا المواعيد القادمة، f5 بلا بطاقات الدورات ===== */
+.page.f1{padding:18px 24px;gap:16px}.page.f1 .mid{gap:16px}
+.f1 .clockside{padding:14px 22px;gap:20px}.f1 .dial{width:150px;height:150px}.f1 .digital b{font-size:44px}.f1 .dayname{font-size:20px}
+.f1 .path{padding:14px 24px 12px}.f1 .tl{height:112px}.f1 .tl.lanes2{height:142px}
+.f1 .hero .txt{padding:16px 22px}.f1 .lec{padding:6px 10px}.f1 .hero .acts{padding-top:12px}
+.f1 .cal{padding:14px 14px 12px}.f1 .dy{height:36px}.f1 .study,.f1 .quick{padding:14px 16px}
+.f1 .wk{margin-top:10px;padding-top:10px}.f1 .tile{padding:9px 4px 8px}
+.f2 .dial{width:124px;height:124px}.f2 .digital b{font-size:38px}
+.f2 .dates{margin-top:6px}.f2 .dates div{padding:5px 10px}.f2 .next .moon{width:38px;height:38px}
+@media (max-width:1399px){.f2 .tiles{grid-template-columns:repeat(8,minmax(0,1fr))}.f2 .tile small{display:none}.f2 .tile .ti{width:32px;height:32px}}
+.f2 .ring{width:80px;height:80px}.f2 .sbody{grid-template-columns:80px minmax(0,1fr)}.f2 .bars{height:28px}
+.f2 .cc .band{height:44px}.f2 .cc .bd2{padding:22px 14px 10px}
+.f1 .dy .dt{bottom:auto;top:3px;inset-inline-start:5px}
+.f3 .wk{display:none}.f3 .dy{height:31px}
+.f3 .tiles{margin-top:8px;gap:6px}.f3 .tile{padding:7px 4px 6px;gap:4px}.f3 .sbody{margin-top:6px}.f3 .cards{margin-top:10px}
+.page.f3{padding:14px 22px;gap:14px}.page.f3 .mid{gap:14px}.f3 .path{padding-top:12px;padding-bottom:8px}.f3 .ch+.next,.f3 .next{margin-top:8px}
+.f3 .legend{display:none}.f3 .upn .up:nth-child(n+2){display:none}
+.f4 .upn{display:none}
+.f5 #s-courses{display:none}
 </style>
 </head>
 <body>
 <div class="page" id="app">
 <div class="slot" id="s-now"></div>
 <div class="slot" id="s-alerts"></div>
+<div class="mid">
 <div class="row2"><div class="slot" id="s-hero"></div><div class="slot" id="s-cal"></div></div>
 <div class="row3"><div class="slot" id="s-study"></div><div class="slot" id="s-quick"></div></div>
+</div>
 <div class="slot" id="s-courses"></div>
 </div>
 <div class="dropover">أفلت المجلد هنا: يصبح دورة، وكل مجلد بداخله محاضرة</div>
@@ -513,6 +554,7 @@ body.dragging .dropover{display:grid}
     patch("s-quick", quick(m.quick || [], m.hasLibrary));
     patch("s-courses", items || (m.topics || []).length > 1 ? courses(m) : "");
     tick();
+    fit();
     if (!render.done) { render.done = true; setInterval(tick, 1000); requestAnimationFrame(() => requestAnimationFrame(() => send("ready"))); }
   }
 
@@ -535,7 +577,26 @@ body.dragging .dropover{display:grid}
   });
   document.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
   document.addEventListener("contextmenu", e => e.preventDefault());
-  window.masarHome = { render };
+  // الشاشة كلها بلا تمرير: أول مستوى ضغط يتسع (f1..f5)، وإن لم يكفِ تُصغَّر الصفحة كلها بالنسبة اللازمة
+  function fit() {
+    const pg = document.getElementById("app"), H = window.innerHeight, W = window.innerWidth;
+    if (!pg || !H) return;
+    pg.style.zoom = "";
+    pg.classList.remove("f1", "f2", "f3", "f4", "f5");
+    // المقاسات بالبكسل الظاهر (getBoundingClientRect يحسب zoom)
+    const h = () => pg.getBoundingClientRect().height;
+    const tall = () => h() > H + 0.5 || document.documentElement.scrollWidth > W + 1;
+    for (let i = 1; i <= 5 && tall(); i++) pg.classList.add("f" + i);
+    for (let k = 0; k < 4 && tall(); k++) {
+      const z = (parseFloat(pg.style.zoom) || 1) * Math.min(H / h(), W / document.documentElement.scrollWidth) * 0.997;
+      pg.style.zoom = String(Math.max(0.35, z));
+    }
+    document.documentElement.dataset.fit = pg.className.replace("page", "").trim() + (pg.style.zoom ? " z" : "");
+  }
+  let fitQ = 0;
+  window.addEventListener("resize", () => { cancelAnimationFrame(fitQ); fitQ = requestAnimationFrame(fit); });
+  if (document.fonts) document.fonts.ready.then(fit);
+  window.masarHome = { render, fit };
   // الفتح الفوري: البرنامج يحقن آخر بيانات محفوظة (home-cache.json) قبل تحميل الصفحة، فأول رسم = الشاشة كاملة
   if (window.__masarHomeBoot) render(window.__masarHomeBoot);
 })();

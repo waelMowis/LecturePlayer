@@ -386,7 +386,7 @@ const PAGES = [
         await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { today: Object.assign({}, m.today, { prayer: Object.assign({}, m.today.prayer, { adhan: { name: "المغرب", time: "5:12 م" } }) }) })), HOME);
         await page.evaluate(() => document.getAnimations().forEach(a => a.pause()));
       },
-      "مرور على دورة": async page => { await page.hover(".cards .cc"); },
+      "مرور على دورة": async page => { await page.setViewportSize({ width: 1600, height: 1000 }); await page.hover(".cards .cc"); await page.setViewportSize({ width: 1180, height: 760 }); },
       "مكتبة فارغة": async page => { await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { resume: null, items: [], notes: [], today: { prayer: null, plan: { count: "", items: [] }, events: [], study: { min: 0, goal: 60, streak: 0, week: m.today.study.week.map(w => ({ d: w.d, m: 0 })) } } })), HOME); },
       "لا دورات جارية": async page => { await page.evaluate(m => window.masarHome.render(Object.assign({}, m, { resume: null, items: [], notice: { title: "أكملت كل الدورات ✓", text: "أضف دورة جديدة من «أضف»." } })), HOME); },
     },
@@ -453,6 +453,25 @@ for (const p of palettes()) {
     }
     await ctx.close();
   }
+}
+// الرئيسية بلا تمرير على أي مقاس: fit() تضغط ثم تصغّر حتى تتسع الصفحة كلها
+if (!only.length || only.some(o => "home".includes(o))) {
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 760 } });
+  const page = await ctx.newPage();
+  await page.addInitScript(bridge);
+  await page.addInitScript(`(${(s) => { const run = () => { try { (0, eval)(s); } catch (e) { } }; run(); document.addEventListener("DOMContentLoaded", run); }})(${JSON.stringify(themeScript(palettes()[0]))})`);
+  await page.goto(base + "/home/home.html");
+  await page.waitForFunction(() => !!window.masarHome, null, { timeout: 20000 });
+  await page.evaluate(m => window.masarHome.render(m), HOME);
+  for (const [w, h] of [[1920, 1040], [1585, 890], [1366, 640], [1180, 700], [1024, 600], [900, 560], [760, 520], [1600, 480]]) {
+    checks++;
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(120);
+    const r = await page.evaluate(() => { window.masarHome.fit(); const d = document.documentElement; return { sh: d.scrollHeight, sw: d.scrollWidth, ih: innerHeight, iw: innerWidth, fit: d.dataset.fit || "" }; });
+    const tag = `home بلا تمرير ${w}×${h} (${r.fit || "كاملة"})`;
+    if (r.sh > r.ih + 1 || r.sw > r.iw + 1) { fails++; console.log(`✗ ${tag}: ${r.sw}×${r.sh}`); } else console.log(`✓ ${tag}`);
+  }
+  await ctx.close();
 }
 await browser.close(); srv.close();
 if (errors.length) console.log("أخطاء الصفحات:\n  " + errors.slice(0, 10).join("\n  "));

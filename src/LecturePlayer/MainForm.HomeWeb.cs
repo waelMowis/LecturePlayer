@@ -248,7 +248,8 @@ internal sealed partial class MainForm
         // shift = فرق توقيت المدينة عن الجهاز بالدقائق (الساعة في الصفحة تمشي بتوقيت الجهاز، والمسار بتوقيت المدينة)
         Dictionary<string, object?>? prayer = null;
         var s = _settings.Ibada;
-        if (s.Place != null && _settings.Ibada.PinMode != "hidden")
+        // إخفاء تبويب «عبادتي» من الشريط لا يُخفي المواقيت من الرئيسية (كانت تظهر «اختر مدينتك» والمدينة مختارة)
+        if (s.Place != null)
         {
             var at = TimeZoneInfo.ConvertTimeFromUtc(IbadaUtcNow(), s.Place.Zone());
             var day = s.Today(at);
