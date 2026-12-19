@@ -321,14 +321,15 @@ internal sealed partial class MainForm
             PullGuard();
             Check(Guard.Vpn == "off" && Guard.CheckPin("9999") && !VpnAllowedNow, "UF-07 a newer guard from another device applies");
 
-            // ---------------- UF-09: «يومك» في أقصى اليسار ----------------
+            // ---------------- UF-09: الرئيسية بعرض النافذة كلها، والتقويم في أقصى اليسار بجوار «تابع» ----------------
             while (_siteTabs.Count > 0) CloseSiteTab(0);
             GoHome();
             if (_homeWeb is { Visible: true, PageReady: true } hw)
             {
-                string side = EvalCore(hw.WebForTest.CoreWebView2, "(function(){var s=document.querySelector('.side'),m=document.querySelector('.main'); if(!s||!m) return ''; var a=s.getBoundingClientRect(),b=m.getBoundingClientRect(); return Math.round(a.left)+','+Math.round(b.right)+','+innerWidth+','+Math.round(a.top)+','+Math.round(b.top);})()");
+                // الرئيسية 3: شريط الوقت بعرض الصفحة، و«التقويم» في أقصى اليسار بجوار «تابع» (أو تحتها في الشاشة الضيقة جدًا)
+                string side = EvalCore(hw.WebForTest.CoreWebView2, "(function(){var n=document.querySelector('.nowcard'),c=document.querySelector('.cal'); if(!n||!c) return ''; var a=c.getBoundingClientRect(),b=n.getBoundingClientRect(); return Math.round(a.left)+','+Math.round(b.right)+','+innerWidth+','+Math.round(b.left);})()");
                 var v = side.Split(',').Select(x => int.TryParse(x, out int n) ? n : -1).ToArray();
-                Check(v.Length == 5 && v[0] >= 0 && v[0] <= 48 && v[1] >= v[2] - 48 && Math.Abs(v[3] - v[4]) <= 2, "UF-09 «يومك» at the far left beside the main column: " + side);
+                Check(v.Length == 4 && v[0] >= 0 && v[0] <= 48 && v[1] >= v[2] - 48 && v[3] <= 48, "UF-09 home spans the window, calendar at the far left: " + side);
             }
             else Console.WriteLine("SMOKE ui-fixes: UF-09 skipped (legacy home)");
         }
