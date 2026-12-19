@@ -1711,6 +1711,7 @@ internal sealed partial class MainForm : Form
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
         if (_shutdownDone) { base.OnFormClosing(e); return; }
+        if (CloseToTrayInstead(e)) return;   // × يُبقي «مسار» بجوار الساعة (MainForm.Tray.cs)
         if (!_closing && FocusActive && e.CloseReason == CloseReason.UserClosing && !ConfirmLeaveFocus()) { e.Cancel = true; return; }
         if (!_closing && _focusBlocked) EndFocus(early: true);
         // تنزيلات شغالة: نسأل، ولو قفلت بتقف وتكمّل المرة الجاية

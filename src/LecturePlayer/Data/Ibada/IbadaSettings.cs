@@ -55,6 +55,18 @@ public sealed class IbadaSettings
     /// <summary>نافذة الأذان عند دخول الوقت: الصلاة وسننها الرواتب والدعاء بعد الأذان.</summary>
     public bool AdhanPopup { get; set; } = true;
 
+    /// <summary>
+    /// تنبيه الصلاة على بريد حساب Google المسجَّل: مواعيد الصلوات الخمس في تقويم مستقل «مواقيت الصلاة — مسار»
+    /// بتنبيه بريد من Google، فيصل حتى والبرنامج مغلق أو الجهاز مطفأ.
+    /// </summary>
+    public bool EmailReminder { get; set; }
+    /// <summary>البريد قبل دخول الوقت بعدد دقائق (0 = عند دخول الوقت).</summary>
+    public int EmailBefore { get; set; } = 10;
+    /// <summary>معرّف تقويم «مواقيت الصلاة — مسار» في Google (أنشأه هذا الجهاز).</summary>
+    public string? EmailCalendarId { get; set; }
+    /// <summary>آخر ما رُفع: المدينة والطريقة والدقائق وآخر يوم، فلا يُرفع ثانية ما لم يتغير.</summary>
+    public string? EmailPushedKey { get; set; }
+
     /// <summary>تذكير بأذكار الصباح بعد الفجر، وبأذكار المساء بعد العصر.</summary>
     public bool RemindAdhkar { get; set; } = true;
     /// <summary>بعد الفجر أو العصر بعدد دقائق.</summary>

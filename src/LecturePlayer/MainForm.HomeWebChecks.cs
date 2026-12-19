@@ -231,6 +231,39 @@ internal sealed partial class MainForm
                 Until(() => !_homeStale, 3_000);
                 return !_homeStale && StatHomeBuilds == builds + 1 ? null : $"stale={_homeStale} builds={StatHomeBuilds - builds}";
             });
+
+            A("HN-12", "زر × يُبقي «مسار» بجوار الساعة (لا إغلاق)، ونافذة الأذان تظهر والنافذة مخفية (فوق كل شيء، بلا نافذة صاحبة)، والأيقونة تعيده؛ والإغلاق من داخل البرنامج يبقى إغلاقًا", () =>
+            {
+                if (_tray == null) return "لا أيقونة بجوار الساعة";
+                bool oldTray = _settings.CloseToTray, oldPopup = AdhanPopupForTest;
+                _settings.CloseToTray = true;
+                int hides = TrayHidesForTest;
+                try
+                {
+                    _sysClose = true;   // كما يصل من زر × (WM_SYSCOMMAND/SC_CLOSE)
+                    Close();
+                    Pump(300);
+                    if (_closing) return "أُغلق البرنامج بدل إخفائه";
+                    if (Visible || !HiddenInTray || TrayHidesForTest != hides + 1) return $"النافذة لم تُخفَ (ظاهرة={Visible})";
+                    AdhanPopupForTest = true;
+                    ShowAdhanPopup(Prayer.Asr, DateTime.Now);
+                    Pump(400);
+                    var f = _adhanForm;
+                    if (f is not { Visible: true }) return "نافذة الأذان لم تظهر والبرنامج مخفي";
+                    if (!f.TopMost || f.Owner != null) return "نافذة الأذان ليست فوق كل شيء أو تابعة لنافذة مخفية";
+                    CloseAdhanPopup();
+                }
+                finally
+                {
+                    AdhanPopupForTest = oldPopup;
+                    RestoreFromTray();
+                    _settings.CloseToTray = oldTray;
+                    Pump(300);
+                }
+                if (!Visible || HiddenInTray) return "الأيقونة لم تُعد النافذة";
+                // _sysClose يُمسح بعد كل إغلاق: Close() من الكود لا يُخفى (يُختبر الشرط وحده بلا إغلاق فعلي)
+                return _sysClose ? "علامة × بقيت بعد الإغلاق" : null;
+            });
         }
         finally
         {

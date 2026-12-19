@@ -177,6 +177,33 @@ internal sealed partial class MainForm
                 return fake.CalEvents.Count == before ? null : $"تكرر في Google: {before} ← {fake.CalEvents.Count}";
             });
 
+            A("G-32", "تنبيه الصلاة على البريد: تقويم «مواقيت الصلاة — مسار» فيه الصلوات الخمس لـ7 أيام بتنبيه بريد قبلها بالدقائق المختارة؛ الرفع ثانية لا يكرر؛ وتغيير الدقائق يُعيد الرفع؛ والإيقاف يحذف التقويم", () =>
+            {
+                var pm = new PrayerEmailReminders(new HttpClient(fake, false), Tok);
+                var ps = new IbadaSettings { EmailReminder = true, EmailBefore = 10, Place = new IbadaPlace { Name = "الرياض", CountryCode = "SA", Latitude = 24.68773, Longitude = 46.72185, TimeZone = "Asia/Riyadh" } };
+                var pday = DateOnly.FromDateTime(DateTime.Now).AddDays(30);   // أيام قادمة كلها (لا صلاة فائتة تُتخطى)
+                if (!PrayerEmailReminders.Due(ps, pday)) return "لم يُطلب أول رفع";
+                int pbefore = fake.CalEvents.Count;
+                int pn = Wait(() => pm.PushAsync(ps, pday, CancellationToken.None));
+                if (pn != 35 || ps.EmailCalendarId == null || !fake.Calendars.ContainsKey(ps.EmailCalendarId)) return $"الرفع: {pn} موعدًا، التقويم {ps.EmailCalendarId}";
+                if ((string?)fake.Calendars[ps.EmailCalendarId]["summary"] != PrayerEmailReminders.CalendarName) return "اسم التقويم";
+                var pe = fake.CalEvents[PrayerEmailReminders.EventId(pday, Prayer.Asr)];
+                var po = pe["reminders"]?["overrides"]?[0];
+                if ((string?)po?["method"] != "email" || (int?)po?["minutes"] != 10 || (bool?)pe["reminders"]?["useDefault"] != false) return "تنبيه البريد: " + pe["reminders"]?.ToJsonString();
+                if ((string?)pe["start"]?["timeZone"] != "Asia/Riyadh" || !((string?)pe["summary"] ?? "").Contains("العصر")) return "الموعد: " + pe.ToJsonString();
+                if (PrayerEmailReminders.Due(ps, pday)) return "يُطلب الرفع ثانية بلا تغيير";
+                Wait(() => pm.PushAsync(ps, pday, CancellationToken.None));
+                if (fake.CalEvents.Count != pbefore + 35) return $"تكرر: {fake.CalEvents.Count - pbefore}";
+                ps.EmailBefore = 5;
+                if (!PrayerEmailReminders.Due(ps, pday)) return "تغيير الدقائق لم يُطلب له رفع";
+                Wait(() => pm.PushAsync(ps, pday, CancellationToken.None));
+                if ((int?)fake.CalEvents[PrayerEmailReminders.EventId(pday, Prayer.Asr)]["reminders"]?["overrides"]?[0]?["minutes"] != 5) return "الدقائق الجديدة لم تُرفع";
+                if (!PrayerEmailReminders.Due(ps, pday.AddDays(5))) return "لم يُجدَّد قبل نفاد الأيام المرفوعة";
+                string pcal = ps.EmailCalendarId!;
+                Wait(async () => { await pm.RemoveAsync(ps, CancellationToken.None); return 0; });
+                return fake.Calendars.ContainsKey(pcal) || ps.EmailCalendarId != null ? "الإيقاف لم يحذف التقويم" : null;
+            });
+
             A("G-03", "رمز الوصول المنتهي يُجدَّد وحده ويكمل الطلب؛ ورمز التجديد الملغى يعني «سجّل الدخول من جديد»", () =>
             {
                 var drive = new GoogleDrive(new HttpClient(fake, false), Tok);

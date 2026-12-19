@@ -41,7 +41,9 @@ internal sealed partial class MainForm
         });
         f.Command += a => BeginInvoke(() => OnAdhanCommand(a));
         f.FormClosed += (_, _) => { if (_adhanForm == f) { _adhanForm = null; _adhanTick?.Stop(); } };
-        try { f.Show(this); } catch (Exception ex) { Log.Error("adhan popup", ex); return; }
+        // النافذة مخفية بجوار الساعة أو مصغّرة: تظهر النافذة وحدها فوق كل شيء (النافذة التابعة لا تظهر وصاحبتها مخفية)
+        bool away = HiddenInTray || !Visible || WindowState == FormWindowState.Minimized;
+        try { if (away) { f.TopMost = true; f.Show(); } else f.Show(this); } catch (Exception ex) { Log.Error("adhan popup", ex); return; }
         _adhanTick ??= new System.Windows.Forms.Timer { Interval = 500 };
         _adhanTick.Tick -= AdhanTick;
         _adhanTick.Tick += AdhanTick;

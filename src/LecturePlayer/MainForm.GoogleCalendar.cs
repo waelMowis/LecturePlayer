@@ -25,19 +25,35 @@ internal sealed partial class MainForm
     /// <summary>«مزامنة مع تقويم Google»: يطلب صلاحية التقويم لحساب «مسار» نفسه ثم يزامن.</summary>
     internal async Task<bool> EnableGoogleCalendarAsync()
     {
+        if (!HasLibrary && Account != null && !Account.SharedDevice && !Account.Device) { Dialogs.Info(this, "افتح مكتبتك أولًا: مواعيد «خطتي» محفوظة فيها."); return false; }
+        if (!await EnsureCalendarConsentAsync("المزامنة مع تقويم Google")) return false;
+        if (!HasLibrary) { Dialogs.Info(this, "افتح مكتبتك أولًا: مواعيد «خطتي» محفوظة فيها."); return false; }
+        Account!.CalendarSync = true;
+        SaveSettings();
+        Log.Info("google calendar sync enabled");
+        await SyncGoogleCalendarAsync(user: true);
+        return true;
+    }
+
+    /// <summary>
+    /// صلاحية التقويم (calendar.app.created) لحساب «مسار» نفسه: تُطلب مرة من المتصفح، ويحملها رمز الجهاز بعدها
+    /// مع Drive. what = ما يحتاجها (للرسائل). تُستعمل لمزامنة «خطتي» ولتنبيه الصلاة على البريد.
+    /// </summary>
+    internal async Task<bool> EnsureCalendarConsentAsync(string what)
+    {
         if (Account is not { } a)
         {
-            if (!Dialogs.Confirm(this, "المزامنة مع تقويم Google تحتاج الدخول بحساب Google في «مسار» أولًا. هل تريد الدخول الآن؟", "تقويم Google")) return false;
+            if (!Dialogs.Confirm(this, what + " يحتاج الدخول بحساب Google في «مسار» أولًا. هل تريد الدخول الآن؟", "تقويم Google")) return false;
             if (!await SignInAsync(device: false, sharedChoice: false) || Account is null) return false;
             a = Account;
         }
         if (a.SharedDevice || a.Device)
         {
             Dialogs.Info(this, "هذا الجهاز دخل بالكود من الهاتف (QR)، وGoogle لا يسمح في هذا النوع من الدخول بصلاحية التقويم.\n\n" +
-                               "فعّل المزامنة مع تقويم Google من جهازك الشخصي الذي دخلت منه بالمتصفح. ومواعيد «خطتي» تصل إلى هذا الجهاز مع مكتبتك كالمعتاد.");
+                               "فعّل «" + what + "» من جهازك الشخصي الذي دخلت منه بالمتصفح.");
             return false;
         }
-        if (!HasLibrary) { Dialogs.Info(this, "افتح مكتبتك أولًا: مواعيد «خطتي» محفوظة فيها."); return false; }
+        if (a.CalendarScope || a.CalendarSync) return true;
         if (!GoogleAuth.DesktopConfigured) { Dialogs.Error(this, "تسجيل الدخول بـ Google غير مُعدّ في هذه النسخة من البرنامج."); return false; }
 
         GoogleAuth.SignIn r;
@@ -48,7 +64,7 @@ internal sealed partial class MainForm
             r = await GoogleAuth.SignInDesktopAsync(url => { if (OpenBrowserForTest != null) OpenBrowserForTest(url); else OpenInBrowser(url); }, cts.Token,
                 GoogleCalendarSync.Scope, a.Email);
         }
-        catch (OperationCanceledException) { ShowStatus("أُلغي تفعيل المزامنة مع تقويم Google"); return false; }
+        catch (OperationCanceledException) { ShowStatus("أُلغي: " + what); return false; }
         catch (Exception ex) { Log.Error("gcal consent", ex); Dialogs.Error(this, ex is GoogleAuth.AuthException ? ex.Message : "تعذّر:\n" + ex.Message); return false; }
         finally { HideBanner("gcal-consent"); }
 
@@ -59,16 +75,15 @@ internal sealed partial class MainForm
         }
         if (!r.Scope.Contains(GoogleCalendarSync.Scope, StringComparison.Ordinal))
         {
-            Dialogs.Error(this, "لم تُمنح صلاحية التقويم في صفحة Google، فلم تُفعَّل المزامنة. أعد المحاولة وضع علامة على صلاحية التقويم.");
+            Dialogs.Error(this, "لم تُمنح صلاحية التقويم في صفحة Google. أعد المحاولة وضع علامة على صلاحية التقويم.");
             return false;
         }
         // الرمز الجديد يحمل صلاحيات Drive والتقويم معًا
         a.RefreshToken = r.RefreshToken;
         _accessToken = r.AccessToken; _accessExpiresUtc = r.ExpiresUtc;
-        a.CalendarSync = true;
+        a.CalendarScope = true;
         SaveSettings();
-        Log.Info("google calendar sync enabled");
-        await SyncGoogleCalendarAsync(user: true);
+        Log.Info("google calendar scope granted for: " + what);
         return true;
     }
 
