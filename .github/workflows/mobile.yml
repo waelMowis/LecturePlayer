@@ -1,7 +1,7 @@
 # تطبيق الجوال (mobile/): فحص TypeScript + بناء APK للأندرويد.
 # كل push على فرع mobile-app ينشر APK تجريبي كـ «prerelease» باسم mobile-v0.1.N
 # (مش latest، فبرنامج الكمبيوتر وصفحة التحميل لا يتأثران).
-# التوقيع حالياً بمفتاح debug العام (للتجربة فقط)؛ قبل Google Play نضيف مفتاح رفع سري.
+# APK موقّع بمفتاح debug العام (للتثبيت المباشر)، وAAB للمتجر موقّع بمفتاح الرفع من أسرار المستودع.
 name: mobile
 
 on:
@@ -46,10 +46,16 @@ jobs:
       - name: نسخة الويب (للتأكد إن كل الشاشات بتتبني)
         run: npx expo export --platform web --output-dir dist-web
 
+      - name: رقم النسخة (versionCode يزيد مع كل تشغيل، شرط Google Play)
+        run: |
+          node -e "const f='app.json',j=require('./'+f);j.expo.version='0.1.${{ github.run_number }}';j.expo.android.versionCode=${{ github.run_number }};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+
       - name: توليد مشروع أندرويد
         env:
           EXPO_NO_TELEMETRY: '1'
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          python3 tools/upload-signing.py android/app/build.gradle
 
       - name: بناء APK
         working-directory: mobile/android
@@ -61,10 +67,29 @@ jobs:
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/masar-mobile-0.1.${{ github.run_number }}.apk"
 
+      # نسخة المتجر: تُبنى فقط بعد إضافة أسرار مفتاح الرفع (MASAR_UPLOAD_*) في إعدادات المستودع
+      - name: بناء AAB لـ Google Play (موقّع بمفتاح الرفع)
+        id: aab
+        working-directory: mobile/android
+        env:
+          KEYSTORE_B64: ${{ secrets.MASAR_UPLOAD_KEYSTORE_B64 }}
+          MASAR_UPLOAD_STORE_PASSWORD: ${{ secrets.MASAR_UPLOAD_STORE_PASSWORD }}
+          MASAR_UPLOAD_KEY_ALIAS: ${{ secrets.MASAR_UPLOAD_KEY_ALIAS }}
+          MASAR_UPLOAD_KEY_PASSWORD: ${{ secrets.MASAR_UPLOAD_KEY_PASSWORD }}
+          NODE_ENV: production
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "لا يوجد مفتاح رفع بعد: تخطّي AAB"; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+          export MASAR_UPLOAD_STORE="$RUNNER_TEMP/upload.p12"
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/masar-mobile-0.1.${{ github.run_number }}.aab"
+          rm -f "$RUNNER_TEMP/upload.p12"
+          echo "built=1" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: masar-mobile-apk
-          path: masar-mobile-0.1.${{ github.run_number }}.apk
+          name: masar-mobile
+          path: masar-mobile-0.1.${{ github.run_number }}.*
 
       - name: نشر نسخة تجريبية (prerelease)
         if: github.event_name != 'pull_request'
@@ -74,6 +99,8 @@ jobs:
         run: |
           tag="mobile-v0.1.${{ github.run_number }}"
           notes="نسخة تجريبية من تطبيق مسار للأندرويد (المرحلة الأولى). ثبّت ملف APK على الجوال (اسمح بالتثبيت من مصادر غير معروفة). هذه ليست نسخة برنامج الكمبيوتر."
-          gh release create "$tag" "masar-mobile-0.1.${{ github.run_number }}.apk" \
+          files="masar-mobile-0.1.${{ github.run_number }}.apk"
+          [ -f "masar-mobile-0.1.${{ github.run_number }}.aab" ] && files="$files masar-mobile-0.1.${{ github.run_number }}.aab"
+          gh release create "$tag" $files \
             --target "${{ github.sha }}" --prerelease --latest=false \
             --title "مسار للجوال 0.1.${{ github.run_number }} (تجريبي)" --notes "$notes"
