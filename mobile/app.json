@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "مسار",
+    "slug": "masar",
+    "scheme": "masar",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.waelmowis.masar"
+    },
+    "android": {
+      "package": "com.waelmowis.masar",
+      "adaptiveIcon": {
+        "backgroundColor": "#20222c",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/ReadexPro-Regular.ttf",
+            "./assets/fonts/ReadexPro-Medium.ttf",
+            "./assets/fonts/ReadexPro-SemiBold.ttf",
+            "./assets/fonts/ReadexPro-Bold.ttf"
+          ]
+        }
+      ],
+      "expo-secure-store",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.masar-ios-client-not-set"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1b1b1d",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "googleWebClientId": ""
+    }
+  }
+}

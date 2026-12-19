@@ -1,0 +1,78 @@
+# تطبيق الجوال (mobile/): فحص TypeScript + بناء APK للأندرويد.
+# كل push على فرع mobile-app ينشر APK تجريبي كـ «prerelease» باسم mobile-v0.1.N
+# (مش latest، فبرنامج الكمبيوتر وصفحة التحميل لا يتأثران).
+# التوقيع حالياً بمفتاح debug العام (للتجربة فقط)؛ قبل Google Play نضيف مفتاح رفع سري.
+name: mobile
+
+on:
+  push:
+    branches: [ mobile-app ]
+    paths: [ 'mobile/**', '.github/workflows/mobile.yml' ]
+  pull_request:
+    paths: [ 'mobile/**', '.github/workflows/mobile.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: تثبيت الحزم
+        run: npm ci --no-audit --no-fund
+      - name: فحص TypeScript
+        run: npx tsc --noEmit
+      - name: نسخة الويب (للتأكد إن كل الشاشات بتتبني)
+        run: npx expo export --platform web --output-dir dist-web
+
+      - name: توليد مشروع أندرويد
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform android --no-install
+
+      - name: بناء APK
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/masar-mobile-0.1.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masar-mobile-apk
+          path: masar-mobile-0.1.${{ github.run_number }}.apk
+
+      - name: نشر نسخة تجريبية (prerelease)
+        if: github.event_name != 'pull_request'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="mobile-v0.1.${{ github.run_number }}"
+          notes="نسخة تجريبية من تطبيق مسار للأندرويد (المرحلة الأولى). ثبّت ملف APK على الجوال (اسمح بالتثبيت من مصادر غير معروفة). هذه ليست نسخة برنامج الكمبيوتر."
+          gh release create "$tag" "masar-mobile-0.1.${{ github.run_number }}.apk" \
+            --target "${{ github.sha }}" --prerelease --latest=false \
+            --title "مسار للجوال 0.1.${{ github.run_number }} (تجريبي)" --notes "$notes"
