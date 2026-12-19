@@ -105,6 +105,7 @@ internal sealed partial class MainForm
         if (IbadaLogNow() is not { } log) return;
         log.Mark(day, p, s, DateTime.UtcNow);
         SaveIbadaLog();
+        if (s != PrayerStatus.None && _ibadaSound != null) StopIbadaSound();   // «صلّيت» توقف الأذان الجاري
         if (_ibadaAlert is { } a && a.P == p) { _ibadaAlert = null; RefreshTabStrip(); }
         _trackPage?.RefreshAll();
         RefreshHome();
@@ -538,8 +539,12 @@ internal sealed partial class MainForm
         });
     }
 
+    /// <summary>للفحص: كم مرة طُلب إيقاف صوت الأذان.</summary>
+    internal int IbadaSoundStopsForTest;
+
     private void StopIbadaSound()
     {
+        IbadaSoundStopsForTest++;
         var mp = _ibadaSound;
         _ibadaSound = null;
         if (mp == null) return;

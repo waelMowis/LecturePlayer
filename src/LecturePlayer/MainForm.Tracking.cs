@@ -131,6 +131,9 @@ internal sealed partial class MainForm
                 Visible = true,
                 ContextMenuStrip = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes }
             };
+            var stopAdhan = _tray.ContextMenuStrip.Items.Add("⏹ أوقف الأذان", null, (_, _) => { StopIbadaSound(); _adhanForm?.Render(new Dictionary<string, object?> { ["playing"] = false }); });
+            stopAdhan.Visible = false;
+            _tray.ContextMenuStrip.Opening += (_, _) => stopAdhan.Visible = _ibadaSound != null;
             _tray.ContextMenuStrip.Items.Add("فتح", null, (_, _) => RestoreFromTray());
             _tray.ContextMenuStrip.Items.Add("الإحصائيات", null, (_, _) => { RestoreFromTray(); ShowStats(); });
             _tray.ContextMenuStrip.Items.Add("بومودورو", null, (_, _) => TogglePomodoro());

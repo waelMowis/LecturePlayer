@@ -197,8 +197,10 @@ internal sealed partial class MainForm
                     E("document.querySelector('[data-a=prayed]').click(); 'ok'");
                     if (!Until(() => IbadaLogNow()?.Status(IbadaToday(), Prayer.Maghrib) == PrayerStatus.OnTime, 5_000)) return "«صلّيتها» لم تُسجَّل";
                     if (!Until(() => E("document.querySelector('.btn.done') ? 'y' : ''") == "y", 5_000)) return "الزر لم يتغيّر بعد التسجيل";
+                    int stops = IbadaSoundStopsForTest;
                     E("document.querySelector('[data-a=close]').click(); 'ok'");
                     if (!Until(() => AdhanFormForTest == null && f.IsDisposed, 5_000)) return "الإغلاق";
+                    if (IbadaSoundStopsForTest == stops) return "إغلاق النافذة لم يوقف الأذان";
                     return null;
                 }
                 finally

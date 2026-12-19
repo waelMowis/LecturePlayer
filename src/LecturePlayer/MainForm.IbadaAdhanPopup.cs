@@ -76,7 +76,8 @@ internal sealed partial class MainForm
         if (_adhanFor is not { } cur) return;
         switch (a)
         {
-            case "close": CloseAdhanPopup(); break;
+            // إغلاق النافذة يوقف الأذان أيضًا (كان يغلقها ويبقى الصوت، والبرنامج مخفي بجوار الساعة)
+            case "close": StopIbadaSound(); CloseAdhanPopup(); break;
             case "stop":
                 StopIbadaSound();
                 _adhanForm?.Render(new Dictionary<string, object?> { ["playing"] = false });
@@ -92,6 +93,7 @@ internal sealed partial class MainForm
                 _adhanForm?.Render(new Dictionary<string, object?> { ["paused"] = false });
                 break;
             case "snooze":
+                StopIbadaSound();
                 CloseAdhanPopup();
                 _adhanSnooze ??= new System.Windows.Forms.Timer();
                 _adhanSnooze.Stop();
