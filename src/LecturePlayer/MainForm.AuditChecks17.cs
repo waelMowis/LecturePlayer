@@ -166,9 +166,15 @@ internal sealed partial class MainForm
             {
                 string oldTheme = ThemeManager.Choice;
                 AdhanPopupForTest = true;
+                var apNow = IbadaNowForTest;
                 try
                 {
                     _settings.Ibada.Place ??= riyadh;
+                    // ساعة ثابتة بعد الظهر بساعة ونصف: لا يحين أذان حقيقي أثناء الفحص فيستبدل النافذة (حدث مع العصر في CI)
+                    var apZone = _settings.Ibada.Place.Zone();
+                    var apDay = _settings.Ibada.For(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, apZone)))!;
+                    var apFixed = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(apDay.Dhuhr.AddMinutes(90), DateTimeKind.Unspecified), apZone);
+                    IbadaNowForTest = () => apFixed;
                     ShowAdhanPopup(Prayer.Maghrib, DateTime.Now);
                     if (AdhanFormForTest is not { } f) return "لم تظهر";
                     if (!Until(() => f.PageReady, 20_000)) return "الصفحة لم تجهز";
@@ -199,6 +205,8 @@ internal sealed partial class MainForm
                 {
                     AdhanPopupForTest = false;
                     CloseAdhanPopup();
+                    if (IbadaLogNow() is { } lg0) { lg0.Mark(IbadaToday(), Prayer.Maghrib, PrayerStatus.None, DateTime.UtcNow); SaveIbadaLog(); }
+                    IbadaNowForTest = apNow;
                     ThemeManager.Apply(oldTheme);
                     if (IbadaLogNow() is { } lg) { lg.Mark(IbadaToday(), Prayer.Maghrib, PrayerStatus.None, DateTime.UtcNow); SaveIbadaLog(); }
                 }
