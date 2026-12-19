@@ -105,6 +105,7 @@ internal sealed partial class MainForm
         if (IbadaLogNow() is not { } log) return;
         log.Mark(day, p, s, DateTime.UtcNow);
         SaveIbadaLog();
+        if (s != PrayerStatus.None && _ibadaSound != null) StopIbadaSound();   // «صلّيت» توقف الأذان الجاري
         if (_ibadaAlert is { } a && a.P == p) { _ibadaAlert = null; RefreshTabStrip(); }
         _trackPage?.RefreshAll();
         RefreshHome();
