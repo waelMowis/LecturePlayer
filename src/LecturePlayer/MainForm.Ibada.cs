@@ -538,8 +538,12 @@ internal sealed partial class MainForm
         });
     }
 
+    /// <summary>للفحص: كم مرة طُلب إيقاف صوت الأذان.</summary>
+    internal int IbadaSoundStopsForTest;
+
     private void StopIbadaSound()
     {
+        IbadaSoundStopsForTest++;
         var mp = _ibadaSound;
         _ibadaSound = null;
         if (mp == null) return;
