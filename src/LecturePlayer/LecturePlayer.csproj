@@ -76,6 +76,7 @@
     <EmbeddedResource Include="UI\Web\livepanel.html" LogicalName="livepanel.html" />
     <EmbeddedResource Include="UI\Web\sites.html" LogicalName="sites.html" />
     <EmbeddedResource Include="UI\Web\cleanup.html" LogicalName="cleanup.html" />
+    <EmbeddedResource Include="UI\Web\currency.html" LogicalName="currency.html" />
     <EmbeddedResource Include="UI\Web\adhan.html" LogicalName="adhan.html" />
     <EmbeddedResource Include="UI\Web\home.html" LogicalName="home.html" />
     <!-- فحص تباين الألوان في صفحات WebView2 (TH-09)، ونفس الملف في tests/themes/contrast.mjs -->
