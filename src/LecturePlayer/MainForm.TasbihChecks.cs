@@ -13,11 +13,11 @@ internal sealed partial class MainForm
 
         A("I-TS1", "المسبحة: النصوص المراجَعة لم تتغير، ولكل ذكر لفظ وعدد ومرجع", () =>
         {
-            const string hash = "e77bfb1777bd676deef65f6a8fddc7d1631ed8819edb1fb4033dc69f8753cb99";
+            const string hash = "7f1e6e9bb5c71a90236f70395ce7ec213c9c63c1444af1a8c2aeeddb90787ed3";
             if (TasbihBook.EmbeddedHash() != hash) return "الملف تغيّر: " + TasbihBook.EmbeddedHash();
             var b = TasbihBook.Current;
-            if (!b.Items.Select(i => i.Id).SequenceEqual(new[] { "ibrahimi", "salawat", "taj", "hawqala", "after-prayer", "subhan", "bihamdih", "kalimatan", "nakhla", "adad-khalqih", "hamd", "tahlil", "takbir", "baqiyat", "baqiyat-hawqala", "hamdan-kathira", "kabira", "istighfar", "astaghfir" })) return "الأذكار: " + string.Join(",", b.Items.Select(i => i.Id));
-            if (b.Items.FirstOrDefault(i => string.IsNullOrWhiteSpace(i.Text) || i.Count < 1 || string.IsNullOrWhiteSpace(i.Reference)) is { } bad) return "ناقص: " + bad.Id;
+            if (!b.Items.Select(i => i.Id).SequenceEqual(new[] { "ibrahimi", "salawat", "taj", "hawqala", "after-prayer", "subhan", "bihamdih", "kalimatan", "nakhla", "adad-khalqih", "hamd", "tahlil", "takbir", "baqiyat", "baqiyat-hawqala", "istighfar", "istighfar-qayyum", "astaghfir" })) return "الأذكار: " + string.Join(",", b.Items.Select(i => i.Id));
+            if (b.Items.FirstOrDefault(i => string.IsNullOrWhiteSpace(i.Text) || i.Count < 0 || (i.Count > 0) != i.FromHadith || string.IsNullOrWhiteSpace(i.Reference)) is { } bad) return "ناقص: " + bad.Id;
             if (b["after-prayer"]!.Steps!.Sum(s => s.Count) != 100) return "تسبيح ما بعد الصلاة ليس مائة";
             // «تاج الذكر» هو نفسه الذكر الموجود في أذكار الصباح من صحيح البخاري 6403
             return AdhkarBook.Current[AdhkarBook.Morning]!.Items.Any(d => d.Text == b["taj"]!.Text && d.Count == 100) ? null : "تاج الذكر لا يطابق أذكار الصباح";

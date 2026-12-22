@@ -207,8 +207,7 @@ function draw() {
   const text = d.steps ? d.steps[Math.min(s.step, d.steps.length - 1)].text : d.text;
   $('text').textContent = text;
   $('virtue').textContent = d.virtue || '';
-  const own = !d.steps && M.targets[d.id] != null && M.targets[d.id] !== d.count;
-  $('ref').textContent = d.reference + (d.virtueReference ? '، وفضلها: ' + d.virtueReference : '') + (own || d.fromHadith ? '' : ' · العدد للتيسير، ولم يرد تحديده في الحديث');
+  $('ref').textContent = d.reference + (d.virtueReference ? '، وفضلها: ' + d.virtueReference : '');
   $('n').textContent = s.n;
   $('of').textContent = t > 0 ? 'من ' + t : 'بلا حد';
   $('round').textContent = done ? 'اكتملت ✓ تقبّل الله منك' : s.r > 0 ? 'أتممتها ' + times(s.r) : (M.today[d.id] ? 'اليوم ' + M.today[d.id] : '');
@@ -224,7 +223,7 @@ function draw() {
 }
 function drawTargets(d) {
   if (d.steps) { $('tg').innerHTML = ''; return; }
-  const t = target(d), opts = [...new Set([d.count, 33, 100])].sort((a, b) => a - b);
+  const t = target(d), opts = [...new Set([d.count, 33, 100])].filter(v => v > 0).sort((a, b) => a - b);
   $('tg').innerHTML = '<label>العدد</label>' + opts.map(v => `<button class="b num${v === t ? ' on' : ''}" data-t="${v}">${v}</button>`).join('') +
     `<button class="b${t === 0 ? ' on' : ''}" data-t="0">بلا حد</button><input id="own" class="num" type="number" min="1" max="100000" placeholder="آخر…" title="اكتب عددًا آخر ثم Enter" value="${t > 0 && !opts.includes(t) ? t : ''}">`;
 }

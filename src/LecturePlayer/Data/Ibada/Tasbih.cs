@@ -18,7 +18,7 @@ public sealed class TasbihItem
     public string Title { get; set; } = "";
     public string Text { get; set; } = "";
     public int Count { get; set; } = 33;
-    /// <summary>العدد وارد في الحديث (وإلا فهو للتيسير، وتقول الصفحة ذلك).</summary>
+    /// <summary>العدد وارد في الحديث (وإلا فالعدد 0: بلا حد، ولا يقترح البرنامج عددًا لم يرد).</summary>
     public bool FromHadith { get; set; }
     public string Reference { get; set; } = "";
     public string? Virtue { get; set; }

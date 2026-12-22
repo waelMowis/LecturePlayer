@@ -45,7 +45,7 @@ internal sealed partial class MainForm
             string dua = book[AdhkarBook.Morning]!.Items.First(d => (d.Reference ?? "").StartsWith("صحيح البخاري 6306")).Text;
             if (Quran.SplitBasmala(dua) != (false, dua)) return "دعاء غُيّر بلا بسملة";
             var m = book[AdhkarBook.Morning]!.Items; var e = book[AdhkarBook.Evening]!.Items;
-            if (m.Count != 18 || e.Count != 18) return $"العدد صباح {m.Count} مساء {e.Count}";
+            if (m.Count != 20 || e.Count != 19) return $"العدد صباح {m.Count} مساء {e.Count}";
             if (!m.Any(d => d.Text.StartsWith("أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ") && (d.Reference ?? "").StartsWith("صحيح مسلم 2723"))) return "ناقص: أصبحنا وأصبح الملك لله";
             if (!m.Any(d => d.Text.Contains("عِلْمًا نَافِعًا") && (d.Reference ?? "").StartsWith("سنن ابن ماجه 925"))) return "ناقص: علمًا نافعًا";
             if (!m.Any(d => d.Text == "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ" && d.Count == 100)) return "ناقص: الاستغفار مائة";

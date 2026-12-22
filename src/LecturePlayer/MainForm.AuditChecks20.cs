@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         {
             const string QuranTextHash = "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8";
             const string QuranDataHash = "6d2d0357a378be2ad523aa779b41b0fed864b37c163269d308036f07cfcb821d";
-            const string AdhkarHash = "15bd3bf876c015db44a35de80238dc29052cfb64e0f1d775b5ee37c01cfdb956";
+            const string AdhkarHash = "9c9cbe74cc78b0a33dc0ff017cf6f74a0f6adde60ddd9b059947a50bc3369355";
             if (Quran.Hash(Quran.TextResource) != QuranTextHash) return "نص المصحف تغيّر أو لم يُضمَّن: " + Quran.Hash(Quran.TextResource);
             if (Quran.Hash(Quran.DataResource) != QuranDataHash) return "بيانات الصفحات: " + Quran.Hash(Quran.DataResource);
             if (AdhkarBook.EmbeddedHash() != AdhkarHash) return "ملف الأذكار تغيّر أو لم يُضمَّن: " + AdhkarBook.EmbeddedHash();
@@ -67,6 +67,8 @@ internal sealed partial class MainForm
                 if (bad != null) return "ذكر ناقص: " + bad.Text;
                 string Sura(int n) => string.Join(" ", Enumerable.Range(1, real.Suras[n - 1].Ayas).Select(a => real.Page(real.PageOf(n, a)).First(x => x.Sura == n && x.Aya == a).Text));
                 var m = book[AdhkarBook.Morning]!;
+                foreach (var (item, ayas) in new[] { (m.Items[0], 1), (m.Items[1], 4), (m.Items[2], 5), (m.Items[3], 6), (book[AdhkarBook.Evening]!.Items[4], 2) })
+                    if (AdhkarPage.WithAyahNumbers(Quran.SplitBasmala(item.Text).Remainder).Count(ch => ch == '﴾') != ayas) return "الآيات بلا أرقامها: " + item.Text;
                 if (m.Items[1].Text != Sura(112) || m.Items[3].Text != Sura(114) || m.Items[1].Count != 3) return "المعوّذات في أذكار الصباح لا تطابق نص المصحف";
                 var kursi = book["sleep"]!.Items.First(d => d.Virtue == "آية الكرسي");
                 if (new[] { AdhkarBook.Morning, AdhkarBook.Evening, "after-prayer" }.Any(id => book[id]!.Items.FirstOrDefault(d => d.Virtue == "آية الكرسي")?.Text != kursi.Text)) return "آية الكرسي ليست في الصباح والمساء وبعد الصلاة";

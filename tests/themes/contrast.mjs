@@ -172,7 +172,7 @@ const tasbihFits = async page => {
 };
 
 // «الأذكار»: الملف المضمّن نفسه، والبسملة في سطر وحدها كما يرسلها AdhkarPage
-const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
 const ADHKAR = {
   cur: "morning", left: {},
   cats: JSON.parse(fs.readFileSync(path.join(SRC, "Ibada/adhkar.json"), "utf8")).categories.map(c => ({ ...c, items: c.items.map(i => i.text.startsWith(BASMALA + " ") ? { ...i, head: BASMALA, text: i.text.slice(BASMALA.length + 1) } : i) })),

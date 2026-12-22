@@ -66,7 +66,27 @@ internal sealed class AdhkarPage : IbadaWebPage
     private static object ItemModel(Dhikr d)
     {
         var (has, rest) = Quran.SplitBasmala(d.Text);
-        return new { head = has ? Quran.Basmala : null, text = rest, count = Math.Max(1, d.Count), virtue = d.Virtue, reference = d.Reference };
+        return new { head = has ? Quran.Basmala : null, text = WithAyahNumbers(rest), count = Math.Max(1, d.Count), virtue = d.Virtue, reference = d.Reference };
+    }
+
+    /// <summary>ما في الأذكار من القرآن: الإخلاص والمعوّذتان وآية الكرسي وآخر البقرة.</summary>
+    private static readonly (int Sura, int From, int To)[] Verses = { (112, 1, 4), (113, 1, 5), (114, 1, 6), (2, 255, 255), (2, 285, 286) };
+
+    /// <summary>الآيات تُفصل بأرقامها كما في المصحف، فلا تتصل آية بآية، ورقم الآية لا ينفصل عنها في سطر. وما ليس قرآنًا يبقى كما هو.</summary>
+    internal static string WithAyahNumbers(string text)
+    {
+        if (Quran.Current is not { } q) return text;
+        foreach (var (sura, from, to) in Verses)
+        {
+            var ayas = Enumerable.Range(from, to - from + 1).Select(a =>
+            {
+                string t = q.Page(q.PageOf(sura, a)).First(x => x.Sura == sura && x.Aya == a).Text;
+                return (No: a, Text: a == 1 ? Quran.SplitBasmala(t).Remainder : t);
+            }).ToList();
+            if (string.Join(" ", ayas.Select(a => a.Text)) == text)
+                return string.Join(" ", ayas.Select(a => $"{a.Text}\u00A0﴿{QuranPage.ArabicDigits(a.No)}﴾"));
+        }
+        return text;
     }
 
     private void OnCommand(System.Text.Json.JsonElement m)
@@ -89,6 +109,11 @@ internal sealed class AdhkarPage : IbadaWebPage
         }
     }
 
-    /// <summary>الذكر ومرجعه كما يُنسخان.</summary>
-    internal static string CopyText(Dhikr d) => string.IsNullOrWhiteSpace(d.Reference) ? d.Text : d.Text + "\r\n" + d.Reference;
+    /// <summary>الذكر ومرجعه كما يُنسخان: البسملة في سطرها، والآيات بأرقامها.</summary>
+    internal static string CopyText(Dhikr d)
+    {
+        var (has, rest) = Quran.SplitBasmala(d.Text);
+        string text = (has ? Quran.Basmala + "\r\n" : "") + WithAyahNumbers(rest);
+        return string.IsNullOrWhiteSpace(d.Reference) ? text : text + "\r\n" + d.Reference;
+    }
 }
