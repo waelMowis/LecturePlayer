@@ -213,6 +213,7 @@ internal sealed partial class MainForm
         {
             ["now"] = now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
             ["greeting"] = now.Hour < 12 ? "صباح الخير" : "مساء الخير",
+            ["weather"] = BuildHomeWeather(),
             ["name"] = first,
             ["hasLibrary"] = HasLibrary,
             ["resume"] = resume,

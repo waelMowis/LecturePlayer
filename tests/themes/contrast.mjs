@@ -73,7 +73,7 @@ const SAMPLE = [
   { url: "https://youtube.com/playlist?list=p1", title: "دورة ASP.NET من الصفر", channel: "قناة الدروس", kind: "playlist", count: 42 },
 ];
 const HOME = {
-  now: "2026-12-14T20:40", greeting: "مساء الخير", name: "وائل", hasLibrary: true,
+  now: "2026-12-14T20:40", greeting: "مساء الخير", name: "وائل", hasLibrary: true, weather: { t: "24°", c: "مشمس", icon: "sun", hi: "27°", lo: "15°", city: "الرياض" },
   resume: { id: "c1", tag: "تابع من حيث توقفت · أمس", title: "03 C# Advanced — Eng. Doaa Amin", sub: "BACKEND.NET › Advanced C# · 40 محاضرة", color: "#2f6fd1", pct: 38, done: 15, total: 40, left: "9 س 20 د",
     lecs: [{ i: 5, no: "06", t: "06 - Generics", ok: true, cur: false, m: "تمت" }, { i: 6, no: "07", t: "07 - Delegates & Events", ok: false, cur: true, m: "توقفت عند 12:40 من 38:00" },
       { i: 7, no: "08", t: "08 - LINQ", ok: false, cur: false, m: "41 د" }, { i: 8, no: "09", t: "09 - Async", ok: false, cur: false, m: "35 د" }] },

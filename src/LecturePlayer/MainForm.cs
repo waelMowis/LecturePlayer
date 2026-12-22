@@ -1123,6 +1123,13 @@ internal sealed partial class MainForm : Form
         {
             bool squeeze = compact && used - quickNatural + quicks.Count * qw + divs.Count * thin > avail;
             if (pi.Compact != squeeze) { pi.Compact = squeeze; changed = true; }
+            // وأضيق من كل ذلك: تختفي درجة الحرارة قبل الجرس والمتصفح (تبقى في الرئيسية)
+            if (_weatherItem is { } wi)
+            {
+                int ww = wi.Available ? wi.GetPreferredSize(Size.Empty).Width + wi.Margin.Horizontal : 0;
+                bool room = WeatherWanted && used - ww - quickNatural + quicks.Count * qw + divs.Count * thin + wi.GetPreferredSize(Size.Empty).Width + wi.Margin.Horizontal <= avail;
+                if (wi.Available != room) { wi.Available = room; changed = true; }
+            }
         }
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
         int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
