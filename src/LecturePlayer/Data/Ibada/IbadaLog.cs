@@ -24,6 +24,8 @@ public sealed class IbadaDayLog
     public Dictionary<string, DateTime> Adhkar { get; set; } = new();
     /// <summary>صفحات المصحف المقروءة لكل جهاز (تُجمع، فلا يضيع ما قُرئ على جهازين في اليوم نفسه).</summary>
     public Dictionary<string, int> QuranPages { get; set; } = new();
+    /// <summary>المسبحة: ما سُبّح به من كل ذكر، لكل جهاز (معرّف الذكر ← الجهاز ← العدد)؛ تُجمع الأجهزة.</summary>
+    public Dictionary<string, Dictionary<string, int>> Tasbih { get; set; } = new();
 }
 
 /// <summary>علامة توقف في المصحف: تتزامن بين الأجهزة، ويكسب الأحدث لكل علامة، والحذف علامة «محذوفة» تبقى حتى لا تعود من جهاز آخر.</summary>
@@ -168,6 +170,15 @@ public sealed class IbadaLog
     }
     public int Pages(DateOnly d) => Find(d)?.QuranPages.Values.Sum() ?? 0;
 
+    public void AddTasbih(DateOnly d, string dhikrId, string device, int n)
+    {
+        var map = Day(d).Tasbih;
+        if (!map.TryGetValue(dhikrId, out var per)) map[dhikrId] = per = new();
+        per[device] = Math.Max(0, per.GetValueOrDefault(device) + n);
+    }
+    public int Tasbih(DateOnly d, string dhikrId) => Find(d)?.Tasbih.GetValueOrDefault(dhikrId)?.Values.Sum() ?? 0;
+    public int TasbihTotal(DateOnly d) => Find(d)?.Tasbih.Values.Sum(per => per.Values.Sum()) ?? 0;
+
     /// <summary>مكان القراءة: الصفحة، والآية الظاهرة أعلى الشاشة إن عُرفت.</summary>
     public void SetQuranPage(int page, DateTime nowUtc, int sura = 0, int aya = 0, string? device = null)
     {
@@ -216,6 +227,7 @@ public sealed class IbadaLog
                 if (!d.Adhkar.TryGetValue(c, out var mine) || t < mine) d.Adhkar[c] = t;
             foreach (var (dev, n) in od.QuranPages)
                 d.QuranPages[dev] = Math.Max(n, d.QuranPages.GetValueOrDefault(dev));
+            MaxMerge(d.Tasbih, od.Tasbih);
         }
         MaxMerge(QadaAdded, other.QadaAdded);
         MaxMerge(QadaDone, other.QadaDone);

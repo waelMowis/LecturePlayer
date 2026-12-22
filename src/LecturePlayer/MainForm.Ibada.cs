@@ -77,6 +77,7 @@ internal sealed partial class MainForm
         if (_ibadaView is { Visible: true } v)
         {
             StopQuranAudio();
+            FlushTasbih();
             v.Visible = false;
             ControlChromeVisible = _ibadaChromeWas;
             RefreshTabStrip();
@@ -162,6 +163,7 @@ internal sealed partial class MainForm
         Mode("إخفاء التبويب (يظهر عند دخول وقت الصلاة فقط)", "hidden");
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(Item("🌙  افتح عبادتي", () => ShowIbada()));
+        m.Items.Add(Item("📿  المسبحة", () => ShowIbada("tasbih")));
         m.Items.Add(Item("⚙  إعدادات المواقيت والتذكير…", () => { if (IbadaPrefsDialog(this)) { _ibadaView?.RefreshPrayer(); RefreshTabStrip(); } }));
         m.Closed += (_, _) => BeginInvoke(m.Dispose);
         m.Show(screen);

@@ -16,7 +16,8 @@ internal sealed partial class MainForm
         var page = new AdhkarPage(() => AdhkarBook.Current, IbadaToday, _adhkarProgress, () => _settings.Ibada, SaveSettings);
         page.Completed += OnAdhkarCompleted;
         _adhkarPage = page;
-        f.AddPage("adhkar", "📿", "الأذكار", page, () => page.OnShown(IbadaIsMorning()));
+        f.AddPage("adhkar", "🤲", "الأذكار", page, () => page.OnShown(IbadaIsMorning()));
+        AddIbadaTasbihPage(f);
         AddIbadaTrackingPages(f);
     }
 

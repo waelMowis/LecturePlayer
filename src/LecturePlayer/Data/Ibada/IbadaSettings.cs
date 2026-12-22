@@ -105,6 +105,9 @@ public sealed class IbadaSettings
     /// <summary>المصحف المعلم: الصوت مكتوم (المستوى يبقى محفوظًا ويعود عند إلغاء الكتم).</summary>
     public bool MuallimMute { get; set; }
 
+    /// <summary>المسبحة: الذكر المفتوح، والعدد المختار لكل ذكر، ومكان العدّ (يبقى بعد إغلاق البرنامج حتى «من البداية»).</summary>
+    public TasbihState Tasbih { get; set; } = new();
+
     public int Offset(int i) => Offsets != null && i < Offsets.Length ? Offsets[i] : 0;
 
     public PrayerTimes.Day? Today(DateTime nowAtPlace) => Place == null ? null : For(DateOnly.FromDateTime(nowAtPlace));

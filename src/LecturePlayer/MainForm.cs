@@ -1735,6 +1735,7 @@ internal sealed partial class MainForm : Form
         CloseStep("notes", CommitNotes);
         CloseStep("reading", () => { if (ReaderShown) FlushReading(); });
         CloseStep("session", FlushSession);
+        CloseStep("tasbih", FlushTasbih);
         CloseStep("tabs", SaveTabsForClose);
         // المكتبة لازم تتحفظ على آخر حالة: لو الحفظ فشل (الدرايف مش متاح مثلًا) نسأل بدل ما التغييرات تضيع
         while (HasLibrary && !TrySaveLibrary(out string? error))

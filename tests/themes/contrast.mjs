@@ -58,6 +58,9 @@ function serve() {
       if (u.startsWith("/home/")) u = "/UI/Web/" + u.slice(6);
       if (u === "/cleanup/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
       if (u.startsWith("/cleanup/")) u = "/UI/Web/" + u.slice(9);
+      if (u === "/tasbih/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u === "/tasbih/AmiriQuran.ttf") u = "/Ibada/fonts/AmiriQuran.ttf";
+      if (u.startsWith("/tasbih/")) u = "/UI/Web/" + u.slice(8);
       const f = path.join(SRC, u);
       if (!f.startsWith(SRC)) { res.statusCode = 403; res.end(); return; }
       fs.readFile(f, (e, d) => { if (e) { res.statusCode = 404; res.end(); return; } res.setHeader("Content-Type", types[path.extname(f)] || "application/octet-stream"); res.end(d); });
@@ -144,7 +147,29 @@ const SITES = {
   ],
 };
 
+// «المسبحة»: الأذكار المضمّنة نفسها
+const TASBIH = {
+  groups: JSON.parse(fs.readFileSync(path.join(SRC, "Ibada/tasbih.json"), "utf8")).groups, sel: "after-prayer", sound: false, targets: {},
+  today: { "after-prayer": 200, taj: 62 }, state: { "after-prayer": { n: 12, step: 1, r: 1 }, taj: { n: 62, step: 0, r: 0 }, "adad-khalqih": { n: 3, step: 0, r: 1 } },
+};
+const tasbihFits = async page => {
+  const o = await page.evaluate(() => { const s = document.querySelector(".say").getBoundingClientRect(), r = document.getElementById("ring").getBoundingClientRect(), b = document.querySelector(".bar").getBoundingClientRect();
+    return { ring: Math.min(r.width, r.height), over: Math.round(Math.max(s.bottom - r.top, r.bottom - b.top, b.bottom - innerHeight)) }; });
+  if (o.ring < 120 || o.over > 1) throw new Error("المسبحة لا تتسع: " + JSON.stringify(o));
+};
+
 const PAGES = [
+  {
+    name: "tasbih", url: "/tasbih/tasbih.html",
+    ready: () => !!window.masarTasbih,
+    states: {
+      "تسبيح ما بعد الصلاة": async page => { await page.evaluate(m => window.masarTasbih.render(m), TASBIH); await page.waitForTimeout(100); await tasbihFits(page); },
+      "تاج الذكر + عدّ": async page => { await page.click('[data-id="taj"]'); await page.keyboard.press("Space"); if (await page.textContent("#n") !== "63") throw new Error("المسافة لم تعدّ مرة واحدة"); await page.keyboard.press("Backspace"); if (await page.textContent("#n") !== "62") throw new Error("التراجع"); },
+      "اكتمل العدد": async page => { await page.click('[data-id="adad-khalqih"]'); },
+      "عدد آخر": async page => { await page.click('[data-id="hawqala"]'); await page.fill("#own", "70"); await page.keyboard.press("Enter"); if (await page.textContent("#of") !== "من 70") throw new Error("العدد المكتوب لم يُؤخذ"); },
+      "الإبراهيمية في مساحة ضيقة": async page => { await page.setViewportSize({ width: 600, height: 520 }); await page.click('[data-id="ibrahimi"]'); await page.waitForTimeout(100); await tasbihFits(page); },
+    },
+  },
   {
     name: "sites", url: "/sites/sites.html",
     ready: () => !!window.masarSites,
