@@ -23,6 +23,37 @@ internal sealed class SiteWindow : Form
         Controls.Add(browser);
         browser.StateChanged += () => { if (!IsDisposed) Text = (browser.Title.Length > 0 ? browser.Title + " — " : "") + "مسار"; };
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
+        browser.FullscreenToggle += ToggleFullscreen;
+        browser.PageFullscreenChanged += fs => BeginInvoke(() => { if (!IsDisposed && fs != _full) ToggleFullscreen(fs); });
+    }
+
+    // ملء الشاشة في النافذة المستقلة: بلا إطار وبحجم الشاشة التي هي عليها، والشريط يطفو كما في النافذة الرئيسية
+    private bool _full;
+    private Rectangle _prevBounds;
+    private FormWindowState _prevState;
+
+    private void ToggleFullscreen() => ToggleFullscreen(false);
+
+    private void ToggleFullscreen(bool fromPage)
+    {
+        if (!_full)
+        {
+            _full = true;
+            _prevState = WindowState;
+            _prevBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = FormWindowState.Normal;
+            Bounds = Screen.FromControl(this).Bounds;
+            Browser.SetFullscreen(true, peek: !fromPage);
+        }
+        else
+        {
+            _full = false;
+            Browser.SetFullscreen(false);
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = _prevBounds;
+            WindowState = _prevState;
+        }
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
