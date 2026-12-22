@@ -19,7 +19,7 @@ internal partial class MainForm
 
         // ---------- القوائم ----------
         // خمس مجموعات تبدأ كل واحدة بأيقونتها على اليمين (التصميم المعتمد 2026-12-15)، وكل قائمة بجانب زرها السريع
-        var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem).ToList();   // الحساب والجرس على الطرف الآخر
+        var bar = _menu.Items.Cast<ToolStripItem>().Where(i => i is not TopBarItem and not WeatherBarItem).ToList();   // الحساب والجرس على الطرف الآخر
         string Name(ToolStripItem i) => i is MenuBarDivider ? "|" : i is MenuGroupHead h ? "[" + h.Name + "]" : i == _boardQuick ? "+سبورة" : i == _notebookQuick ? "+دفتر" : i == _diagramQuick ? "+مخطط" : i == _lessonQuick ? "+شرح حصة" : i == _ytQuick ? "+يوتيوب" : i == _sitesQuick ? "+مواقعي" : i.Text ?? "";
         string layout = string.Join(" ", bar.Select(Name));
         Check(layout == "[ملف] ملف تحرير عرض | [مشاهدة] المكتبة +يوتيوب التشغيل المواقع +مواقعي | [شرح] السبورة +سبورة الدفاتر +دفتر المخططات +مخطط | [حصص] الحصص +شرح حصة | [أدوات] الأدوات مساعدة", "menu bar groups: " + layout);

@@ -1,3 +1,4 @@
+using System.Net.Http;
 using LecturePlayer.Data;
 using LecturePlayer.UI;
 
@@ -263,6 +264,55 @@ internal sealed partial class MainForm
                 if (!Visible || HiddenInTray) return "الأيقونة لم تُعد النافذة";
                 // _sysClose يُمسح بعد كل إغلاق: Close() من الكود لا يُخفى (يُختبر الشرط وحده بلا إغلاق فعلي)
                 return _sysClose ? "علامة × بقيت بعد الإغلاق" : null;
+            });
+
+            A("HN-13", "درجة الحرارة لمدينة المواقيت: في أعلى الشريط وفي الرئيسية بجوار التاريخين، وتُحفظ، وتختفي بلا مدينة أو لمدينة أخرى", () =>
+            {
+                const string json = """{"current":{"time":"2026-12-22T15:00","temperature_2m":23.6,"weather_code":0,"is_day":1},"daily":{"time":["2026-12-22"],"temperature_2m_max":[27.2],"temperature_2m_min":[14.8]}}""";
+                var fake = new CityFake { Reply = () => new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json) } };
+                var oldW = _settings.Weather; var oldPlace = _settings.Ibada.Place; bool oldShow = _settings.ShowWeather;
+                Weather.HandlerForTest = fake;
+                try
+                {
+                    _settings.ShowWeather = true;
+                    _settings.Ibada.Place = riyadh;
+                    _settings.Weather = null;
+                    GoHome();
+                    WeatherTick(force: true);
+                    if (!Until(() => WeatherTaskForTest is { IsCompleted: true } && _settings.Weather != null, 8_000)) return "لم تُجلب";
+                    Pump(300);
+                    if (fake.LastUrl is not { } u || !u.Contains("latitude=24.6877") || !u.Contains("current=temperature_2m")) return "الرابط: " + fake.LastUrl;
+                    var got = _settings.Weather!;
+                    if (got.Short != "24°" || got.Text != "مشمس" || got.Max != 27.2) return "القراءة: " + got.Short + " " + got.Text;
+                    if (Storage.LoadSettings().Weather?.Short != "24°") return "لم تُحفظ";
+                    // الشريط: الزر جاهز (وقد يُخفى في نافذة CI الضيقة 1024 ليبقى الجرس والمتصفح، فيُختبر بعرض أكبر)
+                    if (_weatherItem is not { } wi || wi.Temp != "24°" || wi.Symbol != "☀" || !(wi.ToolTipText ?? "").Contains("العظمى 27°")) return $"الشريط: {_weatherItem?.Temp} {_weatherItem?.ToolTipText}";
+                    var oldWs = WindowState; var oldB = Bounds;
+                    WindowState = FormWindowState.Normal;
+                    Bounds = new Rectangle(oldB.X, oldB.Y, Math.Max(oldB.Width, Screen.FromControl(this).WorkingArea.Width), oldB.Height);
+                    Pump(400); FitMenuDividers(); Pump(200);
+                    bool shown = wi.Available;
+                    SaveSmokeShot(_menu, "weather-bar");
+                    Bounds = oldB; WindowState = oldWs; Pump(300);
+                    if (!shown) Console.WriteLine($"SMOKE home: HN-13 weather hidden in a {_menu.Width}px menu bar (no room)");
+                    if (_homeWebMode)
+                    {
+                        if (!Until(() => Eval("(function(){var w=document.querySelector('.dates .wx');return w?w.textContent:'';})()") is { } t && t.Contains("24°") && t.Contains("مشمس"), 5_000))
+                            return "الرئيسية: " + Eval("document.querySelector('.dates')?document.querySelector('.dates').textContent:''");
+                        if (Eval("document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1") != "true") return "الرئيسية صار فيها تمرير";
+                        WideHomeShot("home-weather");
+                    }
+                    _settings.Ibada.Place = new IbadaPlace { Name = "القاهرة", CountryCode = "EG", Latitude = 30.0444, Longitude = 31.2357, TimeZone = "Africa/Cairo" };
+                    ApplyWeather();
+                    if (wi.Available || WeatherShown != null) return "ظهرت حرارة الرياض للقاهرة";
+                    return null;
+                }
+                finally
+                {
+                    Weather.HandlerForTest = null;
+                    _settings.Weather = oldW; _settings.Ibada.Place = oldPlace; _settings.ShowWeather = oldShow;
+                    ApplyWeather();
+                }
             });
         }
         finally

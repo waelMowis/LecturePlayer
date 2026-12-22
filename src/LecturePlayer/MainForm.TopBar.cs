@@ -56,6 +56,7 @@ internal sealed partial class MainForm
         _menu.Items.Add(_profileItem);
         _menu.Items.Add(_bellItem);
         _menu.Items.Add(_browserItem);
+        BuildWeatherItem();
         _bellFlash.Tick += (_, _) =>
         {
             if (_bellItem == null || --_bellFlashLeft <= 0) { _bellFlash.Stop(); if (_bellItem != null) _bellItem.Highlight = false; _bellItem?.Invalidate(); return; }
