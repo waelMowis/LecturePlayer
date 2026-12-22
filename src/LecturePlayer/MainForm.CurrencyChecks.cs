@@ -17,11 +17,11 @@ internal sealed partial class MainForm
         static string Unq(string json) => json.Length >= 2 && json[0] == '"' ? System.Text.Json.JsonSerializer.Deserialize<string>(json) ?? "" : json;
         string Eval(string js)
         {
-            if (_fxForm is not { } f) return "";
+            if (_xrForm is not { } f) return "";
             var t = f.EvalForTestAsync(js);
             return Until(() => t.IsCompleted, 8_000) && !t.IsFaulted ? Unq(t.Result) : "";
         }
-        void Refresh() { Until(() => !_fxBusy, 20_000); var t = RefreshCurrencyAsync(); Check(Until(() => t.IsCompleted, 20_000), "refresh finished"); }
+        void Refresh() { Until(() => !_xrBusy, 20_000); var t = RefreshCurrencyAsync(); Check(Until(() => t.IsCompleted, 20_000), "refresh finished"); }
 
         const string live = "{\"data\":{\"currency\":\"USD\",\"rates\":{\"SAR\":\"3.7506\",\"EGP\":\"50.1234\",\"AED\":\"3.6726\",\"KWD\":\"0.3068\",\"EUR\":\"0.8547\",\"GBP\":\"0.7481\",\"QAR\":\"3.64\",\"BHD\":\"0.377\",\"OMR\":\"0.3845\",\"JOD\":\"0.709\",\"IQD\":\"1310\",\"LBP\":\"89500\",\"YER\":\"238.5\",\"SDG\":\"601.5\",\"LYD\":\"5.42\",\"TND\":\"2.92\",\"DZD\":\"130.1\",\"MAD\":\"9.15\",\"TRY\":\"42.8\",\"CHF\":\"0.795\",\"CAD\":\"1.375\",\"JPY\":\"156.2\",\"CNY\":\"7.03\",\"INR\":\"89.9\",\"BTC\":\"0.00001\"}}}";
         string moved = live.Replace("50.1234", "50.6246");
@@ -53,11 +53,11 @@ internal sealed partial class MainForm
             try { File.Delete(ExchangeRates.CachePath); } catch { }
             (_settings.CurrencyBase, _settings.CurrencyFrom, _settings.CurrencyTo, _settings.CurrencyAmount) = (null, null, null, "1");
             _settings.CurrencyPins = new AppSettings().CurrencyPins;
-            Check(ExchangeRates.Known(FxBase) && _settings.CurrencyPins.Count > 0, "FX-R03 defaults for a fresh install");
+            Check(ExchangeRates.Known(XrBase) && _settings.CurrencyPins.Count > 0, "FX-R03 defaults for a fresh install");
             _settings.CurrencyBase = "SAR";
             ExchangeRates.FetchForTest = _ => answer.Length == 0 ? Task.FromException<string>(new HttpRequestException("offline")) : Task.FromResult(answer);
             ShowCurrency();
-            Check(Until(() => _fxForm is { PageReady: true } && _fxRates != null, 30_000), "FX-R03 page ready");
+            Check(Until(() => _xrForm is { PageReady: true } && _xrRates != null, 30_000), "FX-R03 page ready");
             Check(Until(() => Eval("document.querySelector('.row[data-c=USD] .v')?.innerText || ''") == "3.7506", 8_000), "FX-R03 dollar in riyals: " + Eval("document.querySelector('.row[data-c=USD] .v')?.innerText || ''"));
             Check(Eval("document.getElementById('live').className").Contains("live-on") && Eval("document.querySelector('.row[data-c=SAR]') ? 'y' : 'n'") == "n", "FX-R03 live badge, base not listed");
 
@@ -85,7 +85,7 @@ internal sealed partial class MainForm
                 Pump(400);
                 var bad = WebContrastProblems().Where(x => x.StartsWith("currency.html", StringComparison.Ordinal)).ToList();
                 Check(bad.Count == 0, $"FX-R06 contrast in {p.Key}: " + string.Join("؛ ", bad.Take(8)));
-                SaveSmokeShot(_fxForm!, "currency-" + p.Key);
+                SaveSmokeShot(_xrForm!, "currency-" + p.Key);
             }
             ThemeManager.Apply(oldTheme);
 
@@ -94,9 +94,9 @@ internal sealed partial class MainForm
             Refresh();
             Check(Until(() => Eval("document.getElementById('live').className").Contains("saved"), 5_000) && Eval("document.getElementById('live').innerText").Contains("لا يوجد اتصال"), "FX-R07 offline is said plainly");
             Check(ExchangeRates.Load()?.Rates["EGP"] == 50.6246, "FX-R07 last rates kept on disk");
-            _fxForm!.Close();
+            _xrForm!.Close();
             Pump(200);
-            Check(_fxForm == null && _fxTimer is { Enabled: false }, "FX-R07 no polling after closing");
+            Check(_xrForm == null && _xrTimer is { Enabled: false }, "FX-R07 no polling after closing");
 
             // تقرير فقط: هل يرد المصدر الحقيقي من جهاز الفحص، وأي عملة ليست فيه
             ExchangeRates.FetchForTest = null;
@@ -112,7 +112,7 @@ internal sealed partial class MainForm
             (_settings.CurrencyBase, _settings.CurrencyFrom, _settings.CurrencyTo, _settings.CurrencyAmount, _settings.CurrencyPins) = (oBase, oFrom, oTo, oAmount, oPins);
             SaveSettings();
             if (ThemeManager.Choice != oldTheme) ThemeManager.Apply(oldTheme);
-            if (_fxForm is { } f) { f.Close(); Pump(200); }
+            if (_xrForm is { } f) { f.Close(); Pump(200); }
         }
     }
 }
