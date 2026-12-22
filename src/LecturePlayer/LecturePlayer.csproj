@@ -78,6 +78,9 @@
     <EmbeddedResource Include="UI\Web\cleanup.html" LogicalName="cleanup.html" />
     <EmbeddedResource Include="UI\Web\currency.html" LogicalName="currency.html" />
     <EmbeddedResource Include="UI\Web\adhan.html" LogicalName="adhan.html" />
+    <EmbeddedResource Include="UI\Web\tasbih.html" LogicalName="tasbih.html" />
+    <EmbeddedResource Include="UI\Web\adhkar.html" LogicalName="adhkar.html" />
+    <EmbeddedResource Include="Ibada\tasbih.json" LogicalName="tasbih.json" />
     <EmbeddedResource Include="UI\Web\home.html" LogicalName="home.html" />
     <!-- فحص تباين الألوان في صفحات WebView2 (TH-09)، ونفس الملف في tests/themes/contrast.mjs -->
     <EmbeddedResource Include="UI\Web\contrast-audit.js" LogicalName="contrast-audit.js" />

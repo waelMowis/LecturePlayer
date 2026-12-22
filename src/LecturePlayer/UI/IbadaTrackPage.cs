@@ -208,7 +208,8 @@ internal sealed class IbadaTrackPage : Panel
             _qada[i].Text = q == 0 ? "لا شيء" : q == 1 ? "صلاة واحدة" : q == 2 ? "صلاتان" : q <= 10 ? $"{q} صلوات" : $"{q} صلاة";
         }
         bool m = log.HasAdhkar(_day, AdhkarBook.Morning), e = log.HasAdhkar(_day, AdhkarBook.Evening);
-        _adhkar.Text = $"الصباح {(m ? "✓" : "—")}     المساء {(e ? "✓" : "—")}";
+        int tasbih = log.TasbihTotal(_day);
+        _adhkar.Text = $"الصباح {(m ? "✓" : "—")}     المساء {(e ? "✓" : "—")}" + (tasbih > 0 ? $"     المسبحة {tasbih}" : "");
         int pages = log.Pages(_day);
         _quran.Text = (log.QuranGoal > 0 ? $"{pages} من {log.QuranGoal} صفحة" + (pages >= log.QuranGoal ? " ✓" : "") : $"{pages} صفحة") + (log.QuranPage > 0 ? $"   ·   وصلت إلى صفحة {log.QuranPage}" : "");
         _where.Text = _h.Where();

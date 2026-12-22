@@ -65,44 +65,34 @@ public sealed class AdhkarBook
     }
 }
 
-/// <summary>التقدّم في قراءة قسم اليوم: الذكر الحالي وما بقي من عدّه.</summary>
+/// <summary>التقدّم في قراءة قسم اليوم: ما بقي من عدّ كل ذكر فيه.</summary>
 public sealed class AdhkarProgress
 {
     public string CategoryId { get; }
-    public int Index { get; private set; }
-    public int Remaining { get; private set; }
-    public bool Done { get; private set; }
-    private readonly AdhkarCategory _cat;
+    private readonly int[] _counts, _left;
 
     public AdhkarProgress(AdhkarCategory cat)
     {
-        _cat = cat;
         CategoryId = cat.Id;
-        Go(0);
+        _counts = cat.Items.Select(d => Math.Max(1, d.Count)).ToArray();
+        _left = (int[])_counts.Clone();
     }
 
-    public Dhikr? Current => Index < _cat.Items.Count ? _cat.Items[Index] : null;
-    public int Total => _cat.Items.Count;
+    public IReadOnlyList<int> Left => _left;
+    public int Total => _left.Length;
+    public bool Done => _left.All(n => n == 0);
+    /// <summary>أول ذكر لم يكتمل (-1 = تم القسم).</summary>
+    public int Current => Array.FindIndex(_left, n => n > 0);
 
-    /// <summary>ضغطة العدّاد: ينقص واحدًا؛ عند الصفر ينتقل إلى التالي (true = انتقل أو انتهى القسم).</summary>
-    public bool Tap()
+    /// <summary>ما بقي من ذكر بعد ضغطة أو إعادة لعدّاده. true = تم القسم بهذه الضغطة.</summary>
+    public bool Set(int index, int left)
     {
-        if (Done || Current == null) return false;
-        if (Remaining > 1) { Remaining--; return false; }
-        if (Index + 1 >= _cat.Items.Count) { Remaining = 0; Done = true; return true; }
-        Go(Index + 1);
-        return true;
+        if (index < 0 || index >= _left.Length) return false;
+        bool was = Done;
+        _left[index] = Math.Clamp(left, 0, _counts[index]);
+        return !was && Done;
     }
 
-    public void Next() { if (Index + 1 < _cat.Items.Count) Go(Index + 1); }
-    public void Previous() { if (Index > 0) Go(Index - 1); }
-    /// <summary>«↺ من البداية» بعد الإتمام: القسم يبدأ من أول ذكر.</summary>
-    public void Restart() => Go(0);
-
-    private void Go(int i)
-    {
-        Index = Math.Clamp(i, 0, Math.Max(0, _cat.Items.Count - 1));
-        Remaining = Math.Max(1, Current?.Count ?? 1);
-        Done = _cat.Items.Count == 0;
-    }
+    /// <summary>«من البداية»: كل أذكار القسم بأعدادها.</summary>
+    public void Restart() => _counts.CopyTo(_left, 0);
 }

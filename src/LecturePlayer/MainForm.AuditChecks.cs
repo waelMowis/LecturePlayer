@@ -350,6 +350,7 @@ internal sealed partial class MainForm
             RunIbadaChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunAdhkarChecks(A);
             RunIbadaTrackChecks(A, dir);
+            RunTasbihChecks(A);
             RunQuranChecks(A);
             RunIbadaViewChecks(A, dir, libPath, f => { try { Run(f); return true; } catch { return false; } });
             RunQuranPositionChecks(A, dir);

@@ -43,6 +43,7 @@ internal sealed partial class MainForm
         CloseStep("notes", CommitNotes);
         CloseStep("reading", () => { if (ReaderShown) FlushReading(); });
         CloseStep("session", FlushSession);
+        CloseStep("tasbih", FlushTasbih);
         CloseStep("tabs", SaveTabsForClose);
         CloseStep("library", () => { if (HasLibrary) TrySaveLibrary(out _); });
         SaveSettings();

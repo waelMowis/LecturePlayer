@@ -25,42 +25,50 @@ internal sealed partial class MainForm
     {
         static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
 
-        A("RD-01", "الأذكار الستون تظهر كاملة بلا قصّ (أصبحنا وأصبح الملك لله، وآية الكرسي، وآخر البقرة) في نافذة صغيرة وكبيرة", () =>
+        A("RD-01", "كل الأذكار تظهر كاملة بلا قصّ في كل الأقسام، والتباين سليم في الثيمات الأربعة", () =>
         {
-            if (AdhkarBook.Current.Categories.Count == 0) return "لا أذكار مضمّنة";
-            var progress = new Dictionary<string, (DateOnly Day, AdhkarProgress P)>();
-            foreach (var size in new[] { new Size(640, 380), new Size(900, 560), new Size(1600, 900) })
+            var book = AdhkarBook.Current;
+            if (book.Categories.Count == 0) return "لا أذكار مضمّنة";
+            string oldTheme = ThemeManager.Choice;
+            bool fold = false;   // اللوحة الجانبية تُطوى لصور الشاشة العريضة
+            try
             {
-                using var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), Size = size };
-                var page = new AdhkarPage(() => AdhkarBook.Current, () => new DateOnly(2026, 12, 11), progress) { Dock = DockStyle.Fill };
-                host.Controls.Add(page);
-                host.Show();
-                Application.DoEvents();
-                try
+                ShowAdhkar(AdhkarBook.Morning);
+                if (_adhkarPage is not { } page) return "لم تُفتح";
+                string E(string js) { var t = page.EvalForTestAsync(js); return Until(() => t.IsCompleted, 8_000) && !t.IsFaulted ? t.Result : ""; }
+                if (!Until(() => page.PageReady, 20_000) || !Until(() => E("document.body.className").Contains("ready"), 8_000)) return "الصفحة لم تجهز";
+                foreach (var c in book.Categories)
                 {
-                    if (page.FirstClippedForTest() is string why) return $"{size.Width}×{size.Height}: {why}";
+                    page.Open(c.Id);
+                    if (!Until(() => E("document.getElementById('title').textContent") == c.Title, 5_000)) return "لم يُفتح: " + c.Title;
+                    if (E("String(document.querySelectorAll('.card').length)") != c.Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)) return "عدد البطاقات في " + c.Title;
+                    string cut = E("[...document.querySelectorAll('.card')].filter(k=>k.scrollHeight>k.clientHeight+1||[...k.querySelectorAll('p')].some(p=>p.scrollWidth>p.clientWidth+1)).map(k=>+k.dataset.i+1).join(',')");
+                    if (cut.Length > 0) return $"نص مقصوص في {c.Title}: {cut}";
                 }
-                finally { host.Close(); }
+                SaveSmokeShot(this, "adhkar-narrow");
+                fold = !_split.Panel2Collapsed;
+                if (fold) ToggleSidePanel();
+                page.Open(AdhkarBook.Morning);
+                foreach (var pal in Palette.All)
+                {
+                    ThemeManager.Apply(pal.Key);
+                    if (!Until(() => E("document.documentElement.dataset.theme") == pal.Key, 5_000)) return "الثيم " + pal.Key;
+                    Until(() => false, 350);
+                    SaveSmokeShot(this, "adhkar-" + pal.Key);
+                    var bad = WebContrastProblems().Where(x => x.StartsWith("adhkar.html", StringComparison.Ordinal)).ToList();
+                    if (bad.Count > 0) return "التباين في " + pal.Key + ": " + string.Join("؛ ", bad.Take(6));
+                }
+                return null;
             }
-            return null;
+            finally { if (fold) ToggleSidePanel(); ThemeManager.Apply(oldTheme); HideIbadaView(); }
         });
 
-        A("RD-02", "زر «فاتح/غامق»: يبدّل ألوان الأذكار والمصحف معًا ويُحفظ في الإعدادات", () =>
+        A("RD-02", "زر «فاتح/غامق» في المصحف: ألوان الصفحة تتبع الاختيار المحفوظ (والأذكار تتبع ثيم البرنامج)", () =>
         {
             bool old = _settings.Ibada.ReaderLight;
             try
             {
-                _settings.Ibada.ReaderLight = false;
-                var progress = new Dictionary<string, (DateOnly Day, AdhkarProgress P)>();
-                using var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), Size = new Size(900, 560) };
-                var page = new AdhkarPage(() => AdhkarBook.Current, () => new DateOnly(2026, 12, 11), progress, () => _settings.Ibada, () => { }) { Dock = DockStyle.Fill };
-                host.Controls.Add(page);
-                host.Show();
-                if (page.CardColorForTest != ReaderTheme.Dark.Card) return "الغامق ليس لون الكارت المعتاد";
-                page.ToggleThemeForTest();
-                if (!_settings.Ibada.ReaderLight) return "لم يُحفظ الاختيار";
-                if (page.CardColorForTest != ReaderTheme.Light.Card || page.CardColorForTest.GetBrightness() < 0.8f) return "الكارت لم يصر فاتحًا";
-                host.Close();
+                _settings.Ibada.ReaderLight = true;
                 var q = Quran.Current;
                 if (q == null) return "لا مصحف مضمّن";
                 string light = QuranPage.BuildHtml(q, q.Page(1), 1, 0, 0, null, null, light: true);

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأذكار</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+@font-face{font-family:"Amiri Quran";src:url("AmiriQuran.ttf") format("truetype")}
+/* «الأذكار» في «عبادتي»: أقسام على الجانب، وأذكار القسم بطاقات لكل منها عدّادها. القيم هنا = الغامق */
+:root{color-scheme:dark;
+  --th-window:#111112;--th-back:#1b1b1d;--th-panel:#202022;--th-panel-light:#303034;--th-border:#36363a;
+  --th-text:#cccccc;--th-muted:#9d9d9d;--th-strong:#ffffff;--th-accent:#0078d4;--th-accent-dark:#0e3e68;--th-sel-text:#ffffff;--th-success:#89d185;
+  --hair:color-mix(in srgb,var(--th-strong) 10%,transparent);--on-ink:#10240f}
+html[data-theme-dark="0"]{color-scheme:light;--on-ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:13.5px/1.55 "Readex Pro",Tahoma,sans-serif;color:var(--th-text);background:var(--th-window);overflow:hidden;user-select:none;visibility:hidden}
+body.ready{visibility:visible}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--th-accent);outline-offset:2px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+#app{height:100%;display:grid;grid-template-columns:236px 1fr;grid-template-rows:minmax(0,1fr);gap:12px}
+.cats{background:var(--th-panel);border:1px solid var(--th-border);border-radius:14px;padding:10px;overflow-y:auto;scrollbar-width:thin}
+.cat{width:100%;display:flex;align-items:center;gap:8px;text-align:start;padding:10px;border:0;border-radius:9px;background:transparent}
+.cat span{flex:1}.cat b{font-weight:500;font-size:12px;color:var(--th-muted)}
+.cat:hover{background:var(--th-panel-light)}
+.cat.on{background:var(--th-accent-dark);color:var(--th-sel-text)}.cat.on b{color:var(--th-sel-text)}
+.main{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}
+.head{background:var(--th-panel);border:1px solid var(--th-border);border-radius:14px;padding:10px 16px 12px}
+.head div{display:flex;align-items:center;gap:10px}
+.head h1{margin:0;flex:1;font-size:17px;font-weight:600;color:var(--th-strong)}
+.head small{font-size:13px;color:var(--th-muted)}
+.pr{height:6px;border-radius:3px;background:var(--th-panel-light);margin-top:9px;overflow:hidden}
+.pr i{display:block;height:100%;background:var(--th-success);border-radius:3px;transition:width .25s}
+.b{height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--th-border);background:var(--th-back);display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.b:hover{background:var(--th-panel-light)}
+.cards{overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:10px;padding-inline-end:2px}
+/* البطاقة كلها تعدّ: الذكر، وتحته فضله ومرجعه، ثم شريط العدّاد */
+.card{background:var(--th-panel);border:1px solid var(--th-border);border-radius:14px;flex:none;cursor:pointer;overflow:hidden}
+.card.cur{border-color:var(--th-success)}
+.tx{margin:0;padding:16px 26px 4px;font-family:"Amiri Quran","Readex Pro",serif;font-size:25px;line-height:2;color:var(--th-strong);text-align:center;text-wrap:pretty}
+.tx.long{font-size:22px}
+.tx em{display:block;font-style:normal}
+.vr{margin:0;padding:2px 26px 0;text-align:center;font-size:13px}
+.rf{margin:0;padding:2px 26px 10px;text-align:center;font-size:12px;color:var(--th-muted)}
+.ft{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--hair)}
+.ft .no{flex:1;font-size:12.5px;color:var(--th-muted)}
+.ct{height:44px;min-width:128px;border:0;border-radius:22px;padding:0 18px;background:var(--th-success);color:var(--on-ink);font-size:19px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ct small{font-size:12px;font-weight:500}
+.ft .r{flex:1;display:flex;justify-content:flex-end;gap:6px}
+.ic{width:32px;height:32px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--th-muted);display:grid;place-items:center}
+.ic:hover{background:var(--th-panel-light);color:var(--th-text)}
+.card.ok .ct{background:transparent;color:var(--th-text);border:1px solid var(--th-success);font-size:14px}
+.card.ok .tx{color:var(--th-muted)}
+.fin{flex:none;text-align:center;padding:22px;color:var(--th-strong);font-size:16px}
+@media (max-width:700px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:8px}
+  .cats{display:flex;gap:4px;padding:6px;overflow-x:auto;overflow-y:hidden}.cat{width:auto;flex:none;padding:6px 11px;white-space:nowrap}
+}
+@media (max-width:420px){
+  .head{padding:8px 12px 10px}.head h1{font-size:15px;white-space:nowrap}.head .b{padding:0 8px}
+  .tx{font-size:21px;padding:12px 14px 2px}.tx.long{font-size:19px}.vr,.rf{padding-inline:14px}
+  .ft{padding:8px 10px}.ct{min-width:104px;padding:0 12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav class="cats" id="cats" aria-label="أقسام الأذكار"></nav>
+  <section class="main">
+    <header class="head"><div><h1 id="title"></h1><small id="cnt" class="num"></small><button class="b" id="again"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>من البداية</button></div><div class="pr"><i id="bar"></i></div></header>
+    <div class="cards" id="cards"></div>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const post = o => { try { window.chrome.webview.postMessage(JSON.stringify(o)); } catch (e) { } };
+let M = { cats: [], cur: '', left: {} };
+const cat = () => M.cats.find(c => c.id === M.cur) || M.cats[0];
+const lefts = c => M.left[c.id] || (M.left[c.id] = c.items.map(i => i.count));
+const doneOf = c => lefts(c).filter(x => x === 0).length;
+const ic = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+function draw() {
+  const c = cat(); if (!c) return;
+  const L = lefts(c), cur = L.findIndex(x => x > 0);
+  $('cats').innerHTML = M.cats.map(x => { const d = doneOf(x); return `<button class="cat${x === c ? ' on' : ''}" data-id="${esc(x.id)}"><span>${esc(x.title)}</span><b class="num">${d === x.items.length ? '✓' : d ? d + '/' + x.items.length : x.items.length}</b></button>`; }).join('');
+  const d = doneOf(c);
+  $('title').textContent = c.title; $('cnt').textContent = `${d} من ${c.items.length}`; $('bar').style.width = d * 100 / c.items.length + '%';
+  $('cards').innerHTML = c.items.map((x, i) => {
+    const text = x.head ? `<em>${esc(x.head)}</em>${esc(x.text)}` : esc(x.text);
+    return `<article class="card${L[i] === 0 ? ' ok' : i === cur ? ' cur' : ''}" data-i="${i}">
+      <p class="tx${x.text.length > 330 ? ' long' : ''}">${text}</p>${x.virtue ? `<p class="vr">${esc(x.virtue)}</p>` : ''}<p class="rf">${esc(x.reference)}</p>
+      <div class="ft"><span class="no num">${i + 1} من ${c.items.length}</span>
+      <button class="ct num" data-tap>${L[i] === 0 ? '✓ تم' : L[i] + `<small>${L[i] === x.count ? (x.count > 2 && x.count < 11 ? 'مرات' : 'مرة') : 'باقٍ من ' + x.count}</small>`}</button>
+      <span class="r"><button class="ic" data-copy title="انسخ الذكر ومرجعه">${ic('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>')}</button><button class="ic" data-reset title="أعد عدّاد هذا الذكر">${ic('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>')}</button></span></div></article>`;
+  }).join('') + (cur < 0 ? `<div class="fin">أتممت ${esc(c.title)} ✓ تقبّل الله منك</div>` : '');
+}
+function show(i) { const e = $('cards').children[i]; if (e) e.scrollIntoView({ block: e.offsetHeight > $('cards').clientHeight ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+function tap(i) {
+  const c = cat(), L = lefts(c); if (!L[i]) return;
+  L[i]--; const y = $('cards').scrollTop; draw(); $('cards').scrollTop = y;
+  post({ a: 'left', cat: c.id, i, n: L[i] });
+  if (L[i] === 0) { const n = L.findIndex(x => x > 0); if (n < 0) { post({ a: 'done', cat: c.id }); $('cards').lastElementChild.scrollIntoView({ block: 'end' }); } else show(n); }
+}
+window.masarAdhkar = { focus() { window.focus(); }, render(m) { Object.assign(M, m); draw(); document.fonts.ready.then(() => { document.body.classList.add('ready'); const n = lefts(cat()).findIndex(x => x > 0); if (n > 0) $('cards').children[n].scrollIntoView({ block: 'center' }); }); } };
+$('cats').onclick = e => { const b = e.target.closest('.cat'); if (b) { M.cur = b.dataset.id; post({ a: 'open', cat: M.cur }); draw(); $('cards').scrollTop = 0; } };
+$('again').onclick = () => { const c = cat(); delete M.left[c.id]; post({ a: 'again', cat: c.id }); draw(); $('cards').scrollTop = 0; };
+$('cards').onclick = e => {
+  const k = e.target.closest('.card'); if (!k) return; const i = +k.dataset.i, c = cat(), x = c.items[i];
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { post({ a: 'copy', cat: c.id, i }); cp.innerHTML = ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>'); cp.title = 'نُسخ ✓'; return; }
+  if (e.target.closest('[data-reset]')) { lefts(c)[i] = x.count; post({ a: 'left', cat: c.id, i, n: x.count }); const y = $('cards').scrollTop; draw(); $('cards').scrollTop = y; return; }
+  tap(i);
+};
+// المسافة وEnter: الذكر الحالي (أول ما لم يكتمل)
+addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); if (!e.repeat) tap(lefts(cat()).findIndex(x => x > 0)); } });
+addEventListener('contextmenu', e => e.preventDefault());
+post({ a: 'ready' });
+</script>
+</body>
+</html>

@@ -80,7 +80,7 @@ internal sealed partial class MainForm
             () => Account == null ? "السجل على هذا الجهاز فقط. ادخل بحساب Google ليتزامن مع أجهزتك." : "السجل في حسابك، ويتزامن مع كل أجهزتك ✓",
             () => AskIbadaNumber(this)));
         _trackPage = page;
-        AddIbadaQuranPage(f);   // ترتيب الأقسام: المواقيت، الأذكار، المصحف، متابعتي
+        AddIbadaQuranPage(f);   // ترتيب الأقسام: المواقيت، الأذكار، المسبحة، المصحف، متابعتي
         f.AddPage("track", "✅", "متابعتي", page, page.ShowToday);
     }
 
@@ -112,6 +112,7 @@ internal sealed partial class MainForm
     private void IbadaAfterSync()
     {
         if (_trackPage is { IsDisposed: false }) _trackPage.RefreshAll();
+        TasbihAfterSync();
         // مكان قراءة أحدث من جهاز آخر: يُفتح عليه إن كان المصحف ظاهرًا ولم تبدأ القراءة بعد
         try { if (_quranPage is { IsDisposed: false } q) q.AfterSync(); } catch (Exception ex) { Log.Error("quran after sync", ex); }
     }

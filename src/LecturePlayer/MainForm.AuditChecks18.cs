@@ -20,20 +20,19 @@ internal sealed partial class MainForm
 
     private void RunAdhkarChecks(Action<string, string, Func<string?>> A)
     {
-        A("I-11", "عدّاد الذكر: ينقص حتى الصفر ثم ينتقل، والقسم يتم بعد آخر ذكر، والسابق والتالي", () =>
+        A("I-11", "عدّاد الأذكار: لكل ذكر عدّه، والقسم يتم حين تكتمل كلها بأي ترتيب، وإعادة ذكر أو القسم كله", () =>
         {
             var p = new AdhkarProgress(TestAdhkarBook()[AdhkarBook.Morning]!);
-            if (p.Index != 0 || p.Remaining != 3 || p.Total != 3) return $"البداية {p.Index}/{p.Remaining}";
-            if (p.Tap() || p.Tap()) return "انتقل قبل الصفر";
-            if (!p.Tap() || p.Index != 1 || p.Remaining != 1) return $"لم ينتقل: {p.Index}/{p.Remaining}";
-            p.Previous();
-            if (p.Index != 0 || p.Remaining != 3) return "السابق لا يعيد العدّ";
-            p.Next(); p.Next();
-            if (p.Index != 2 || p.Remaining != 2) return "التالي";
-            p.Tap();
-            if (p.Done) return "انتهى قبل الصفر";
-            p.Tap();
-            return p.Done && !p.Tap() ? null : "لم ينتهِ القسم";
+            if (p.Current != 0 || p.Total != 3 || !p.Left.SequenceEqual(new[] { 3, 1, 2 })) return "البداية: " + string.Join(",", p.Left);
+            if (p.Set(2, 0) || p.Set(0, 1) || p.Current != 0) return "اكتمل ذكر فتغيّر غيره";
+            if (p.Set(0, 0) || p.Current != 1 || p.Done) return $"الحالي بعد الأول: {p.Current}";
+            if (!p.Set(1, 0) || !p.Done || p.Current != -1) return "لم يتم القسم";
+            if (p.Set(1, 0)) return "أُبلغ بالإتمام مرتين";
+            if (p.Set(9, 0) || p.Set(-1, 0)) return "رقم خارج القسم";
+            p.Set(0, 99);
+            if (p.Done || p.Left[0] != 3) return "إعادة عدّاد ذكر: " + p.Left[0];
+            p.Restart();
+            return p.Left.SequenceEqual(new[] { 3, 1, 2 }) ? null : "«من البداية»: " + string.Join(",", p.Left);
         });
 
         var oldBook = AdhkarBook.ForTest;
@@ -56,42 +55,45 @@ internal sealed partial class MainForm
             string BannerNow() => BannerActive && _bannerKey == "ibada" ? _bannerText.Text : "";
             _adhkarDoneToday.Clear(); _adhkarProgress.Clear();
 
-            A("I-12", "صفحة الأذكار: الذكر والعدّاد والانتقال، والإتمام يُسجَّل، والتقدّم يبقى في اليوم نفسه ويبدأ من جديد غدًا", () =>
+            A("I-12", "صفحة الأذكار: بطاقة لكل ذكر بعدّادها، والإتمام يُسجَّل، والتقدّم يبقى في اليوم نفسه ويبدأ من جديد غدًا", () =>
             {
+                static bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(15); } return cond(); }
                 At(day.Fajr.AddMinutes(30));
                 ShowAdhkar(AdhkarBook.Morning);
-                var page = _adhkarPage;
-                if (page == null || !IbadaShown) return "لم تُفتح الصفحة";
+                if (_adhkarPage == null || !IbadaShown) return "لم تُفتح الصفحة";
+                string E(string js) { var t = _adhkarPage!.EvalForTestAsync(js); return Until(() => t.IsCompleted, 8_000) && !t.IsFaulted ? t.Result : ""; }
+                bool Ready() => Until(() => _adhkarPage!.PageReady, 20_000) && Until(() => E("document.body.className").Contains("ready"), 8_000);
+                string Count(int i) => E($"document.querySelectorAll('.card')[{i}].querySelector('.ct').firstChild.textContent");
+                void Tap(int i, int n) => E($"for(let k=0;k<{n};k++)document.querySelectorAll('.card')[{i}].querySelector('.ct').click();'ok'");
+                string Left() => string.Join(",", _adhkarPage!.ProgressForTest?.Left ?? Array.Empty<int>());
                 try
                 {
                     if (_ibadaView!.CurrentPage != "adhkar") return "الصفحة: " + _ibadaView!.CurrentPage;
-                    if (page.TextForTest != "نص تجريبي أول" || page.CounterForTest != "3") return $"البداية: {page.TextForTest} [{page.CounterForTest}]";
-                    page.TapForTest(); page.TapForTest();
-                    if (page.CounterForTest != "1") return "العدّ: " + page.CounterForTest;
-                    page.TapForTest();
-                    if (page.TextForTest != "نص تجريبي ثانٍ") return "لم ينتقل: " + page.TextForTest;
+                    if (!Ready()) return "الصفحة لم تجهز";
+                    if (E("document.querySelectorAll('.card').length+'|'+document.querySelector('.tx').textContent") != "3|نص تجريبي أول" || Count(0) != "3") return "البداية: " + Count(0);
+                    Tap(0, 2);
+                    if (Count(0) != "1") return "العدّ: " + Count(0);
+                    Tap(0, 1);
+                    if (E("document.querySelector('.card.cur').dataset.i") != "1") return "لم ينتقل إلى الذكر الثاني";
+                    if (!Until(() => Left() == "0,1,2", 5_000)) return "لم يصل العدّ إلى البرنامج: " + Left();
                     // إغلاق وفتح في اليوم نفسه: يكمل
                     HideIbadaView(); Application.DoEvents();
                     ShowAdhkar(AdhkarBook.Morning);
-                    page = _adhkarPage!;
-                    if (page.TextForTest != "نص تجريبي ثانٍ") return "لم يكمل بعد إعادة الفتح: " + page.TextForTest;
-                    for (int i = 0; i < 6 && page.ProgressForTest is { Done: false }; i++) page.TapForTest();
-                    if (page.ProgressForTest is not { Done: true }) return "لم يتم القسم";
-                    if (!_adhkarDoneToday.Contains($"{day.Date:yyyy-MM-dd}|{AdhkarBook.Morning}")) return "لم يُسجَّل الإتمام";
-                    if (!page.TextForTest.Contains("أتممت")) return "رسالة الإتمام: " + page.TextForTest;
-                    // ملاحظة مستخدم: بعد الإتمام لا يبقى «التالي» ولا «السابق»، والزر الأوسط «↺ من البداية»
-                    if (page.NextVisibleForTest || page.PrevVisibleForTest) return "«التالي/السابق» ظاهر بعد الإتمام";
-                    if (page.CounterForTest != "↺ من البداية") return "زر الإتمام: " + page.CounterForTest;
-                    Application.DoEvents();
+                    if (!Ready() || !Until(() => E("document.querySelector('.card.cur')?.dataset.i") == "1", 5_000)) return "لم يكمل بعد إعادة الفتح";
+                    Tap(1, 1); Tap(2, 2);
+                    if (!Until(() => _adhkarDoneToday.Contains($"{day.Date:yyyy-MM-dd}|{AdhkarBook.Morning}"), 5_000)) return "لم يُسجَّل الإتمام: " + Left();
+                    if (!E("document.querySelector('.fin')?.textContent").Contains("أتممت")) return "رسالة الإتمام";
                     SaveSmokeShot(this, "adhkar-done");
-                    page.RestartForTest();
-                    if (page.ProgressForTest is not { Done: false, Index: 0, Remaining: 3 } || !page.NextVisibleForTest || page.CounterForTest != "3")
-                        return "«من البداية» لم يُعِد القسم";
-                    for (int i = 0; i < 6 && page.ProgressForTest is { Done: false }; i++) page.TapForTest();
-                    if (page.ProgressForTest is not { Done: true }) return "لم يتم القسم بعد الإعادة";
+                    E("document.getElementById('again').click();'ok'");
+                    if (!Until(() => Left() == "3,1,2", 5_000) || Count(0) != "3") return "«من البداية» لم يُعِد القسم: " + Left();
+                    E("document.querySelector('[data-id=" + AdhkarBook.Evening + "]').click();'ok'");
+                    if (!Until(() => Left() == "1", 5_000)) return "لم يفتح قسم المساء: " + Left();
+                    _adhkarPage!.Open(AdhkarBook.Morning);
+                    Tap(0, 1);
+                    if (!Until(() => Left() == "2,1,2", 5_000)) return "العدّ بعد الإعادة: " + Left();
                     At(day.Fajr.AddDays(1).AddMinutes(30));
-                    page.Open(AdhkarBook.Morning);
-                    return page.ProgressForTest is { Done: false, Index: 0, Remaining: 3 } ? null : "لم يبدأ من جديد في اليوم التالي";
+                    _adhkarPage!.Open(AdhkarBook.Morning);
+                    return Left() == "3,1,2" && Until(() => Count(0) == "3", 5_000) ? null : "لم يبدأ من جديد في اليوم التالي: " + Left();
                 }
                 finally { HideIbadaView(); Application.DoEvents(); }
             });

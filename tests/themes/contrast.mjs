@@ -58,6 +58,12 @@ function serve() {
       if (u.startsWith("/home/")) u = "/UI/Web/" + u.slice(6);
       if (u === "/cleanup/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
       if (u.startsWith("/cleanup/")) u = "/UI/Web/" + u.slice(9);
+      if (u === "/tasbih/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u === "/tasbih/AmiriQuran.ttf") u = "/Ibada/fonts/AmiriQuran.ttf";
+      if (u === "/adhkar/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u === "/adhkar/AmiriQuran.ttf") u = "/Ibada/fonts/AmiriQuran.ttf";
+      if (u.startsWith("/adhkar/")) u = "/UI/Web/" + u.slice(8);
+      if (u.startsWith("/tasbih/")) u = "/UI/Web/" + u.slice(8);
       if (u === "/currency/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
       if (u.startsWith("/currency/")) u = "/UI/Web/" + u.slice(10);
       const f = path.join(SRC, u);
@@ -154,7 +160,68 @@ const SITES = {
   ],
 };
 
+// «المسبحة»: الأذكار المضمّنة نفسها
+const TASBIH = {
+  groups: JSON.parse(fs.readFileSync(path.join(SRC, "Ibada/tasbih.json"), "utf8")).groups, sel: "after-prayer", sound: false, targets: {},
+  today: { "after-prayer": 200, taj: 62 }, state: { "after-prayer": { n: 12, step: 1, r: 1 }, taj: { n: 62, step: 0, r: 0 }, "adad-khalqih": { n: 3, step: 0, r: 1 } },
+};
+const tasbihFits = async page => {
+  const o = await page.evaluate(() => { const s = document.querySelector(".say").getBoundingClientRect(), r = document.getElementById("ring").getBoundingClientRect(), b = document.querySelector(".bar").getBoundingClientRect();
+    return { ring: Math.min(r.width, r.height), over: Math.round(Math.max(s.bottom - r.top, r.bottom - b.top, b.bottom - innerHeight)) }; });
+  if (o.ring < 120 || o.over > 1) throw new Error("المسبحة لا تتسع: " + JSON.stringify(o));
+};
+
+// «الأذكار»: الملف المضمّن نفسه، والبسملة في سطر وحدها كما يرسلها AdhkarPage
+const BASMALA = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+const ADHKAR = {
+  cur: "morning", left: {},
+  cats: JSON.parse(fs.readFileSync(path.join(SRC, "Ibada/adhkar.json"), "utf8")).categories.map(c => ({ ...c, items: c.items.map(i => i.text.startsWith(BASMALA + " ") ? { ...i, head: BASMALA, text: i.text.slice(BASMALA.length + 1) } : i) })),
+};
+const adhkarWhole = async page => {
+  for (const c of ADHKAR.cats) {
+    await page.click(`[data-id="${c.id}"]`);
+    const bad = await page.evaluate(() => [...document.querySelectorAll(".card")].filter(k => k.scrollHeight > k.clientHeight + 1 || [...k.querySelectorAll("p")].some(p => p.scrollWidth > p.clientWidth + 1)).map(k => +k.dataset.i + 1));
+    const n = await page.locator(".card").count();
+    if (bad.length || n !== c.items.length) throw new Error(`${c.title}: ${n} بطاقة، والمقصوص ${bad}`);
+  }
+  if (await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)) throw new Error("صفحة الأذكار أطول من مكانها");
+  await page.click('[data-id="morning"]');
+};
+
 const PAGES = [
+  {
+    name: "adhkar", url: "/adhkar/adhkar.html",
+    ready: () => !!window.masarAdhkar,
+    states: {
+      "الصباح": async page => { await page.evaluate(m => window.masarAdhkar.render(m), ADHKAR); await page.waitForTimeout(100); await adhkarWhole(page); },
+      "أثناء العدّ + مرور": async page => {
+        for (let i = 0; i < 5; i++) await page.keyboard.press("Space");
+        // آية الكرسي مرة، ثم الإخلاص ثلاثًا، ثم الأولى من الفلق
+        if (await page.locator(".card.ok").count() !== 2 || await page.evaluate(() => document.querySelectorAll(".ct")[2].firstChild.textContent) !== "2") throw new Error("المسافة لم تعدّ الذكر الحالي");
+        await page.hover('.card[data-i="2"] [data-copy]');
+      },
+      "تم القسم": async page => {
+        await page.click('[data-id="waking"]');
+        const n = ADHKAR.cats.find(c => c.id === "waking").items.reduce((a, i) => a + i.count, 0);
+        for (let i = 0; i < n; i++) await page.keyboard.press("Enter");
+        if (await page.locator(".fin").count() !== 1) throw new Error("رسالة الإتمام لم تظهر");
+      },
+      "مساحة ضيقة": async page => { await page.setViewportSize({ width: 600, height: 420 }); await page.waitForTimeout(100); await adhkarWhole(page); },
+      "بجوار اللوحة الجانبية": async page => { await page.setViewportSize({ width: 305, height: 540 }); await page.waitForTimeout(100); await adhkarWhole(page); },
+    },
+  },
+  {
+    name: "tasbih", url: "/tasbih/tasbih.html",
+    ready: () => !!window.masarTasbih,
+    states: {
+      "تسبيح ما بعد الصلاة": async page => { await page.evaluate(m => window.masarTasbih.render(m), TASBIH); await page.waitForTimeout(100); await tasbihFits(page); },
+      "تاج الذكر + عدّ": async page => { await page.click('[data-id="taj"]'); await page.keyboard.press("Space"); if (await page.textContent("#n") !== "63") throw new Error("المسافة لم تعدّ مرة واحدة"); await page.keyboard.press("Backspace"); if (await page.textContent("#n") !== "62") throw new Error("التراجع"); },
+      "اكتمل العدد": async page => { await page.click('[data-id="adad-khalqih"]'); },
+      "عدد آخر": async page => { await page.click('[data-id="hawqala"]'); await page.fill("#own", "70"); await page.keyboard.press("Enter"); if (await page.textContent("#of") !== "من 70") throw new Error("العدد المكتوب لم يُؤخذ"); },
+      "الإبراهيمية في مساحة ضيقة": async page => { await page.setViewportSize({ width: 600, height: 520 }); await page.click('[data-id="ibrahimi"]'); await page.waitForTimeout(100); await tasbihFits(page); },
+      "كل الأذكار بجوار اللوحة الجانبية": async page => { await page.setViewportSize({ width: 305, height: 540 }); for (const i of TASBIH.groups.flatMap(g => g.items)) { await page.click(`[data-id="${i.id}"]`); await tasbihFits(page); } await page.click('[data-id="ibrahimi"]'); },
+    },
+  },
   {
     name: "sites", url: "/sites/sites.html",
     ready: () => !!window.masarSites,

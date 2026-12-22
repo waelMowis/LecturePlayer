@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المسبحة</title>
+<style>
+@font-face{font-family:"Readex Pro";src:url("ReadexPro.ttf") format("truetype");font-weight:160 700}
+@font-face{font-family:"Amiri Quran";src:url("AmiriQuran.ttf") format("truetype")}
+/* «المسبحة» في «عبادتي»: «مسار» يرسل الأذكار والعدّ بـ masarTasbih.render(model)، والصفحة ترسل كل ضغطة.
+   الألوان من ثيم البرنامج (--th-*). القيم هنا = الغامق */
+:root{color-scheme:dark;
+  --th-window:#111112;--th-back:#1b1b1d;--th-panel:#202022;--th-panel-light:#303034;--th-border:#36363a;
+  --th-text:#cccccc;--th-muted:#9d9d9d;--th-strong:#ffffff;--th-accent:#0078d4;--th-accent-dark:#0e3e68;--th-sel-text:#ffffff;
+  --th-success:#89d185;--th-warning:#f0b45a;
+  --hair:color-mix(in srgb,var(--th-strong) 10%,transparent);
+  --bead:color-mix(in srgb,var(--th-strong) 15%,var(--th-panel));
+  --bead-edge:color-mix(in srgb,var(--th-strong) 24%,var(--th-panel));
+  --on:var(--th-success);
+}
+html[data-theme-dark="0"]{color-scheme:light;
+  --bead:color-mix(in srgb,var(--th-strong) 13%,var(--th-panel));
+  --bead-edge:color-mix(in srgb,var(--th-strong) 26%,var(--th-panel))}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:13.5px/1.55 "Readex Pro",Tahoma,sans-serif;color:var(--th-text);background:var(--th-window);overflow:hidden;user-select:none;visibility:hidden;-webkit-font-smoothing:antialiased}
+body.ready{visibility:visible}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--th-accent);outline-offset:2px}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+#app{height:100%;display:grid;grid-template-columns:236px 1fr;grid-template-rows:minmax(0,1fr);gap:12px}
+/* ---------- قائمة الأذكار ---------- */
+.list{background:var(--th-panel);border:1px solid var(--th-border);border-radius:14px;padding:6px 10px 10px;overflow-y:auto;scrollbar-width:thin}
+.list h3{margin:12px 8px 4px;font-size:12px;font-weight:500;color:var(--th-muted)}
+.it{width:100%;display:flex;align-items:center;gap:8px;text-align:start;padding:8px 10px;border:0;border-radius:9px;background:transparent;font-size:13.5px;line-height:1.45}
+.it span{flex:1}
+.it b{font-weight:500;font-size:12px;color:var(--th-muted)}
+.it:hover{background:var(--th-panel-light)}
+.it.on{background:var(--th-accent-dark);color:var(--th-sel-text)}
+.it.on b{color:var(--th-sel-text)}
+/* ---------- الذكر والمسبحة ---------- */
+.main{background:var(--th-panel);border:1px solid var(--th-border);border-radius:14px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.say{padding:16px 26px 0;text-align:center}
+.steps{display:flex;justify-content:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.steps i{font-style:normal;font-size:12px;padding:2px 11px;border-radius:20px;border:1px solid var(--th-border);color:var(--th-muted)}
+.steps i.cur{background:var(--th-accent-dark);border-color:transparent;color:var(--th-sel-text)}
+.steps i.ok{color:var(--th-text);border-color:var(--on)}
+#text{margin:0;font-family:"Amiri Quran","Readex Pro",serif;color:var(--th-strong);line-height:1.95;padding-bottom:6px;text-wrap:balance}
+.virtue{margin:4px auto 0;max-width:640px;font-size:13px;line-height:1.75;color:var(--th-text);text-wrap:balance}
+.ref{margin:2px 0 0;font-size:12px;color:var(--th-muted)}
+.ring{position:relative;border:0;background:transparent;padding:6px;display:grid;place-items:center;width:100%;height:100%;min-height:0;overflow:hidden;outline-offset:-6px!important;-webkit-tap-highlight-color:transparent}
+body:not(.kb) .ring{outline:none}
+.ring svg{height:100%;width:100%;display:block}
+.bd{fill:var(--bead);stroke:var(--bead-edge);stroke-width:1;transition:fill .12s}
+.bd.on{fill:var(--on);stroke:color-mix(in srgb,var(--on) 72%,var(--th-strong))}
+.bd.last{stroke:var(--th-strong);stroke-width:2}
+.cord{fill:none;stroke:var(--th-border);stroke-width:2}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#n{font-size:var(--big,76px);line-height:1.05;font-weight:600;color:var(--th-strong)}
+#of{color:var(--th-muted);font-size:14px}
+#round{margin-top:4px;font-size:13px;color:var(--th-text);min-height:21px}
+.done #round{color:var(--th-strong);font-weight:500}
+.pulse #n{animation:pl .16s ease-out}
+@keyframes pl{from{transform:scale(1.07)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.pulse #n{animation:none}.bd{transition:none}}
+/* ---------- الشريط السفلي ---------- */
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px 12px;border-top:1px solid var(--hair)}
+.b{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--th-border);background:var(--th-back);display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.b:hover{background:var(--th-panel-light)}
+.b:disabled{opacity:.45;cursor:default}
+.b.on{background:var(--th-accent-dark);border-color:transparent;color:var(--th-sel-text)}
+.sp{flex:1}
+.tg{display:inline-flex;align-items:center;gap:6px}
+.tg label{color:var(--th-muted);font-size:12.5px}
+#own{width:66px;height:34px;border-radius:9px;border:1px solid var(--th-border);background:var(--th-back);color:var(--th-text);font:inherit;font-size:13px;text-align:center}
+#own::placeholder{color:var(--th-muted);opacity:1}
+#own::-webkit-inner-spin-button{display:none}
+/* ---------- مساحة ضيقة: القائمة صف أعلى الشاشة ---------- */
+@media (max-width:700px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:8px}
+  .list{display:flex;gap:4px;padding:6px;overflow-x:auto;overflow-y:hidden}
+  .list h3{display:none}
+  .it{width:auto;flex:none;white-space:nowrap;padding:6px 11px}
+  .it b:empty{display:none}
+}
+/* لوحة صغيرة جدًا (المكتبة مفتوحة بجوارها): المسبحة أولًا، فالفضل يُخفى والأزرار أيقونات */
+.tiny .main{grid-template-rows:minmax(0,auto) minmax(130px,1fr) auto}
+.tiny .say{padding:8px 12px 0;overflow-y:auto;scrollbar-width:thin}
+.tiny .virtue,.tiny .tg label{display:none}
+.tiny .bar{gap:5px;padding:7px 8px}
+.tiny .bar .b{padding:0 8px}
+.tiny #undo,.tiny #reset,.tiny #sound{font-size:0;gap:0}
+.tiny #own{width:52px}
+.tiny #round{font-size:12px;margin:0}
+@media (max-height:520px){.say{padding-top:10px}.virtue{display:none}.bar{padding:7px 12px 8px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav class="list" id="list" aria-label="الأذكار"></nav>
+  <section class="main">
+    <div class="say">
+      <div class="steps" id="steps"></div>
+      <p id="text"></p>
+      <p class="virtue" id="virtue"></p>
+      <p class="ref" id="ref"></p>
+    </div>
+    <button class="ring" id="ring" title="اضغط للعدّ (أو مسافة)">
+      <svg id="beads" viewBox="-200 -200 400 400" aria-hidden="true"></svg>
+      <span class="mid"><span id="n" class="num" aria-live="polite">0</span><span id="of" class="num"></span><span id="round" class="num"></span></span>
+    </button>
+    <div class="bar">
+      <button class="b" id="undo" title="إلغاء آخر ضغطة (Backspace)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>تراجع</button>
+      <button class="b" id="reset"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>من البداية</button>
+      <span class="sp"></span>
+      <span class="tg" id="tg"></span>
+      <button class="b" id="sound" aria-pressed="false"></button>
+    </div>
+  </section>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const post = o => { try { window.chrome.webview.postMessage(JSON.stringify(o)); } catch (e) { } };
+let M = { groups: [], sel: '', state: {}, targets: {}, today: {}, sound: false };
+const items = () => M.groups.flatMap(g => g.items);
+const cur = () => items().find(x => x.id === M.sel) || items()[0];
+const st = d => M.state[d.id] || (M.state[d.id] = { n: 0, step: 0, r: 0 });
+/** عدد الذكر: اختيار المستخدم أو الافتراضي (0 = بلا حد). ذو الخطوات عدده ثابت. */
+const target = d => d.steps ? d.steps[Math.min(st(d).step, d.steps.length - 1)].count : (M.targets[d.id] ?? d.count);
+const lastStep = d => !d.steps || st(d).step >= d.steps.length - 1;
+const isDone = d => target(d) > 0 && lastStep(d) && st(d).n >= target(d);
+
+let ac = null;
+function tone(f, len, vol) {
+  if (!M.sound) return;
+  try {
+    ac = ac || new AudioContext(); ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch (e) { }
+}
+
+function send(d, delta) { const s = st(d); post({ a: 'count', id: d.id, d: delta, n: s.n, step: s.step, r: s.r }); }
+function tap() {
+  const d = cur(); if (!d) return;
+  const s = st(d);
+  if (isDone(d)) { s.step = 0; s.n = 0; }
+  s.n++;
+  let mark = false;
+  if (target(d) > 0 && s.n >= target(d)) {
+    mark = true;
+    if (lastStep(d)) s.r++; else { s.step++; s.n = 0; }
+  }
+  M.today[d.id] = (M.today[d.id] || 0) + 1;
+  send(d, 1);
+  mark ? tone(880, .5, .16) : tone(1500, .035, .07);
+  draw();
+  document.body.classList.remove('pulse'); void document.body.offsetWidth; document.body.classList.add('pulse');
+}
+function canUndo(d) { const s = st(d); return s.n > 0 || s.step > 0; }
+function undo() {
+  const d = cur(); if (!d || !canUndo(d)) return;
+  const s = st(d);
+  if (isDone(d)) s.r = Math.max(0, s.r - 1);
+  if (s.n > 0) s.n--; else { s.step--; s.n = target(d) - 1; }
+  M.today[d.id] = Math.max(0, (M.today[d.id] || 0) - 1);
+  send(d, -1); draw();
+}
+function reset() { const d = cur(); if (!d) return; M.state[d.id] = { n: 0, step: 0, r: 0 }; send(d, 0); draw(); }
+function setTarget(v) {
+  const d = cur(); if (!d || d.steps) return;
+  M.targets[d.id] = v; const s = st(d);
+  if (v > 0 && s.n >= v) s.n = 0;
+  post({ a: 'target', id: d.id, v }); send(d, 0); draw(); $('ring').focus();
+}
+function pick(id) { M.sel = id; post({ a: 'pick', id }); draw(); $('ring').focus(); }
+
+/** حبات المسبحة: حبة لكل ذكر حتى 100، وفوقها الحبات نسبة من العدد، وبلا حد = 33 حبة تدور. */
+function beads(d) {
+  const s = st(d), t = d.steps ? d.steps.reduce((a, x) => a + x.count, 0) : target(d);
+  let at = s.n; if (d.steps) for (let i = 0; i < s.step; i++) at += d.steps[i].count;
+  const N = t === 0 ? 33 : Math.min(t, 100);
+  const on = t === 0 ? (s.n === 0 ? 0 : (s.n - 1) % 33 + 1) : t > 100 ? Math.floor(at * 100 / t) : at;
+  const breaks = []; if (d.steps) { let a = 0; for (const x of d.steps) { a += x.count; breaks.push(a); } }
+  // الفراغ أعلى الحلقة وبين الخطوات بعرض حبة
+  const gaps = breaks.length || 1, slot = 2 * Math.PI / (N + gaps * 1.2), R = 176, r = Math.min(17, slot * R / 2 * .86);
+  let a = -Math.PI / 2 - slot * 1.1, h = `<circle class="cord" r="${R}"/>`;
+  for (let i = 0; i < N; i++) {
+    h += `<circle class="bd${i < on ? ' on' : ''}${i === on - 1 ? ' last' : ''}" cx="${(R * Math.cos(a)).toFixed(1)}" cy="${(R * Math.sin(a)).toFixed(1)}" r="${r.toFixed(1)}"/>`;
+    a -= slot * (breaks.includes(i + 1) ? 2.2 : 1);
+  }
+  $('beads').innerHTML = h;
+}
+
+const times = n => n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتان' : n <= 10 ? n + ' مرات' : n + ' مرة';
+let fitKey = '';
+function draw() {
+  const d = cur(); if (!d) return;
+  M.sel = d.id;
+  const s = st(d), t = target(d), done = isDone(d);
+  $('list').innerHTML = M.groups.map(g => `<h3>${esc(g.title)}</h3>` + g.items.map(x =>
+    `<button class="it${x === d ? ' on' : ''}" data-id="${esc(x.id)}"><span>${esc(x.title)}</span><b class="num" title="اليوم">${M.today[x.id] || ''}</b></button>`).join('')).join('');
+  $('steps').innerHTML = d.steps ? d.steps.map((x, i) => `<i class="num ${i < s.step || done ? 'ok' : i === s.step ? 'cur' : ''}">${i < s.step || done ? '✓ ' : ''}${x.count === 1 ? 'تمام المائة' : x.count}</i>`).join('') : '';
+  $('steps').hidden = !d.steps;
+  const text = d.steps ? d.steps[Math.min(s.step, d.steps.length - 1)].text : d.text;
+  $('text').textContent = text;
+  $('virtue').textContent = d.virtue || '';
+  $('ref').textContent = d.reference + (d.virtueReference ? '، وفضلها: ' + d.virtueReference : '');
+  $('n').textContent = s.n;
+  $('of').textContent = t > 0 ? 'من ' + t : 'بلا حد';
+  $('round').textContent = done ? 'اكتملت ✓ تقبّل الله منك' : s.r > 0 ? 'أتممتها ' + times(s.r) : (M.today[d.id] ? 'اليوم ' + M.today[d.id] : '');
+  document.body.classList.toggle('done', done);
+  beads(d);
+  $('undo').disabled = !canUndo(d);
+  $('reset').disabled = !canUndo(d) && !s.r;
+  if (document.activeElement !== $('own') || !$('own')) drawTargets(d);
+  $('sound').setAttribute('aria-pressed', M.sound);
+  $('sound').innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/>${M.sound ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9 5 6M21 9l-5 6"/>'}</svg>${M.sound ? 'الصوت يعمل' : 'بلا صوت'}`;
+  const key = text + innerWidth + 'x' + innerHeight + d.id;
+  if (key !== fitKey) { fitKey = key; fit(); }
+}
+function drawTargets(d) {
+  if (d.steps) { $('tg').innerHTML = ''; return; }
+  const t = target(d), opts = [...new Set([d.count, 33, 100])].filter(v => v > 0).sort((a, b) => a - b);
+  $('tg').innerHTML = '<label>العدد</label>' + opts.map(v => `<button class="b num${v === t ? ' on' : ''}" data-t="${v}">${v}</button>`).join('') +
+    `<button class="b${t === 0 ? ' on' : ''}" data-t="0">بلا حد</button><input id="own" class="num" type="number" min="1" max="100000" placeholder="آخر…" title="اكتب عددًا آخر ثم Enter" value="${t > 0 && !opts.includes(t) ? t : ''}">`;
+}
+/** الذكر كله ظاهر: يصغر الخط حتى يبقى للمسبحة أكثر من نصف المساحة، ولا يُقصّ حرف. */
+function fit() {
+  const main = document.querySelector('.main'), say = document.querySelector('.say'), el = $('text');
+  const max = main.clientHeight * .46;
+  const side = () => Math.min($('ring').clientWidth, $('ring').clientHeight);
+  const size = min => { let z = Math.min(38, Math.max(22, main.clientWidth / 19)); el.style.fontSize = z + 'px'; while (z > min && say.scrollHeight > max) el.style.fontSize = --z + 'px'; };
+  document.body.classList.remove('tiny');
+  size(17);
+  if (side() < 150) { document.body.classList.add('tiny'); size(15); }
+  document.body.style.setProperty('--big', Math.max(30, Math.min(96, side() * .24)) + 'px');
+}
+
+window.masarTasbih = {
+  render(m) { M = Object.assign(M, m); fitKey = ''; draw(); document.fonts.ready.then(() => { fit(); document.body.classList.add('ready'); }); },
+  focus() { $('ring').focus({ preventScroll: true }); }
+};
+addEventListener('resize', () => { fitKey = ''; draw(); });
+$('ring').addEventListener('click', tap);
+$('undo').onclick = undo; $('reset').onclick = reset;
+$('sound').onclick = () => { M.sound = !M.sound; post({ a: 'sound', v: M.sound }); draw(); tone(1500, .035, .07); };
+$('list').addEventListener('click', e => { const b = e.target.closest('.it'); if (b) pick(b.dataset.id); });
+$('tg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) setTarget(+b.dataset.t); });
+$('tg').addEventListener('change', e => { if (e.target.id === 'own') { const v = Math.floor(+e.target.value); e.target.blur(); if (v >= 1 && v <= 100000) setTarget(v); else draw(); } });
+// المسافة وEnter تعدّ من أي مكان (إلا داخل خانة العدد أو على زر بلوحة المفاتيح)، والضغط المستمر لا يعدّ
+addEventListener('keydown', e => {
+  if (e.key === 'Tab') document.body.classList.add('kb');   // إطار التركيز على المسبحة لمن يتنقل بـ Tab وحده
+  if (e.target.id === 'own') return;
+  const onOther = e.target.closest && e.target.closest('button') && e.target.id !== 'ring';
+  if ((e.key === ' ' || e.key === 'Enter') && !onOther) { e.preventDefault(); if (!e.repeat) tap(); }
+  else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
+});
+addEventListener('keyup', e => { if (e.key === ' ' && e.target.id === 'ring') e.preventDefault(); });
+addEventListener('contextmenu', e => e.preventDefault());
+post({ a: 'ready' });
+</script>
+</body>
+</html>
