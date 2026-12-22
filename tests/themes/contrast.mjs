@@ -186,8 +186,9 @@ const PAGES = [
       "الصباح": async page => { await page.evaluate(m => window.masarAdhkar.render(m), ADHKAR); await page.waitForTimeout(100); await adhkarWhole(page); },
       "أثناء العدّ + مرور": async page => {
         for (let i = 0; i < 5; i++) await page.keyboard.press("Space");
-        if (await page.locator(".card.ok").count() !== 1 || await page.evaluate(() => document.querySelectorAll(".ct")[1].firstChild.textContent) !== "1") throw new Error("المسافة لم تعدّ الذكر الحالي");
-        await page.hover('.card[data-i="1"] [data-copy]');
+        // آية الكرسي مرة، ثم الإخلاص ثلاثًا، ثم الأولى من الفلق
+        if (await page.locator(".card.ok").count() !== 2 || await page.evaluate(() => document.querySelectorAll(".ct")[2].firstChild.textContent) !== "2") throw new Error("المسافة لم تعدّ الذكر الحالي");
+        await page.hover('.card[data-i="2"] [data-copy]');
       },
       "تم القسم": async page => {
         await page.click('[data-id="waking"]');

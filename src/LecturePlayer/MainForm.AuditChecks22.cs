@@ -40,12 +40,12 @@ internal sealed partial class MainForm
             var tawba = q.Page(q.PageOf(9, 1)).Where(a => a.Sura == 9).ToList();
             if (QuranPage.BuildHtml(q, tawba, null, 0, 0, null, null).Contains("class=\"basmala\"")) return "التوبة بلا بسملة";
             var book = AdhkarBook.Current;
-            var (hasBasmala, ikhlas) = Quran.SplitBasmala(book[AdhkarBook.Morning]!.Items[0].Text);
+            var (hasBasmala, ikhlas) = Quran.SplitBasmala(book[AdhkarBook.Morning]!.Items[1].Text);
             if (!hasBasmala || ikhlas.StartsWith("بِسْمِ")) return "الأذكار: البسملة ليست في سطر وحدها";
             string dua = book[AdhkarBook.Morning]!.Items.First(d => (d.Reference ?? "").StartsWith("صحيح البخاري 6306")).Text;
             if (Quran.SplitBasmala(dua) != (false, dua)) return "دعاء غُيّر بلا بسملة";
             var m = book[AdhkarBook.Morning]!.Items; var e = book[AdhkarBook.Evening]!.Items;
-            if (m.Count != 15 || e.Count != 15) return $"العدد صباح {m.Count} مساء {e.Count}";
+            if (m.Count != 18 || e.Count != 18) return $"العدد صباح {m.Count} مساء {e.Count}";
             if (!m.Any(d => d.Text.StartsWith("أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ") && (d.Reference ?? "").StartsWith("صحيح مسلم 2723"))) return "ناقص: أصبحنا وأصبح الملك لله";
             if (!m.Any(d => d.Text.Contains("عِلْمًا نَافِعًا") && (d.Reference ?? "").StartsWith("سنن ابن ماجه 925"))) return "ناقص: علمًا نافعًا";
             if (!m.Any(d => d.Text == "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ" && d.Count == 100)) return "ناقص: الاستغفار مائة";

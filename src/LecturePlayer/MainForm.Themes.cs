@@ -85,7 +85,6 @@ internal sealed partial class MainForm
                 try { _reader.Web.DefaultBackgroundColor = ReaderPane.PageBack; } catch { }
             }
             _quranPage?.SyncAppTheme();
-            _adhkarPage?.ApplyTheme();
             ThemeChangedExtra?.Invoke();
         }
         catch (Exception ex) { Log.Error("theme pages", ex); }

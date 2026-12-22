@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         {
             const string QuranTextHash = "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8";
             const string QuranDataHash = "6d2d0357a378be2ad523aa779b41b0fed864b37c163269d308036f07cfcb821d";
-            const string AdhkarHash = "249ece5010ac8e53014430f11553688a190ec9c9eea537c52871371a203836c8";
+            const string AdhkarHash = "15bd3bf876c015db44a35de80238dc29052cfb64e0f1d775b5ee37c01cfdb956";
             if (Quran.Hash(Quran.TextResource) != QuranTextHash) return "نص المصحف تغيّر أو لم يُضمَّن: " + Quran.Hash(Quran.TextResource);
             if (Quran.Hash(Quran.DataResource) != QuranDataHash) return "بيانات الصفحات: " + Quran.Hash(Quran.DataResource);
             if (AdhkarBook.EmbeddedHash() != AdhkarHash) return "ملف الأذكار تغيّر أو لم يُضمَّن: " + AdhkarBook.EmbeddedHash();
@@ -67,8 +67,9 @@ internal sealed partial class MainForm
                 if (bad != null) return "ذكر ناقص: " + bad.Text;
                 string Sura(int n) => string.Join(" ", Enumerable.Range(1, real.Suras[n - 1].Ayas).Select(a => real.Page(real.PageOf(n, a)).First(x => x.Sura == n && x.Aya == a).Text));
                 var m = book[AdhkarBook.Morning]!;
-                if (m.Items[0].Text != Sura(112) || m.Items[2].Text != Sura(114) || m.Items[0].Count != 3) return "المعوّذات في أذكار الصباح لا تطابق نص المصحف";
+                if (m.Items[1].Text != Sura(112) || m.Items[3].Text != Sura(114) || m.Items[1].Count != 3) return "المعوّذات في أذكار الصباح لا تطابق نص المصحف";
                 var kursi = book["sleep"]!.Items.First(d => d.Virtue == "آية الكرسي");
+                if (new[] { AdhkarBook.Morning, AdhkarBook.Evening, "after-prayer" }.Any(id => book[id]!.Items.FirstOrDefault(d => d.Virtue == "آية الكرسي")?.Text != kursi.Text)) return "آية الكرسي ليست في الصباح والمساء وبعد الصلاة";
                 return kursi.Text == real.Page(42).First(x => x.Sura == 2 && x.Aya == 255).Text ? null : "آية الكرسي لا تطابق نص المصحف";
             }
             finally { Quran.ForTest = old; }
