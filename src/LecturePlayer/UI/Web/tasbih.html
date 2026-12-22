@@ -49,6 +49,7 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .virtue{margin:4px auto 0;max-width:640px;font-size:13px;line-height:1.75;color:var(--th-text);text-wrap:balance}
 .ref{margin:2px 0 0;font-size:12px;color:var(--th-muted)}
 .ring{position:relative;border:0;background:transparent;padding:6px;display:grid;place-items:center;width:100%;height:100%;min-height:0;overflow:hidden;outline-offset:-6px!important;-webkit-tap-highlight-color:transparent}
+body:not(.kb) .ring{outline:none}
 .ring svg{height:100%;width:100%;display:block}
 .bd{fill:var(--bead);stroke:var(--bead-edge);stroke-width:1;transition:fill .12s}
 .bd.on{fill:var(--on);stroke:color-mix(in srgb,var(--on) 72%,var(--th-strong))}
@@ -82,6 +83,15 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   .it{width:auto;flex:none;white-space:nowrap;padding:6px 11px}
   .it b:empty{display:none}
 }
+/* لوحة صغيرة جدًا (المكتبة مفتوحة بجوارها): المسبحة أولًا، فالفضل يُخفى والأزرار أيقونات */
+.tiny .main{grid-template-rows:minmax(0,auto) minmax(130px,1fr) auto}
+.tiny .say{padding:8px 12px 0;overflow-y:auto;scrollbar-width:thin}
+.tiny .virtue,.tiny .tg label{display:none}
+.tiny .bar{gap:5px;padding:7px 8px}
+.tiny .bar .b{padding:0 8px}
+.tiny #undo,.tiny #reset,.tiny #sound{font-size:0;gap:0}
+.tiny #own{width:52px}
+.tiny #round{font-size:12px;margin:0}
 @media (max-height:520px){.say{padding-top:10px}.virtue{display:none}.bar{padding:7px 12px 8px}}
 </style>
 </head>
@@ -222,11 +232,12 @@ function drawTargets(d) {
 function fit() {
   const main = document.querySelector('.main'), say = document.querySelector('.say'), el = $('text');
   const max = main.clientHeight * .46;
-  let z = Math.min(38, Math.max(22, main.clientWidth / 19));
-  el.style.fontSize = z + 'px';
-  while (z > 17 && say.scrollHeight > max) el.style.fontSize = --z + 'px';
-  const side = Math.min($('ring').clientWidth, $('ring').clientHeight);
-  document.body.style.setProperty('--big', Math.max(30, Math.min(96, side * .24)) + 'px');
+  const side = () => Math.min($('ring').clientWidth, $('ring').clientHeight);
+  const size = min => { let z = Math.min(38, Math.max(22, main.clientWidth / 19)); el.style.fontSize = z + 'px'; while (z > min && say.scrollHeight > max) el.style.fontSize = --z + 'px'; };
+  document.body.classList.remove('tiny');
+  size(17);
+  if (side() < 150) { document.body.classList.add('tiny'); size(15); }
+  document.body.style.setProperty('--big', Math.max(30, Math.min(96, side() * .24)) + 'px');
 }
 
 window.masarTasbih = {
@@ -242,6 +253,7 @@ $('tg').addEventListener('click', e => { const b = e.target.closest('[data-t]');
 $('tg').addEventListener('change', e => { if (e.target.id === 'own') { const v = Math.floor(+e.target.value); e.target.blur(); if (v >= 1 && v <= 100000) setTarget(v); else draw(); } });
 // المسافة وEnter تعدّ من أي مكان (إلا داخل خانة العدد أو على زر بلوحة المفاتيح)، والضغط المستمر لا يعدّ
 addEventListener('keydown', e => {
+  if (e.key === 'Tab') document.body.classList.add('kb');   // إطار التركيز على المسبحة لمن يتنقل بـ Tab وحده
   if (e.target.id === 'own') return;
   const onOther = e.target.closest && e.target.closest('button') && e.target.id !== 'ring';
   if ((e.key === ' ' || e.key === 'Enter') && !onOther) { e.preventDefault(); if (!e.repeat) tap(); }

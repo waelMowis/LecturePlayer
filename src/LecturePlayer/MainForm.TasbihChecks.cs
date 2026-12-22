@@ -37,6 +37,7 @@ internal sealed partial class MainForm
         var oldState = _settings.Ibada.Tasbih;
         var oldAcc = _settings.Account;
         string oldTheme = ThemeManager.Choice;
+        bool fold = false;   // اللوحة الجانبية تُطوى لصور الشاشة العريضة
         string backup = LocalIbadaLogPath + ".before-tasbih-test";
         try
         {
@@ -70,6 +71,11 @@ internal sealed partial class MainForm
                 var saved = IbadaLog.Load(LocalIbadaLogPath);
                 if (saved.Tasbih(today, "after-prayer") != 100 || saved.Tasbih(today, "ibrahimi") != 12) return $"السجل: {saved.Tasbih(today, "after-prayer")}/{saved.Tasbih(today, "ibrahimi")}";
                 if (_settings.Ibada.Tasbih is not { Selected: "ibrahimi" } st || st.Targets.GetValueOrDefault("ibrahimi", -1) != 0 || st.Counts["ibrahimi"].N != 12) return "مكان العدّ لم يُحفظ";
+                double Ring() => double.TryParse(E("String(Math.min(document.getElementById('ring').clientWidth,document.getElementById('ring').clientHeight))"), System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+                if (Ring() < 120) return "المسبحة أصغر من أن تُقرأ واللوحة الجانبية مفتوحة: " + Ring();
+                SaveSmokeShot(this, "tasbih-narrow");
+                fold = !_split.Panel2Collapsed;
+                if (fold) ToggleSidePanel();
                 foreach (var pal in Palette.All)
                 {
                     ThemeManager.Apply(pal.Key);
@@ -84,6 +90,7 @@ internal sealed partial class MainForm
         }
         finally
         {
+            if (fold) ToggleSidePanel();
             ThemeManager.Apply(oldTheme);
             HideIbadaView();
             _tasbihTimer?.Stop(); _tasbihPending.Clear();

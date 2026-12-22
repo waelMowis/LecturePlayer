@@ -30,6 +30,7 @@ internal sealed partial class MainForm
             var book = AdhkarBook.Current;
             if (book.Categories.Count == 0) return "لا أذكار مضمّنة";
             string oldTheme = ThemeManager.Choice;
+            bool fold = false;   // اللوحة الجانبية تُطوى لصور الشاشة العريضة
             try
             {
                 ShowAdhkar(AdhkarBook.Morning);
@@ -44,6 +45,9 @@ internal sealed partial class MainForm
                     string cut = E("[...document.querySelectorAll('.card')].filter(k=>k.scrollHeight>k.clientHeight+1||[...k.querySelectorAll('p')].some(p=>p.scrollWidth>p.clientWidth+1)).map(k=>+k.dataset.i+1).join(',')");
                     if (cut.Length > 0) return $"نص مقصوص في {c.Title}: {cut}";
                 }
+                SaveSmokeShot(this, "adhkar-narrow");
+                fold = !_split.Panel2Collapsed;
+                if (fold) ToggleSidePanel();
                 page.Open(AdhkarBook.Morning);
                 foreach (var pal in Palette.All)
                 {
@@ -56,7 +60,7 @@ internal sealed partial class MainForm
                 }
                 return null;
             }
-            finally { ThemeManager.Apply(oldTheme); HideIbadaView(); }
+            finally { if (fold) ToggleSidePanel(); ThemeManager.Apply(oldTheme); HideIbadaView(); }
         });
 
         A("RD-02", "زر «فاتح/غامق» في المصحف: ألوان الصفحة تتبع الاختيار المحفوظ (والأذكار تتبع ثيم البرنامج)", () =>

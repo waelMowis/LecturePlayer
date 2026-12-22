@@ -197,6 +197,7 @@ const PAGES = [
         if (await page.locator(".fin").count() !== 1) throw new Error("رسالة الإتمام لم تظهر");
       },
       "مساحة ضيقة": async page => { await page.setViewportSize({ width: 600, height: 420 }); await page.waitForTimeout(100); await adhkarWhole(page); },
+      "بجوار اللوحة الجانبية": async page => { await page.setViewportSize({ width: 305, height: 540 }); await page.waitForTimeout(100); await adhkarWhole(page); },
     },
   },
   {
@@ -208,6 +209,7 @@ const PAGES = [
       "اكتمل العدد": async page => { await page.click('[data-id="adad-khalqih"]'); },
       "عدد آخر": async page => { await page.click('[data-id="hawqala"]'); await page.fill("#own", "70"); await page.keyboard.press("Enter"); if (await page.textContent("#of") !== "من 70") throw new Error("العدد المكتوب لم يُؤخذ"); },
       "الإبراهيمية في مساحة ضيقة": async page => { await page.setViewportSize({ width: 600, height: 520 }); await page.click('[data-id="ibrahimi"]'); await page.waitForTimeout(100); await tasbihFits(page); },
+      "كل الأذكار بجوار اللوحة الجانبية": async page => { await page.setViewportSize({ width: 305, height: 540 }); for (const i of TASBIH.groups.flatMap(g => g.items)) { await page.click(`[data-id="${i.id}"]`); await tasbihFits(page); } await page.click('[data-id="ibrahimi"]'); },
     },
   },
   {
