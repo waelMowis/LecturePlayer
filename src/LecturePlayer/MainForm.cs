@@ -1603,6 +1603,8 @@ internal sealed partial class MainForm : Form
             ResumeLayout(true);
             RefitVideo();
             _lastMouseActivity = DateTime.Now;
+            // موقع ظاهر: الصفحة تملأ الشاشة، وشريط التصفح يطفو ويظهر عند أعلى الشاشة
+            if (SiteShown && ActiveSiteTab?.View is { } site) { ControlChromeVisible = false; site.SetFullscreen(true, peek: !_fullscreenFromPage); }
             ShowStatus("Esc للخروج من ملء الشاشة");
         }
         else
@@ -1610,6 +1612,8 @@ internal sealed partial class MainForm : Form
             _fullscreen = false;
             UpdateTabStripVisible();
             _udemyPane?.ExitPageFullscreen();
+            bool site = SiteShown;
+            foreach (var st in _siteTabs) st.View?.SetFullscreen(false);
             SuspendLayout();
             FormBorderStyle = FormBorderStyle.Sizable;
             Bounds = _prevBounds;
@@ -1618,7 +1622,7 @@ internal sealed partial class MainForm : Form
             _statusHost.Visible = StatusBarWanted;
             _split.Panel2Collapsed = !_settings.SidePanelVisible;
             SetChromeless(false);
-            ControlChromeVisible = true;
+            ControlChromeVisible = !site;   // الموقع يخفي أزرار الفيديو أصلًا
             ResumeLayout(true);
             RefitVideo();
             ApplySidePanelWidth();
@@ -1634,7 +1638,7 @@ internal sealed partial class MainForm : Form
         Rectangle screen = Screen.FromControl(this).Bounds;
         bool nearBottom = p.Y >= screen.Bottom - _controlBar.Height - LogicalToDeviceUnits(20);
         bool recentlyMoved = (DateTime.Now - _lastMouseActivity).TotalSeconds < 2.0;
-        bool show = (nearBottom || recentlyMoved || !_mp.IsPlaying) && !ReaderShown;
+        bool show = (nearBottom || recentlyMoved || !_mp.IsPlaying) && !ReaderShown && !SiteShown;
         if (ControlChromeVisible != show) ControlChromeVisible = show;
     }
 
