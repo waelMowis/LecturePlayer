@@ -37,6 +37,67 @@ internal sealed class SiteBrowser : UserControl
     public event Action<string>? NewWindow;
     /// <summary>أمر من شريط التصفح (star، window، more…) بنصه كما وصل.</summary>
     public event Action<string>? BarMessage;
+    /// <summary>زر ملء الشاشة في الشريط، أو F11، أو Esc وهي ممتلئة: المضيف يبدّل ملء الشاشة.</summary>
+    public event Action? FullscreenToggle;
+    /// <summary>الصفحة نفسها طلبت ملء الشاشة أو خرجت منه (فيديو يوتيوب داخل الموقع مثلًا).</summary>
+    public event Action<bool>? PageFullscreenChanged;
+
+    // ---------------- ملء الشاشة ----------------
+    // الصفحة تملأ الشاشة كلها، وشريط التصفح يطفو فوقها: يظهر ثوانيَ عند الدخول (فيه زر الخروج)، ثم يختفي،
+    // ويعود حين يقترب المؤشر من أعلى الشاشة. لا يُعاد ترتيب الصفحة عند ظهوره (يطفو ولا يزيحها).
+    private bool _full;
+    private DateTime _peekUntil;
+    private System.Windows.Forms.Timer? _peekTimer;
+    internal bool FullscreenForTest => _full;
+    internal bool BarShownForTest => _bar.Visible;
+
+    /// <summary>ملء الشاشة يبدأ (المضيف أخفى ما حول الصفحة) أو ينتهي.</summary>
+    /// <param name="peek">يظهر الشريط ثوانيَ عند الدخول؛ لا يظهر إن كانت الصفحة هي التي طلبت (فيديو).</param>
+    public void SetFullscreen(bool on, bool peek = true)
+    {
+        if (_full == on) return;
+        _full = on;
+        SuspendLayout();
+        if (on)
+        {
+            _bar.Dock = DockStyle.None;
+            _bar.SetBounds(0, 0, ClientSize.Width, LogicalToDeviceUnits(46));
+            _bar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _bar.BringToFront();
+            _peekUntil = peek ? DateTime.UtcNow.AddSeconds(2.5) : DateTime.MinValue;   // يظهر أولًا ليُعرف زر الخروج
+            _bar.Visible = peek;
+            if (_bar.ContainsFocus && _web.Visible) _web.Focus();   // الضغطة على زر الشريط لا تُبقيه ظاهرًا
+            _peekTimer ??= new System.Windows.Forms.Timer { Interval = 150 };
+            _peekTimer.Tick -= PeekTick;
+            _peekTimer.Tick += PeekTick;
+            _peekTimer.Start();
+        }
+        else
+        {
+            _peekTimer?.Stop();
+            _bar.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            _bar.Dock = DockStyle.Top;
+            _bar.SendToBack();   // ترتيب الإرساء الأصلي: الشريط أولًا ثم الصفحة تملأ الباقي
+            _bar.Visible = true;
+            if (_web.CoreWebView2?.ContainsFullScreenElement == true)
+                _ = _web.CoreWebView2.ExecuteScriptAsync("document.fullscreenElement && document.exitFullscreen()");
+        }
+        ResumeLayout(true);
+        RenderBar();
+    }
+
+    private void PeekTick(object? sender, EventArgs e)
+    {
+        if (!_full || IsDisposed || !Visible) return;
+        var r = RectangleToScreen(ClientRectangle);
+        var p = Cursor.Position;
+        bool inside = r.Contains(p);
+        bool atTop = inside && p.Y <= r.Top + LogicalToDeviceUnits(6);
+        bool overBar = _bar.Visible && inside && p.Y <= r.Top + _bar.Height + LogicalToDeviceUnits(12);
+        bool show = atTop || overBar || DateTime.UtcNow < _peekUntil || _bar.ContainsFocus;
+        if (show && !_bar.Visible) { _bar.Visible = true; _bar.BringToFront(); }
+        else if (!show && _bar.Visible) _bar.Visible = false;
+    }
 
     public SiteBrowser()
     {
@@ -54,6 +115,12 @@ internal sealed class SiteBrowser : UserControl
     {
         base.OnDpiChangedAfterParent(e);
         _bar.Height = LogicalToDeviceUnits(46);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (_full) _bar.Width = ClientSize.Width;
     }
 
     public async Task EnsureAsync()
@@ -114,6 +181,7 @@ internal sealed class SiteBrowser : UserControl
                 }
             };
             core.FrameCreated += (_, e) => TrackFrame(e.Frame);
+            core.ContainsFullScreenElementChanged += (_, _) => { if (!IsDisposed) PageFullscreenChanged?.Invoke(core.ContainsFullScreenElement); };
             core.SourceChanged += (_, _) => Fire();
             core.HistoryChanged += (_, _) => Fire();
             core.DocumentTitleChanged += (_, _) => Fire();
@@ -313,6 +381,8 @@ internal sealed class SiteBrowser : UserControl
             case Keys.Control | Keys.Oemplus: case Keys.Control | Keys.Add: Zoom += 0.1; return true;
             case Keys.Control | Keys.OemMinus: case Keys.Control | Keys.Subtract: Zoom -= 0.1; return true;
             case Keys.Control | Keys.D0: case Keys.Control | Keys.NumPad0: Zoom = 1; return true;
+            case Keys.F11: FullscreenToggle?.Invoke(); return FullscreenToggle != null;
+            case Keys.Escape when _full: FullscreenToggle?.Invoke(); return FullscreenToggle != null;
         }
         return false;
     }
@@ -530,6 +600,7 @@ internal sealed class SiteBrowser : UserControl
             saved = st.Saved ? new { g = st.Group ?? "" } : null,
             fav = st.Fav,
             blocked = Blocked,
+            full = _full,
             shield = AdState?.Invoke(Url) ?? "",
             vpn = VpnBar?.Invoke() is { } vb ? (VpnDown ? (object)new { st = "down", cc = "", engine = "" } : vb) : (object)new { st = VpnName == null ? "off" : VpnDown ? "down" : "on", cc = "", engine = "" }
         });
@@ -545,6 +616,7 @@ internal sealed class SiteBrowser : UserControl
             case "back": GoBack(); return;
             case "fwd": GoForward(); return;
             case "reload": Reload(); return;
+            case "full": FullscreenToggle?.Invoke(); return;
             case "focus": FocusSite(); return;
             case "go":
                 {
@@ -577,6 +649,7 @@ internal sealed class SiteBrowser : UserControl
             try { _web.Dispose(); } catch { }
             try { _bar.Dispose(); } catch { }
             try { _ntp.Dispose(); } catch { }
+            try { _peekTimer?.Dispose(); } catch { }
         }
         base.Dispose(disposing);
     }

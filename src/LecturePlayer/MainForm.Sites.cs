@@ -896,6 +896,8 @@ internal sealed partial class MainForm
     private readonly List<SiteTab> _siteTabs = new();
     private int _siteActive = -1;
     private bool _siteChromeWas, _siteTabsLoaded;
+    /// <summary>ملء الشاشة طلبته الصفحة نفسها (فيديو داخلها): لا يظهر الشريط عند الدخول.</summary>
+    private bool _fullscreenFromPage;
 
     internal bool SiteShown => ActiveSiteTab?.View is { Visible: true };
     private SiteTab? ActiveSiteTab => _siteActive >= 0 && _siteActive < _siteTabs.Count ? _siteTabs[_siteActive] : null;
@@ -977,6 +979,15 @@ internal sealed partial class MainForm
         };
         v.NewWindow += url => BeginInvoke(() => OpenUrlInSiteTab(url));
         v.BarMessage += msg => OnSiteBarMessage(t, msg);
+        // ملء الشاشة: زر الشريط وF11 وEsc، وفيديو داخل الصفحة يطلب ملء الشاشة (يوتيوب مثلًا)
+        v.FullscreenToggle += () => { if (t == ActiveSiteTab && SiteShown) ToggleFullscreen(); };
+        v.PageFullscreenChanged += fs => BeginInvoke(() =>
+        {
+            if (IsDisposed || t != ActiveSiteTab || !SiteShown || fs == _fullscreen) return;
+            _fullscreenFromPage = fs;
+            ToggleFullscreen();
+            _fullscreenFromPage = false;
+        });
         _videoArea.Controls.Add(v);
         t.View = v;
         v.Navigate(t.Url);
@@ -1009,6 +1020,8 @@ internal sealed partial class MainForm
     internal void HideSiteView()
     {
         if (ActiveSiteTab?.View is not { Visible: true } v) return;
+        if (_fullscreen && v.FullscreenForTest) ToggleFullscreen();   // يخرج وهو ظاهر، فتبقى أزرار الفيديو مخفية
+        v.SetFullscreen(false);
         v.Muted = true;
         v.Visible = false;
         ControlChromeVisible = _siteChromeWas;
@@ -1135,6 +1148,7 @@ internal sealed partial class MainForm
         menu.Items.Add(Item("تصغير", () => v.Zoom -= 0.1, display: "Ctrl+-"));
         menu.Items.Add(Item($"الحجم الأصلي ({Math.Round(v.Zoom * 100)}٪)", () => v.Zoom = 1, display: "Ctrl+0"));
         menu.Items.Add(Item("طباعة…", v.Print, display: "Ctrl+P"));
+        menu.Items.Add(Item(_fullscreen ? "الخروج من ملء الشاشة" : "ملء الشاشة", ToggleFullscreen, display: _fullscreen ? "Esc" : "F11"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item("إعدادات المتصفح…", () => OpenBrowserSettings()));
         menu.Items.Add(new ToolStripSeparator());
