@@ -1004,6 +1004,15 @@ public sealed class AppSettings
     /// <summary>مجموع ما وفّره التنظيف حتى الآن (بايت).</summary>
     public long CleanupFreedTotal { get; set; }
 
+    /// <summary>«أسعار الصرف»: العملة المفضلة التي تُحسب بها القائمة (null = عملة بلد المستخدم من Windows).</summary>
+    public string? CurrencyBase { get; set; }
+    /// <summary>العملات المثبّتة بالنجمة أعلى القائمة، بترتيب إضافتها.</summary>
+    public List<string> CurrencyPins { get; set; } = new() { "USD", "EUR", "GBP", "SAR", "EGP", "AED", "KWD" };
+    /// <summary>آخر تحويل: من عملة، وإلى عملة، والمبلغ.</summary>
+    public string? CurrencyFrom { get; set; }
+    public string? CurrencyTo { get; set; }
+    public string CurrencyAmount { get; set; } = "1";
+
     /// <summary>التبويبات المفتوحة لكل مكتبة (المفتاح = مسار ملف المكتبة).</summary>
     public Dictionary<string, TabsState> OpenTabs { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

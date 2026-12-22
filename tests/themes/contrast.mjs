@@ -58,6 +58,8 @@ function serve() {
       if (u.startsWith("/home/")) u = "/UI/Web/" + u.slice(6);
       if (u === "/cleanup/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
       if (u.startsWith("/cleanup/")) u = "/UI/Web/" + u.slice(9);
+      if (u === "/currency/ReadexPro.ttf") u = "/Help/ReadexPro.ttf";
+      if (u.startsWith("/currency/")) u = "/UI/Web/" + u.slice(10);
       const f = path.join(SRC, u);
       if (!f.startsWith(SRC)) { res.statusCode = 403; res.end(); return; }
       fs.readFile(f, (e, d) => { if (e) { res.statusCode = 404; res.end(); return; } res.setHeader("Content-Type", types[path.extname(f)] || "application/octet-stream"); res.end(d); });
@@ -109,6 +111,14 @@ const LIVE = {
   recent: [LIVE_CH("rb:2", "Al Arabiya FM", "Saudi Arabia · news", 1)],
   all: [LIVE_CH("rb:9", "MBC FM", "Saudi Arabia · منوعات"), LIVE_CH("preset:makkah", "مكة المكرمة — المسجد الحرام", "بث رسمي")],
   filters: { countries: [["", "كل الدول"], ["SA", "السعودية"]], genres: [["", "كل الأنواع"], ["quran", "قرآن"]], country: "SA", genre: "" },
+};
+// «أسعار الصرف»: العملات من Data/ExchangeRates.cs نفسه، والأسعار للعرض فقط
+const FX_RATES = { USD: 1, EUR: .8547, GBP: .7481, SAR: 3.7506, EGP: 50.1234, AED: 3.6726, KWD: .3068, QAR: 3.64, BHD: .377, OMR: .3845, JOD: .709, IQD: 1310, LBP: 89500, YER: 238.5, SDG: 601.5, LYD: 5.42, TND: 2.92, DZD: 130.1, MAD: 9.15, TRY: 42.8, CHF: .795, CAD: 1.375, JPY: 156.2, CNY: 7.03, INR: 89.9 };
+const FX = {
+  state: "live", busy: false, status: '<b>مباشر</b> · آخر تحديث <bdi class="num">3:41:20 م</bdi>', sub: "تتحدّث وحدها كل دقيقة والصفحة مفتوحة", warn: "",
+  base: "SAR", from: "USD", to: "SAR", amount: "100", pins: ["USD", "EUR", "GBP", "EGP", "AED", "KWD"],
+  list: [...fs.readFileSync(path.join(SRC, "Data/ExchangeRates.cs"), "utf8").matchAll(/new\("([A-Z]{3})", "([^"]+)", "([^"]*)"(, true)?\)/g)].map(m => ({ c: m[1], n: m[2], k: m[3], o: !!m[4] })),
+  rates: FX_RATES, open: { ...FX_RATES, EGP: 50.09, EUR: .8551, TRY: 42.79 },
 };
 // «التنظيف والمساحة»: نفس حالة التصميم المعتمد (designs/cleanup)
 const MB = 1048576;
@@ -258,6 +268,25 @@ const PAGES = [
           pw: { st: "ok", txt: "✓ استُورد 37 كلمة مرور من Firefox · احذف ملف CSV الآن" } }));
       },
       "بلا متصفحات": async page => { await page.evaluate(() => window.masarSites({ sources: [], sel: "", tree: [], dup: 0, pw: null })); },
+    },
+  },
+  {
+    name: "currency", url: "/currency/currency.html",
+    ready: () => !!window.masarFx,
+    states: {
+      "الشاشة": async page => { await page.evaluate(m => window.masarFx.render(m), FX); },
+      "بحث": async page => { await page.fill("#q", "مصر"); if (await page.locator(".row").count() !== 1) throw new Error("البحث باسم الدولة"); await page.hover(".row"); },
+      "أرقام عربية وعكس": async page => {
+        await page.fill("#q", ""); await page.fill("#amt", "١٬٠٠٠"); 
+        if (await page.textContent("#resV") !== "3,750.60") throw new Error("تحويل 1000 دولار: " + await page.textContent("#resV"));
+        await page.click("#swap");
+        if (await page.textContent("#resV") !== "266.62") throw new Error("العكس: " + await page.textContent("#resV"));
+        await page.click("#swap");
+      },
+      "سعر اليوم": async page => { await page.evaluate(m => window.masarFx.render(Object.assign({}, m, { state: "daily", status: '<b>سعر اليوم</b> · <bdi class="num">2026/12/21</bdi>', warn: "سوق العملات العالمي مغلق في عطلة نهاية الأسبوع" })), FX); },
+      "دون إنترنت": async page => { await page.evaluate(m => window.masarFx.render(Object.assign({}, m, { state: "off", status: "<b>لا يوجد اتصال</b>", rates: null, open: null })), FX); },
+      "شاشة صغيرة": async page => { await page.setViewportSize({ width: 960, height: 620 }); await page.evaluate(m => window.masarFx.render(m), FX); },
+      "نافذة ضيقة": async page => { await page.setViewportSize({ width: 660, height: 560 }); },
     },
   },
   {

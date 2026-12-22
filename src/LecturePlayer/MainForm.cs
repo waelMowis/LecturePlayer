@@ -1044,6 +1044,7 @@ internal sealed partial class MainForm : Form
         // أدوات الشرح (العرض والأقلام والتسجيل ومعمل الكود) في قائمة «السبورة»، والحصص والجلسات في قائمة «الحصص»
         var tools = SubMenu("الأدوات",
             Item("🔎  ابحث عن أمر…", ShowCommandPalette, display: "Ctrl+Shift+Space"),
+            Item("💱  أسعار الصرف…", ShowCurrency),
             new ToolStripSeparator());
         tools.DropDownItems.Add(study);
         tools.DropDownItems.Add(smart);
