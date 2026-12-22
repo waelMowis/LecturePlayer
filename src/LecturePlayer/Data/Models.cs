@@ -1054,6 +1054,10 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; } = true;
     /// <summary>ظهرت رسالة «مسار ما زال يعمل بجوار الساعة» أول مرة.</summary>
     public bool TrayHintShown { get; set; }
+    /// <summary>درجة الحرارة في الرئيسية وأعلى الشريط (لمدينة المواقيت).</summary>
+    public bool ShowWeather { get; set; } = true;
+    /// <summary>آخر قراءة للطقس: تظهر فور الفتح، وبلا إنترنت حتى 3 ساعات.</summary>
+    public WeatherNow? Weather { get; set; }
     /// <summary>داخل بحساب Google على جهاز شخصي: البرنامج يفتح على آخر مكتبة (وتبويباتها) ولو كان الخيار السابق معطّلًا.</summary>
     public bool OpenLastWhenSignedIn { get; set; } = true;
 

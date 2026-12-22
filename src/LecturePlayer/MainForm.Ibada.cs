@@ -421,6 +421,7 @@ internal sealed partial class MainForm
             if (_welcome.Visible) { RefreshHomeIbada(); if (_homeWebMode) RenderWebHome(); }   // العدّ للصلاة وحركة الأذان
             UpdateTrayText();
             PrayerEmailTick();
+            WeatherTick();
         }
         if (!Due(ref _dueIbada, 1000)) return;
         IbadaAlertExpire();

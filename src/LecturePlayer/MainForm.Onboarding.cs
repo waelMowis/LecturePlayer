@@ -88,7 +88,8 @@ internal sealed partial class MainForm
     }
 
     private static int CountHidden(ToolStripItemCollection items) =>
-        items.OfType<ToolStripItem>().Sum(i => (i.Available ? 0 : 1) + (i is ToolStripDropDownItem dd ? CountHidden(dd.DropDownItems) : 0));
+        // زر الطقس ليس أمرًا: يظهر بوجود قراءة ومتسع في الشريط
+        items.OfType<ToolStripItem>().Sum(i => (i.Available || i is WeatherBarItem ? 0 : 1) + (i is ToolStripDropDownItem dd ? CountHidden(dd.DropDownItems) : 0));
 
     private static void ApplyMode(ToolStripItem item, bool adv)
     {
@@ -156,7 +157,7 @@ internal sealed partial class MainForm
         {
             _settings.AdvancedMode = adv;
             ApplyMode();
-            var tops = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i != _boardQuick && i != _notebookQuick && i != _diagramQuick && i != _lessonQuick && i != _ytQuick && i != _sitesQuick && i is not TopBarItem and not MenuBarDivider and not MenuGroupHead).Select(i => i.Text).ToList();
+            var tops = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i != _boardQuick && i != _notebookQuick && i != _diagramQuick && i != _lessonQuick && i != _ytQuick && i != _sitesQuick && i is not TopBarItem and not WeatherBarItem and not MenuBarDivider and not MenuGroupHead).Select(i => i.Text).ToList();
             Console.WriteLine($"SMOKE menus ({(adv ? "advanced" : "simple")}): {tops.Count}");
             // نفس القوايم ونفس الأوامر في الوضعين (الفرق في عناصر الشاشة بس)
             if (!tops.SequenceEqual(new[] { "ملف", "تحرير", "عرض", "المكتبة", "التشغيل", "المواقع", "السبورة", "الدفاتر", "المخططات", "الحصص", "الأدوات", "مساعدة" }))
