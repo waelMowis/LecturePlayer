@@ -76,6 +76,7 @@
     <EmbeddedResource Include="UI\Web\livepanel.html" LogicalName="livepanel.html" />
     <EmbeddedResource Include="UI\Web\sites.html" LogicalName="sites.html" />
     <EmbeddedResource Include="UI\Web\cleanup.html" LogicalName="cleanup.html" />
+    <EmbeddedResource Include="UI\Web\currency.html" LogicalName="currency.html" />
     <EmbeddedResource Include="UI\Web\adhan.html" LogicalName="adhan.html" />
     <EmbeddedResource Include="UI\Web\tasbih.html" LogicalName="tasbih.html" />
     <EmbeddedResource Include="UI\Web\adhkar.html" LogicalName="adhkar.html" />
