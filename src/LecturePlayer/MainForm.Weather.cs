@@ -44,6 +44,7 @@ internal sealed partial class MainForm
     }
 
     private long _weatherRetryAt;
+    private string? _weatherSig;
 
     private void OnWeather(WeatherNow? w)
     {
@@ -72,7 +73,7 @@ internal sealed partial class MainForm
                     (w.Max is { } hi && w.Min is { } lo ? $"\nالعظمى {WeatherNow.Deg(hi)} · الصغرى {WeatherNow.Deg(lo)}" : "") +
                     $"\nآخر تحديث {IbadaView.Clock(w.AtUtc.ToLocalTime())}";
             }
-            if (_weatherItem.Tag as string != sig) { _weatherItem.Tag = sig; FitMenuDividers(); _menu.PerformLayout(); _weatherItem.Invalidate(); }
+            if (_weatherSig != sig) { _weatherSig = sig; FitMenuDividers(); _menu.PerformLayout(); _weatherItem.Invalidate(); }
             if (w == null && _weatherItem.Available) { _weatherItem.Available = false; _menu.PerformLayout(); }
         }
         if (_homeWebMode && _welcome.Visible) RenderWebHome();
