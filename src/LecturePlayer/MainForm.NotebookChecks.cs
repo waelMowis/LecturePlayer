@@ -98,7 +98,7 @@ internal partial class MainForm
         _notebookMenu.HideDropDown();
         ShowNotebookActivityMenu(_activityNotebook);
         Until(() => false, 200);
-        Check(_activityNotebook.Caption == "دفاتر" && LastNotebookMenu is { Visible: true } lnm && lnm.Items.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("دفتر جديد")), "rail notebook icon opens the same menu");
+        Check((_activityNotebook.Caption ?? _railCaptions.GetValueOrDefault(_activityNotebook)) == "دفاتر" && LastNotebookMenu is { Visible: true } lnm && lnm.Items.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("دفتر جديد")), "rail notebook icon opens the same menu");
         LastNotebookMenu?.Close();
         var toolsTop = _menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "الأدوات");
         Check(!All(toolsTop.DropDownItems).Any(i => (i.Text ?? "").Contains("PowerPoint") || (i.Text ?? "").Contains("معمل الكود") || (i.Text ?? "").Contains("الجلسات والحصص")),
