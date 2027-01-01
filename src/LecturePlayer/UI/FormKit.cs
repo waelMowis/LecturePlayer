@@ -1,4 +1,3 @@
-using LecturePlayer.Data;
 namespace LecturePlayer.UI;
 
 /// <summary>
@@ -249,7 +248,7 @@ internal sealed class FormKit : IDisposable
         Form.Shown += (_, _) =>
         {
             int wide = _scroll.Controls.Cast<Control>().Where(c => c.Visible).Select(c => c.Right).DefaultIfEmpty(0).Max();
-            if (!_scroll.HorizontalScroll.Visible || wide > _scroll.ClientSize.Width) { if (_scroll.HorizontalScroll.Visible) Log.Info($"dialog «{Form.Text}»: content {wide} > {_scroll.ClientSize.Width}"); return; }
+            if (wide > _scroll.ClientSize.Width) return;
             _scroll.AutoScroll = false;
             _scroll.HorizontalScroll.Maximum = 0;
             _scroll.HorizontalScroll.Visible = false;

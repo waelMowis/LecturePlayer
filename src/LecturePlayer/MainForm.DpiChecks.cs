@@ -55,14 +55,6 @@ internal sealed partial class MainForm
     }
 
 
-    private static IEnumerable<string> LogLinesForLayout()
-    {
-        var f = new DirectoryInfo(Path.Combine(Storage.AppDataDir, "logs")).GetFiles("*.log").OrderByDescending(x => x.LastWriteTimeUtc).FirstOrDefault();
-        if (f == null) return Array.Empty<string>();
-        using var s = new StreamReader(new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-        return s.ReadToEnd().Split('\n').Where(x => x.Contains("dialog «")).Select(x => "LAYOUT " + x.Trim()).ToList();
-    }
-
     private static void DpiShot(Control c, string name)
     {
         var r = c is Form f ? Rectangle.Intersect(f.Bounds, Screen.FromControl(f).Bounds) : c.RectangleToScreen(c.ClientRectangle);
@@ -163,7 +155,6 @@ internal sealed partial class MainForm
         Dialog("9-settings", SettingsDialog);
         Dialog("10-audio", ShowAudioFx);
         Dialog("11-stats", ShowStats);
-        foreach (string line in LogLinesForLayout()) Console.WriteLine(line);
         return all;
     }
 }
