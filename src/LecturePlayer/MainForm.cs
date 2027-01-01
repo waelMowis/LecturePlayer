@@ -1153,8 +1153,9 @@ internal sealed partial class MainForm : Form
         // وأضيق من كل ذلك (1080 على تكبير 200%): أيقونات رؤوس المجموعات تختفي، فتبقى كل القوائم والجرس والحساب ظاهرة
         int tight = _menu.Padding.Horizontal + divs.Count * thin + _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i is not MenuBarDivider)
             .Sum(i => (i is MenuGroupHead ? headW : i.Name == "quick" ? LogicalToDeviceUnits(24) : i.GetPreferredSize(Size.Empty).Width) + i.Margin.Horizontal);
-        bool noHeads = compact && tight > avail;
-        if (noHeads) headW = LogicalToDeviceUnits(4);
+        int heads = _menu.Items.OfType<MenuGroupHead>().Count(h => h.Available), slimHead = LogicalToDeviceUnits(26);
+        // أولًا خلية الأيقونة بلا فراغ حولها (26)، فإن لم يكفِ اختفت
+        if (compact && tight > avail) headW = tight - heads * (headW - slimHead) <= avail ? slimHead : LogicalToDeviceUnits(4);
         foreach (var d in divs) if (d.Width != w) { d.Width = w; changed = true; }
         int hh = _menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Available).Select(i => i.Height).DefaultIfEmpty(0).Max();
         hh = Math.Max(hh, LogicalToDeviceUnits(22));
