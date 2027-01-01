@@ -30,6 +30,7 @@ internal sealed class UdemyAccountForm : Form
         ShowInTaskbar = false;
         Controls.Add(Web);
         Controls.Add(_status);
+        DpiFit.Window(this);
     }
 
     public void Status(string text, Color? color = null)

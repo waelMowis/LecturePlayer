@@ -92,9 +92,9 @@ internal sealed partial class MainForm
         _shelfTree.ShowPlusMinus = true;
         _shelfTree.ShowNodeToolTips = true;
         _shelfTree.AllowDrop = true;
-        _shelfTree.Indent = LogicalToDeviceUnits(18);
-        _shelfTree.ItemHeight = LogicalToDeviceUnits(26);
-        _shelfTree.ImageList = Theme.CreateTreeIcons(LogicalToDeviceUnits(16));
+        _shelfTree.Indent = DeviceUnits(18);
+        _shelfTree.ItemHeight = DeviceUnits(26);
+        _shelfTree.ImageList = Theme.CreateTreeIcons(DeviceUnits(16));
         _shelfTree.HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(_shelfTree);
         _shelfTree.NodeMouseClick += (_, e) =>
         {
@@ -1173,7 +1173,7 @@ internal sealed partial class MainForm
     private ReaderPane EnsureReader()
     {
         if (_reader != null) return _reader;
-        var pane = new ReaderPane { Dock = DockStyle.Fill };
+        var pane = DpiFit.Scaled(new ReaderPane { Dock = DockStyle.Fill }, DeviceDpi);
         _videoArea.Controls.Add(pane);
         pane.Loaded += OnReaderLoaded;
         pane.StateChanged += OnReaderState;

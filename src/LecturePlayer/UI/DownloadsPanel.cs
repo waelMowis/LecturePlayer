@@ -29,7 +29,7 @@ internal sealed class DownloadsPanel : Form
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
         Font = new Font("Segoe UI", 9.5f);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleMode = AutoScaleMode.None;   // DpiFit.Window في آخر البناء، وكل صف يحسب مقاسه
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(640, 460);
         MinimumSize = new Size(480, 300);
@@ -60,6 +60,7 @@ internal sealed class DownloadsPanel : Form
 
         Controls.Add(_list);
         Controls.Add(top);
+        DpiFit.Window(this);
         _main.DownloadListChanged += Rebuild;
         FormClosed += (_, _) => _main.DownloadListChanged -= Rebuild;
         Rebuild();
@@ -94,7 +95,9 @@ internal sealed class DownloadsPanel : Form
             _main = main;
             _job = job;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            Height = 82;
+            Height = LogicalToDeviceUnits(82);
+            _buttons.Width = LogicalToDeviceUnits(250);
+            _buttons.Padding = new Padding(0, LogicalToDeviceUnits(22), 0, 0);
             Margin = new Padding(0, 0, 0, 8);
             Padding = new Padding(0, 0, 0, 8);
             BackColor = Theme.Window;
@@ -120,7 +123,7 @@ internal sealed class DownloadsPanel : Form
             foreach (Control c in _buttons.Controls.Cast<Control>().ToList()) { _buttons.Controls.Remove(c); c.Dispose(); }
             void Btn(string text, Action click, PillStyle style = PillStyle.Ghost)
             {
-                var b = new PillButton(text, style) { Height = 28, Margin = new Padding(0, 0, 6, 0) };
+                var b = new PillButton(text, style) { Height = LogicalToDeviceUnits(28), Margin = new Padding(0, 0, 6, 0) };
                 b.Font = new Font("Segoe UI", 9f);
                 b.AutoSizeToText();
                 b.Click += (_, _) => click();
@@ -164,8 +167,8 @@ internal sealed class DownloadsPanel : Form
             string kind = _job.Spec.Kind switch { DownloadKind.Mp3 => $"MP3 {_job.Spec.Mp3Kbps}", DownloadKind.M4a => "M4A", _ => _job.Spec.MaxHeight > 0 ? $"MP4 {_job.Spec.MaxHeight}p" : "MP4" };
             using var bold = new Font("Segoe UI", 10f, FontStyle.Bold);
             using var small = new Font("Segoe UI", 8.8f);
-            TextRenderer.DrawText(g, _job.Spec.Title, bold, new Rectangle(left, 8, w - 80, 22), Theme.Text, flags);
-            TextRenderer.DrawText(g, kind, small, new Rectangle(left, 10, 76, 20), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, _job.Spec.Title, bold, new Rectangle(left, LogicalToDeviceUnits(8), w - LogicalToDeviceUnits(80), LogicalToDeviceUnits(22)), Theme.Text, flags);
+            TextRenderer.DrawText(g, kind, small, new Rectangle(left, LogicalToDeviceUnits(10), LogicalToDeviceUnits(76), LogicalToDeviceUnits(20)), Theme.Muted, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
 
             // سطر الحالة
             var p = _job.Progress;
@@ -193,7 +196,7 @@ internal sealed class DownloadsPanel : Form
                 case DownloadStatus.Paused: line = "متوقف — سيكمل من حيث توقف"; break;
                 default: line = "في الانتظار — نحو " + YtDlp.FormatSize(_job.Spec.EstimatedBytes); break;
             }
-            TextRenderer.DrawText(g, line, small, new Rectangle(left, 32, w, 18), color, flags);
+            TextRenderer.DrawText(g, line, small, new Rectangle(left, LogicalToDeviceUnits(32), w, LogicalToDeviceUnits(18)), color, flags);
 
             // شريط التقدم
             if (_job.Status is DownloadStatus.Running or DownloadStatus.Done or DownloadStatus.Paused)

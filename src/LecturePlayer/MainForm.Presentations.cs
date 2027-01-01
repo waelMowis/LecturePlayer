@@ -19,7 +19,7 @@ internal partial class MainForm
     private PresentationPane EnsurePresentationPane()
     {
         if (_presPane != null) return _presPane;
-        var p = new PresentationPane { Dock = DockStyle.Fill };
+        var p = DpiFit.Scaled(new PresentationPane { Dock = DockStyle.Fill }, DeviceDpi);
         _videoArea.Controls.Add(p);
         p.SlideChanged += OnPresentationSlide;
         p.Ended += () => BeginInvoke(() => EndPresentation(showHome: true));

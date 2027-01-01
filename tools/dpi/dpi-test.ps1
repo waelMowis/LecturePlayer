@@ -45,8 +45,17 @@ Start-Sleep 2
 Write-Host ('scale: ' + [Dpi]::SetScale($Scale))
 Start-Sleep 3
 $p = Start-Process -FilePath $Exe -ArgumentList '--layout-test' -PassThru -RedirectStandardOutput layout-out.txt -RedirectStandardError layout-err.txt
-$hung = -not $p.WaitForExit(240000)
-if ($hung) { $p.Kill(); Start-Sleep 2 }
+$hung = -not $p.WaitForExit(150000)
+if ($hung) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  $s = [Convert]::ToBase64String($ms.ToArray()); $n = 0
+  for ($i = 0; $i -lt $s.Length; $i += 3000) { Write-Host "SMOKESHOT hung-$Width.jpg $n $($s.Substring($i, [Math]::Min(3000, $s.Length - $i)))"; $n++ }
+  $p.Kill(); Start-Sleep 2
+}
 Get-Content layout-out.txt, layout-err.txt -Encoding utf8 -ErrorAction SilentlyContinue
 if ($hung) { throw 'layout test hung' }
 if ($p.ExitCode -ne 0) { throw "layout test failed (exit $($p.ExitCode))" }

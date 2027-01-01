@@ -49,6 +49,7 @@ internal sealed class PlatformCaptureForm : Form
         RightToLeftLayout = true;
         Controls.Add(Web);
         Controls.Add(_status);
+        DpiFit.Window(this);
         Status("ادخل بالبريد الإلكتروني وكلمة المرور، وافتح الدورة، واضغط على درسين من المنهج — ثم أغلق النافذة.");
         Shown += async (_, _) => await StartAsync();
         FormClosed += (_, _) => Save();

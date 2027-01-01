@@ -54,6 +54,7 @@ internal sealed partial class MainForm
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(980, 720);
+            DpiFit.KeepOnScreen(this);
             KeyPreview = true;
             HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
             KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { Close(); e.Handled = true; } };

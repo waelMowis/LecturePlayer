@@ -147,7 +147,7 @@ internal sealed partial class MainForm
         _bookmarkList.Dock = DockStyle.Top;
         _bookmarkList.Height = 112;
         _bookmarkList.DrawMode = DrawMode.OwnerDrawFixed;
-        _bookmarkList.ItemHeight = LogicalToDeviceUnits(24);
+        _bookmarkList.ItemHeight = DeviceUnits(24);
         _bookmarkList.IntegralHeight = false;
         _bookmarkList.BorderStyle = BorderStyle.None;
         _bookmarkList.BackColor = Theme.Panel;
@@ -231,12 +231,12 @@ internal sealed partial class MainForm
         _notesCollapsed = collapsed;
         if (_notesCollapsed)
         {
-            _notesExpandedHeight = _notesPanel.Height;
-            _notesPanel.Height = 28 + _notesPanel.Padding.Vertical;
+            _notesExpandedHeight = _buildingUi ? _notesPanel.Height : DeviceToLogicalUnits(_notesPanel.Height);
+            _notesPanel.Height = LogicalToDeviceUnits(28) + _notesPanel.Padding.Vertical;
         }
         else
         {
-            _notesPanel.Height = Math.Max(160, _notesExpandedHeight);
+            _notesPanel.Height = LogicalToDeviceUnits(Math.Max(160, _notesExpandedHeight));
         }
         _notesSplitter.Visible = !_notesCollapsed;
         _notesChevron.Text = _notesCollapsed ? Glyphs.Collapse : Glyphs.Expand;

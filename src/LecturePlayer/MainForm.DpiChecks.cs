@@ -123,6 +123,34 @@ internal sealed partial class MainForm
         OpenLastBoardOrNew();
         Pump(3000);
         Look("8-board");
+        // النوافذ: كلها داخل الشاشة (كان زر «حفظ» يخرج منها)
+        void Dialog(string name, Action open)
+        {
+            bool shot = false;
+            var t = new System.Windows.Forms.Timer { Interval = 1500 };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                foreach (var f in Application.OpenForms.Cast<Form>().Where(f => f != this && f.Visible && f.Width > 200).ToList())
+                {
+                    var wa = Screen.FromControl(this).WorkingArea;
+                    bool inside = f.Width <= wa.Width + 8 && f.Height <= wa.Height + 8;
+                    Console.WriteLine($"LAYOUT {tag} {name}: {(inside ? "OK" : "BROKEN")} {f.Size} in {wa.Size}");
+                    if (!inside) all.Add($"{name}: {f.Size} أكبر من الشاشة {wa.Size}");
+                    DpiShot(f, $"dpi{tag}-{name}");
+                    shot = true;
+                    f.Close();
+                }
+            };
+            t.Start();
+            open();
+            var until = DateTime.UtcNow.AddSeconds(6);
+            while (!shot && DateTime.UtcNow < until) Pump(50);
+            t.Dispose();
+        }
+        Dialog("9-settings", SettingsDialog);
+        Dialog("10-audio", ShowAudioFx);
+        Dialog("11-stats", ShowStats);
         return all;
     }
 }

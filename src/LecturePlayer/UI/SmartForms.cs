@@ -18,6 +18,7 @@ internal abstract class ToolWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(w, h);
         MinimumSize = new Size(Math.Min(w, 420), Math.Min(h, 300));
+        DpiFit.KeepOnScreen(this);
         Padding = new Padding(10, 8, 10, 4);
         KeyPreview = true;
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);

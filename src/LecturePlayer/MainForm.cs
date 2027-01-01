@@ -294,6 +294,7 @@ internal sealed partial class MainForm : Form
 
     private void BuildUi()
     {
+        _buildingUi = true;   // المقاسات بوحدات 100% حتى يكبّرها PerformLayout في الآخر
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -413,7 +414,7 @@ internal sealed partial class MainForm : Form
         _statusHost.Dock = DockStyle.Bottom;
         _statusHost.BackColor = Theme.Window;
         _statusHost.Padding = new Padding(6, 2, 6, 4);
-        _statusHost.Height = Math.Max(_status.PreferredSize.Height, LogicalToDeviceUnits(24)) + _statusCard.Padding.Vertical + _statusHost.Padding.Vertical;
+        _statusHost.Height = Math.Max(DeviceToLogicalUnits(_status.PreferredSize.Height), LogicalToDeviceUnits(24)) + _statusCard.Padding.Vertical + _statusHost.Padding.Vertical;
         _statusHost.Controls.Add(_statusCard);
         Controls.Add(_statusHost);
         // شريط القوائم كارت لوحده فوق، بنفس شكل باقي اللوحات
@@ -422,7 +423,7 @@ internal sealed partial class MainForm : Form
         _menuHost.Dock = DockStyle.Top;
         _menuHost.BackColor = Theme.Window;
         _menuHost.Padding = new Padding(6, 4, 6, 2);
-        _menuHost.Height = Math.Max(_menu.PreferredSize.Height, LogicalToDeviceUnits(26)) + _menuCard.Padding.Vertical + _menuHost.Padding.Vertical;
+        _menuHost.Height = Math.Max(DeviceToLogicalUnits(_menu.PreferredSize.Height), LogicalToDeviceUnits(26)) + _menuCard.Padding.Vertical + _menuHost.Padding.Vertical;
         _menuHost.Controls.Add(_menuCard);
         Controls.Add(_menuHost);
 
@@ -444,6 +445,8 @@ internal sealed partial class MainForm : Form
 
         ResumeLayout(false);
         PerformLayout();
+        _buildingUi = false;
+        _fitRail?.Invoke();
     }
 
     private void BuildWelcome()
@@ -537,6 +540,10 @@ internal sealed partial class MainForm : Form
         row.Controls.Add(_nowPlayingLabel);
         row.Controls.Add(right);
         row.Controls.Add(left);
+        (_barRow, _barLeft, _barRight) = (row, left, right);
+        row.Resize += (_, _) => FitControlBar();
+        row.VisibleChanged += (_, _) => FitControlBar();
+        foreach (var c in new Control[] { _btnBookmark, _btnTempWhere, _qualityChip }) { c.VisibleChanged += (_, _) => FitControlBar(); c.SizeChanged += (_, _) => FitControlBar(); }
 
         _controlBar.Controls.Add(row);
         _controlBar.Controls.Add(seekRow);
@@ -571,7 +578,7 @@ internal sealed partial class MainForm : Form
     /// <summary>ملء الشاشة والمشغل الصغير: من غير كروت ولا فراغات.</summary>
     private void SetChromeless(bool on)
     {
-        _workspace.Padding = on ? Padding.Empty : new Padding(6, 2, 0, 2);
+        _workspace.Padding = on ? Padding.Empty : new Padding(LogicalToDeviceUnits(6), LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(2));
         _videoCard.Flat = on;
         _controlCard.Flat = on;
         _controlGap.Visible = !on && _controlCard.Visible;
@@ -650,6 +657,17 @@ internal sealed partial class MainForm : Form
                 b.Invalidate();
             }
         }
+        // شاشة قصيرة (تكبير 200%): زرا الإعدادات والمساعدة يصغران أيضًا فلا يغطيان آخر الأزرار
+        _activity.Resize += (_, _) =>
+        {
+            bool shortRail = _activity.Height < LogicalToDeviceUnits(600);
+            bottom.Height = LogicalToDeviceUnits(shortRail ? 64 : 112);
+            foreach (var b in new[] { settings, help })
+            {
+                b.Height = LogicalToDeviceUnits(shortRail ? 30 : 52);
+                b.Caption = shortRail ? null : b == settings ? "الإعدادات" : "مساعدة";
+            }
+        };
         top.Resize += (_, _) => FitRail();
         top.VisibleChanged += (_, _) => FitRail();
         _fitRail = FitRail;
@@ -754,9 +772,9 @@ internal sealed partial class MainForm : Form
         _tree.ShowPlusMinus = true;
         _tree.ShowNodeToolTips = true;
         _tree.AllowDrop = true;
-        _tree.Indent = LogicalToDeviceUnits(18);
-        _tree.ItemHeight = LogicalToDeviceUnits(26);
-        _tree.ImageList = Theme.CreateTreeIcons(LogicalToDeviceUnits(16));
+        _tree.Indent = DeviceUnits(18);
+        _tree.ItemHeight = DeviceUnits(26);
+        _tree.ImageList = Theme.CreateTreeIcons(DeviceUnits(16));
         _tree.HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(_tree);
 
         BuildNotesPane();
@@ -1335,7 +1353,7 @@ internal sealed partial class MainForm : Form
             offer.Tick += (_, _) => { offer.Stop(); offer.Dispose(); OfferOlderLessonCopies(); };
             offer.Start();
         };
-        DpiChanged += (_, _) => BeginInvoke(new Action(ApplySidePanelWidth));
+        DpiChanged += (_, _) => BeginInvoke(new Action(() => { FitWindowToScreen(); ApplySidePanelWidth(); FitControlBar(); }));
 
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
         Resize += (_, _) => AdaptUiTimer(); // الرجوع من التصغير: الواجهة تصحى فورًا
@@ -1418,6 +1436,7 @@ internal sealed partial class MainForm : Form
                 Bounds = rect;
             }
         }
+        FitWindowToScreen();
         if (_settings.Maximized) WindowState = FormWindowState.Maximized;
     }
 

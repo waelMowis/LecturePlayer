@@ -61,6 +61,7 @@ internal sealed class StatsForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(860, 800);
         MinimumSize = new Size(720, 600);
+        DpiFit.KeepOnScreen(this);
         Padding = new Padding(10, 8, 10, 6);
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
         if (Theme.AppIcon is { } icon) Icon = icon;

@@ -169,7 +169,7 @@ internal sealed partial class MainForm
             _miniMode = false;
             UpdateTabStripVisible();
             SuspendLayout();
-            MinimumSize = new Size(900, 560);
+            MinimumSize = NormalMinimumSize(_preMiniBounds);
             Bounds = _preMiniBounds;
             WindowState = _preMiniState;
             TopMost = _preMiniTopMost || _settings.AlwaysOnTop;
@@ -226,6 +226,7 @@ internal sealed partial class MainForm
         _speedLabel.Visible = _speedCombo.Visible = _volumeBar.Visible = !mini;
         _btnPlaylist.Visible = _btnStop.Visible = _btnRepeat.Visible = _btnFx.Visible = !mini;
         UpdateBookmarkButton();
+        FitControlBar();
         _btnMini.Active = mini;
         _btnMini.Text = mini ? Glyphs.FullScreen : Glyphs.MiniPlayer;
         SetTip(_btnMini, mini ? "رجوع للمشغل الكامل (P أو Esc أو نقر مزدوج)" : "المشغل الصغير (P)");

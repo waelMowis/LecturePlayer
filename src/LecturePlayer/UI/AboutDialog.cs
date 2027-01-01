@@ -66,7 +66,7 @@ internal static class AboutDialog
                 Margin = new Padding(0, top, 0, 0),
                 UseMnemonic = false
             };
-            l.Height = TextRenderer.MeasureText(text, l.Font).Height + 4;
+            l.Height = DpiFit.Units(TextRenderer.MeasureText(text, l.Font).Height) + 4;
             body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             body.Controls.Add(l);
             return l;

@@ -188,11 +188,11 @@ internal sealed class IbadaView : Panel
         public PrayerCard(string name, bool markable)
         {
             BackColor = Theme.Panel; Margin = new Padding(6); Padding = new Padding(10);
-            _name.Text = name; _name.Dock = DockStyle.Top; _name.Height = 36; _name.Font = new Font("Segoe UI", 15f); _name.TextAlign = ContentAlignment.MiddleCenter;
-            _time.Dock = DockStyle.Top; _time.Height = 56; _time.Font = new Font("Segoe UI", 24f, FontStyle.Bold); _time.TextAlign = ContentAlignment.MiddleCenter; _time.RightToLeft = RightToLeft.No;
-            _state.Dock = DockStyle.Top; _state.Height = 28; _state.ForeColor = Theme.Muted; _state.TextAlign = ContentAlignment.MiddleCenter;
-            var host = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Panel };
-            _mark.Anchor = AnchorStyles.None; _mark.Height = 36;
+            _name.Text = name; _name.Dock = DockStyle.Top; _name.Height = LogicalToDeviceUnits(36); _name.Font = new Font("Segoe UI", 15f); _name.TextAlign = ContentAlignment.MiddleCenter;
+            _time.Dock = DockStyle.Top; _time.Height = LogicalToDeviceUnits(56); _time.Font = new Font("Segoe UI", 24f, FontStyle.Bold); _time.TextAlign = ContentAlignment.MiddleCenter; _time.RightToLeft = RightToLeft.No;
+            _state.Dock = DockStyle.Top; _state.Height = LogicalToDeviceUnits(28); _state.ForeColor = Theme.Muted; _state.TextAlign = ContentAlignment.MiddleCenter;
+            var host = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(48), BackColor = Theme.Panel };
+            _mark.Anchor = AnchorStyles.None; _mark.Height = LogicalToDeviceUnits(36);
             host.Controls.Add(_mark);
             host.Resize += (_, _) => _mark.Location = new Point((host.Width - _mark.Width) / 2, 6);
             _mark.Visible = markable;
@@ -229,15 +229,15 @@ internal sealed class IbadaView : Panel
         }
 
         var info = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(96), BackColor = Theme.Window, Padding = new Padding(6, 12, 6, 0) };
-        _qibla.Dock = DockStyle.Top; _qibla.Height = 28; _qibla.TextAlign = ContentAlignment.MiddleRight; _qibla.Font = new Font("Segoe UI", 11f);
-        _method.Dock = DockStyle.Top; _method.Height = 24; _method.TextAlign = ContentAlignment.MiddleRight; _method.ForeColor = Theme.Muted;
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft, BackColor = Theme.Window };
+        _qibla.Dock = DockStyle.Top; _qibla.Height = LogicalToDeviceUnits(28); _qibla.TextAlign = ContentAlignment.MiddleRight; _qibla.Font = new Font("Segoe UI", 11f);
+        _method.Dock = DockStyle.Top; _method.Height = LogicalToDeviceUnits(24); _method.TextAlign = ContentAlignment.MiddleRight; _method.ForeColor = Theme.Muted;
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(44), FlowDirection = FlowDirection.RightToLeft, BackColor = Theme.Window };
         buttons.Controls.Add(_changeCity); buttons.Controls.Add(_prefs);
         info.Controls.Add(buttons); info.Controls.Add(_method); info.Controls.Add(_qibla);
         _changeCity.Click += (_, _) => ChangeCityRequested?.Invoke();
         _prefs.Click += (_, _) => PrefsRequested?.Invoke();
 
-        var adhkar = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(64), BackColor = Theme.Panel, Padding = new Padding(16, 10, 16, 10), Margin = new Padding(6) };
+        var adhkar = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(64), BackColor = Theme.Panel, Padding = new Padding(LogicalToDeviceUnits(16), LogicalToDeviceUnits(10), LogicalToDeviceUnits(16), LogicalToDeviceUnits(10)), Margin = new Padding(6) };
         _adhkarLine.Dock = DockStyle.Fill; _adhkarLine.TextAlign = ContentAlignment.MiddleRight; _adhkarLine.Font = new Font("Segoe UI", 11.5f);
         var ab = new FlowLayoutPanel { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(330), FlowDirection = FlowDirection.LeftToRight, BackColor = Theme.Panel };
         ab.Controls.Add(_morningBtn); ab.Controls.Add(_eveningBtn);
@@ -245,7 +245,7 @@ internal sealed class IbadaView : Panel
         _eveningBtn.Click += (_, _) => AdhkarRequested?.Invoke(AdhkarBook.Evening);
         adhkar.Controls.Add(_adhkarLine); adhkar.Controls.Add(ab);
 
-        var gap = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Theme.Window };
+        var gap = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(12), BackColor = Theme.Window };
         page.Controls.Add(info); page.Controls.Add(adhkar); page.Controls.Add(gap); page.Controls.Add(grid);
         return page;
     }
