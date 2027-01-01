@@ -59,6 +59,7 @@ internal sealed class ClasseraForm : Form
         bar.Controls.Add(_import);
         Controls.Add(Web);
         Controls.Add(bar);
+        DpiFit.Window(this);
         Status(_refreshLecture != null ? "جارٍ فتح الدورة…" : "سجّل الدخول بحسابك، ثم افتح الدورة من «رحلتي التعليمية» واضغط «استورد هذه الدورة».");
         Shown += async (_, _) => await StartAsync();
     }

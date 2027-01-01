@@ -66,6 +66,14 @@ internal sealed class IbadaView : Panel
         VisibleChanged += (_, _) => { if (Visible) { _timer.Start(); Tick(); } else _timer.Stop(); };
         Disposed += (_, _) => _timer.Dispose();
         ShowPage("prayer");
+        // مساحة ضيقة (شاشة مكبَّرة والمكتبة ظاهرة): الأقسام أضيق والمواقيت صفّان
+        Resize += (_, _) =>
+        {
+            int w = LogicalToDeviceUnits(Width < LogicalToDeviceUnits(700) ? 140 : 200);
+            if (_nav.Width == w) return;
+            _nav.Width = w;
+            foreach (var p in _pages.Values) p.Button.Width = w - _nav.Padding.Horizontal;
+        };
     }
 
     // =====================================================================
@@ -185,17 +193,27 @@ internal sealed class IbadaView : Panel
         public string MarkText => _mark.Visible ? _mark.Text : "";
         public bool MarkEnabled => _mark.Visible && _mark.Enabled;
         public event Action<Control>? MarkClicked;
+        private bool _tight;
         public PrayerCard(string name, bool markable)
         {
             BackColor = Theme.Panel; Margin = new Padding(6); Padding = new Padding(10);
-            _name.Text = name; _name.Dock = DockStyle.Top; _name.Height = 36; _name.Font = new Font("Segoe UI", 15f); _name.TextAlign = ContentAlignment.MiddleCenter;
-            _time.Dock = DockStyle.Top; _time.Height = 56; _time.Font = new Font("Segoe UI", 24f, FontStyle.Bold); _time.TextAlign = ContentAlignment.MiddleCenter; _time.RightToLeft = RightToLeft.No;
-            _state.Dock = DockStyle.Top; _state.Height = 28; _state.ForeColor = Theme.Muted; _state.TextAlign = ContentAlignment.MiddleCenter;
-            var host = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Panel };
-            _mark.Anchor = AnchorStyles.None; _mark.Height = 36;
+            _name.Text = name; _name.Dock = DockStyle.Top; _name.Height = LogicalToDeviceUnits(36); _name.Font = new Font("Segoe UI", 15f); _name.TextAlign = ContentAlignment.MiddleCenter;
+            _time.Dock = DockStyle.Top; _time.Height = LogicalToDeviceUnits(56); _time.Font = new Font("Segoe UI", 24f, FontStyle.Bold); _time.TextAlign = ContentAlignment.MiddleCenter; _time.RightToLeft = RightToLeft.No;
+            _state.Dock = DockStyle.Top; _state.Height = LogicalToDeviceUnits(28); _state.ForeColor = Theme.Muted; _state.TextAlign = ContentAlignment.MiddleCenter;
+            var host = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(48), BackColor = Theme.Panel };
+            _mark.Anchor = AnchorStyles.None; _mark.Height = LogicalToDeviceUnits(36);
             host.Controls.Add(_mark);
             host.Resize += (_, _) => _mark.Location = new Point((host.Width - _mark.Width) / 2, 6);
             _mark.Visible = markable;
+            // ستة كروت في مساحة ضيقة (شاشة مكبَّرة والمكتبة ظاهرة): خط أصغر بدل وقت مقصوص
+            Resize += (_, _) =>
+            {
+                bool tight = Width < LogicalToDeviceUnits(118);
+                if (tight == _tight) return;
+                _tight = tight;
+                _name.Font = new Font("Segoe UI", tight ? 10.5f : 15f);
+                _time.Font = new Font("Segoe UI", tight ? 14f : 24f, FontStyle.Bold);
+            };
             _mark.Click += (_, _) => MarkClicked?.Invoke(_mark);
             Controls.Add(host); Controls.Add(_state); Controls.Add(_time); Controls.Add(_name);
         }
@@ -217,6 +235,8 @@ internal sealed class IbadaView : Panel
     private Control BuildPrayerPage()
     {
         var page = new Panel { BackColor = Theme.Window, AutoScroll = true };
+        page.HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(page);
+        foreach (var b in new[] { _changeCity, _prefs, _morningBtn, _eveningBtn }) b.Height = LogicalToDeviceUnits(32);
         var grid = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(240), ColumnCount = 6, RowCount = 1, BackColor = Theme.Window, RightToLeft = RightToLeft.Yes };
         for (int i = 0; i < 6; i++)
         {
@@ -228,16 +248,16 @@ internal sealed class IbadaView : Panel
             grid.Controls.Add(card, i, 0);
         }
 
-        var info = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(96), BackColor = Theme.Window, Padding = new Padding(6, 12, 6, 0) };
-        _qibla.Dock = DockStyle.Top; _qibla.Height = 28; _qibla.TextAlign = ContentAlignment.MiddleRight; _qibla.Font = new Font("Segoe UI", 11f);
-        _method.Dock = DockStyle.Top; _method.Height = 24; _method.TextAlign = ContentAlignment.MiddleRight; _method.ForeColor = Theme.Muted;
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, FlowDirection = FlowDirection.RightToLeft, BackColor = Theme.Window };
+        var info = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(112), BackColor = Theme.Window, Padding = new Padding(6, 12, 6, 0) };
+        _qibla.Dock = DockStyle.Top; _qibla.Height = LogicalToDeviceUnits(28); _qibla.TextAlign = ContentAlignment.MiddleRight; _qibla.Font = new Font("Segoe UI", 11f);
+        _method.Dock = DockStyle.Top; _method.Height = LogicalToDeviceUnits(24); _method.TextAlign = ContentAlignment.MiddleRight; _method.ForeColor = Theme.Muted;
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(44), FlowDirection = FlowDirection.RightToLeft, BackColor = Theme.Window };
         buttons.Controls.Add(_changeCity); buttons.Controls.Add(_prefs);
         info.Controls.Add(buttons); info.Controls.Add(_method); info.Controls.Add(_qibla);
         _changeCity.Click += (_, _) => ChangeCityRequested?.Invoke();
         _prefs.Click += (_, _) => PrefsRequested?.Invoke();
 
-        var adhkar = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(64), BackColor = Theme.Panel, Padding = new Padding(16, 10, 16, 10), Margin = new Padding(6) };
+        var adhkar = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(64), BackColor = Theme.Panel, Padding = new Padding(LogicalToDeviceUnits(16), LogicalToDeviceUnits(10), LogicalToDeviceUnits(16), LogicalToDeviceUnits(10)), Margin = new Padding(6) };
         _adhkarLine.Dock = DockStyle.Fill; _adhkarLine.TextAlign = ContentAlignment.MiddleRight; _adhkarLine.Font = new Font("Segoe UI", 11.5f);
         var ab = new FlowLayoutPanel { Dock = DockStyle.Left, Width = LogicalToDeviceUnits(330), FlowDirection = FlowDirection.LeftToRight, BackColor = Theme.Panel };
         ab.Controls.Add(_morningBtn); ab.Controls.Add(_eveningBtn);
@@ -245,7 +265,27 @@ internal sealed class IbadaView : Panel
         _eveningBtn.Click += (_, _) => AdhkarRequested?.Invoke(AdhkarBook.Evening);
         adhkar.Controls.Add(_adhkarLine); adhkar.Controls.Add(ab);
 
-        var gap = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Theme.Window };
+        var gap = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(12), BackColor = Theme.Window };
+        int shown = 6;
+        page.Resize += (_, _) =>
+        {
+            int cols = page.ClientSize.Width < LogicalToDeviceUnits(500) ? 3 : 6;
+            if (cols == shown) return;
+            shown = cols;
+            page.SuspendLayout(); grid.SuspendLayout();
+            grid.ColumnStyles.Clear(); grid.RowStyles.Clear();
+            for (int i = 0; i < 6; i++) grid.SetCellPosition(_cards[i], new TableLayoutPanelCellPosition(i % cols, i / cols));
+            grid.ColumnCount = cols; grid.RowCount = 6 / cols;
+            for (int i = 0; i < cols; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / cols));
+            for (int i = 0; i < grid.RowCount; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / grid.RowCount));
+            grid.Height = LogicalToDeviceUnits(cols == 3 ? 420 : 240);
+            ab.Dock = cols == 3 ? DockStyle.Bottom : DockStyle.Left;
+            ab.Height = LogicalToDeviceUnits(42); ab.Width = LogicalToDeviceUnits(330);
+            adhkar.Height = LogicalToDeviceUnits(cols == 3 ? 112 : 64);
+            _qibla.Height = LogicalToDeviceUnits(cols == 3 ? 50 : 28);
+            info.Height = LogicalToDeviceUnits(cols == 3 ? 134 : 112);
+            grid.ResumeLayout(); page.ResumeLayout();
+        };
         page.Controls.Add(info); page.Controls.Add(adhkar); page.Controls.Add(gap); page.Controls.Add(grid);
         return page;
     }

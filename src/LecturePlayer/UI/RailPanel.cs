@@ -45,6 +45,12 @@ internal sealed class RailPanel : Panel
         if (count == 0) return;
         int top = Px(6), gap = Px(10);
         int h = Math.Clamp((ClientSize.Height - top - Px(4) - gap * Math.Max(0, groups - 1)) / count, Px(36), Px(52));
+        // أقصر من ذلك (تكبير 200% على شاشة 1080): الفراغ بين المجموعات والأزرار أصغر حتى لا يختفي آخرها تحت الإعدادات
+        if (h * count + top + Px(4) + gap * Math.Max(0, groups - 1) > ClientSize.Height)
+        {
+            top = Px(3); gap = Px(5);
+            h = Math.Clamp((ClientSize.Height - top - Px(2) - gap * Math.Max(0, groups - 1)) / count, Px(22), Px(36));
+        }
         ButtonHeight = h;
         var frames = new Rectangle[_groups.Count];
         int y = top;

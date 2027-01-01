@@ -49,7 +49,7 @@ internal sealed partial class MainForm
     private UdemyPane EnsureUdemyPane()
     {
         if (_udemyPane != null) return _udemyPane;
-        var pane = new UdemyPane { Dock = DockStyle.Fill };
+        var pane = DpiFit.Scaled(new UdemyPane { Dock = DockStyle.Fill }, DeviceDpi);
         _videoArea.Controls.Add(pane);
         pane.KeyForwarded += ForwardPageKey;
         pane.WatchResponses(Classera.IsApi);

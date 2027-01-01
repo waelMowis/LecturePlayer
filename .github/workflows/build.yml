@@ -227,6 +227,14 @@ jobs:
           Must (-not (Test-Path "$dir\arduino\arduino-cli.exe")) 'إلغاء التثبيت شال الأدوات'
           Must (Test-Path "$dir\Data\مكتبتي.lpl") 'إلغاء التثبيت ساب بيانات المستخدم'
 
+      - name: رص الواجهة على شاشة مكبَّرة (175% ثم شاشة صغيرة 125%)
+        # يغيّر تكبير ويندوز فعلًا على جهاز الفحص: لا لوحة فوق أخرى، ولا زر مخفي، ولا نافذة أكبر من الشاشة
+        if: ${{ !cancelled() && hashFiles('smoke/LecturePlayer.exe') != '' }}
+        shell: pwsh
+        run: |
+          ./tools/dpi/dpi-test.ps1 -Scale 175 -Width 1920 -Height 1080
+          ./tools/dpi/dpi-test.ps1 -Scale 125 -Width 1024 -Height 768
+
       - name: صور الفحص (للمراجعة)
         if: always()
         uses: actions/upload-artifact@v4

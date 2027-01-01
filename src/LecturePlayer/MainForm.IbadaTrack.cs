@@ -79,6 +79,7 @@ internal sealed partial class MainForm
             SaveIbadaLog, Storage.DeviceName,
             () => Account == null ? "السجل على هذا الجهاز فقط. ادخل بحساب Google ليتزامن مع أجهزتك." : "السجل في حسابك، ويتزامن مع كل أجهزتك ✓",
             () => AskIbadaNumber(this)));
+        DpiFit.Scaled(page, DeviceDpi);   // مقاساتها كلها بوحدات 100%
         _trackPage = page;
         AddIbadaQuranPage(f);   // ترتيب الأقسام: المواقيت، الأذكار، المسبحة، المصحف، متابعتي
         f.AddPage("track", "✅", "متابعتي", page, page.ShowToday);

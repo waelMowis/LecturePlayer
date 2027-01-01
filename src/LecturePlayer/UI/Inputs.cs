@@ -49,6 +49,12 @@ internal abstract class InputFrame : Control
 
     protected virtual void PaintContent(Graphics g) { }
 
+    /// <summary>ما بداخل الخانة يُرص في OnLayout على مقاسها النهائي، فلا يُكبَّر مرة أخرى مع النافذة.</summary>
+    protected override bool ScaleChildren => false;
+
+    /// <summary>أثناء تكبير النافذة يكون الرص موقوفًا: نرص هنا فلا يبقى النص في مكانه القديم.</summary>
+    protected override void OnResize(EventArgs e) { base.OnResize(e); OnLayout(new LayoutEventArgs(this, nameof(Bounds))); }
+
     protected static TextBox InnerTextBox() => new()
     {
         BorderStyle = BorderStyle.None, BackColor = Theme.Input, ForeColor = Theme.Text, Font = new Font("Segoe UI", 9.75f)
@@ -58,6 +64,7 @@ internal abstract class InputFrame : Control
     protected void CenterVertically(Control inner, int left, int right)
     {
         int h = inner.PreferredSize.Height;
+        (left, right) = (LogicalToDeviceUnits(left), LogicalToDeviceUnits(right));
         inner.SetBounds(left, Math.Max(1, (Height - h) / 2), Math.Max(10, Width - left - right), h);
     }
 }
@@ -90,9 +97,9 @@ internal class StepBox : InputFrame
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
-        int bh = Math.Min(26, Height - 6), y = (Height - bh) / 2;
-        _minus.SetBounds(3, y, 28, bh);           // − على الشمال
-        _plus.SetBounds(Width - 31, y, 28, bh);   // + على اليمين
+        int bh = Math.Min(LogicalToDeviceUnits(26), Height - 6), y = (Height - bh) / 2, bw = LogicalToDeviceUnits(28);
+        _minus.SetBounds(3, y, bw, bh);           // − على الشمال
+        _plus.SetBounds(Width - bw - 3, y, bw, bh);   // + على اليمين
         CenterVertically(Box, 34, 34);
     }
 
@@ -233,7 +240,7 @@ internal sealed class ToggleSwitch : Control
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Parent?.BackColor ?? Theme.Panel);
-        const int tw = 40, th = 22;
+        int tw = LogicalToDeviceUnits(40), th = LogicalToDeviceUnits(22);
         // المفتاح على اليمين (عربي) والنص على شماله
         var track = new RectangleF(Width - tw - 2, (Height - th) / 2f, tw, th);
         Color on = Enabled ? Theme.Accent : Theme.Border;
@@ -312,13 +319,13 @@ internal sealed class SelectBox : InputFrame
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.X < 30) Open();
+        if (e.X < LogicalToDeviceUnits(30)) Open();
     }
 
     protected override void PaintContent(Graphics g)
     {
         // سهم ▾ على الشمال
-        float cx = 16, cy = Height / 2f, s = 3.5f;
+        float k = DeviceDpi / 96f, cx = 16 * k, cy = Height / 2f, s = 3.5f * k;
         using var pen = new Pen(Enabled ? Theme.Text : Theme.Muted, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
         g.DrawLines(pen, new[] { new PointF(cx - s, cy - s / 2), new PointF(cx, cy + s / 2), new PointF(cx + s, cy - s / 2) });
     }

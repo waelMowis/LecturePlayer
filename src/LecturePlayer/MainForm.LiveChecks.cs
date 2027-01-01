@@ -40,7 +40,7 @@ internal sealed partial class MainForm
         Check(presets.All(p => p.Id.StartsWith("preset:", StringComparison.Ordinal) && p.Kind == LiveKind.Tv && NeedsResolver(p)
             && Uri.TryCreate(p.Url, UriKind.Absolute, out var pu) && pu.Host == "www.youtube.com"), "presets are official YouTube pages");
         Check(presets.Any(p => p.Group!.StartsWith("رياضة")) && presets.Count(p => p.Group!.StartsWith("أخبار")) >= 8, "sports and news presets");
-        Check(_activityLive.Caption == "بث", "live button in the side bar");
+        Check((_activityLive.Caption ?? _railCaptions.GetValueOrDefault(_activityLive)) == "بث", "live button in the side bar");
         Console.WriteLine("SMOKE live: ok");
     }
 }

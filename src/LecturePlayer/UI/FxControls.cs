@@ -71,14 +71,16 @@ internal sealed class FxFader : Control
         if (_value != old) { ValueChanged?.Invoke(this); }
     }
 
+    private int P(int v) => LogicalToDeviceUnits(v);
+
     private Rectangle Track
     {
         get
         {
-            if (Vertical) return new Rectangle(Width / 2 - 3, 20, 6, Math.Max(10, Height - 42));
-            int captionW = string.IsNullOrEmpty(Caption) ? 0 : Math.Min(150, Width / 3);
-            int valueW = 56;
-            return new Rectangle(valueW + 6, Height / 2 - 3, Math.Max(10, Width - captionW - valueW - 18), 6);
+            if (Vertical) return new Rectangle(Width / 2 - P(3), P(20), P(6), Math.Max(10, Height - P(42)));
+            int captionW = string.IsNullOrEmpty(Caption) ? 0 : Math.Min(P(150), Width / 3);
+            int valueW = P(56);
+            return new Rectangle(valueW + P(6), Height / 2 - P(3), Math.Max(10, Width - captionW - valueW - P(18)), P(6));
         }
     }
 
@@ -165,10 +167,10 @@ internal sealed class FxFader : Control
             var r = new RectangleF(t.Left, Math.Min(y, my), t.Width, Math.Abs(my - y));
             if (r.Height > 0.5f) Modern.FillRound(g, fill, r, 3);
             if (Mark != null) using (var p = new Pen(Theme.Muted)) g.DrawLine(p, t.Left - 5, my, t.Right + 4, my);
-            var knob = new RectangleF(Width / 2f - 9, y - 5, 18, 10);
+            var knob = new RectangleF(Width / 2f - P(9), y - P(5), P(18), P(10));
             Modern.FillRound(g, Focused ? Theme.Text : Theme.Muted, knob, 4);
-            TextRenderer.DrawText(g, Caption, Font, new Rectangle(0, 0, Width, 18), Theme.Muted, text);
-            TextRenderer.DrawText(g, Format(_value), Font, new Rectangle(0, Height - 20, Width, 18), Enabled ? Theme.Text : Theme.Muted, text);
+            TextRenderer.DrawText(g, Caption, Font, new Rectangle(0, 0, Width, P(18)), Theme.Muted, text);
+            TextRenderer.DrawText(g, Format(_value), Font, new Rectangle(0, Height - P(20), Width, P(18)), Enabled ? Theme.Text : Theme.Muted, text);
         }
         else
         {
@@ -176,7 +178,7 @@ internal sealed class FxFader : Control
             var r = new RectangleF(Math.Min(x, mx), t.Top, Math.Abs(mx - x), t.Height);
             if (r.Width > 0.5f) Modern.FillRound(g, fill, r, 3);
             if (Mark != null) using (var p = new Pen(Theme.Muted)) g.DrawLine(p, mx, t.Top - 5, mx, t.Bottom + 4);
-            var knob = new RectangleF(x - 5, Height / 2f - 9, 10, 18);
+            var knob = new RectangleF(x - P(5), Height / 2f - P(9), P(10), P(18));
             Modern.FillRound(g, Focused ? Theme.Text : Theme.Muted, knob, 4);
             int captionW = Width - t.Right - 10;
             TextRenderer.DrawText(g, Caption, Font, new Rectangle(t.Right + 8, 0, captionW, Height), Enabled ? Theme.Text : Theme.Muted,

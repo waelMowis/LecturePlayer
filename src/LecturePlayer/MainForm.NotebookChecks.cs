@@ -31,7 +31,7 @@ internal partial class MainForm
         var rects = DarkRenderer.MenuGroupRects(_menu);
         Check(rects.Count == 5, "group frames: " + rects.Count);
         foreach (var (r, h) in rects)
-            Check(r.Right == h.Bounds.Right && h.Bounds.Width >= LogicalToDeviceUnits(30) && r.Left >= 0, $"group «{h.Name}» frame {r} head {h.Bounds}");
+            Check(r.Right == h.Bounds.Right && h.Bounds.Width >= LogicalToDeviceUnits(MenuQuickCompact ? 26 : 30) && r.Left >= 0, $"group «{h.Name}» frame {r} head {h.Bounds}");
         for (int gi = 1; gi < rects.Count; gi++) Check(rects[gi].Rect.Right < rects[gi - 1].Rect.Left, "groups overlap / order right-to-left");
         var cut = _menu.Items.Cast<ToolStripItem>().Where(i => i.Available && i.Placement != ToolStripItemPlacement.Main).Select(i => i is MenuGroupHead h ? h.Name : i.Text).ToList();
         Check(cut.Count == 0, $"every menu fits in {_menu.Width}px: " + string.Join(" | ", cut) + " ⏎ " + string.Join(" ", _menu.Items.Cast<ToolStripItem>()
@@ -98,7 +98,7 @@ internal partial class MainForm
         _notebookMenu.HideDropDown();
         ShowNotebookActivityMenu(_activityNotebook);
         Until(() => false, 200);
-        Check(_activityNotebook.Caption == "دفاتر" && LastNotebookMenu is { Visible: true } lnm && lnm.Items.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("دفتر جديد")), "rail notebook icon opens the same menu");
+        Check((_activityNotebook.Caption ?? _railCaptions.GetValueOrDefault(_activityNotebook)) == "دفاتر" && LastNotebookMenu is { Visible: true } lnm && lnm.Items.OfType<ToolStripMenuItem>().Any(i => i.Text!.Contains("دفتر جديد")), "rail notebook icon opens the same menu");
         LastNotebookMenu?.Close();
         var toolsTop = _menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "الأدوات");
         Check(!All(toolsTop.DropDownItems).Any(i => (i.Text ?? "").Contains("PowerPoint") || (i.Text ?? "").Contains("معمل الكود") || (i.Text ?? "").Contains("الجلسات والحصص")),

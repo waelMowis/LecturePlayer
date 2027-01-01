@@ -41,7 +41,7 @@ internal sealed partial class MainForm
             Check(AudioRecorder.Peak(new NAudio.Wave.WaveFormat(48000, 16, 2), new byte[8], 8) == 0, "silence = 0");
 
             // زراير الشريط الجانبي: سبورة (قايمة) وتسجيل
-            Check(_activityBoard.Caption == "سبورة", "rail board button (recording lives in «السبورة»)");
+            Check((_activityBoard.Caption ?? _railCaptions.GetValueOrDefault(_activityBoard)) == "سبورة", "rail board button (recording lives in «السبورة»)");
             ShowBoardActivityMenu(_activityBoard);
             Pump(300);
             var bm = LastBoardMenu!;

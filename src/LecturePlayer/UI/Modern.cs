@@ -256,7 +256,17 @@ internal class PillButton : Control, IButtonControl
     public void AutoSizeToText()
     {
         var size = TextRenderer.MeasureText(Text, Font);
-        Width = size.Width + 24;
+        Width = _textWidth = size.Width + LogicalToDeviceUnits(24);
+    }
+
+    private int _textWidth = -1;
+
+    /// <summary>العرض المحسوب من النص مقاسه مقاس الشاشة أصلًا: تكبير النافذة (125%، 200%…) لا يضاعفه مرة أخرى.</summary>
+    protected override void ScaleControl(SizeF factor, BoundsSpecified specified)
+    {
+        bool fromText = Width == _textWidth;
+        base.ScaleControl(factor, specified);
+        if (fromText && factor.Width != 1f) AutoSizeToText();
     }
 
     protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); AutoSizeToText(); Invalidate(); }
@@ -376,7 +386,14 @@ internal sealed class Card : Panel
     public bool Flat
     {
         get => _flat;
-        set { _flat = value; Padding = value ? Padding.Empty : Inset; Invalidate(); }
+        set
+        {
+            if (_flat == value) return;   // الحشو الأصلي يكبّره الويندوز مع النافذة
+            _flat = value;
+            int P(int v) => LogicalToDeviceUnits(v);
+            Padding = value ? Padding.Empty : new Padding(P(Inset.Left), P(Inset.Top), P(Inset.Right), P(Inset.Bottom));
+            Invalidate();
+        }
     }
 
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]

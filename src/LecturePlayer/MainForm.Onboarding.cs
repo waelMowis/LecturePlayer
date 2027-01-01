@@ -276,9 +276,10 @@ internal sealed partial class MainForm
         {
             Text = "تقرير العطل", StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false, ShowIcon = false,
             MinimizeBox = false, MaximizeBox = false, RightToLeft = RightToLeft.Yes, BackColor = Theme.Window, ForeColor = Theme.Text,
-            Font = new Font("Segoe UI", 10f), AutoScaleDimensions = new SizeF(96F, 96F), AutoScaleMode = AutoScaleMode.Dpi,
+            Font = new Font("Segoe UI", 10f),
             ClientSize = new Size(720, 480)
         };
+        DpiFit.OnOpen(f);
         f.HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(f);
         var note = new Label
         {

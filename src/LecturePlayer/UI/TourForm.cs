@@ -82,8 +82,7 @@ internal sealed class TourForm : Form
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
         Font = new Font("Segoe UI", 10f);
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        DpiFit.OnOpen(this);   // المقاسات بوحدات 100%
         ClientSize = new Size(640, 430);
         KeyPreview = true;
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
@@ -113,7 +112,7 @@ internal sealed class TourForm : Form
 
         PillButton Finish(string text, TourChoice choice, PillStyle style)
         {
-            var b = new PillButton(text, style) { Size = new Size(TextRenderer.MeasureText(text, Font).Width + 34, 34), Margin = new Padding(0, 0, 8, 0) };
+            var b = new PillButton(text, style) { Size = new Size(DpiFit.Units(TextRenderer.MeasureText(text, Font).Width) + 34, 34), Margin = new Padding(0, 0, 8, 0) };
             b.Click += (_, _) => { Choice = choice; Close(); };
             _finish.Controls.Add(b);
             return b;

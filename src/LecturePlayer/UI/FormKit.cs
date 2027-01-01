@@ -34,11 +34,10 @@ internal sealed class FormKit : IDisposable
             BackColor = Theme.Window,
             ForeColor = Theme.Text,
             Font = new Font("Segoe UI", 9.75f),
-            AutoScaleDimensions = new SizeF(96F, 96F),
-            AutoScaleMode = AutoScaleMode.Dpi,
             ClientSize = new Size(width, 100),
             KeyPreview = true
         };
+        DpiFit.OnOpen(Form);
         Form.HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(Form);
         Form.ShowIcon = false; // الحوارات من غير أيقونة في العنوان
         Form.SuspendLayout();
@@ -87,6 +86,7 @@ internal sealed class FormKit : IDisposable
     {
         const TextFormatFlags f = TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
         int W(string x) => TextRenderer.MeasureText(x, font, new Size(int.MaxValue, int.MaxValue), f).Width;
+        width = (int)(width * DpiFit.TextScale);   // العرض بوحدات 100% والنص يُقاس بمقاس الشاشة
         if (W(text) <= width) return text;
         int lo = 0, hi = text.Length;
         while (lo < hi)
@@ -144,7 +144,7 @@ internal sealed class FormKit : IDisposable
             Font = new Font("Segoe UI", 9f)
         };
         // لو النص طويل بيلف على أكتر من سطر
-        int needed = TextRenderer.MeasureText(text, l.Font, new Size(InnerWidth, 1000), TextFormatFlags.WordBreak | TextFormatFlags.RightToLeft).Height + 4;
+        int needed = DpiFit.Units(TextRenderer.MeasureText(text, l.Font, new Size((int)(InnerWidth * DpiFit.TextScale), 4000), TextFormatFlags.WordBreak | TextFormatFlags.RightToLeft).Height) + 4;
         height = Math.Max(height, needed);
         l.SetBounds(Left0, _y, InnerWidth, height);
         _container.Controls.Add(l);
@@ -204,7 +204,7 @@ internal sealed class FormKit : IDisposable
 
         int right = _width - Margin, y = 14;
         Ok = new PillButton(ok, PillStyle.Primary) { DialogResult = DialogResult.OK, Height = 34 };
-        Ok.Width = Math.Max(110, Ok.Width);
+        Ok.Width = Math.Max(110, DpiFit.Units(Ok.Width));
         Ok.Location = new Point(right - Ok.Width, y);
         _footer.Controls.Add(Ok);
         Form.AcceptButton = Ok;
@@ -212,7 +212,7 @@ internal sealed class FormKit : IDisposable
         if (cancel != null)
         {
             var c = new PillButton(cancel, PillStyle.Ghost) { DialogResult = DialogResult.Cancel, Height = 34 };
-            c.Width = Math.Max(90, c.Width);
+            c.Width = Math.Max(90, DpiFit.Units(c.Width));
             c.Location = new Point(right - c.Width, y);
             _footer.Controls.Add(c);
             Form.CancelButton = c;
@@ -222,6 +222,7 @@ internal sealed class FormKit : IDisposable
         foreach (var (text, click) in extra)
         {
             var b = new PillButton(text, PillStyle.Subtle) { Height = 34 };
+            b.Width = DpiFit.Units(b.Width);
             b.Location = new Point(left, y);
             b.Click += (_, _) => click();
             _footer.Controls.Add(b);
@@ -240,9 +241,19 @@ internal sealed class FormKit : IDisposable
     {
         CloseCard();
         int content = _outerY + Margin - CardGap;
-        int max = (int)(Screen.FromPoint(Cursor.Position).WorkingArea.Height * 0.85) - 40;
+        int max = (int)(Screen.FromPoint(Cursor.Position).WorkingArea.Height / DpiFit.TextScale * 0.85) - 40;   // بوحدات 100%: النافذة تُكبَّر بعدها، فكانت أطول من الشاشة وزر الحفظ خارجها
         Form.ClientSize = new Size(_width, Math.Min(content + _footer.Height, Math.Max(300, max)));
         Form.ResumeLayout(false);
+        // المحتوى مرصوص على عرض النافذة: تمرير رأسي فقط (كان شريط أفقي فارغ يظهر بعد التكبير)
+        Form.Shown += (_, _) =>
+        {
+            int wide = _scroll.Controls.Cast<Control>().Where(c => c.Visible).Select(c => c.Right).DefaultIfEmpty(0).Max();
+            if (wide > _scroll.ClientSize.Width) return;
+            _scroll.AutoScroll = false;
+            _scroll.HorizontalScroll.Maximum = 0;
+            _scroll.HorizontalScroll.Visible = false;
+            _scroll.AutoScroll = true;
+        };
     }
 
     public void Dispose() => Form.Dispose();

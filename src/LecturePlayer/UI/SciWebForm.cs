@@ -56,6 +56,7 @@ internal sealed class SciWebForm : Form
         bar.Controls.Add(_capture);
         Controls.Add(Web);
         Controls.Add(bar);
+        DpiFit.Window(this);
         Status("جارٍ فتح الصفحة…");
         Shown += async (_, _) => await StartAsync();
         FormClosed += (_, _) => { if (Current == this) Current = null; };

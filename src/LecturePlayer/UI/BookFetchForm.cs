@@ -46,6 +46,7 @@ internal sealed class BookFetchForm : Form
         top.Controls.Add(browser);
         Controls.Add(_web);
         Controls.Add(top);
+        DpiFit.Window(this);
         Shown += async (_, _) => await StartAsync();
     }
 

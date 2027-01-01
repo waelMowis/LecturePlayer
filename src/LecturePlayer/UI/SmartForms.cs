@@ -14,8 +14,7 @@ internal abstract class ToolWindow : Form
         RightToLeft = RightToLeft.Yes;
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        DpiFit.OnOpen(this);   // المقاسات بوحدات 100%
         ClientSize = new Size(w, h);
         MinimumSize = new Size(Math.Min(w, 420), Math.Min(h, 300));
         Padding = new Padding(10, 8, 10, 4);

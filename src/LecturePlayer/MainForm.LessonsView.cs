@@ -72,9 +72,9 @@ internal sealed partial class MainForm
         _lessonsTree.ShowRootLines = true;
         _lessonsTree.ShowPlusMinus = true;
         _lessonsTree.ShowNodeToolTips = true;
-        _lessonsTree.Indent = LogicalToDeviceUnits(18);
-        _lessonsTree.ItemHeight = LogicalToDeviceUnits(26);
-        _lessonsTree.ImageList = Theme.CreateTreeIcons(LogicalToDeviceUnits(16));
+        _lessonsTree.Indent = DeviceUnits(18);
+        _lessonsTree.ItemHeight = DeviceUnits(26);
+        _lessonsTree.ImageList = Theme.CreateTreeIcons(DeviceUnits(16));
         _lessonsTree.HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(_lessonsTree);
         var menu = new ContextMenuStrip { Renderer = new DarkRenderer(), RightToLeft = RightToLeft.Yes, ShowImageMargin = false };
         void ShowMenu(object? tag, Point at)

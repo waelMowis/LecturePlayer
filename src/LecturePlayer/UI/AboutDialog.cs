@@ -34,12 +34,11 @@ internal static class AboutDialog
             BackColor = Theme.Window,
             ForeColor = Theme.Text,
             Font = new Font("Segoe UI", 9.75f),
-            AutoScaleDimensions = new SizeF(96F, 96F),
-            AutoScaleMode = AutoScaleMode.Dpi,
             ClientSize = new Size(540, 440),
             Padding = new Padding(14, 14, 14, 0),
             KeyPreview = true
         };
+        DpiFit.OnOpen(form);
         form.HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(form);
 
         var card = new Card { Dock = DockStyle.Fill };
@@ -66,7 +65,7 @@ internal static class AboutDialog
                 Margin = new Padding(0, top, 0, 0),
                 UseMnemonic = false
             };
-            l.Height = TextRenderer.MeasureText(text, l.Font).Height + 4;
+            l.Height = DpiFit.Units(TextRenderer.MeasureText(text, l.Font).Height) + 4;
             body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             body.Controls.Add(l);
             return l;

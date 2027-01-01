@@ -333,6 +333,7 @@ internal sealed partial class MainForm
             Text = "تسجيل الدخول بحساب Google", RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(720, 440), BackColor = Theme.Back, ForeColor = Theme.Text,
         };
+        DpiFit.OnOpen(form);
         var title = new Label { Dock = DockStyle.Top, Height = 52, Padding = new Padding(20, 16, 20, 0), Font = new Font(Font.FontFamily, 14f, FontStyle.Bold), Text = "سجّل الدخول من هاتفك" };
 
         var qr = new PictureBox { Size = new Size(260, 260), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White, Image = QrImage(dc.VerificationUrl, 8), Margin = new Padding(20, 8, 20, 0) };
