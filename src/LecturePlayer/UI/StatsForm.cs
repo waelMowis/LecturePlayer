@@ -57,11 +57,9 @@ internal sealed class StatsForm : Form
         RightToLeft = RightToLeft.Yes;
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        DpiFit.OnOpen(this);   // المقاسات بوحدات 100%
         ClientSize = new Size(860, 800);
         MinimumSize = new Size(720, 600);
-        DpiFit.KeepOnScreen(this);
         Padding = new Padding(10, 8, 10, 6);
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
         if (Theme.AppIcon is { } icon) Icon = icon;

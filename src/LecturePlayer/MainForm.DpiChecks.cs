@@ -20,7 +20,7 @@ internal sealed partial class MainForm
         {
             if (c.Visible && Math.Abs(height - want) > 3) bad.Add($"{what}: {height} بدل {want} (بوحدات 100%)");
         }
-        Near(_activityHost, "عرض الشريط الجانبي", L(_activityHost.Width), 64 + _activityHostPad);
+        Near(_activityHost, "عرض الشريط الجانبي", L(_activityHost.Width), 84);
         if (_menuHost.Visible && L(_menuHost.Height) > 48) bad.Add($"شريط القوائم ارتفاعه {L(_menuHost.Height)}");
         if (_statusHost.Visible && L(_statusHost.Height) > 44) bad.Add($"شريط الحالة ارتفاعه {L(_statusHost.Height)}");
         if (_activityHost.Visible && _rail.Buttons.Where(b => b.Visible).Select(b => b.Bottom).DefaultIfEmpty(0).Max() > _rail.ClientSize.Height + 2) bad.Add("أزرار من الشريط الجانبي مخفية تحت الإعدادات");
@@ -54,7 +54,6 @@ internal sealed partial class MainForm
         return bad;
     }
 
-    private const int _activityHostPad = 12;
 
     private static void DpiShot(Control c, string name)
     {
@@ -123,9 +122,6 @@ internal sealed partial class MainForm
         ShowIbada();
         Look("7-ibada");
         HideIbadaView();
-        OpenLastBoardOrNew();
-        Pump(3000);
-        Look("8-board");
         // النوافذ: كلها داخل الشاشة (كان زر «حفظ» يخرج منها)
         void Dialog(string name, Action open)
         {
@@ -151,6 +147,11 @@ internal sealed partial class MainForm
             while (!shot && DateTime.UtcNow < until) Pump(50);
             t.Dispose();
         }
+        Dialog("8-new-board", () => NewBoardDialog());
+        SmokeBoardChoice = ("سبورة الفحص", 0, 0, 0);
+        try { NewBoardDialog(); } finally { SmokeBoardChoice = null; }
+        Pump(4000);
+        Look("8-board");
         Dialog("9-settings", SettingsDialog);
         Dialog("10-audio", ShowAudioFx);
         Dialog("11-stats", ShowStats);

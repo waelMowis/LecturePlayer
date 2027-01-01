@@ -227,6 +227,7 @@ internal sealed partial class MainForm
         _btnPlaylist.Visible = _btnStop.Visible = _btnRepeat.Visible = _btnFx.Visible = !mini;
         UpdateBookmarkButton();
         FitControlBar();
+        if (mini) _btnMini.Visible = true;
         _btnMini.Active = mini;
         _btnMini.Text = mini ? Glyphs.FullScreen : Glyphs.MiniPlayer;
         SetTip(_btnMini, mini ? "رجوع للمشغل الكامل (P أو Esc أو نقر مزدوج)" : "المشغل الصغير (P)");
@@ -247,7 +248,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>زرار «علامة هنا» بيظهر بس مع فيديو عادي (مش بث مباشر، ومش في المشغل الصغير).</summary>
-    private void UpdateBookmarkButton() { _btnBookmark.Visible = !_miniMode && _currentLive == null; UpdateTempWhere(); }
+    private void UpdateBookmarkButton() { _btnBookmark.Visible = !_miniMode && _currentLive == null && !_noRoomForBookmark; UpdateTempWhere(); }
 
     /// <summary>كليك يمين على زرار «علامة هنا».</summary>
     private void ShowStudyMenu(Control owner, Point at, bool above)

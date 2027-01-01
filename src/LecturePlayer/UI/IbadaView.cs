@@ -185,6 +185,7 @@ internal sealed class IbadaView : Panel
         public string MarkText => _mark.Visible ? _mark.Text : "";
         public bool MarkEnabled => _mark.Visible && _mark.Enabled;
         public event Action<Control>? MarkClicked;
+        private bool _tight;
         public PrayerCard(string name, bool markable)
         {
             BackColor = Theme.Panel; Margin = new Padding(6); Padding = new Padding(10);
@@ -196,6 +197,15 @@ internal sealed class IbadaView : Panel
             host.Controls.Add(_mark);
             host.Resize += (_, _) => _mark.Location = new Point((host.Width - _mark.Width) / 2, 6);
             _mark.Visible = markable;
+            // ستة كروت في مساحة ضيقة (شاشة مكبَّرة والمكتبة ظاهرة): خط أصغر بدل وقت مقصوص
+            Resize += (_, _) =>
+            {
+                bool tight = Width < LogicalToDeviceUnits(118);
+                if (tight == _tight) return;
+                _tight = tight;
+                _name.Font = new Font("Segoe UI", tight ? 10.5f : 15f);
+                _time.Font = new Font("Segoe UI", tight ? 14f : 24f, FontStyle.Bold);
+            };
             _mark.Click += (_, _) => MarkClicked?.Invoke(_mark);
             Controls.Add(host); Controls.Add(_state); Controls.Add(_time); Controls.Add(_name);
         }
@@ -217,6 +227,8 @@ internal sealed class IbadaView : Panel
     private Control BuildPrayerPage()
     {
         var page = new Panel { BackColor = Theme.Window, AutoScroll = true };
+        page.HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(page);
+        foreach (var b in new[] { _changeCity, _prefs, _morningBtn, _eveningBtn }) b.Height = LogicalToDeviceUnits(32);
         var grid = new TableLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(240), ColumnCount = 6, RowCount = 1, BackColor = Theme.Window, RightToLeft = RightToLeft.Yes };
         for (int i = 0; i < 6; i++)
         {
@@ -228,7 +240,7 @@ internal sealed class IbadaView : Panel
             grid.Controls.Add(card, i, 0);
         }
 
-        var info = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(96), BackColor = Theme.Window, Padding = new Padding(6, 12, 6, 0) };
+        var info = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(112), BackColor = Theme.Window, Padding = new Padding(6, 12, 6, 0) };
         _qibla.Dock = DockStyle.Top; _qibla.Height = LogicalToDeviceUnits(28); _qibla.TextAlign = ContentAlignment.MiddleRight; _qibla.Font = new Font("Segoe UI", 11f);
         _method.Dock = DockStyle.Top; _method.Height = LogicalToDeviceUnits(24); _method.TextAlign = ContentAlignment.MiddleRight; _method.ForeColor = Theme.Muted;
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(44), FlowDirection = FlowDirection.RightToLeft, BackColor = Theme.Window };

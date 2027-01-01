@@ -42,16 +42,44 @@ internal static class DpiFit
         f.MinimumSize = Min(min, wa);
     }
 
-    /// <summary>نافذة أكبر من الشاشة بعد التكبير (800 سطر على شاشة ارتفاعها 540): تُقصّ على قدرها وتبقى كلها ظاهرة.</summary>
-    public static void KeepOnScreen(Form f) => f.Shown += (_, _) =>
+    /// <summary>
+    /// حوار مقاساته بوحدات 100% (بلا AutoScaleMode): يُكبَّر مرة واحدة وقت فتحه بعد اكتمال محتواه، ويبقى داخل الشاشة.
+    /// AutoScaleMode.Dpi كان يكبّر النافذة قبل إضافة محتواها، فيبقى المحتوى صغيرًا والنص مقصوصًا.
+    /// </summary>
+    public static void OnOpen(Form f)
     {
-        var wa = Screen.FromControl(f).WorkingArea;
-        if (f.Width <= wa.Width && f.Height <= wa.Height) return;
-        if (f.FormBorderStyle == FormBorderStyle.FixedDialog) f.AutoScroll = true;   // محتوى ثابت المكان: يُمرَّر
-        f.MinimumSize = Min(f.MinimumSize, wa.Size);
-        f.Size = Min(f.Size, wa.Size);
-        f.Location = new Point(Math.Clamp(f.Left, wa.Left, wa.Right - f.Width), Math.Clamp(f.Top, wa.Top, wa.Bottom - f.Height));
-    };
+        f.AutoScaleMode = AutoScaleMode.None;
+        bool done = false;
+        f.Load += (_, _) =>
+        {
+            if (done) return;
+            done = true;
+            float k = f.DeviceDpi / 96f;
+            var wa = (f.Owner is { } o ? Screen.FromControl(o) : Screen.FromControl(f)).WorkingArea;
+            Size client = f.ClientSize, min = f.MinimumSize;
+            if (k != 1f)
+            {
+                f.SuspendLayout();
+                f.MinimumSize = Size.Empty;
+                foreach (Control c in f.Controls) c.Scale(new SizeF(k, k));
+                f.Padding = new Padding((int)(f.Padding.Left * k), (int)(f.Padding.Top * k), (int)(f.Padding.Right * k), (int)(f.Padding.Bottom * k));
+                f.ClientSize = Mul(client, k);
+                f.MinimumSize = Min(Mul(min, k), wa.Size);
+                f.ResumeLayout(true);
+            }
+            bool big = f.Width > wa.Width || f.Height > wa.Height;
+            if (big)
+            {
+                if (f.FormBorderStyle == FormBorderStyle.FixedDialog) f.AutoScroll = true;   // محتوى ثابت المكان: يُمرَّر
+                f.MinimumSize = Min(f.MinimumSize, wa.Size);
+                f.Size = Min(f.Size, wa.Size);
+            }
+            if (k == 1f && !big) return;
+            var near = f.Owner is { Visible: true, WindowState: not FormWindowState.Minimized } own ? own.Bounds : wa;
+            f.Location = new Point(Math.Clamp(near.Left + (near.Width - f.Width) / 2, wa.Left, wa.Right - f.Width),
+                                   Math.Clamp(near.Top + (near.Height - f.Height) / 2, wa.Top, wa.Bottom - f.Height));
+        };
+    }
 
     public static Size Min(Size a, Size b) => new(Math.Min(a.Width, b.Width), Math.Min(a.Height, b.Height));
     private static Size Mul(Size s, float k) => new((int)Math.Round(s.Width * k), (int)Math.Round(s.Height * k));

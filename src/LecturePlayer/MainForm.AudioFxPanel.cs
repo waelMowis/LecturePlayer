@@ -51,10 +51,8 @@ internal sealed partial class MainForm
             RightToLeftLayout = false; // التموضع يدوي من اليمين
             BackColor = Theme.Window; ForeColor = Theme.Text;
             Font = new Font("Segoe UI", 9.5f);
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            AutoScaleMode = AutoScaleMode.Dpi;
+            DpiFit.OnOpen(this);   // المقاسات بوحدات 100%
             ClientSize = new Size(980, 720);
-            DpiFit.KeepOnScreen(this);
             KeyPreview = true;
             HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);
             KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { Close(); e.Handled = true; } };

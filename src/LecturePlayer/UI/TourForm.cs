@@ -82,8 +82,7 @@ internal sealed class TourForm : Form
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
         Font = new Font("Segoe UI", 10f);
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        DpiFit.OnOpen(this);   // المقاسات بوحدات 100%
         ClientSize = new Size(640, 430);
         KeyPreview = true;
         HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(this);

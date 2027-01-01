@@ -52,6 +52,7 @@ internal sealed class MenuGroupHead : ToolStripItem
         var c = Color;
         // الخلية (مثل التصميم): 22 عرضًا، بعيدة 4 عن حافة الإطار اليمنى و3 عن أعلاه وأسفله، والأيقونة 16 في وسطها
         float k = Owner is { } o ? o.DeviceDpi / 96f : 1f, w = 22 * k, edge = 4 * k;
+        if (Width < w) return;   // نافذة ضيقة جدًا: الإطار وحده بلا أيقونة
         bool rtl = Owner?.RightToLeft != RightToLeft.No;
         var cell = new RectangleF(rtl ? Width - edge - w : edge, 3 * k, w, Height - 6 * k);
         using (var path = Theme.RoundRect(cell, 5))

@@ -34,11 +34,10 @@ internal sealed class FormKit : IDisposable
             BackColor = Theme.Window,
             ForeColor = Theme.Text,
             Font = new Font("Segoe UI", 9.75f),
-            AutoScaleDimensions = new SizeF(96F, 96F),
-            AutoScaleMode = AutoScaleMode.Dpi,
             ClientSize = new Size(width, 100),
             KeyPreview = true
         };
+        DpiFit.OnOpen(Form);
         Form.HandleCreated += (_, _) => NativeMethods.UseDarkTitleBar(Form);
         Form.ShowIcon = false; // الحوارات من غير أيقونة في العنوان
         Form.SuspendLayout();

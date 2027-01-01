@@ -34,6 +34,8 @@ internal sealed partial class MainForm
     private Panel? _barRow;
     private FlowLayoutPanel? _barLeft, _barRight;
     private bool _fittingBar;
+    /// <summary>لا مكان لزر «علامة هنا» (يبقى اختصاره B وأمره في القائمة).</summary>
+    private bool _noRoomForBookmark;
 
     /// <summary>
     /// شريط التشغيل أضيق من أزراره (شاشة مكبَّرة والمكتبة ظاهرة): الأقل أهمية يختفي بالترتيب بدل أن يركب على غيره.
@@ -45,13 +47,16 @@ internal sealed partial class MainForm
         _fittingBar = true;
         try
         {
-            var optional = new Control[] { _speedLabel, _btnStop, _btnPlaylist, _volumeBar, _btnRepeat, _btnFx, _speedCombo };
+            var optional = new Control[] { _speedLabel, _btnStop, _btnPlaylist, _volumeBar, _btnRepeat, _btnFx, _speedCombo, _btnBookmark, _btnMini };
             static int W(Control c) => c.Width + c.Margin.Horizontal;
-            int need = _barLeft.Controls.Cast<Control>().Concat(_barRight.Controls.Cast<Control>()).Where(c => c.Visible || optional.Contains(c)).Sum(W);
+            bool bookmark = _currentLive == null;
+            int need = _barLeft.Controls.Cast<Control>().Concat(_barRight.Controls.Cast<Control>()).Where(c => c == _btnBookmark ? bookmark : c.Visible || optional.Contains(c)).Sum(W);
             foreach (var c in optional)
             {
+                if (c == _btnBookmark && !bookmark) continue;
                 bool show = need <= _barRow.ClientSize.Width;
                 if (!show) need -= W(c);
+                if (c == _btnBookmark) _noRoomForBookmark = !show;
                 if (c.Visible != show) c.Visible = show;
             }
         }

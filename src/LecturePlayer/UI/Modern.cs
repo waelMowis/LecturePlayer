@@ -386,7 +386,14 @@ internal sealed class Card : Panel
     public bool Flat
     {
         get => _flat;
-        set { _flat = value; Padding = value ? Padding.Empty : Inset; Invalidate(); }
+        set
+        {
+            if (_flat == value) return;   // الحشو الأصلي يكبّره الويندوز مع النافذة
+            _flat = value;
+            int P(int v) => LogicalToDeviceUnits(v);
+            Padding = value ? Padding.Empty : new Padding(P(Inset.Left), P(Inset.Top), P(Inset.Right), P(Inset.Bottom));
+            Invalidate();
+        }
     }
 
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
