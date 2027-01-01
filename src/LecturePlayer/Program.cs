@@ -21,6 +21,7 @@ internal static class Program
 
         // فحص تشغيل آلي (GitHub Actions): يفتح الشباك فعلًا ويجرّب الشاشات الجديدة ويقفل.
         // أي Exception = كود خروج 1، فالإصدار مايتنشرش لو البرنامج بيقع وهو بيفتح.
+        if (args.Contains("--layout-test")) return SmokeTest.RunLayout();
         if (args.Contains("--smoke-test")) return SmokeTest.Run();
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

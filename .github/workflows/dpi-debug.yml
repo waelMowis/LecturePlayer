@@ -1,0 +1,19 @@
+name: dpi-debug
+on:
+  push:
+    branches: [ dpi-200 ]
+permissions:
+  contents: read
+jobs:
+  dpi:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build src/LecturePlayer/LecturePlayer.csproj -c Release -o smoke
+      - shell: pwsh
+        continue-on-error: true
+        run: ./tools/dpi/dpi-test.ps1 -Scale 200 -Width 2560 -Height 1600
+      - shell: pwsh
+        run: ./tools/dpi/dpi-test.ps1 -Scale 200 -Width 1920 -Height 1080

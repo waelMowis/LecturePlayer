@@ -35,6 +35,40 @@ internal static class SmokeTest
         return temp;
     }
 
+    /// <summary>--layout-test: فحص رص الواجهة وحده (يُشغَّل بعد تغيير تكبير ويندوز). كود 1 لو فيه تداخل.</summary>
+    public static int RunLayout()
+    {
+        Active = true;
+        LecturePlayer.Data.Storage.SmokeDataDir = IsolatedDataDir();
+        LecturePlayer.UI.ThemeManager.SystemLightOverride = false;
+        Exception? failure = null;
+        var bad = new List<string>();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => { failure ??= e.Exception; Application.ExitThread(); };
+        LibVLCSharp.Shared.Core.Initialize();
+        try
+        {
+            using var form = new MainForm(null, Array.Empty<string>());
+            form.Shown += (_, _) =>
+            {
+                var t = new System.Windows.Forms.Timer { Interval = 1500 };
+                t.Tick += (_, _) =>
+                {
+                    t.Stop();
+                    try { bad = form.RunLayoutTour(); }
+                    catch (Exception ex) { failure ??= ex; }
+                    form.Close();
+                };
+                t.Start();
+            };
+            Application.Run(form);
+        }
+        catch (Exception ex) { failure ??= ex; }
+        if (failure != null) { Console.Error.WriteLine("LAYOUT FAIL: " + failure); return 1; }
+        Console.WriteLine($"LAYOUT {(bad.Count == 0 ? "OK" : "BROKEN " + bad.Count)}");
+        return bad.Count == 0 ? 0 : 1;
+    }
+
     public static int Run()
     {
         Active = true;
