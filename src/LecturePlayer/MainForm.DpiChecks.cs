@@ -21,7 +21,9 @@ internal sealed partial class MainForm
             if (c.Visible && Math.Abs(height - want) > 3) bad.Add($"{what}: {height} بدل {want} (بوحدات 100%)");
         }
         Near(_activityHost, "عرض الشريط الجانبي", L(_activityHost.Width), 64 + _activityHostPad);
-        Near(_menuHost, "ارتفاع شريط القوائم", Math.Min(L(_menuHost.Height), 44), L(_menuHost.Height));
+        if (_menuHost.Visible && L(_menuHost.Height) > 48) bad.Add($"شريط القوائم ارتفاعه {L(_menuHost.Height)}");
+        if (_statusHost.Visible && L(_statusHost.Height) > 44) bad.Add($"شريط الحالة ارتفاعه {L(_statusHost.Height)}");
+        if (_activityHost.Visible && _rail.Buttons.Where(b => b.Visible).Select(b => b.Bottom).DefaultIfEmpty(0).Max() > _rail.ClientSize.Height + 2) bad.Add("أزرار من الشريط الجانبي مخفية تحت الإعدادات");
         Near(_controlBar, "ارتفاع شريط التشغيل", L(_controlBar.Height), 84);
         foreach (Control row in _treeCard.Controls)
             if (row.Dock == DockStyle.Top && row.Visible && L(row.Height) > 42) bad.Add($"صف في المكتبة ارتفاعه {L(row.Height)}");
@@ -100,6 +102,7 @@ internal sealed partial class MainForm
         }
         string file = Path.Combine(dir, "مكتبتي" + Storage.LibraryExtension);
         Storage.SaveLibrary(file, lib);
+        _settings.Ibada.Place = new IbadaPlace { Name = "الرياض", CountryCode = "SA", Latitude = 24.68773, Longitude = 46.72185, TimeZone = "Asia/Riyadh" };
         LoadLibrary(file);
         if (_split.Panel2Collapsed) ToggleSidePanel();
         WindowState = FormWindowState.Maximized;
