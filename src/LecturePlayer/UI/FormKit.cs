@@ -1,3 +1,4 @@
+using LecturePlayer.Data;
 namespace LecturePlayer.UI;
 
 /// <summary>
