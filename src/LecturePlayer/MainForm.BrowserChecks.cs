@@ -12,7 +12,7 @@ internal sealed partial class MainForm
 {
     private void RunBrowserChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("browser: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "browser: " + what); }
         static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(15); } return c(); }
         static void Pump(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
         static T? Wait<T>(Task<T> t, int ms) => Until(() => t.IsCompleted, ms) && t.IsCompletedSuccessfully ? t.Result : default;

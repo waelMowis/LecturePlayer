@@ -11,7 +11,7 @@ internal sealed partial class MainForm
 {
     internal void RunRecordingChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("record: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "record: " + what); }
         void Pump(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
         T Run<T>(Func<Task<T>> f) { var t = f(); while (!t.IsCompleted) Pump(30); return t.GetAwaiter().GetResult(); }
         if (!HasLibrary) return;

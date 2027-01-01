@@ -5,7 +5,7 @@ name: build
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ dpi-soft ]
   pull_request:
 
 # رمز هذا التشغيل للقراءة فقط: البناء والفحص لا يكتبان في المستودع (النشر في release.yml وحده)

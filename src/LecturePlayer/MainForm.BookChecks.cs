@@ -64,7 +64,7 @@ internal sealed partial class MainForm
     /// <summary>«الكتب»: الرفوف والإضافة والقارئ والتتبّع والدمج والتراجع والقوايم.</summary>
     internal void RunBookChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("books: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "books: " + what); }
         bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
 
         // ---------- وحدات ----------

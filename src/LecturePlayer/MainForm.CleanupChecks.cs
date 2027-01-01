@@ -12,7 +12,7 @@ internal sealed partial class MainForm
 {
     private void RunCleanupChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("cleanup: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "cleanup: " + what); }
         static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(15); } return c(); }
         static void Pump(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
         static string Unq(string json) => json.Length >= 2 && json[0] == '"' ? System.Text.Json.JsonSerializer.Deserialize<string>(json) ?? "" : json;

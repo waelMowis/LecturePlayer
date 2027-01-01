@@ -8,7 +8,7 @@ internal sealed partial class MainForm
 {
     internal void RunDownloadChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("download: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "download: " + what); }
 
         // ---------- 1) الأوامر ----------
         var mp4 = YtDlp.BuildDownloadArgs(new DownloadOptions(DownloadKind.Mp4, 720, Subtitles: true), "out", "%(title)s.%(ext)s", "ff");

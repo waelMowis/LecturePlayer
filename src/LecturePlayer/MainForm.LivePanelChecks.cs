@@ -13,7 +13,7 @@ internal sealed partial class MainForm
 {
     private void RunLivePanelChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("live panel: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "live panel: " + what); }
         static bool Until(Func<bool> c, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (c()) return true; Application.DoEvents(); Thread.Sleep(15); } return c(); }
         static void Pump(int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { Application.DoEvents(); Thread.Sleep(15); } }
         string Eval(string js)

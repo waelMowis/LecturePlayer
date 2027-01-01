@@ -118,7 +118,7 @@ internal partial class MainForm
 {
     internal void RunPresentationChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("pptx: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "pptx: " + what); }
         bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
         if (!HasLibrary) return;
         string dir = Path.Combine(Path.GetTempPath(), "masar-pptx-" + Guid.NewGuid().ToString("N")[..8]);

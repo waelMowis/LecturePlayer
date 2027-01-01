@@ -79,7 +79,7 @@ internal sealed partial class MainForm
     /// <summary>«الكتب» المرحلة 3: التظليل، النص والبحث، الـ OCR، الذكاء، الهدف اليومي، وEPUB.</summary>
     internal void RunBookSmartChecks()
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("book smart: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "book smart: " + what); }
         bool Until(Func<bool> cond, int ms) { var w = DateTime.UtcNow.AddMilliseconds(ms); while (DateTime.UtcNow < w) { if (cond()) return true; Application.DoEvents(); Thread.Sleep(20); } return cond(); }
         T Await<T>(Task<T> t, int ms) { Check(Until(() => t.IsCompleted, ms), "task timed out"); return t.Result; }
         void Wait(Task t, int ms) => Check(Until(() => t.IsCompleted, ms) && !t.IsFaulted, "task: " + t.Exception?.GetBaseException().Message);

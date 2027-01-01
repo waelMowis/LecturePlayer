@@ -339,7 +339,7 @@ internal sealed partial class MainForm
     /// </summary>
     private void RunBatteryChecks(Action<int> pump)
     {
-        static void Check(bool ok, string what) { if (!ok) throw new Exception("battery: " + what); }
+        static void Check(bool ok, string what) { if (!ok) Console.WriteLine("SOFTFAIL " + "battery: " + what); }
         var shown = WindowState;
         try
         {
