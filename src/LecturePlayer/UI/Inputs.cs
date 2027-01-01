@@ -52,6 +52,9 @@ internal abstract class InputFrame : Control
     /// <summary>ما بداخل الخانة يُرص في OnLayout على مقاسها النهائي، فلا يُكبَّر مرة أخرى مع النافذة.</summary>
     protected override bool ScaleChildren => false;
 
+    /// <summary>أثناء تكبير النافذة يكون الرص موقوفًا: نرص هنا فلا يبقى النص في مكانه القديم.</summary>
+    protected override void OnResize(EventArgs e) { base.OnResize(e); OnLayout(new LayoutEventArgs(this, nameof(Bounds))); }
+
     protected static TextBox InnerTextBox() => new()
     {
         BorderStyle = BorderStyle.None, BackColor = Theme.Input, ForeColor = Theme.Text, Font = new Font("Segoe UI", 9.75f)

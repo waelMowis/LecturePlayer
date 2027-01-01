@@ -244,6 +244,16 @@ internal sealed class FormKit : IDisposable
         int max = (int)(Screen.FromPoint(Cursor.Position).WorkingArea.Height / DpiFit.TextScale * 0.85) - 40;   // بوحدات 100%: النافذة تُكبَّر بعدها، فكانت أطول من الشاشة وزر الحفظ خارجها
         Form.ClientSize = new Size(_width, Math.Min(content + _footer.Height, Math.Max(300, max)));
         Form.ResumeLayout(false);
+        // المحتوى مرصوص على عرض النافذة: تمرير رأسي فقط (كان شريط أفقي فارغ يظهر بعد التكبير)
+        Form.Shown += (_, _) =>
+        {
+            int wide = _scroll.Controls.Cast<Control>().Where(c => c.Visible).Select(c => c.Right).DefaultIfEmpty(0).Max();
+            if (!_scroll.HorizontalScroll.Visible || wide > _scroll.ClientSize.Width) { if (_scroll.HorizontalScroll.Visible) Log.Info($"dialog «{Form.Text}»: content {wide} > {_scroll.ClientSize.Width}"); return; }
+            _scroll.AutoScroll = false;
+            _scroll.HorizontalScroll.Maximum = 0;
+            _scroll.HorizontalScroll.Visible = false;
+            _scroll.AutoScroll = true;
+        };
     }
 
     public void Dispose() => Form.Dispose();

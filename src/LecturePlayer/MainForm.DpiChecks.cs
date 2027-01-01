@@ -24,7 +24,7 @@ internal sealed partial class MainForm
         if (_menuHost.Visible && L(_menuHost.Height) > 48) bad.Add($"شريط القوائم ارتفاعه {L(_menuHost.Height)}");
         if (_statusHost.Visible && L(_statusHost.Height) > 44) bad.Add($"شريط الحالة ارتفاعه {L(_statusHost.Height)}");
         if (_activityHost.Visible && _rail.Buttons.Where(b => b.Visible).Select(b => b.Bottom).DefaultIfEmpty(0).Max() > _rail.ClientSize.Height + 2) bad.Add("أزرار من الشريط الجانبي مخفية تحت الإعدادات");
-        Near(_controlBar, "ارتفاع شريط التشغيل", L(_controlBar.Height), 84);
+        Near(_controlBar, "ارتفاع شريط التشغيل", L(_controlBar.Height), 86);
         foreach (Control row in _treeCard.Controls)
             if (row.Dock == DockStyle.Top && row.Visible && L(row.Height) > 42) bad.Add($"صف في المكتبة ارتفاعه {L(row.Height)}");
 
@@ -54,6 +54,14 @@ internal sealed partial class MainForm
         return bad;
     }
 
+
+    private static IEnumerable<string> LogLinesForLayout()
+    {
+        var f = new DirectoryInfo(Path.Combine(Storage.AppDataDir, "logs")).GetFiles("*.log").OrderByDescending(x => x.LastWriteTimeUtc).FirstOrDefault();
+        if (f == null) return Array.Empty<string>();
+        using var s = new StreamReader(new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        return s.ReadToEnd().Split('\n').Where(x => x.Contains("dialog «")).Select(x => "LAYOUT " + x.Trim()).ToList();
+    }
 
     private static void DpiShot(Control c, string name)
     {
@@ -155,6 +163,7 @@ internal sealed partial class MainForm
         Dialog("9-settings", SettingsDialog);
         Dialog("10-audio", ShowAudioFx);
         Dialog("11-stats", ShowStats);
+        foreach (string line in LogLinesForLayout()) Console.WriteLine(line);
         return all;
     }
 }

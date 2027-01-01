@@ -66,6 +66,14 @@ internal sealed class IbadaView : Panel
         VisibleChanged += (_, _) => { if (Visible) { _timer.Start(); Tick(); } else _timer.Stop(); };
         Disposed += (_, _) => _timer.Dispose();
         ShowPage("prayer");
+        // مساحة ضيقة (شاشة مكبَّرة والمكتبة ظاهرة): الأقسام أضيق والمواقيت صفّان
+        Resize += (_, _) =>
+        {
+            int w = LogicalToDeviceUnits(Width < LogicalToDeviceUnits(700) ? 140 : 200);
+            if (_nav.Width == w) return;
+            _nav.Width = w;
+            foreach (var p in _pages.Values) p.Button.Width = w - _nav.Padding.Horizontal;
+        };
     }
 
     // =====================================================================
@@ -258,6 +266,26 @@ internal sealed class IbadaView : Panel
         adhkar.Controls.Add(_adhkarLine); adhkar.Controls.Add(ab);
 
         var gap = new Panel { Dock = DockStyle.Top, Height = LogicalToDeviceUnits(12), BackColor = Theme.Window };
+        int shown = 6;
+        page.Resize += (_, _) =>
+        {
+            int cols = page.ClientSize.Width < LogicalToDeviceUnits(500) ? 3 : 6;
+            if (cols == shown) return;
+            shown = cols;
+            page.SuspendLayout(); grid.SuspendLayout();
+            grid.ColumnStyles.Clear(); grid.RowStyles.Clear();
+            for (int i = 0; i < 6; i++) grid.SetCellPosition(_cards[i], new TableLayoutPanelCellPosition(i % cols, i / cols));
+            grid.ColumnCount = cols; grid.RowCount = 6 / cols;
+            for (int i = 0; i < cols; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / cols));
+            for (int i = 0; i < grid.RowCount; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / grid.RowCount));
+            grid.Height = LogicalToDeviceUnits(cols == 3 ? 420 : 240);
+            ab.Dock = cols == 3 ? DockStyle.Bottom : DockStyle.Left;
+            ab.Height = LogicalToDeviceUnits(42); ab.Width = LogicalToDeviceUnits(330);
+            adhkar.Height = LogicalToDeviceUnits(cols == 3 ? 112 : 64);
+            _qibla.Height = LogicalToDeviceUnits(cols == 3 ? 50 : 28);
+            info.Height = LogicalToDeviceUnits(cols == 3 ? 134 : 112);
+            grid.ResumeLayout(); page.ResumeLayout();
+        };
         page.Controls.Add(info); page.Controls.Add(adhkar); page.Controls.Add(gap); page.Controls.Add(grid);
         return page;
     }

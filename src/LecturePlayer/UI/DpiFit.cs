@@ -61,7 +61,7 @@ internal static class DpiFit
             {
                 f.SuspendLayout();
                 f.MinimumSize = Size.Empty;
-                foreach (Control c in f.Controls) c.Scale(new SizeF(k, k));
+                foreach (Control c in f.Controls) { c.Scale(new SizeF(k, k)); ScaleRows(c, k); }
                 f.Padding = new Padding((int)(f.Padding.Left * k), (int)(f.Padding.Top * k), (int)(f.Padding.Right * k), (int)(f.Padding.Bottom * k));
                 f.ClientSize = Mul(client, k);
                 f.MinimumSize = Min(Mul(min, k), wa.Size);
@@ -79,6 +79,13 @@ internal static class DpiFit
             f.Location = new Point(Math.Clamp(near.Left + (near.Width - f.Width) / 2, wa.Left, wa.Right - f.Width),
                                    Math.Clamp(near.Top + (near.Height - f.Height) / 2, wa.Top, wa.Bottom - f.Height));
         };
+    }
+
+    /// <summary>ارتفاع صفوف القوائم المرسومة يدويًا لا يكبّره WinForms.</summary>
+    private static void ScaleRows(Control c, float k)
+    {
+        if (c is ComboBox { DrawMode: not DrawMode.Normal } cb) cb.ItemHeight = (int)(cb.ItemHeight * k);
+        foreach (Control x in c.Controls) ScaleRows(x, k);
     }
 
     public static Size Min(Size a, Size b) => new(Math.Min(a.Width, b.Width), Math.Min(a.Height, b.Height));

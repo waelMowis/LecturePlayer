@@ -51,6 +51,7 @@ internal sealed partial class MainForm
             RightToLeftLayout = false; // التموضع يدوي من اليمين
             BackColor = Theme.Window; ForeColor = Theme.Text;
             Font = new Font("Segoe UI", 9.5f);
+            HandleCreated += (_, _) => NativeMethods.UseDarkExplorerTheme(this);
             DpiFit.OnOpen(this);   // المقاسات بوحدات 100%
             ClientSize = new Size(980, 720);
             KeyPreview = true;
